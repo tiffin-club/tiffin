@@ -43,7 +43,8 @@ import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { PageAsk, type PageAskStatus } from './PageAsk.js';
 import { admit, closed as closeGate, gateFor, heldPageAsk, holdPageAsk, opened as openGate, proposedOf, sentOf, whoHears, whyNot, type Gate, type HeldPageAsk } from './pageask.js';
 import { NOTHING, type Shown } from './phone.js';
-import { HELD, LineStrip, useLine, withHeld, type LineHand } from './LineStrip.js';
+import { useLine } from './LineStrip.js';
+import { TreeOf } from './Tree.js';
 import { Pages, type PageAskRequest, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, todayFirst, workOf } from './magazine.js';
@@ -173,6 +174,7 @@ const TALKED = 'tiffin.talked';
 /** `living`: opened from Living, whose line says what changed. `mine`: opened from a cover in Mine; a turn past the tiffin's end goes on to the cover beside it (mine-open.ts). `from`: the
  *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
 const sideNow = (): boolean => matchMedia(SIDE).matches, onSide = (f: () => void): (() => void) => { const m = matchMedia(SIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+interface TreeOn { n: number; page: PageInfo; was: { focused: Focused | null; stood: { page: string; version: number } | null; goneBy: (Focused | null)[] } }
 type Focused = { /** Beside its words on a wide screen, or gone from there to the whole screen. */ view?: 'seat' | 'full'; /** An earlier version of a work the reel stands on: Back leaves both. */ over?: true; line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean; /** It stands in its own frame on the work screen (WorkView.tsx). */ framed?: boolean; /** The whole screen was entered from that frame: Back returns to it. */ fromView?: boolean };
 
 /** The curtain over a page in Focus has one step, never the talk before it. */
@@ -191,14 +193,12 @@ export function App(): JSX.Element {
   const covers = useMemo(() => [...left.values()].reduce((c, l) => leftOn(c, l.chapters, l.id), kept), [kept, left]);
   // A tiffin's chapters side by side, opened from Focus's rail (ChapterSheet.tsx).
   const [sheetOf, setSheetOf] = useState(false);
-  /** The works whose line lies under the one on stage as it stands back (LineStrip.tsx): the one it was opened over, and each gone to along it. */
-  const [lining, setLining] = useState<readonly string[]>([]);
-  /** The versions on stage were opened from a hand of cards in Mine: putting them away goes back there. */
-  const lineFromMine = useRef(false);
+  /** The versions of a work and its family (Tree.tsx), the last opened on top, each with what stood under it; a work opened from one stands over it. */
+  const [trees, setTrees] = useState<readonly TreeOn[]>([]), [treeUnder, setTreeUnder] = useState(false), tree = trees.at(-1), treeUp = Boolean(tree && !treeUnder);
   /** A work opened from a maker's page stands over it. */
   const [makerUnder, setMakerUnder] = useState(false);
   /** The earlier version of the work on stage that they stand on; null, the work as it is. */
-  const [stood, setStood] = useState<{ page: string; version: number } | null>(null), lineHand = useRef<LineHand>(null);
+  const [stood, setStood] = useState<{ page: string; version: number } | null>(null);
   // Settings kept on this device (Profile.tsx): where the app opens, and whether a page that ended goes on to the next.
   // How a tiffin's pages turn (turning.ts): what this device kept, paper by default.
   const [pageTurn, setPageTurn] = useState<Turning>(() => turningOf(localStorage.getItem(TURNING_KEY)));
@@ -231,8 +231,8 @@ export function App(): JSX.Element {
   // Focus (docs/INTERACTION_SPEC.md §1): a card's page with the whole screen, every touch on it its own; ✕, Escape and the system's back lead out to the strip.
   const [focused, setFocused] = useState<Focused | null>(null);
   /** On a wide screen a work from anywhere, and an earlier version, stands beside its words first (Beside.tsx); Play gives it the screen, and Back comes back here. */
-  const side = useSyncExternalStore(onSide, sideNow), framedFocus = side && focused?.view === 'seat', focus = focused !== null && !framedFocus;
-  const seat = (f: Focused): void => { goneBy.current = []; setFocused(sideNow() ? { ...f, view: 'seat' } : f); };
+  const side = useSyncExternalStore(onSide, sideNow), framedFocus = focused?.view === 'seat', focus = focused !== null && !framedFocus;
+  const seat = (f: Focused): void => { goneBy.current = []; setFocused({ ...f, view: 'seat' }); };
   /** The works gone through along their line, each to come back to. */
   const goneBy = useRef<(Focused | null)[]>([]);
   const outOfFocus = (): void => setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null));
@@ -741,7 +741,7 @@ export function App(): JSX.Element {
   const [hands, setHands] = useState(false), lifted = useRef(0);
   const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), HANDS_OFF); };
   useEffect(() => () => { clearTimeout(lifted.current); setHands(false); }, [focus, page?.id]);
-  useEffect(() => { setAround((a) => (focus && (lining.length || a === 'called') ? 'called' : focus && !came.current && !(reel !== null && matchMedia('(max-width: 599px)').matches) ? 'told' : null)); return () => { if (focus) came.current = false; }; }, [focus]);
+  useEffect(() => { setAround((a) => (focus && a === 'called' ? 'called' : focus && !came.current && !(reel !== null && matchMedia('(max-width: 599px)').matches) ? 'told' : null)); return () => { if (focus) came.current = false; }; }, [focus]);
   // Turned on from the work the link brought, the marks come as for anyone.
   useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);
   /** Looking at the work their link named, until they leave it (one-agent.ts). */
@@ -852,7 +852,7 @@ export function App(): JSX.Element {
   const gates = useRef(new Map<string, Gate>());
   /** What was on the stage, the last first: what one thinks of is most often among them. */
   const seenLast = useRef<string[]>((localStorage.getItem(SEEN_LAST) ?? '').split(',').filter(Boolean));
-  const askOver = (to: string | null = null, words?: string, speak = false, bring = false, held?: number): void => { leaves(document.querySelector('.focus-ask .ask-bar') ?? document.querySelector('.focus-say')); flushSync(() => { setOver(false); setCurtain('closed'); if (!lineUp) setAround(null); setSaying({ to, speak, bring, held, ...(words ? { words } : {}) }); }); if (!speak && !bring) document.querySelector<HTMLTextAreaElement>('.saying textarea')?.focus({ preventScroll: true }); };
+  const askOver = (to: string | null = null, words?: string, speak = false, bring = false, held?: number): void => { leaves(document.querySelector('.focus-ask .ask-bar') ?? document.querySelector('.focus-say')); flushSync(() => { setOver(false); setCurtain('closed'); setAround(null); setSaying({ to, speak, bring, held, ...(words ? { words } : {}) }); }); if (!speak && !bring) document.querySelector<HTMLTextAreaElement>('.saying textarea')?.focus({ preventScroll: true }); };
   const unsay = useCallback(() => setSaying(null), []);
   useEffect(() => { if (focus && page?.id.startsWith('pg_') && !page.journal) localStorage.setItem(SEEN_LAST, (seenLast.current = [page.id, ...seenLast.current.filter((x) => x !== page.id)].slice(0, 9)).join()); }, [focus && page?.id]);
   useLayoutEffect(() => { if (saying) return; stays(document.querySelectorAll<HTMLElement>('.focus-exit, .focus-say, .focus-ask, .ask-bar')); takesPlace(document.querySelector<HTMLElement>(".focus-ask .ask-bar:is(.app[data-back] *, :not([data-is='idle']))")); }, [!saying]);
@@ -969,34 +969,31 @@ export function App(): JSX.Element {
   // The work on stage, where it is all its tiffin holds.
   const lined = page && covers.find((c) => c.tr === page.tr && c.lined);
   /** What they stand on of the work on stage, and the line under it: asked for where there may be one, and again as something comes of what was said. */
-  const standing = stood && stood.page === page?.id ? stood.version : null, lineUp = Boolean(page && lining.includes(page.id)), [lineNews, setLineNews] = useState(0);
-  const framedNow = side && (framedFocus || (viewing && reel !== null && !focused));
-  const theLine = useLine((focus || framedNow) && page && !closed && page.id.startsWith('pg_') && !page.journal && (lineUp || framedNow || page.pile || mine.some((p) => p.id === page.id && !p.kept)) ? page.id : null, askKey, `${asksOf === page?.id ? `${asks?.mine.filter((a) => a.state === 'done').map((a) => `${a.id}${a.made?.version ?? ''}`).join() ?? ''} ${unkept?.change ?? ''}` : ''} ${lineNews}`);
-  const lineOn = useMemo(() => (theLine && page ? withHeld(theLine.nodes, page.id, unkept) : []), [theLine, page?.id, unkept?.change]);
-  /** The step just pressed: chosen at once, though the work it is on has still to come. */
-  const [bound, setBound] = useState(''), boundNow = useRef(''); boundNow.current = bound; useEffect(() => setBound(''), [page?.id]);
-  const lineAt = ((): string => {
-    if (bound && lineOn.some((n) => n.handle === bound)) return bound;
-    const flipped = earlier === null ? null : unkept ? unkept.before : cameLast?.made?.before ?? null, was = standing ?? (typeof flipped === 'number' ? flipped : null), here = lineOn.filter((n) => n.page_id === page?.id);
-    return (here.find((n) => (was === null ? n.handle === HELD : n.version === was)) ?? here.find((n) => n.current))?.handle ?? theLine?.at ?? '';
-  })();
-  /** A work with its line under it, from wherever its pile, its name or its Details was pressed. */
-  const lineUnder = (p: PageInfo, along: Focused['line'] | 'mine' = [p], own = along === 'mine' || undefined): void => {
-    setMore(false); setPick(null); setRailUp(false); setLining([p.id]); setAround('called');
-    if (!focus || p.id !== page?.id) setFocused({ line: along === 'mine' ? [p] : along, id: p.id, mine: own, ...(framedNow ? { view: 'full' as const, ...(focused ? {} : { over: true as const }) } : {}) });
-    else if (framedFocus) setFocused((f) => f && { ...f, view: 'full' });
+  const standing = stood && stood.page === page?.id ? stood.version : null, [lineNews, setLineNews] = useState(0);
+  const framedNow = framedFocus || (side && viewing && reel !== null && !focused);
+  const theLine = useLine((focus || framedNow) && page && !closed && page.id.startsWith('pg_') && !page.journal && (framedNow || page.pile || mine.some((p) => p.id === page.id && !p.kept)) ? page.id : null, askKey, `${asksOf === page?.id ? `${asks?.mine.filter((a) => a.state === 'done').map((a) => `${a.id}${a.made?.version ?? ''}`).join() ?? ''} ${unkept?.change ?? ''}` : ''} ${lineNews}`);
+  /** Its versions and family over the whole screen, from wherever its pile, its name or its Details was pressed. */
+  const lineUnder = (p: PageInfo): void => {
+    const was = { focused, stood, goneBy: goneBy.current };
+    setMore(false); setPick(null); setRailUp(false); setTrees((t) => [...t, { n: (t.at(-1)?.n ?? 0) + 1, page: p, was }]); setTreeUnder(false);
   };
+  const leaveTree = (): void => { const t = trees.at(-1); setTrees(trees.slice(0, -1)); if (!t) return; goneBy.current = t.was.goneBy; setFocused(t.was.focused); setStood(t.was.stood); if (trees.length > 1 && t.was.focused) setTreeUnder(true); };
+  /** A work or a version pressed there: it stands over them, whole at once where Play was pressed. */
+  const fromTree = async (id: string, version: number | null, whole = false): Promise<void> => {
+    const known = lounge.find((p) => p.id === id) ?? mine.find((p) => p.id === id) ?? (tree?.page.id === id ? tree.page : undefined), r = known ? { page: known, own: mine.some((p) => p.id === id && !p.kept) } : await api.lone(id);
+    if (!r) { notify({ title: 'That page is not there now' }); return; }
+    setTreeUnder(true); goneBy.current = []; setStood(version === null ? null : { page: id, version }); setFocused({ line: [r.page], id, mine: r.own || undefined, ...(whole ? {} : { view: 'seat' as const }) });
+  };
+  useEffect(() => { if (treeUnder && !focused) setTreeUnder(false); }, [treeUnder, focused]);
   /** The version on stage as it was asked for: a work gone to along the line is brought to it once it is up. */
   const laid = useRef('');
   /** The line is put away, and the work is as it is. */
   useEffect(() => { if (makerUnder && reel === null && !focused) setMakerUnder(false); }, [makerUnder, reel, focused]);
   useEffect(() => { if (!maker) setMakerUnder(false); }, [maker]);
-  const lineAway = (): void => { setLining([]); if (lineFromMine.current) { lineFromMine.current = false; setFocused(null); return; } if (standing === null) return; setStood(null); laid.current = ''; turner.current?.fresh(page!.id, Date.now()); }, foldNow = useRef<(() => void) | null>(null);
-  const lineStep = (n: LineNode, step: 1 | -1): void => {
+  const lineStep = (n: LineNode): void => {
     // Their own page as everyone has it is an earlier one to them, while a change of it waits for their word.
     const was = n.version === null || (n.current && !(unkept && n.page_id === page?.id)) ? null : n.version;
-    setBound(n.page_id === page?.id ? '' : n.handle); setEarlier(null); setStood(was === null ? null : { page: n.page_id, version: was });
-    if (n.page_id !== page?.id) { setLining((l) => [...l, n.page_id]); turnTo(n.page_id, step, lounge.find((p) => p.id === n.page_id) ?? null, () => boundNow.current === n.handle); return; }
+    setEarlier(null); setStood(was === null ? null : { page: n.page_id, version: was });
     laid.current = was === null ? '' : `${n.page_id}@${was}`; turner.current?.fresh(n.page_id, Date.now(), undefined, was ?? undefined);
   };
   useEffect(() => { setStood((s) => (s && s.page !== page?.id ? null : s)); }, [page?.id]);
@@ -1004,7 +1001,7 @@ export function App(): JSX.Element {
     if (!page || standing === null || up !== page.id || laid.current === `${page.id}@${standing}`) return;
     laid.current = `${page.id}@${standing}`; turner.current?.fresh(page.id, Date.now(), undefined, standing);
   }, [standing, up, page?.id]);
-  useEffect(() => { if (!focus) { lineFromMine.current = false; setLining([]); } if (!focused) { setStood(null); laid.current = ''; } }, [focus, !focused]);
+  useEffect(() => { if (!focused) { setStood(null); laid.current = ''; } }, [focus, !focused]);
   /** An earlier version is the page again, as a version of its own: what it takes over from stays in the line. */
   const bringVersion = (n: LineNode): void => { void api.restore(n.page_id, n.version!).then((r) => {
     if (!r) { notify({ title: 'That did not go through' }); return; }
@@ -1124,9 +1121,7 @@ export function App(): JSX.Element {
   useEffect(() => { setSmall(keepSmall.current); keepSmall.current = false; }, [wide, focus]);
   useEffect(() => { if (!wide || small) return; const t = window.setTimeout(() => setSmall(true), 3200); return () => clearTimeout(t); }, [wide, focus, small, reel]);
   /** The work stands back (setback.ts): called so; in the reel, while its rail is up. While they say what to change it has the screen, but over its line. */
-  const backed = Boolean(focus && page && !closed && !paused && around === 'called'), backedNow = useRef(false); backedNow.current = backed && !saying; foldNow.current = backed && lineUp ? lineAway : null;
-  // The line under it is put away first, by Escape and by the step back alike; then the work has the screen.
-  useEffect(() => (backed && lineUp && !saying ? backCloses(() => foldNow.current?.()) : undefined), [backed && lineUp && !saying]);
+  const backed = Boolean(focus && page && !closed && !paused && around === 'called'), backedNow = useRef(false); backedNow.current = backed && !saying;
   // The sheet goes with the page it was asked on, and whenever something else takes the stage (the line, the pause menu, set back).
   useEffect(() => {
     if (!pageAsk) return;
@@ -1165,7 +1160,7 @@ export function App(): JSX.Element {
   const [phone, setPhone] = useState<Shown>(NOTHING);
   /** A clip or a link's sheet lies over the page (Player.tsx). */
   const [clip, setClip] = useState(false);
-  const sheet = useRef(false); sheet.current = paused || Boolean(more) || said || Boolean((maker && !makerUnder) || signing || phone.ask || saying || pageAsk) || noneIn || sheetOf;
+  const sheet = useRef(false); sheet.current = paused || Boolean(more) || said || Boolean((maker && !makerUnder) || treeUp || signing || phone.ask || saying || pageAsk) || noneIn || sheetOf;
   // The system's back closes that sheet first, too.
   useEffect(() => (more || said || sheetOf ? backCloses(() => { setMore(false); setSaid(false); setSheetOf(false); setPick(null); }) : undefined), [more || said || sheetOf]);
   useEffect(() => {
@@ -1175,7 +1170,7 @@ export function App(): JSX.Element {
         e.stopImmediatePropagation();
         if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it opens the menu, as in a game (owner 12-23).
-        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (foldNow.current) foldNow.current(); else if (backedNow.current) setAround(null); else if (!e.repeat) pauseNow.current();
+        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (!e.repeat) pauseNow.current();
       }
     };
     addEventListener('keydown', esc, true);
@@ -1184,7 +1179,7 @@ export function App(): JSX.Element {
   }, [focus]);
   // The reel is a layer over the grid: Escape, the system's back and ✕ lead out of it, one at a time after what lies over it.
   const reelBack = Boolean(reeling && !focus && railUp && page);
-  useSetBack(backed || reelBack, saying ? '.saying-foot' : '.place, .vers, .focus-ask', saying ? null : '.rail', `${page?.id} ${saying ? 1 : 0} ${lineUp && lineOn.length ? 1 : 0}`);
+  useSetBack(backed || reelBack, saying ? '.saying-foot' : '.place, .focus-ask', saying ? null : '.rail', `${page?.id} ${saying ? 1 : 0}`);
   useEffect(() => { if (reeling) return backCloses(() => leaveReelNow.current()); }, [reeling, viewing]);
   useEffect(() => { if (reel === null) { viewed.current = false; setViewing(false); } }, [reel]);
   outOfReel.current = () => { if (framedFocus) { if (profile || sheet.current) return false; backNow.current(); return true; } if (!reeling || focus || profile || railUp || sheet.current) return false; leaveReel(); return true; };
@@ -1193,7 +1188,7 @@ export function App(): JSX.Element {
     const was = n.version === null || n.current ? null : n.version;
     if (!framedFocus) { if (was === null || !reelPage) return; goneBy.current = []; setFocused({ line: [reelPage], id: reelPage.id, mine: Boolean(own) || undefined, view: 'seat', over: true }); setStood({ page: reelPage.id, version: was }); return; }
     if (was === null && focused?.over) { setStood(null); setFocused(null); return; }
-    lineStep(n, 1);
+    lineStep(n);
   };
   /** Another work of its family, or of the same hand: Back comes back to this one. */
   const kinTo = async (id: string): Promise<void> => {
@@ -1300,7 +1295,7 @@ export function App(): JSX.Element {
     if (pages[at + step]?.id === id) { turner.current?.key(step); return; }
     const from = page?.id, put = (p: PageInfo): void => { turnsTo.current = id; setFocused((f) => (f && f.id === from ? { ...f, line: pages.flatMap((x) => (x.id === from ? (step > 0 ? [x, p] : [p, x]) : x.id === id ? [] : [x])) } : f)); };
     if (known) { put(known); return; }
-    void api.lone(id).then((r) => { if (!still()) return; if (!r) { setBound(''); notify({ title: 'That page is not there now' }); return; } if (r.own) setMine((a) => [r.page, ...a.filter((x) => x.id !== id)]); put(r.page); });
+    void api.lone(id).then((r) => { if (!still()) return; if (!r) { notify({ title: 'That page is not there now' }); return; } if (r.own) setMine((a) => [r.page, ...a.filter((x) => x.id !== id)]); put(r.page); });
   };
   useEffect(() => { if (spinOff && page?.id === spinOff.page.id) setSpinOff(null); }, [page?.id]);
   /** The page on stage changed under the curtain: it comes in over the one playing, and every list that holds it names its new version. */
@@ -1502,17 +1497,19 @@ export function App(): JSX.Element {
   /** The birth date and the agreement stand where the sign-in stood, over the curtain that holds them. */
   const joins = curtain === 'open' && me?.joining && !me.person ? turns[turns.length - 1]?.step : undefined, joining = joins === 'born' || joins === 'agree' ? steps[joins]!.body : null;
   /** Play on the work's screen: the same frame grows over the whole screen. */
-  const playView = (): void => { viewed.current = true; setViewing(false); };
-  return <><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && reelPage ? { '--wash': reelPage.color } as CSSProperties : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-small={wide && small && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
+  const playView = (): void => { viewed.current = true; setViewing(false); }, playFramed = (): void => (framedFocus ? setFocused((f) => f && { ...f, view: 'full' }) : playView());
+  /** The earlier version that stands on a work's screen, and what was said for it. */
+  const older = framed && standing !== null ? theLine?.nodes.find((n) => n.page_id === beheld?.id && n.version === standing) : undefined, saidOf = older ? older.words ?? older.changed ?? undefined : beheld?.subtitle;
+  return <><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-small={wide && small && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && !game && roomy === page.id ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     {/* The work's own picture, spread far out of focus behind its screen. */}
-    {framed && !side && reelPage?.cover && <Wash picture={reelPage.cover} light={document.documentElement.dataset['look'] === 'light'} />}
+    {framed && !side && beheld?.cover && <Wash picture={beheld.cover} light={document.documentElement.dataset['look'] === 'light'} />}
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed'} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
         <div className="cube" inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || Boolean(more) || said || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p, 'lounge')} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={home} opening={opening} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || Boolean(more) || said || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               reel={reeling ? reel : null} onReel={(key) => { if (reel === null) { viewed.current = false; setViewing(false); } reelAt(key); }} onView={(key) => { setViewing(true); reelAt(key); }} reeling={{ turn: pageTurn, picked: railUp ? pick?.id : undefined, playing: focused && !focused.view ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: (id, at) => { if (framed) playView(); else tapped(id, at); }, onOpen: (id, torn) => { if (framed) playView(); else setFocused({ line: 'lounge', id, torn }); } }}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1522,14 +1519,14 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => seat({ line: chapters, id, mine })} onLine={(p) => { lineFromMine.current = true; lineUnder(p, 'mine'); }} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => seat({ line: chapters, id, mine })} onLine={lineUnder} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
         </div>
         {focus && !framed && page?.cover && !closed && <Wings key={page.cover} picture={page.cover} />}
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || Boolean(more) || said || Boolean(profile) || noneIn} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || signing) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || Boolean(more) || said || Boolean(profile) || noneIn} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || signing || treeUp) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={outOfFocus} onMoved={(id, yes) => setMoved((s) => { if (s.has(id) === yes) return s; const n = new Set(s); if (yes) n.add(id); else n.delete(id); return n; })} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => call()} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around} ${atFoot}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} onPageAsk={onPageAsk} />
@@ -1537,7 +1534,7 @@ export function App(): JSX.Element {
         {/* Set back, the work is a way back to itself: a press gives it the screen again, a sweep along it turns to the next one. */}
         {/* What their AIs noticed in it, where they saw it: on the work set back, for as long as the page stands as it opened, and never over a game. */}
         {pinned && !paused && !talking && <Pins key={page!.id} ais={ais!} held={saying ? aiNow : undefined} onPick={askOver} />}
-        {backed && !saying && <BackTo title={page!.title} onBack={() => setAround(null)} onTurn={(step) => (lineUp && theLine ? lineHand.current?.go(step) : turner.current?.key(step))} />}
+        {backed && !saying && <BackTo title={page!.title} onBack={() => setAround(null)} onTurn={(step) => turner.current?.key(step)} />}
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
@@ -1552,26 +1549,26 @@ export function App(): JSX.Element {
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
         onShare={beheld.journal || lent ? undefined : () => void share()} shared={shared === beheld.id} reported={has('report')} onReport={() => { if (!framedFocus) setPick({ id: beheld.id, shelf: 'lounge' }); setMore('report'); }} onTrash={own ? () => { goneBy.current = []; takeAway(beheld, 'trash'); } : undefined}
-        onBack={backFromSeat} onPlay={() => (framedFocus ? setFocused((f) => f && { ...f, view: 'full' }) : playView())} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined} others={bySame}
+        onBack={backFromSeat} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined} others={bySame}
         reach={own && !beheld.journal ? { at: isIn(beheld) || isWaiting(beheld) ? 1 : 0, ...(isWaiting(beheld) && beheld.goes ? { goes: beheld.goes } : {}) } : undefined} onReach={(to, remix) => { const there = isIn(beheld) || isWaiting(beheld); if (there !== to > 0) send(beheld, to > 0); if (to) void api.allowRemix(beheld.id, remix).catch(() => notify({ title: 'That did not go through' })); }}
         written={on !== 'mine' && (asWritten() || beheld.tongue) ? { on: asWritten(), onTap: () => turnTongue(beheld) } : undefined}
         comments={commentable ? { count: countOf(beheld), thread: () => <Comments docked bare page={beheld} me={asMe} onClose={() => undefined} onCount={(n) => countNow(beheld.id, n)} onNeedSignIn={() => begin('hello')} /> } : undefined}
         talkTo={says && !withHermes ? { app: aiNow ?? ais?.[0]?.name ?? null, onSay: () => askOver(), onSpeak: hears ? () => askOver(null, undefined, true) : undefined } : undefined}
         onVersion={olderOf} onRestore={bringVersion} onWork={(id) => void kinTo(id)} onWhole={() => lineUnder(beheld)} />}
-      {framed && !side && reelPage && <WorkView page={reelPage} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk} onBack={leaveReel} onMore={() => setMore(true)} onPlay={playView} onMaker={reelPage.maker ? () => setMaker(reelPage.id) : undefined}
-        onShare={reelPage.journal || lent ? undefined : () => void share()} shared={shared === reelPage.id} />}
+      {framed && !side && beheld && <WorkView page={beheld} said={saidOf} liked={has('like')} onLike={() => mark('like', !has('like'))} talk={talk} onBack={backFromSeat} onMore={() => setMore(true)} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined}
+        onRestore={own && older ? () => bringVersion(older) : undefined} onShare={beheld.journal || lent ? undefined : () => void share()} shared={shared === beheld.id} />}
+      {trees.map((t) => <TreeOf key={t.n} page={t.page} viaKey={t.page.id === sharedPage ? sharedKey : t.page.key ?? null} news={`${lineNews} ${t.page.id === askPage?.id ? unkept?.change ?? '' : ''}`} held={t.page.id === askPage?.id ? unkept : null} me={asMe} hidden={treeUnder || t !== tree || Boolean(maker && !makerUnder)}
+        onBack={leaveTree} onVersion={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version)} onWork={(id) => void fromTree(id, null)} onPlay={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version, true)} onMaker={setMaker} />)}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => void share()} shared={shared === page.id} onTurn={faces.has(page.id) ? () => setFlip((f) => f + 1) : undefined} turned={pressedOf(faces.get(page.id), spun)}
-        onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined} versions={standsOn(lined) ?? (page.pile ? undefined : pileIn(page, theLine))} lining={lineUp} onSpread={() => (lineUp ? lineAway() : lineUnder(page))}
+        onChapters={hasChapters(many) ? () => setSheetOf(true) : undefined} versions={standsOn(lined) ?? (page.pile ? undefined : pileIn(page, theLine))} onSpread={() => lineUnder(page)}
         onTalk={mayTalk && withHermes ? () => talkOver() : undefined}
         onMore={() => setMore(true)} />}
       {/* Where the page stands in its tiffin and the ways on from it, at the foot, with the rail (Place.tsx). */}
-      {focus && page && !closed && backed && lineUp && lineOn.length > 0 && <LineStrip line={{ nodes: lineOn }} at={lineAt} asks={(spoken?.mine ?? []).filter(isOpen)} own={ownPage} hand={lineHand} onStep={lineStep} onRestore={bringVersion}
-        onKept={(n, yes) => void api.keepVersion(n.page_id, n.version!, yes).then((r) => { if (r) setLineNews((x) => x + 1); else notify({ title: 'That did not go through' }); })} />}
-      {focus && page && !closed && !(backed && lineUp && lineOn.length > 0) && <Place page={own ? { ...page, subtitle: undefined, maker: undefined } : toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} lined={Boolean(lined)} onAll={lined ? () => lineUnder(page) : hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
+      {focus && page && !closed && <Place page={own ? { ...page, subtitle: undefined, maker: undefined } : toldOf(page)} named={selfNamed === page.id} {...ways} onMaker={() => setMaker(page.id)} onTurn={(step) => turner.current?.key(step)} lined={Boolean(lined)} onAll={lined ? () => lineUnder(page) : hasChapters(many) || along.length > 1 ? () => setSheetOf(true) : undefined}
         {...(whole && whole.tiffin.id === page.tr ? barOf(whole.chapters, page.id) : { at: -1, n: many })} line={focused?.living ? living.items?.find((i) => i.id === page.id)?.short : undefined} />}
       {focus && sheetOf && page?.tr && <ChapterSheet page={{ ...page, tr: page.tr }} known={lineOfCover(covers.find((c) => c.tr === page.tr))} count={many} looked={looked} beside={along} onClose={() => setSheetOf(false)}
         onCover={(c) => { setSheetOf(false); playCover(c); }} onOpen={(chapters, id) => { setSheetOf(false); setFocused({ line: chapters, id, mine: focused?.mine }); }} />}
@@ -1581,7 +1578,7 @@ export function App(): JSX.Element {
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined}
         publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => { void share().then(() => window.setTimeout(() => setRailUp(false), SHARED_MS)); }} shared={shared === page.id}
-        onSpread={(p) => lineUnder(p, pick.shelf)} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
+        onSpread={lineUnder} onOpen={() => { const q = pick; setRailUp(false); setFocused({ line: q.shelf, id: q.id }); }}
         onMore={() => setMore(true)} arrive={tap} />}
       {focus && page && !closed && !paused && <PhoneLit key={page.id} on={phone.on} onStop={(of) => turner.current?.phone.stop(of)} />}
       {/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, Pause and the hand at the foot. */}
@@ -1613,7 +1610,7 @@ export function App(): JSX.Element {
     {more && page && <More reason={more === 'report'} from={onGrid ? 'card' : undefined} head={onGrid ? <CardRows page={page} liked={has('like')} onLike={() => mark('like', !has('like'))} said={talk && { count: talk.count, onOpen: () => { setMore(false); talk.onOpen(); } }}
         onFork={on === 'lounge' && forkable('lounge', page.id) ? fork : undefined} publish={own && !page.journal ? placeOf(page) : undefined}
         onShare={page.journal || lent ? undefined : () => { void share(); setMore(false); }}
-        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onBring={says && !withHermes && me?.person ? () => { setMore(false); askOver(null, undefined, false, true); } : undefined} onPast={!onGrid && !withHermes && asks && (asks.held || allOf(asks).length) ? () => { setMore(false); talkOf(); } : undefined} onLine={() => lineUnder(page, pick?.shelf)} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null} tells={tells} onTell={() => guestAsks('details', page)}
+        onAsk={!withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined} /> : undefined} onAsk={says && !withHermes ? () => { setMore(false); askOver(); } : undefined} onBring={says && !withHermes && me?.person ? () => { setMore(false); askOver(null, undefined, false, true); } : undefined} onPast={!onGrid && !withHermes && asks && (asks.held || allOf(asks).length) ? () => { setMore(false); talkOf(); } : undefined} onLine={() => lineUnder(page)} handle={own && theLine && (focus || framedFocus) ? theLine.nodes.find((n) => n.page_id === page.id && n.version !== null && (standing === null ? n.current : n.version === standing))?.handle : undefined} page={page} favorite={has('favorite')} reported={has('report')} onClose={() => { setMore(false); setPick(null); }} viaKey={page.id === sharedPage ? sharedKey : null} tells={tells} onTell={() => guestAsks('details', page)}
       onKey={(key) => { const id = page.id; setMine((a) => a.map((x) => (x.id === id ? { ...x, key: key ?? undefined } : x))); }}
       onFavorite={() => mark('favorite', !has('favorite'))} onReport={report}
       written={!onGrid && on !== 'mine' && (asWritten() || page.tongue) ? { on: asWritten(), onTap: () => turnTongue(page) } : undefined}

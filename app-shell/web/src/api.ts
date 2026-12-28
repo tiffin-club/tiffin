@@ -12,7 +12,7 @@ import { WIN, type Heard } from './talked.js';
 export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
 /** One step in the line of a work, and the line (src/page/line.ts). */
-export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; /** The model that made this version, and its level. */ model?: string; thinking?: string; maker?: string; changed: string | null; /** What was said to the work it came of. */ words?: string; picture?: string; made_from: string | null; gone?: true; open?: true; /** Its maker keeps it past the clock. */ kept?: true; col: number; row: number }
+export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; /** The model that made this version, and its level. */ model?: string; thinking?: string; maker?: string; /** Their picture. */ face?: string; /** Of the one that plays: its likes, and what people said of it. */ likes?: number; said?: number; changed: string | null; /** What was said to the work it came of. */ words?: string; picture?: string; made_from: string | null; gone?: true; open?: true; /** Its maker keeps it past the clock. */ kept?: true; col: number; row: number }
 export interface Line { at: string | null; nodes: LineNode[]; more: number }
 /** The others of a Lounge work's line there (src/page/line.ts pilesOf). */
 export interface Pile { n: number; root?: string; of: { cover?: string; color: string }[] }

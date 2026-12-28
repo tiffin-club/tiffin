@@ -176,6 +176,13 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
     lay(); const o = new ResizeObserver(lay); for (const c of e.children) if (!says || !c.matches('.beside-under')) o.observe(c);
     return () => o.disconnect();
   });
+  // Escape puts away what was opened here before the app hears it, after what lies over it.
+  useEffect(() => {
+    if (!open && !sure) return;
+    const key = (e: globalThis.KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(null); setSure(false); } };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [open, sure]);
   const see = (p: string | null): void => { clearTimeout(hold.current); setPeek(p); };
   const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };

@@ -38,9 +38,6 @@ describe('the app lets go of the page in focus', () => {
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
     expect(pages).not.toMatch(/autoNext|NEXT_AFTER/);
   });
-  it('still hands up the page\'s Escape, which leads out', () => {
-    expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key, ctrlKey: m\.across === true \}\)\)/);
-  });
 });
 
 describe('the bridge lets the page keep everything in focus', () => {

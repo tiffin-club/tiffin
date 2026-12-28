@@ -72,6 +72,13 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     const again = docked ? window.setInterval(() => { if (document.hidden) return; const n = acts.current; void api.comments(page.id).then((r) => { if (on && n === acts.current) take(r); }, () => undefined); }, AGAIN) : 0;
     return () => { on = false; clearTimeout(t); clearInterval(again); };
   }, [page.id]);
+  // The menu of one comment closes first.
+  useEffect(() => {
+    if (!menu) return;
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setMenu(null); } };
+    addEventListener('keydown', key, true);
+    return () => removeEventListener('keydown', key, true);
+  }, [menu]);
   // Escape closes the sheet before the app hears it, as More's does.
   // Beside the stage it covers nothing: Escape is the app's, which shuts it in its turn (App.tsx).
   useEffect(() => {
@@ -127,9 +134,9 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     <button className="c-dots" type="button" aria-label="More" aria-expanded={menu === r.id} onClick={(e) => ask(r.id, e.currentTarget)}><Dots /></button>
     {menu === r.id && <><button className="c-catch" type="button" aria-label="Close" onClick={() => setMenu(null)} />
       <div className="c-menu rows" data-up={up || undefined}>
-        <p>{ago(r.at)}{r.app && <> · with {r.app}</>}{r.hearted && <> · <Heart on size={14} /> by its maker</>}</p>
-        {!reply && thread?.owner && <button className="row tap" type="button" aria-pressed={r.hearted} onClick={() => { heart(r); setMenu(null); }}><span className="row-mark"><Heart on={r.hearted} size={18} /></span>{r.hearted ? 'Take your heart back' : 'Heart it as its maker'}</button>}
-        <button className="row tap" type="button" aria-pressed={r.disliked} onClick={() => { vote(r, 'down'); setMenu(null); }}><span className="row-mark"><ThumbDown on={r.disliked} /></span>{r.disliked ? 'Not disliked' : 'Dislike'}</button>
+        <p>{ago(r.at)}{r.app && <> · with {r.app}</>}{r.hearted && <> · <Heart on size={14} /> Maker</>}</p>
+        {!reply && thread?.owner && <button className="row tap" type="button" aria-pressed={r.hearted} onClick={() => { heart(r); setMenu(null); }}><span className="row-mark"><Heart on={r.hearted} size={18} /></span>{r.hearted ? 'Hearted' : 'Heart'}</button>}
+        <button className="row tap" type="button" aria-pressed={r.disliked} onClick={() => { vote(r, 'down'); setMenu(null); }}><span className="row-mark"><ThumbDown on={r.disliked} /></span>{r.disliked ? 'Disliked' : 'Dislike'}</button>
         {items.length > 1 && <button className="row tap" type="button" onClick={() => { setSort(sort === 'top' ? 'new' : 'top'); setMenu(null); }}><span className="row-mark">{sort === 'top' ? <Send /> : <Heart size={18} />}</span>{sort === 'top' ? 'Newest first' : 'Most loved first'}</button>}
         {(r.mine || thread?.owner) && <button className="row tap" type="button" onClick={() => remove(r.id)}><span className="row-mark"><Trash /></span>Delete</button>}
         {!r.mine && <ReportRow armed={armed} reported={r.reported} onTap={() => report(r)} />}

@@ -468,7 +468,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const el = current ? frames.current[current.id] : undefined, on = document.activeElement;
     if (!focusRef.current || coveredRef.current || pausedRef.current || !el || on === el) return;
     // The line under the work keeps them once a card of it was pressed: they go along it.
-    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible, .vers *')) return;
+    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible')) return;
     el.focus({ preventScroll: true });
   };
   const giveRef = useRef(giveKeys); giveRef.current = giveKeys;
@@ -782,7 +782,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') { watch(m); gestureRef.current(m); }
       // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string' && !pausedRef.current) { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
+      else if (m.tiffin === 'key' && typeof m.key === 'string' && (m.key === 'Escape' || !pausedRef.current)) { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true, bubbles: true, cancelable: true })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);

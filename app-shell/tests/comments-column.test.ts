@@ -35,7 +35,4 @@ describe('the comments beside the stage', () => {
     expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? ''\)/);
     expect(app).toMatch(/calm\.current && !drafting\(\)\) location\.reload\(\)/);
   });
-  it('offer an order only where there are two to put in order', () => {
-    expect(src).toMatch(/\{items\.length > 1 && <div className="c-chips">/);
-  });
 });

@@ -135,3 +135,7 @@ export const Many = (): JSX.Element => <I size={18}><circle cx="9" cy="8.5" r="3
 export const One = (): JSX.Element => <I size={18}><rect x="6" y="11" width="12" height="8.5" rx="2" /><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" /></I>;
 export const Bin = (): JSX.Element => <I size={22}><path d="M5 7h14M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 11.3a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7" /></I>;
 export const Bookmark = ({ on }: { on?: boolean }): JSX.Element => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
+/** All of a line on one screen, and closer to it again. */
+export const Whole = (): JSX.Element => <I size={24}><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></I>;
+export const Closer = (): JSX.Element => <I size={24}><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3.2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></I>;
+export const Step = ({ back }: { back?: boolean }): JSX.Element => <I size={24}><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></I>;

@@ -10,9 +10,9 @@ import type { PageInfo } from './api.js';
 
 const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(who.name) }}>{who.name.slice(0, 1)}</i>);
 
-export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, onMaker, onShare, shared = false }: {
-  page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void };
-  onBack: () => void; onMore: () => void; onPlay: () => void; onMaker?: () => void; onShare?: () => void; shared?: boolean;
+export function WorkView({ page, said, liked, onLike, talk, onBack, onMore, onPlay, onMaker, onRestore, onShare, shared = false }: {
+  page: PageInfo; /** Its maker's words, or what an earlier version of it was asked. */ said?: string; liked: boolean; onLike: () => void; talk?: { count: number; onOpen: () => void };
+  onBack: () => void; onMore: () => void; onPlay: () => void; onMaker?: () => void; /** An earlier version of their own: it is the work again. */ onRestore?: () => void; onShare?: () => void; shared?: boolean;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), name = titleParts(page.title).name;
   return <div className="view">
@@ -20,11 +20,11 @@ export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, on
     <div className="view-head"><h1>{name}</h1>{page.maker && <button type="button" onClick={onMaker}><Face who={page.maker} />{page.maker.name}</button>}</div>
     <button className="view-more tap" type="button" aria-label="More" onClick={onMore}><More /></button>
     <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
-    {page.subtitle && <p className="view-said">{page.subtitle}</p>}
-    <div className="view-acts">
+    {said && <p className="view-said">{said}</p>}
+    {onRestore ? <button className="view-again tap" type="button" onClick={onRestore}>Go back to this one</button> : <div className="view-acts">
       <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} size={22} />{likes > 0 && <b>{likes.toLocaleString('en-US')}</b>}</button>
-      {said && <button className="tap" type="button" aria-label="Comments" onClick={said.onOpen}><Bubble size={22} />{said.count > 0 && <b>{said.count.toLocaleString('en-US')}</b>}</button>}
+      {talk && <button className="tap" type="button" aria-label="Comments" onClick={talk.onOpen}><Bubble size={22} />{talk.count > 0 && <b>{talk.count.toLocaleString('en-US')}</b>}</button>}
       {onShare && <button className="tap" type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
-    </div>
+    </div>}
   </div>;
 }
