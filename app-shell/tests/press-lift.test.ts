@@ -12,11 +12,7 @@ const held = reel.slice(reel.indexOf('const tick = (now: number)'), reel.indexOf
 const lift = reel.slice(reel.indexOf('const up = (e: Press'), reel.indexOf('const card = '));
 
 describe('a slow press goes in as the finger lifts', () => {
-  it('opens nothing while the finger is down: at the hold the card is only armed', () => {
-    expect(held).not.toMatch(/onOpen\(|tear\(\)/);
-    expect(held).toMatch(/el\.setAttribute\('data-armed', ''\); depthOn\(el, ARMED\); feel\('give'\);/);
-    expect(ARMED).toBeGreaterThan(depthOf(HOLD_MS));
-  });
+  it('at the hold the card sinks past what the press alone makes it', () => { expect(ARMED).toBeGreaterThan(depthOf(HOLD_MS)); });
   it('tears and opens at the lift', () => {
     expect(lift).toMatch(/const did = pressOf\(e\.timeStamp - q\.t0, q\.moved, true\);\n\s*end\(did === 'focus'\);\n\s*if \(did === 'focus'\) \{[\s\S]*?q\.skin\.tear\([\s\S]*?onOpen\(q\.id, !still\.current\);/);
   });

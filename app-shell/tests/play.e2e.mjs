@@ -340,7 +340,7 @@ try {
   const pageTone = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
   if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(pageTone)) fail('the ground behind the page is not its colour: ' + pageTone);
-  for (let i = 0; i < 2; i++) { await ph.locator('.focus-exit').click(); await ph.waitForTimeout(500); }
+  for (const out of ['.focus-hand', '.focus-exit']) { await ph.locator(out).click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(28, 28, 30)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
