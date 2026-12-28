@@ -60,6 +60,8 @@ const SAID: Record<ApartKind, string> = {
   drawn: 'drawn, and no browser translates it. Scenery may well stay as it is; what a person reads was translated as HTML over the drawing',
   compared: 'the browser puts its own words there, and this no longer holds. The code\'s own state still does',
 };
+/** Each with what was seen of it, for an app that hands its model the data and not the words between the pictures. */
+export const apartData = (all: readonly Apart[]): (Apart & { seen: string })[] => all.map((a) => ({ ...a, seen: SAID[a.kind] }));
 /** Null where nothing was found. */
 export const apartSaid = (all: readonly Apart[]): string | null => (all.length
   ? `Seen in Chrome's and Firefox's page translation, a viewer's browser would read apart:\n${[...new Set(all.map((a) => a.kind))].map((kind) => `- ${all.filter((a) => a.kind === kind).map((a) => a.where).join(', ')}: ${SAID[kind]}.`).join('\n')}`

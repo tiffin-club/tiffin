@@ -60,7 +60,8 @@ describe.skipIf(!browser)('what a browser reads apart', { timeout: 30_000 }, () 
   it('is said with what was seen to be read whole, in the answer\'s data too, and keeps no page back', async () => {
     const v = await seen(`<h1 class="t">${each('숨은 방을 찾아 끝까지', '')}</h1>`), said = previewSaid(v), words = JSON.stringify(said.content);
     expect(words).toMatch(/a viewer's browser would read apart/); expect(words).toContain('h1.t');
-    expect(said.structuredContent.apart).toEqual(v.apart);
+    // An app may hand its model the data alone: what was seen is in it too.
+    expect(said.structuredContent.apart).toEqual([{ ...v.apart[0], seen: expect.stringMatching(/each was translated by itself\. Written back as one line once its intro ends/) }]);
     expect(JSON.stringify([v.first, v.once, v.refused, v.found])).not.toMatch(/apart|translat/);
     const none = previewSaid(await seen('<h1>숨은 방을 찾아 끝까지 걸어 보세요</h1>'));
     expect(JSON.stringify(none.content)).not.toMatch(/read apart/); expect(none.structuredContent).not.toHaveProperty('apart');
