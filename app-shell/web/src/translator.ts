@@ -212,9 +212,13 @@ const nameKey = (p: Named, to: Tongue): string => [to, p.id, p.title, p.subtitle
 let names: Map<string, Name> | null = null;
 const namesKept = (): Map<string, Name> => { if (!names) { try { names = new Map(Object.entries(JSON.parse(localStorage.getItem(NAMES) ?? '{}') as Record<string, Name>)); } catch { names = new Map(); } } return names; };
 const unnamed = new Map<string, Named>(), hears = new Set<(read: Named[]) => void>();
-const withName = <P extends Named>(p: P, n: Name): P => { turned.add(p.id); return { ...p, ...n, ...(n.title ? { written: p.title } : {}) }; };
+/** By work: as it was read, and its names in this device's tongue. */
+const both = new Map<string, [Named, Name]>();
+const withName = <P extends Named>(p: P, n: Name): P => { turned.add(p.id); both.set(p.id, [p, n]); return { ...p, ...n, ...(n.title ? { written: p.title } : {}) }; };
 /** Called with works as they are named now. */
 export const onNames = (f: (read: Named[]) => void): (() => void) => { hears.add(f); return () => { hears.delete(f); }; };
+/** The works named here, as they are to be named now: by their own names while they are played as written, else in this device's tongue. */
+export const namesNow = (): Named[] => [...both.values()].map(([p, n]) => (asWritten() ? p : withName(p, n)));
 /** Works just read, each named as it is known in this device's tongue; the others are told as they come (onNames). */
 export function dressed<P extends Named>(list: readonly P[]): P[] {
   const to = maker() ? tongueNow() : null;

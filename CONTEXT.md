@@ -136,7 +136,7 @@ A preview shows a maker their page with words as wide as another tongue's in it,
 It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas or set in an SVG, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
 Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that is translated: its picture, its
-title and its line turn to the original, and every work plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
+title and its line turn to the original together, where it stands, while it plays on; and every work plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
 _Avoid_: localization, subtitle
 
 **Views**:
