@@ -9,7 +9,7 @@ import { before, layOf, wayOf } from './lineway.js';
 export const HELD = '+';
 export const withHeld = (nodes: readonly LineNode[], page: string, held: Kept | null): readonly LineNode[] => {
   const now = held && nodes.find((n) => n.page_id === page && n.current);
-  return now ? [...nodes, { ...now, version: null, handle: HELD, at: null, current: false, by: held.app && `app:${held.app}`, changed: held.said ?? 'Not kept yet', words: undefined, picture: undefined, made_from: null, col: now.col + 1 } as LineNode] : nodes;
+  return now ? [...nodes, { ...now, version: null, handle: HELD, at: null, current: false, by: held.app && `app:${held.app}`, changed: held.said ?? 'Only you', words: undefined, picture: held.picture, model: held.model, thinking: held.thinking, made_from: null, col: now.col + 1 } as LineNode] : nodes;
 };
 
 /** The line of a page, asked for while it is wanted, and again as `news` changes; the one it stands in stays as they go along it. */

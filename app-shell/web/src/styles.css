@@ -2371,6 +2371,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside .beside-talk .by-ai svg { width: 26px; height: 26px; }
 .beside-mic { width: 48px; height: 48px; margin-right: 6px; display: grid; place-items: center; border-radius: var(--r-full); }
 .beside-talk[data-only] .beside-mic { display: none; }
+.beside-talk[data-only] > :first-child { justify-content: center; padding: 0; }
 .beside .comments[data-bare] { position: static; transform: none; width: auto; max-height: none; flex: 1; min-height: 0; margin-top: 0; padding: 0; background: none; box-shadow: none; color: inherit; animation: none; -webkit-backdrop-filter: none; backdrop-filter: none; --t1: var(--on); --t2: color-mix(in srgb, var(--on) 82%, transparent); --t3: var(--t2); --line: var(--ink-a); --raised: var(--ink-a); --card: var(--no); }
 .beside .comments[data-bare] .c-list { flex: 1; padding: 0; }
 .beside .comments[data-bare] .c-compose { padding: 12px 0 0; }
@@ -2920,3 +2921,47 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk .tk-play { background: rgb(64 64 66 / .42); color: #fff; -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); }
 .tk[data-side] .tk-play { left: var(--e); top: auto; bottom: 28px; height: var(--h); }
 @media (prefers-reduced-motion: reduce) { .tk, .tk *, .tk *::after { animation: none !important; transition: none !important; } .tk-tick circle { stroke-dashoffset: 0; } }
+
+/* A work that has just changed (Came.tsx): what it was, small at its corner, and who can see it now. */
+.came-was { padding: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 6px 20px rgb(0 0 0 / .3); touch-action: none; -webkit-user-select: none; user-select: none; animation: fade 240ms var(--ease); transition: transform .24s var(--ease); }
+.came-was:is(:active, [aria-pressed='true']) { transform: scale(.96); }
+.came-was img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.came-over { opacity: 0; pointer-events: none !important; overflow: hidden; transition: opacity .2s var(--ease); }
+.came-over[data-on] { opacity: 1; }
+.came-over img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.came-over span { position: absolute; left: 50%; top: 16px; translate: -50%; padding: 6px 14px; border-radius: var(--r-full); background: rgb(0 0 0 / .55); color: #fff; font-size: var(--fs-2); line-height: 18px; }
+.came-tell { position: relative; display: block; border-radius: var(--r-full); font-size: var(--fs-3); overflow: hidden; }
+.came-tell > span { width: 100%; height: 100%; display: grid; place-items: center; }
+.came-tell > i { position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(50% - 6px); border-radius: var(--r-full); background: color-mix(in srgb, currentColor 12%, transparent); transition: transform .24s var(--ease); }
+.came-tell[data-up] > i { transform: translateX(100%); }
+.came-tell > button { position: absolute; top: 0; bottom: 0; left: 0; width: 50%; color: inherit; text-align: center; white-space: nowrap; opacity: .7; transition: opacity .16s; touch-action: manipulation; }
+.came-tell > button:last-child { left: 50%; }
+.came-tell > button[aria-pressed='true'] { opacity: 1; font-weight: 500; }
+.came-tell[data-open] { animation: tell-in .36s var(--ease); }
+@keyframes tell-in { from { clip-path: inset(0 calc(100% - var(--th)) 0 0 round 30px); } to { clip-path: inset(0 0 0 0 round 30px); } }
+button.came-tell { font-weight: 500; text-align: center; }
+.view-was { right: 28px; bottom: calc(var(--foot) + 172px); width: 60px; height: 75px; }
+.view-over { left: 12px; right: 12px; top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); border-radius: var(--r-card); }
+.view-tell, .focus-tell { --th: 56px; left: 16px; bottom: var(--foot); width: 56px; height: 56px; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
+.view > .view-tell { position: absolute; }
+.view-tell:is([data-open], [data-one]) { width: min(238px, calc(100% - 152px)); }
+.view-did { left: 28px; right: 28px; top: calc(100% - var(--foot) - 144px); display: flex; gap: 12px; align-items: flex-start; font-size: var(--fs-3); line-height: 23px; }
+.view-did > .by-ai { flex: none; width: 40px; height: 40px; border-radius: var(--r-full); display: grid; place-items: center; }
+.view-did > .by-ai svg { width: 24px; height: 24px; }
+.view-did p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; }
+.view-did .view-run { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 24px; font-size: var(--fs-8); line-height: 20px; }
+.view-run b { font-weight: 500; }
+.view-run i { padding: 0 8px; border-radius: 10px; font-style: normal; font-size: var(--fs-1); line-height: 20px; white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); }
+.beside > .came-was { left: calc(var(--e)); top: calc(var(--foot-y) - 115px); width: 76px; height: 95px; pointer-events: auto; }
+.beside-over { position: absolute; inset: 0; }
+.beside-over span { top: 44px; }
+.beside > .beside-tell { --th: var(--h); position: absolute; left: var(--x); top: var(--foot-y); width: var(--h); height: var(--h); pointer-events: auto; background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 238 / .62), 0 3px 12px rgb(0 0 0 / .17); }
+.beside > .beside-tell:is([data-open], [data-one]) { width: min(264px, calc(var(--wide) - 136px)); }
+.focus-was { position: absolute; z-index: 11; right: 16px; bottom: calc(var(--foot) + 72px); width: 60px; height: 75px; }
+.focus-over { position: absolute; z-index: 10; inset: 0; }
+.focus-over span { top: calc(var(--head-y) + 60px); }
+.focus-tell { position: absolute; z-index: 11; left: 84px; }
+.focus-tell:is([data-open], [data-one]) { width: min(240px, calc(100% - 212px)); }
+@media (min-width: 1000px) and (min-height: 600px) { .focus-tell { --th: 60px; left: 112px; bottom: 28px; width: 60px; height: 60px; } .focus-was { right: 40px; bottom: 108px; width: 76px; height: 95px; } .focus-over span { top: 44px; } }
+.app[data-talk] .came-tell, .app[data-talk] .came-was, .scene[data-under] :is(.focus-tell, .focus-was) { opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .came-was, .came-tell[data-open] { animation: none; } .came-tell > i, .came-over, .came-was { transition: none; } }

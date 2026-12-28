@@ -77,14 +77,16 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** The AI at a tiffin of theirs, or the one it waits for. */
   const aiOn = (c: Cover): Pick<Card, 'ai'> => {
     const ids = new Set([c.id, ...(c.line ?? []).map((p) => p.id)]), a = asks.find((x) => isOpen(x) && (ids.has(x.page) || ids.has(x.as))), name = a && (a.app ?? a.told?.app ?? a.for);
-    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : {};
+    // What has just come of theirs, or waits for them, stands with the AI it came from.
+    const came = asks.find((x) => x.state === 'done' && x.made && ids.has(x.made.page) && (!x.seen || c.yours)) ?? (c.yours ? { app: c.from } : undefined);
+    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : came?.app ? { ai: { name: nameOf(came.app), has: 'came' } } : {};
   };
   /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
   const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);
-  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.yours ? 'Not kept yet' : c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
+  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
     : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => lineOf(c, from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
-  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: c.yours ? 'Not kept yet' : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
+  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
   const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
   const sentCard = (p: PageInfo): Card => ({ key: p.id, name: whose(p), label: whose(p), faces: [faceOf(p, p.title)], unseen: p.sent?.fresh ?? false, go: () => onOpen(received, p.id, false) });

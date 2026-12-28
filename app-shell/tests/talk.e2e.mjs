@@ -49,6 +49,14 @@ try {
     scribe.sound = 0; await app.getByRole('button', { name: 'Dictate' }).click(); await until(() => scribe.open && scribe.sound > 2, 'the sound going'); scribe.open.send(JSON.stringify({ message_type: 'partial_transcript', text: 'Fewer boats' }));
     await until(async () => await field.inputValue() === 'Fewer boats', 'the words in the field'); await app.keyboard.press('Enter'); await until(async () => (await asks()).some((a) => a.words === 'Fewer boats' && a.for === 'ChatGPT'), 'gone to ChatGPT');
     await state('none').catch(() => state('told')); if (await app.locator('.tk-hand').count()) { await p.shot('6-none'); await app.locator('.tk-hand button', { hasText: 'Claude' }).click(); await until(async () => (await asks()).some((a) => a.words === 'Fewer boats' && a.for === 'Claude'), 'handed to Claude'); check(true, 'not picked up, it is handed to another in one press'); }
+    // ---- It has changed: what it was, and who can see it. Everyone and back, on the server too, and once more after they have left.
+    await app.keyboard.press('Escape'); await app.locator('.tk').waitFor({ state: 'detached' }).catch(() => {});
+    await p.ai('update_page', { id: boats, html: work('Paper boats', '#C9603C', '#fff'), hold: true, change_description: 'The sea at dusk', model: 'claude-opus-5-6', thinking: 'high' });
+    const tell = app.locator('.came-tell').filter({ visible: true }), yes = tell.getByRole('button', { name: 'Everyone' }), no = tell.getByRole('button', { name: 'Only you' }), held = async () => Boolean((await p.j(`/api/pages/${boats}/asks`)).held), many = async () => (await p.j(`/api/pages/${boats}/versions`)).versions.length;
+    await p.back(); await p.play(boats); await yes.waitFor(); const n0 = await many(); await p.shot('7-changed');
+    check(await held() && await no.getAttribute('aria-pressed') === 'true', 'what came is theirs alone, and says so'); const t = await tell.boundingBox(); check(t.height >= 44 && t.width / 2 >= 44, 'both sides are a finger wide');
+    await yes.click(); await until(async () => !(await held()), 'everyone has it'); check(await yes.getAttribute('aria-pressed') === 'true', 'and the switch stands there still');
+    await no.click(); await until(held, 'theirs alone again'); check(await many() === n0 + 2, 'no version is lost'); await yes.click(); await until(async () => !(await held()), 'and out once more');
     check(!p.errors.length, 'nothing threw ' + p.errors.join(' '));
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; for (const p of [ana, ben]) await p.app.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/talk-fail-${p.name}.png` }).catch(() => {}); } finally { await done(); }

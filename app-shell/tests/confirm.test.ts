@@ -74,7 +74,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Banff' });
     const { held } = await on(w, id);
     expect(held).toMatchObject({ said: 'Now Two', app: 'Claude', before: 1, ready: true });
-    expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: true }]);
+    expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: true, version: 2, before: 1 }]);
     expect([await plays(w, id, null, k), versions(w, id), apart(w), (await on(w, id)).held]).toEqual(['Two', 2, [], undefined]);
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Second' });
   });
@@ -134,7 +134,7 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
       await send(w, id, 'Two', { hold: true });
       const { held } = await on(w, id);
       expect([lounge, held!.ready]).toEqual([lounge, !lounge]);
-      expect(await says(w, id, { change: held!.change, do: 'keep' })).toEqual([200, { ok: true, kept: !lounge }]);
+      expect(await says(w, id, { change: held!.change, do: 'keep' })).toMatchObject([200, { ok: true, kept: !lounge }]);
       expect(await plays(w, id, null, k)).toBe(lounge ? 'Front' : 'Two');
       await w.rest();
       expect([await plays(w, id, null, k), versions(w, id), apart(w)]).toEqual(['Two', 2, []]);
@@ -237,7 +237,7 @@ describe('what comes to a page while a change waits for its owner', () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await w.timed(async () => (await import('../src/page/checks.js')).checkPage(w.env, id));
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Front', false]);
-      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toEqual({ ok: true, kept: true });
+      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: true });
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Two', true]);
     }
   });
@@ -308,5 +308,19 @@ describe('what came of an ask: it lands by itself unless it brings something of 
     expect(await plays(w, id, 'maker')).toBe('Warm');
     expect((await send(w, id, 'Both', { ask: b.id })).isError).toBeFalsy();
     expect(await plays(w, id, 'maker')).toBe('Both');
+  });
+});
+
+describe('what everyone has is its owner\'s alone again', () => {
+  it('goes back for everyone else, waits for the same press, and loses no version', async () => {
+    const { w, id, k } = await up(); await send(w, id, 'Two', { title: 'Second' }); await w.rest();
+    expect(await says(w, id, { do: 'only', version: 2, before: 1 }, null)).toEqual([401, { error: 'SIGN_IN' }]);
+    expect((await says(w, id, { do: 'only', version: 1, before: 1 }))[0]).toBe(409);
+    expect((await says(w, id, { do: 'only', version: 2, before: 1 }))[0]).toBe(200);
+    const held = (await on(w, id)).held!;
+    expect([await plays(w, id, 'maker'), await plays(w, id, null, k), versions(w, id), held.ready]).toEqual(['Two', 'Front', 3, true]);
+    expect((await says(w, id, { change: held.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: true });
+    expect([await plays(w, id, null, k), versions(w, id), apart(w)]).toEqual(['Two', 4, []]);
+    expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'Second' });
   });
 });

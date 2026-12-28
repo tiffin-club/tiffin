@@ -20,7 +20,7 @@ interface Word0 { flip: Flip | null; onKeep: (k: Kept) => void; onUndo: (k: Kept
 const Word = ({ k, flip, onKeep, onUndo }: Word0 & { k: Kept }): JSX.Element => <>
   {flip?.of === k.change && <button className="st-act tap" type="button" onClick={flip.go}>{flip.was ? 'After' : 'Before'}</button>}
   <button className="st-act tap" type="button" onClick={() => onUndo(k, false)}>Undo</button>
-  {!(flip?.of === k.change && flip.was) && <button className="st-act tap" type="button" data-keep="" onClick={() => onKeep(k)}>Show everyone</button>}
+  {!(flip?.of === k.change && flip.was) && <button className="st-act tap" type="button" data-keep="" onClick={() => onKeep(k)}>Everyone</button>}
 </>;
 /** A change of their page that waits for their word, and the one they undid last: in any talk over that page. */
 export const Waiting = ({ k, gone, ...ways }: Word0 & { k?: Kept; gone: Kept | null }): JSX.Element => <>

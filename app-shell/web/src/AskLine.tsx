@@ -28,16 +28,13 @@ function useLook(look: Look | null): Look | null {
 
 /**
  * The line before it is written in. Nothing said, it is the AI the next words go to and what they would do; something said, it is how that
- * stands: whose it is, the words, and the one thing to do about it. What was is a picture of it, one press from what came and back. A change
- * of their own page that they alone see yet has their yes in it: Keep. An AI that nothing reaches by itself is opened from it with their words.
+ * stands: whose it is, the words, and the one thing to do about it. What was is a picture of it, one press from what came and back. An AI that nothing reaches by itself is opened from it with their words.
  */
-export function AskBar({ on, ais, to, own, wide, news, flip, onSay, onSpeak, onShow, onKeep, onConnect, onCopied }: {
+export function AskBar({ on, ais, to, own, wide, news, flip, onSay, onSpeak, onShow, onConnect, onCopied }: {
   on: AsksOn; /** Their AIs, once read; none where there is nobody to say it to from here. */ ais: readonly Ai[] | null; /** Whom the next words go to. */ to: string | null; own: boolean; /** The work stands back: there is room for the whole of it. */ wide: boolean;
-  news: ReadonlySet<string>; flip: Flip | null; /** Writes in it; `words`: said before, to be said once more. */ onSay: (words?: string) => void; /** Hears them, where this place can. */ onSpeak?: (() => void) | undefined; onShow: (a: Ask) => void; /** Whether it is up for everyone now. */ onKeep: (k: Kept) => Promise<boolean>; onConnect: () => void; onCopied: (app: string) => void;
+  news: ReadonlySet<string>; flip: Flip | null; /** Writes in it; `words`: said before, to be said once more. */ onSay: (words?: string) => void; /** Hears them, where this place can. */ onSpeak?: (() => void) | undefined; onShow: (a: Ask) => void; onConnect: () => void; onCopied: (app: string) => void;
 }): JSX.Element | null {
-  const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [kept, setKept] = useState(false), [blank, setBlank] = useState<string | null>(null), rest = useLook(on.look ?? null);
-  useEffect(() => { if (!kept) return; const t = setTimeout(() => setKept(false), KEPT_MS); return () => clearTimeout(t); }, [kept]);
-  if (kept) return <div className="ask-bar" data-is="kept"><p role="status"><i className="ask-yes"><Check /></i><span>Kept</span></p></div>;
+  const { is, ask: a, held: k, turns, shows } = turnOf(on, news, flip), [blank, setBlank] = useState<string | null>(null), rest = useLook(on.look ?? null);
   if (is === 'idle') {
     // With nothing said there is nothing over the work: what may be said to it is a mark of its own (over.ts).
     if (!ais || !wide) return null;
@@ -62,8 +59,6 @@ export function AskBar({ on, ais, to, own, wide, news, flip, onSay, onSpeak, onS
     {way && (way.open ? <a className="ask-way tap" href={way.open} target="_blank" rel="noopener" aria-label={`Open ${nameOf(way.name)}`} onClick={() => { if (way.copy) void navigator.clipboard?.writeText(way.copy).then(() => onCopied(nameOf(way.name)), () => undefined); }}>Open</a>
       : <button className="ask-way tap" type="button" aria-label={`Copy for ${nameOf(way.name)}`} title={`Copy for ${nameOf(way.name)}`} onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}>Copy</button>)}
     {a?.state === 'waiting' && ais?.length === 0 && <button className="ask-way tap" type="button" aria-label="Connect your AI" onClick={onConnect}>Connect</button>}
-    {/* Of what is on the stage: beside the page as it was, a yes would read as said to that. */}
-    {k && !was && <button className="ask-way ask-keep tap" type="button" onClick={() => void onKeep(k).then(setKept)}>Show everyone</button>}
     {shows && <button className="ask-way tap" type="button" onClick={() => onShow(a!)}>Show {a!.to!.name}</button>}
   </div>;
 }

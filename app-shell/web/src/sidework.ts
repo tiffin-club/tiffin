@@ -59,7 +59,7 @@ export function partedAt(h: Hand, j: number, f: number, a: number): { x: number;
 export interface Kin { /** Its versions, the first of them first. */ versions: LineNode[]; /** What others made of it, by the version each began from. */ spins: { n: LineNode; of: number }[]; /** The work it began from. */ org: LineNode | null; /** Every spin-off there is, told of or not. */ made: number }
 /** What a line says of one work: the rest of the line is for the whole line's own screen. */
 export function kinOf(line: Pick<Line, 'nodes' | 'more'> | null, page: string): Kin {
-  const versions = (line?.nodes ?? []).filter((n) => n.page_id === page && !n.gone).sort((a, b) => (a.version ?? 0) - (b.version ?? 0));
+  const versions = (line?.nodes ?? []).filter((n) => n.page_id === page && !n.gone).sort((a, b) => (a.version ?? Infinity) - (b.version ?? Infinity) || 0);
   const all = (line?.nodes ?? []).filter((n) => n.page_id === page), at = new Map(all.map((n) => [n.handle, n]));
   const spins = (line?.nodes ?? []).filter((n) => n.page_id !== page && n.made_from !== null && at.has(n.made_from)).map((n) => {
     const from = at.get(n.made_from!)!, i = versions.indexOf(from);

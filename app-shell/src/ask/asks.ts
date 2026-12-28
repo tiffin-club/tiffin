@@ -156,6 +156,8 @@ export const became = (db: D1Database, page: string, names: readonly string[], v
   db.prepare('UPDATE asks SET made_version = ?2 WHERE made_id = ?1 AND made_version IS NULL AND made_next IN (SELECT value FROM json_each(?3))').bind(page, version, JSON.stringify(names)),
   db.prepare("UPDATE asks SET version = ?2, apart = NULL WHERE page_id = ?1 AND state = 'taken' AND apart = ?3").bind(page, version, names[0]!),
 ]);
+/** The version that came of an ask is its owner's alone again, as this change. */
+export const waitsAgain = (db: D1Database, page: string, version: number, name: string): Promise<unknown> => db.prepare('UPDATE asks SET made_version = NULL, made_next = ?3 WHERE made_id = ?1 AND made_version = ?2').bind(page, version, name).run();
 
 const UP = (p: string): string => `${p}.deleted_at IS NULL AND ${p}.disabled_at IS NULL AND ${p}.id NOT IN (${HELD})`;
 /** Whom what came of a person's asks can be shown to, the maker of the work it was made from; and of what is shown, that they saw it, and like it. */

@@ -1,7 +1,8 @@
 import { landNext, rowOf, type PageEnv, type Row } from './bundle.js';
 import { askCheck, grant, OWN_MS, sendLook } from './checks.js';
 import { latest } from './versions.js';
-import { changeOf, dropNext, enough, lookOf, shownOf, uponOf } from './next.js';
+import { reportedOf } from './meta.js';
+import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from './next.js';
 
 /*
  * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
@@ -34,17 +35,27 @@ export async function needsWord(env: Env, p: Row & { link_gen: number }, by: str
 }
 
 /** A change that waits, as its owner is told of it: what it says, whose it is, and what it is seen against (a version, or the change under it). */
-export interface Kept { change: string; said?: string; app?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }
+export interface Kept { change: string; said?: string; app?: string; /** What its maker said made it, and at which level; when it came; and its front, where it has one of its own. */ model?: string; thinking?: string; at?: number; picture?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }
 interface Row0 { next: string | null; state: string; yours: number; back: string | null; at: number }
 const checkRow = (db: D1Database, page: string): Promise<Row0 | null> => db.prepare('SELECT next, state, yours, back, at FROM page_checks WHERE page_id = ?').bind(page).first<Row0>();
 const shown = (env: Env, p: Row, r: Row0 | null): Promise<string | null> => shownOf(env.R2, p.id, r?.next ? { name: r.next, state: r.state } : null, p.lounge_at !== null);
+
+interface Said { by: string; message: string | null; upon?: string[]; at?: number; cover?: string | null; coverGiven?: boolean; b?: { meta?: unknown; model?: unknown; thinking?: unknown } }
+/** The front of the change its owner is shown: the one it brought, else what its look shot. */
+export async function heldPicture(env: Env, p: Row): Promise<{ type: string; body: ArrayBuffer } | null> {
+  const name = await shown(env, p, await checkRow(env.DB, p.id)); if (!name) return null;
+  const [c, look] = await Promise.all([changeOf<Said>(env.R2, p.id, name), lookOf(env.R2, p.id, name)]);
+  if (c?.coverGiven && c.cover) { const o = await nextFile(env.R2, p.id, name, 'assets/' + c.cover), type = o?.httpMetadata?.contentType; return o && type?.startsWith('image/') ? { type, body: await o.arrayBuffer() } : null; }
+  return look?.card ? { type: 'image/jpeg', body: Uint8Array.from(atob(look.card), (x) => x.charCodeAt(0)).buffer } : null;
+}
 
 /** The change of a page that its owner is shown and has not kept; null where there is none. */
 export async function waitsFor(env: Env, p: Row): Promise<Kept | null> {
   const r = await checkRow(env.DB, p.id), name = await shown(env, p, r);
   if (!name || (name === r!.next && !r!.yours)) return null;
-  const [c, look, now] = await Promise.all([changeOf<{ by: string; message: string | null; upon?: string[] }>(env.R2, p.id, name), lookOf(env.R2, p.id, name), latest(env.DB, p.id)]);
-  return c && { change: name, ...(c.message ? { said: c.message } : {}), ...(c.by.startsWith('app:') ? { app: c.by.slice(4) } : {}), before: c.upon?.[0] ?? now?.version ?? 1, ready: enough(look, p.lounge_at !== null) };
+  const [c, look, now] = await Promise.all([changeOf<Said>(env.R2, p.id, name), lookOf(env.R2, p.id, name), latest(env.DB, p.id)]);
+  const made = c && reportedOf(c.b?.meta, c.b?.model, c.b?.thinking);
+  return c && { change: name, ...(made?.model ? { model: made.model, ...(made.thinking ? { thinking: made.thinking } : {}) } : {}), at: c.at ?? r!.at, ...((c.coverGiven && c.cover) || look?.card ? { picture: `/api/pages/${p.id}/versions/0/picture?at=${name}` } : {}), ...(c.message ? { said: c.message } : {}), ...(c.by.startsWith('app:') ? { app: c.by.slice(4) } : {}), before: c.upon?.[0] ?? now?.version ?? 1, ready: enough(look, p.lounge_at !== null) };
 }
 
 /** The change its owner undid last is let go of: another came, or that one was undone too. */
@@ -66,8 +77,8 @@ const lookAgain = async (env: Env, page: string, o: { next?: string; yours?: boo
 };
 
 /** Its owner keeps it: it takes the page's place, now or, where its look is still to come, by itself once that is in (`kept` false). */
-async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Promise<{ kept: boolean } | null> {
-  const top = r.next === change, lounge = p.lounge_at !== null, look = await lookOf(env.R2, p.id, change), names = [r.next!, ...await uponOf(env.R2, p.id, r.next!)];
+async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Promise<{ kept: boolean; version?: number; before?: number } | null> {
+  const before = (await latest(env.DB, p.id))?.version ?? 1, top = r.next === change, lounge = p.lounge_at !== null, look = await lookOf(env.R2, p.id, change), names = [r.next!, ...await uponOf(env.R2, p.id, r.next!)];
   if (top && !r.yours) return null;
   if (!enough(look, lounge)) {
     // Its look goes on, and lands it once it passes; one a person at tiffin is to open waits for them.
@@ -88,7 +99,8 @@ async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Pro
   else await lookAgain(env, p.id);
   if (state === 'passed') await grant(env.DB, p.id, now);
   for (const name of new Set([...names, ...(r.back ? [r.back] : [])])) await dropNext(env.R2, p.id, name);
-  return { kept: true };
+  // The version it is now, and the one it was: whom it is for can be turned back again.
+  return { kept: true, version: (await latest(env.DB, p.id))?.version ?? before, before };
 }
 
 /** Puts a change where the last one was, or with none the page itself. */
@@ -112,7 +124,7 @@ async function bringBack(env: Env, p: Row, change: string, r: Row0, now: number)
 }
 
 /** What the page's owner says of a change that waits for them, by its name: so what they press is what they saw. */
-export async function change(env: Env, page: string, b: { change?: unknown; do?: unknown }, place: string, now = Date.now()): Promise<[{ ok: true; kept?: boolean } | { error: string }, number]> {
+export async function change(env: Env, page: string, b: { change?: unknown; do?: unknown }, place: string, now = Date.now()): Promise<[{ ok: true; kept?: boolean; version?: number; before?: number } | { error: string }, number]> {
   const name = typeof b.change === 'string' && /^[a-f0-9]{20}$/.test(b.change) ? b.change : '';
   if (b.do !== 'keep' && b.do !== 'undo' && b.do !== 'back') return [{ error: 'BAD_CHANGE' }, 400];
   // Read again once: its look may have come in as they pressed.

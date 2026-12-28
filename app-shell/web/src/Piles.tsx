@@ -7,7 +7,7 @@ import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
 import { Face as AiFace } from './AskTalk.js';
 
-const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word' } as const;
+const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
 /** How far each card behind is turned, by how many are in the hand. */
 const lean = (n: number): number => [0, 0, 9, 7, 5.6][n] ?? 4.6;
 /** Cards in one hand: the work and the latest four behind it. */
@@ -62,7 +62,6 @@ export function Piles({ covers, received, show, all, plays, asks, own, onPlay, o
           {(!hero || !asked) && c && c.lined && <span>{counts}</span>}
           {!hero && (!c || !c.lined) && <span>{card.count && c && c.count > 1 ? `${card.count} · ${card.day}` : card.day}</span>}
           {card.ai && <span className="pile-ai"><i className="ask-mark cover-ai" data-has={card.ai.has} aria-hidden="true"><AiFace app={card.ai.name} /></i>{AT[card.ai.has]}</span>}
-          {c?.yours && <span>Not kept yet</span>}
         </button>
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>

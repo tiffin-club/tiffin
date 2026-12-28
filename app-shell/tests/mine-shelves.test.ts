@@ -41,11 +41,6 @@ describe('Mine by upload day', () => {
     expect(made).not.toHaveBeenCalled();
     made.mockRestore();
   });
-  it('says each one\'s day under its name, or that a change of it is not kept yet, and no day or shelf over a card', () => {
-    expect(read('MineCovers.tsx').match(/day: c\.yours \? 'Not kept yet' : (c\.spun \? `Spin-off · \$\{dayName\(c\.latest\)\}` : )?dayName\(c\.latest\)/g)).toHaveLength(2);
-    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name"><Named t=\{c\.name\} \/><\/span>\{c\.ai && [^\n]*\{\(c\.ai \|\| c\.day\) && <span className="cover-day">\{c\.ai \? AT\[c\.ai\.has\] : c\.day\}<\/span>\}/);
-    expect(read('MineCovers.tsx')).not.toMatch(/<h2/);
-  });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
     expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), groups = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);

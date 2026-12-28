@@ -5,8 +5,8 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
 import { asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
-import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
-import { became } from '../ask/asks.js';
+import { change as onChange, forgetUndone, heldPicture, needsWord, UPON_MAX } from './confirm.js';
+import { became, waitsAgain } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
 import { forgetGiven } from '../ask/says.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
@@ -652,7 +652,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
-    const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
+    const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
       b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
@@ -791,6 +791,7 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
 
 /** What a change says of a page beside its files: what is kept with it while it stands apart (src/page/next.ts). */
 interface Change {
+  /** When it came. */ at?: number;
   title: string; subtitle: string | null; cover: string | null; color: string; by: string; message: string | null; coverGiven: boolean;
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
@@ -1043,6 +1044,32 @@ async function keepDay(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, row:
   if (old) await dropNext(env.R2, row.id, old);
   await forgetUndone(env, row.id);
   return name;
+}
+/**
+ * What everyone has is its owner's alone again: the page goes back to the version before for everyone else, as a version of its own, and
+ * what it was stands as a change that waits for their word (src/page/confirm.ts), so the same press brings it out again. No version is lost.
+ */
+async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, { version, before, change: going }: { version?: unknown; before?: unknown; change?: unknown }): Promise<[{ ok: true; change: string } | { error: string }, number]> {
+  // On its way up still, it only waits for them once more.
+  if (typeof going === 'string') return await env.DB.prepare('UPDATE page_checks SET yours = 1 WHERE page_id = ? AND next = ? AND yours = 0 RETURNING at').bind(id, going).first() ? [{ ok: true, change: going }, 200] : [{ error: 'MOVED' }, 409];
+  if (!Number.isInteger(version) || !Number.isInteger(before)) return [{ error: 'BAD_CHANGE' }, 400];
+  const row = await rowOf(env.DB, id, ANY_PLACE); if (!row) return [{ error: 'NOT_FOUND' }, 404];
+  const [now0, was, apart] = await Promise.all([current(env, row), versionOf(env.DB, id, before as number), nextOf(env.DB, id)]);
+  if (now0.version !== version || !was || was.version >= now0.version || apart) return [{ error: 'MOVED' }, 409];
+  const text = async (path: string): Promise<string | null> => (await (await env.R2.get(key(id, path)))?.text()) ?? null, moved = Object.entries(now0.files).filter(([n, f]) => was.files[n] !== f);
+  const [html, sent, data, files] = await Promise.all([text('index.html'), text('sent.html'), now0.data === was.data ? null : text('data.json'),
+    Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
+  if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
+  const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
+  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: {} };
+  await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
+  const [out, status] = await revertPage(env, personId, id, was.version);
+  if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }
+  // It was played before it went up.
+  await keepLook(env.R2, id, name, { looked: true, passed: true, gates: null, ...(card ? { card } : {}) });
+  await askCheck(env.DB, id, { next: name, yours: true, passed: true, found: null });
+  await waitsAgain(env.DB, id, now0.version, name);
+  return [{ ok: true, change: name }, 200];
 }
 /** The day kept to its owner is over: the next one's data is up. */
 async function dayOver(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, id: string, name: string): Promise<void> {
@@ -1804,7 +1831,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (row.made_by !== p.id || row.origin === SHARED) return json({ error: 'NOT_YOURS' }, 403);
     if (one[2] === 'keep' && method === 'POST') return (await keepVersion(env.DB, id, Number(one[1]), plainObject(body) && body.on === true)) ? json({ ok: true }) : json({ error: 'NO_VERSION' }, 404);
     if (one[2] === 'picture' && method === 'GET') {
-      const o = await pictureOf(store, row, Number(one[1]));
+      const o = await (Number(one[1]) ? pictureOf(store, row, Number(one[1])) : heldPicture(store, row));
       if (!o) return json({ error: 'NOT_FOUND' }, 404);
       return pictureAnswer(o);
     }
@@ -1824,6 +1851,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // What the owner says of a change that waits for them (confirm.ts): keep it, undo it, bring it back. Nobody else may, and no app of theirs.
   if (what === 'change' && method === 'POST') {
     if (row.made_by !== p.id) return json({ error: 'NOT_YOURS' }, 403);
+    if (plainObject(body) && body.do === 'only') { const [out, status] = await backToOwner(store, p.id, id, body); return json(out, status); }
     const [out, status] = await onChange(store, id, plainObject(body) ? body : {}, here);
     return json(out, status);
   }

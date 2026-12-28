@@ -59,7 +59,7 @@ describe('an ask in one line', () => {
   });
   it('says who sees what came, while its check has not passed', () => {
     const came = (check?: 'yours' | 'waits' | 'no') => ask({ state: 'done', made: { page: 'pg_1', version: null, ...(check ? { check } : {}) } });
-    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Yours alone until you keep it', 'Yours alone until its check passes', 'Yours alone: its check did not pass', '']);
+    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Only you', 'Only you until its check passes', 'Only you: its check did not pass', '']);
   });
 });
 
