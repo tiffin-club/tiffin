@@ -54,6 +54,25 @@ export function Piles({ covers, received, show, all, plays, asks, own, onPlay, o
       {hero && c && onlyYou(c) && <p className="pile-tag"><Lock />Only you</p>}
     </div>;
   };
-  const [first, ...rest] = covers.filter((c) => c || received);
-  return <section className="mshelf mfan" aria-label="Mine" data-n={all}>{first !== undefined && pile(first, 0)}<div className="piles">{rest.map((c, i) => pile(c, i + 1))}</div></section>;
+  /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */
+  const list = covers.filter((c) => c || received), newest = Math.max(0, ...list.map((c) => c?.latest ?? 0));
+  const month = (at: number): string => new Date(at).toLocaleString('en', { month: 'long', ...(new Date(at).getFullYear() === new Date(newest).getFullYear() ? {} : { year: 'numeric' }) });
+  const [first, ...rest] = list.filter((c) => !c || month(c.latest) === month(newest));
+  const months = new Map<string, Cover[]>();
+  for (const c of list.filter((c): c is Cover => c !== null && month(c.latest) !== month(newest)).sort((a, b) => b.latest - a.latest)) months.set(month(c.latest), [...(months.get(month(c.latest)) ?? []), c]);
+  const old = (c: Cover): JSX.Element => {
+    const card = show(c);
+    return <div className="cover old" key={card.key}>
+      <button className="old-hand tap" type="button" data-key={card.key} aria-label={card.label} onClick={(e) => (card.all ? card.all(e.currentTarget.getBoundingClientRect()) : card.go())}>
+        {behind(c).slice(0, 1).map((f, k) => <i key={k} className="pile-back" style={faceOf(f, '').look} />)}
+        <span className="pile-front"><Picture c={card} /></span>
+        {card.unseen && <i className="cover-new" />}
+      </button>
+      <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>
+    </div>;
+  };
+  return <section className="mshelf mfan" aria-label="Mine" data-n={all}>
+    <div className="mshop">{first !== undefined && pile(first, 0)}<div className="piles">{rest.map((c, i) => pile(c, i + 1))}</div></div>
+    {[...months].map(([name, works]) => <div className="mon" key={name}><h3>{name}</h3><div className="olds">{works.map(old)}</div></div>)}
+  </section>;
 }
