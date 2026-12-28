@@ -1133,7 +1133,7 @@ async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin
 /** How the page holds its words where it is read in another tongue (src/page/preview.ts Abroad). */
 const ABROAD_SHOT = 'yours, its words as wide as German, Spanish or French ones';
 const abroadSaid = ({ cut }: Abroad): string => (cut.length
-  ? `Read in another language: a work is shown in its viewer's own, and in German, Spanish or French its words come out wider. With words that wide in place of yours, ${cut.length === 1 ? 'this' : `these ${cut.length}`} did not fit:\n${cut.map((c) => `- ${c.where}: ${c.measured}${c.css ? ` (${c.css})` : ''}`).join('\n')}`
+  ? `Read in another language: a viewer's browser may translate a work, and in German, Spanish or French its words come out wider. With words that wide in place of yours, ${cut.length === 1 ? 'this' : `these ${cut.length}`} did not fit:\n${cut.map((c) => `- ${c.where}: ${c.measured}${c.css ? ` (${c.css})` : ''}`).join('\n')}`
   : 'Read in another language: with words as wide as German, Spanish or French ones in place of yours, everything on this screen still fits.');
 /** What a preview says, each picture under its line: the picky art director's worst-first rows, what was seen, and the work it stands beside. */
 export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | null; missed: boolean } = { beside: null, missed: false }): { content: unknown[]; structuredContent: Record<string, unknown> } => {

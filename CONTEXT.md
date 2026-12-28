@@ -122,9 +122,11 @@ up themself.
 _Avoid_: inbox, saved items
 
 **Translation**:
-A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
-Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
-It is made of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
+A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
+A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
+A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
+Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
+of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
