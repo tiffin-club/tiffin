@@ -120,6 +120,8 @@ ${SPIN_OFF_SWAP}
 
 ## 10. BRAND KIT & MODEL GUIDE
 - find_capabilities({about, kind: "brand"}) -> a Brand Kit and its remix_policy as typed JSON Schema, with one anonymous example: visual (palette, fonts, must_not_appear), assets (a GLB is 2 MB at most), voice, remix_policy (allow_spinoff, locked_elements, remixable_elements).
+- read_brand_kit({url}) -> a public page's measured look in tiffin's browser: palette by role, fonts, type scale, spacing, radius, logo, and a draft brand_kit to review with the person.
+- preview_page({... brand_kit}) -> measures the page against that kit: colours and fonts outside it come back as worst-first off_token rows (advice only).
 - publish_page({... brand_kit}) and update_page judge it against that schema: locked elements stay, remixable elements swap in every spin-off.
 - get_model_guide({model}) -> the same guide for your model: the concept, the Viral Pacing & Retention Rules, free audio, the Brand Kit, both recipes, and the Liquid Glass tokens (refraction, rim, press, breakthrough).
 `;

@@ -16,7 +16,7 @@ import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
 import { SPEC, SPEC_LINE } from '../make/blocks.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
-import { BRAND_KIT, BRAND_KIT_LINE } from './brand.js';
+import { BRAND_KIT, BRAND_KIT_LINE, BRAND_READ } from './brand.js';
 import { GUIDE_LINE, modelGuide, type ModelGuide } from './guide.js';
 
 /*
@@ -244,7 +244,7 @@ export interface Capabilities {
   sound?: typeof SOUNDS | string;
   design?: typeof DESIGN | string;
   craft?: ReturnType<typeof craftFor> | string;
-  brand?: typeof BRAND_KIT | string;
+  brand?: (typeof BRAND_KIT & { read?: string }) | string;
   guide?: ModelGuide | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
@@ -314,7 +314,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
   // Kind sound brings the recipes for sound with it: where a recording is and what plays it are one question.
   if (!kind || kind === 'craft' || kind === 'sound') out.craft = kind ? craftFor(kind === 'sound' ? 'sound' : s) : CRAFT_LINE;
-  if (!kind || kind === 'brand') out.brand = kind ? BRAND_KIT : BRAND_KIT_LINE;
+  if (!kind || kind === 'brand') out.brand = kind ? (eyes ? { ...BRAND_KIT, read: BRAND_READ } : BRAND_KIT) : BRAND_KIT_LINE;
   if (!kind || kind === 'guide') out.guide = kind ? modelGuide() : GUIDE_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;

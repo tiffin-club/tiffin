@@ -664,6 +664,9 @@ colors, photography and clips. Any other tiffin's is set by the first page made 
 tiffin's kit. For a connected agent it is a typed contract too (src/connector/brand.ts, `find_capabilities` kind brand):
 brand_kit_id, brand_name, visual (palette, fonts, must_not_appear), assets (a GLB of 2 MB at most), voice, and remix_policy
 (allow_spinoff, locked_elements, remixable_elements); publish_page judges the `brand_kit` it is sent against that schema.
+Where the eyes are listed, `read_brand_kit` reads one public page's computed styles into design tokens and a draft kit
+(src/make/designread.ts), and `preview_page` given a `brand_kit` names the colours and fonts the page paints or sets
+outside the kit as worst-first `off_token` rows (src/make/branddrift.ts; advice only, it refuses nothing).
 _Avoid_: theme, skin, style
 
 **Playbook**:
