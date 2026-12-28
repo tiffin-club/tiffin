@@ -58,8 +58,9 @@ test('says where a voice goes when the microphone is used, and what ElevenLabs m
   const t = text(await page());
   assert.match(t, /Your voice, if you use the microphone\..*straight to ElevenLabs.*tiffin does not receive or keep the sound/);
   assert.match(t, /Eleven Labs Inc\. \(USA\)\. Only if you use the microphone/);
-  assert.match(t, /The sound of your voice.*is apart from this.*ElevenLabs may use it to improve its AI models/);
-  assert.match(t, /마이크로 보낸 목소리는 예외입니다\. ElevenLabs는 자사 방침에 따라 이를 AI 모델 개선에 쓸 수 있습니다/);
+  assert.match(t, /The sound of your voice.*is not used for training either: since 2026-12-28 we have opted out of that use at ElevenLabs\. What was sent before then falls under ElevenLabs’ own policy, which allows it/);
+  assert.match(t, /마이크로 보낸 목소리도 2026-12-28부터 학습에 쓰이지 않습니다\. ElevenLabs에 학습 사용 거부를 설정했습니다\. 그 전에 보낸 목소리는 학습 사용을 허용하는 ElevenLabs의 방침을 따릅니다/);
+  assert.doesNotMatch(t, /ElevenLabs may use it|개선에 쓸 수 있습니다/);
   assert.match(t, /마이크를 쓸 때의 목소리\..*ElevenLabs로 바로 가서.*tiffin은 소리를 받거나 보관하지 않으며/);
   assert.match(t, /Eleven Labs Inc\. ?\(미국\)\. 마이크를 쓴 경우에만/);
 });
