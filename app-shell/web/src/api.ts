@@ -4,6 +4,7 @@ import type { Sig } from './signals.js';
 import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
 import { tongueNow } from './tongue.js';
+import { dressed } from './translator.js';
 import type { LivingAnswer, Moved } from './living.js';
 import type { Kept } from './stage-talk.js';
 /** What the app asks the worker for. */
@@ -37,7 +38,9 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
   if (!r.ok) throw new Error('feed ' + r.status);
   // What is left until a work goes, by this device's own clock from here on.
   const now = Date.now();
-  return ((await r.json()) as { pages: PageInfo[] }).pages.map((p) => (p.goes === undefined ? p : { ...p, goes: now + p.goes }));
+  const pages = ((await r.json()) as { pages: PageInfo[] }).pages.map((p) => (p.goes === undefined ? p : { ...p, goes: now + p.goes }));
+  // A person's own are named as they named them.
+  return tab === 'mine' ? pages : dressed(pages);
 }
 
 export interface Asking { email: string; state: 'asked' | 'approved' | 'rejected' | null }
@@ -149,7 +152,8 @@ export const api = {
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string, key: string | null = null): Promise<{ page: PageInfo; own: boolean } | null> => {
     const r = await fetch('/api/pages/' + encodeURIComponent(id) + '?hl=' + (tongueNow() ?? '') + (key ? '&k=' + encodeURIComponent(key) : ''), { credentials: 'same-origin' }).catch(() => null);
-    return linkedOf(id, r?.ok ? await r.json().catch(() => null) : null, key);
+    const got = linkedOf(id, r?.ok ? await r.json().catch(() => null) : null, key);
+    return got && !got.own ? { ...got, page: dressed([got.page])[0]! } : got;
   },
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
   page: async (make: MakeAsk, said: Said[], files: Attachment[] = []): Promise<RunView | { error: string; run?: string }> => {
