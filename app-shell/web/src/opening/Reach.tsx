@@ -3,6 +3,7 @@ import type { PageInfo } from '../api.js';
 import { cardLook } from '../badge.js';
 import { Back, GoogleG } from '../icons.js';
 import { backCloses } from '../opener.js';
+import { cover } from './cover.js';
 import { titleParts } from '../titleparts.js';
 import { BOX, NAME } from './name.js';
 import { LINE, type Act } from './reach.js';
@@ -25,7 +26,7 @@ const placeOf = (p: PageInfo): DOMRect | undefined => [...document.querySelector
 
 export default function Reach({ page, act, way, onTest, onClose }: { page: PageInfo; act: Act; way: Way; onTest: () => void; onClose: () => void }): JSX.Element {
   const room = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), stand = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), name = useRef<SVGSVGElement>(null), copy = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null);
-  const [leaving, setLeaving] = useState(false), left = useRef(false), done = useRef(onClose), still = useRef<(() => void) | null>(null); done.current = onClose;
+  const [leaving, setLeaving] = useState(false), left = useRef(false), done = useRef(onClose), still = useRef<(() => void) | null>(null), uncover = useRef<(() => void) | null>(null); done.current = onClose;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** The card as large as the work, its picture where the work is. */
@@ -40,6 +41,7 @@ export default function Reach({ page, act, way, onTest, onClose }: { page: PageI
   const close = (): void => {
     if (left.current) return;
     left.current = true;
+    uncover.current?.();
     const at = calm ? null : asWork();
     still.current?.();
     if (!at) { done.current(); return; }
@@ -52,7 +54,8 @@ export default function Reach({ page, act, way, onTest, onClose }: { page: PageI
     still.current = made.still;
     const at = calm ? null : asWork();
     if (at) card.current!.animate([{ transform: at, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }], { duration: IN, easing: EASE });
-    return made.stop;
+    uncover.current = cover(calm ? 0 : IN);
+    return () => { uncover.current?.(); made.stop(); };
   }, []);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null, body = document.body;

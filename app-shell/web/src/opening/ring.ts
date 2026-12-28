@@ -1,7 +1,8 @@
 import { arc, lin, Studio, V, type Card, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
-import { opened, placed, ROUND, STAND } from './stand.js';
+import { HIDDEN, opened, placed, ROUND, STAND } from './stand.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
+import { GRADES, gradeFor, pace } from './pace.js';
 import type { Cue } from './notes.js';
 import { within } from './within.js';
 
@@ -25,6 +26,8 @@ const BEATS = [{ i: 1, at: .66, pace: .62 }, { i: 5, at: 1.50, pace: .74 }, { i:
 export const SET = 4.05;
 /** Sooner made, too: someone was on their way to something. The two behind the card are there from the start. */
 const BEATS_ROUND = [{ i: 1, at: .24, pace: 1.25 }, { i: 4, at: .50, pace: 1.3 }, { i: 0, at: .82, pace: 1.3 }], SET_ROUND = 1.75;
+/** What a picture in the finest grade takes, for one in the coarsest. */
+const WHOLE = 3;
 /** How long the whole ring takes from lines to made (s). */
 export const MADE_S = 1.4;
 const HOLD = 3.9, STEP = .82, STEP_ROUND = 1.2, NAME_GOES = 3.16, NAME_COMES = .6;
@@ -111,7 +114,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   let S: Studio | null = null, items: Objet[] = [];
   try { const s = S = new Studio(canvas); items = order.map((k, i) => new Objet(k, i, s)); } catch { S = null; canvas.hidden = true; }
 
-  let W = 0, H = 0, wide = false, dpr = 1, scaleBy = 1, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
+  let W = 0, H = 0, wide = false, dpr = 1, /** How finely it is drawn (pace.ts): the pictures nobody sees, the least. */ grade = GRADES.length - 1, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
   /** The ring's turn, in steps: where it is, where it goes, and since when; `heldAt`, when the one at the front came there. */
   let pos = 0, goal = 0, was = 0, stepAt = -9, heldAt = whenSet + .2;
   let asMade = made(), madeAt = -9;
@@ -124,7 +127,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   function size(): void {
     const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
     W = page.clientWidth; H = page.clientHeight; wide = W >= 760 && W > H;
-    const own = devicePixelRatio || 1; dpr = Math.max(Math.min(own, wide ? 1.5 : 2), Math.min(own, wide ? 2 : 3) * scaleBy);
+    const own = devicePixelRatio || 1; dpr = Math.max(.7, Math.min(own, wide ? 2 : 3) * GRADES[grade]!.sharp);
     const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const safe = parseFloat(getComputedStyle(page).paddingTop) || 0, text = copy.offsetHeight + parseFloat(getComputedStyle(copy).bottom);
     // The floor line of the one in front, and the room above it.
@@ -196,7 +199,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       if (it.real < 1) { st.made *= sm(seg(it.real, .25, 1)); st.line = Math.max(st.line, 1 - sm(seg(it.real, .45, 1))); }
       const d = near(it.i - pos), p = slot(d), o = it.o, k = o.size ?? 1, act = (it.play === null ? st.act : st.act * foldOf(it.play)) * (round && order[it.i] === 'fan' ? opened(d) : 1), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
       const M = V.mul(V.at(p.x, 0, p.z), V.size(p.k)), R = V.all(V.rz(-(o.lean ?? 0)), V.ry(o.face + p.turn), V.size(it.w * k, it.h * k, it.w * k));
-      if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, parts: o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
+      if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, /* Whole behind the card, only its light on the floor is seen. */ parts: round && Math.abs(d) >= HIDDEN ? [] : o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
       if (st.line <= .004) continue;
       const m = V.mul(M, R), leaving = it.start && it.age < .5 && it.fade < 0 ? it.start : null, e = st.morph, sw = Math.sin(e * PI) * .34 * Math.sign(d), up = Math.sin(e * PI) * .30;
       const P = it.line.map(([x, y, z], i): V3 => { const q = (r: number): number => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!, a = leaving?.[i]; return a ? [mix(a[0], q(0), e) + sw, mix(a[1], q(1), e) + up, mix(a[2], q(2), e)] : [q(0), q(1), q(2)]; });
@@ -211,7 +214,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       return runs.filter((run) => run.length > 1).map((run) => ({ ...thread(run), w: l.w, c: ink, a: l.a }));
     });
     things.sort((a, b) => a.M[14]! - b.M[14]!);
-    S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines, ...(card ? { card } : {}) });
+    S.draw({ vp: cam.vp, eye: cam.eye, dark: dark ? 1 : 0, floor: lin(dark ? '#111112' : '#f6f6f4'), things, lines, taps: GRADES[grade]!.taps, ...(card ? { card } : {}) });
   }
 
   /* ---------- time ---------- */
@@ -276,29 +279,29 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   const key = (e: KeyboardEvent): void => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!live || !d || !S) return; turnTo(goal + d); if (calm) { pos = was = goal; const it = front(goal); if (it) { it.make(); it.age = 9; } dirty = true; } };
 
   /* ---------- the frames ---------- */
-  let raf = 0, last = 0, warm = false, odd = false, slow = 0, seen = 0;
+  let raf = 0, last = 0, warm = 0, odd = false, keep = pace();
   function frame(n: number): void {
     raf = requestAnimationFrame(frame);
     if (document.hidden) { last = n; return; }
-    if (!warm) {
-      // Everything is drawn once, unseen, before the first moment counts: its light is worked out then, not in the middle of the first arc.
-      warm = true; canvas.style.opacity = '0';
+    if (warm < 2) {
+      // Everything is drawn twice, small and unseen, before the first moment counts: the first has its light worked out, the second says how long this machine takes for one.
+      canvas.style.opacity = '0';
       const ages = items.map((it) => it.age);
       if (!live) for (const it of items) it.age = 9;
-      draw();
+      const took = S?.time(draw) ?? 0;
+      if (warm++) { grade = calm ? 0 : gradeFor(took * WHOLE); keep = pace(grade); size(); }
       if (!live) items.forEach((it, i) => { it.age = ages[i]!; });
       return;
     }
     if (!last) { last = n; canvas.style.opacity = ''; onReady(); }
-    const dt = Math.min(.05, (n - last) / 1000); last = n;
+    const late = n - last, dt = Math.min(.1, late / 1000); last = n;
     if (made() !== asMade) { asMade = !asMade; madeAt = T; dirty = true; if (calm) for (const it of items) it.real = asMade ? 1 : 0; }
     if (calm && live) { if (dirty) { draw(); dirty = false; } return; }
     tick(dt);
     // At rest, every other frame is enough.
     const busy = Boolean(drag) || !live || T - stepAt < 3 || T - madeAt < MADE_S; odd = !odd;
     if (!busy && odd && !dirty) return;
-    // Fewer points only where it really cannot keep up.
-    if (busy && dt > 0) { slow = slow * .94 + dt * .06; if (++seen > 60 && slow > .042 && scaleBy > .5) { scaleBy *= .8; seen = 0; size(); } }
+    if (busy && late > 0) { const g = keep(late); if (g !== grade) { grade = g; size(); } }
     draw(); dirty = false;
   }
   const again = (): void => { size(); if (live) mark(S ? 1 : 0); };

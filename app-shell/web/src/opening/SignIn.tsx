@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { Close, GoogleG } from '../icons.js';
 import { backCloses } from '../opener.js';
+import { cover } from './cover.js';
 import { BOX, NAME } from './name.js';
 import { notes, type Notes } from './notes.js';
 import { inPicture, ring } from './ring.js';
@@ -41,7 +42,9 @@ export default function SignIn({ way, first, onReady, onTest, onClose }: { way: 
     });
     // Come late, the notes begin with the ring whole; else with the next arc that leaves the name.
     played.current = notes(() => (isWhole() ? ['home', .7] : null));
-    return () => { stop(); played.current?.stop(); };
+    // The first screen of all has the Lounge come in under it meanwhile.
+    const uncover = first ? () => undefined : cover(400);
+    return () => { uncover(); stop(); played.current?.stop(); };
   }, []);
 
   /** Off, nothing is asked for. */
