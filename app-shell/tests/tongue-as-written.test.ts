@@ -80,6 +80,6 @@ describe('a work that has words in the tongue of who asks', () => {
     expect(read('App.tsx')).toMatch(/useEffect\(\(\) => onWords\(\(id\) => nameAnew\(page\?\.id === id \? page : undefined\)\), \[page\?\.id\]\);/);
   });
   it('keeps the row while it is on, so that it can be taken back from any work', () => {
-    expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue\) \? /);
+    expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue \|\| turnedHere\(page\.id\)\) \? /);
   });
 });

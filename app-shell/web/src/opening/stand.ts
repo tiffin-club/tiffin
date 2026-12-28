@@ -7,7 +7,12 @@
  * of the card's own pixels.
  */
 export const ROUND = ['fan', 'sphere', 'jar', 'lamp', 'clock'] as const;
+/** So many steps from the front, either way round, and the card hides it whole. */
+export const HIDDEN = 1.98;
 export const STAND = { D: 6.5, tilt: .56, R: 1.97, Z: 2.2, w: 2.8, h: 2.8 * 300 / 208, drop: 2.08, side: 3.04 };
+
+/** How far the eye that sees it goes to either side, down and up from there (rad): the front one never over the card nor on the words, the two behind it never seen. */
+export const EYE = { side: .08, down: .06, up: .16 };
 
 /**
  * Where the one so many steps from the front stands on that floor, and how far it is turned away. The way round is a square's with its

@@ -61,7 +61,8 @@ anyone the page plays for.
 
 ## The same rules for every page
 
-Every page passes the same check before it is kept, tiffin's own pages included, with no list of exceptions. When the
+Every page passes the same check of what is safe, what plays and what a finger does before it is kept, tiffin's own pages
+included, with no list of exceptions. What tiffin says of a work's craft may differ by account. When the
 check changes, the date, the reason and what it affects are written in POLICY_CHANGELOG.md, and the change does not
 apply to pages already up.
 

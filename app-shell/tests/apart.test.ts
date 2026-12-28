@@ -5,6 +5,7 @@ import { previewSaid } from '../src/connector/mcp.js';
 import { forLook } from '../src/make/critic.js';
 import { CANVAS_WORDS } from '../src/make/evidence.js';
 import { previewLoad, previewOf, type Preview } from '../src/page/preview.js';
+import { apartOf } from '../src/tongue/apart.js';
 
 /*
  * What a viewer's own browser would not read whole on a page (src/tongue/apart.ts), for its maker to see before it goes up:
@@ -44,10 +45,13 @@ describe.skipIf(!browser)('what a browser reads apart', { timeout: 30_000 }, () 
       `<h1 style="opacity:0">${each('숨은 방을 찾아', '')}</h1>`,
     ]) expect(await apart(whole), whole).toEqual([]);
   });
-  it('is the words drawn on a canvas or in a drawing, which stay as they were written', async () => {
+  it('is the words drawn on a canvas, which stay as they were written, and apart from them the words of an SVG, which Firefox did translate', async () => {
     const draw = (s: string): string => `<canvas width="350" height="100"></canvas><script>const c=document.querySelector('canvas').getContext('2d');c.font='22px sans-serif';c.fillText(${JSON.stringify(s)},10,40)</script>`;
     expect(await apart(draw('비 오는 밤의 랠리'))).toEqual([{ kind: 'drawn', where: '"비 오는 밤의 랠리"' }]);
-    expect(await apart('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toEqual([{ kind: 'drawn', where: '"Lighthouse keeper"' }]);
+    expect(await apart('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toEqual([{ kind: 'svg', where: '"Lighthouse keeper"' }]);
+    const told = async (body: string): Promise<string> => JSON.stringify(previewSaid(await seen(body)).structuredContent.apart);
+    expect(await told('<svg width="350" height="100"><text x="10" y="40">Lighthouse keeper</text></svg>')).toMatch(/which Firefox translated roughly/);
+    expect(await told(draw('비 오는 밤의 랠리'))).toMatch(/which Firefox left as it was written/);
     // A figure, a unit or a letter of an axis reads the same in any tongue.
     for (const s of ['42 km', 'N', '06:49']) expect(await apart(draw(s)), s).toEqual([]);
   });
@@ -65,6 +69,18 @@ describe.skipIf(!browser)('what a browser reads apart', { timeout: 30_000 }, () 
     expect(JSON.stringify([v.first, v.once, v.refused, v.found])).not.toMatch(/apart|translat/);
     const none = previewSaid(await seen('<h1>숨은 방을 찾아 끝까지 걸어 보세요</h1>'));
     expect(JSON.stringify(none.content)).not.toMatch(/read apart/); expect(none.structuredContent).not.toHaveProperty('apart');
+  });
+});
+
+describe('what a browser reads apart, on a heavy page', () => {
+  it('reads through a file written into the code in one long run, in no time', () => {
+    const t = Date.now(), long = 'A'.repeat(400_000);
+    expect(apartOf([], `<script>const wasm='${long}';if(go.textContent==='Sound on')start()</script>`, [long])).toEqual([{ kind: 'compared', where: "go.textContent==='Sound on'" }]);
+    expect(Date.now() - t).toBeLessThan(1000);
+  });
+  it('is asked for once the page has been seen, so it takes no time from how the page is looked at', () => {
+    const { names } = previewLoad({ at: [0], touch: [] }), at = names.indexOf('apart');
+    for (const first of ['geometry', 'voids', 'errs', 'frames', 'after']) expect(names.indexOf(first), first).toBeLessThan(at);
   });
 });
 

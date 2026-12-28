@@ -1,3 +1,4 @@
+import { FLAT, NX, NZ, type Water } from './water.js';
 /*
  * What draws the objets of the sign-in (objets.ts): geometry and light on WebGL 2, with no picture and no library. A shape is
  * a mesh of [place, normal, where on it]; the Studio draws each with its shadow, its floor and the line it starts from.
@@ -62,6 +63,10 @@ export interface Scene {
   lines: Line[];
   /** Something of the page's own (a card under the canvas) that stands among them. */
   card?: Card;
+  /** The water they stand in, while it moves. */
+  water?: Water;
+  /** How many looks at a shadow make its edge soft: 12, or fewer on a machine that cannot keep up. */
+  taps?: number;
 }
 /** A board that stands on the floor at the middle of the room, leaning back by `lean` so that it faces the eye; `w` and `h` in the room's own size, `c` the light it gives back. */
 export interface Card {
@@ -128,8 +133,9 @@ export function path(pts: [number, number, number?][], close = false): V2[] {
       k = Math.min(f, lu * 0.49, lv * 0.49),
       q = [p[0] + (u[0]! / lu) * k, p[1] + (u[1]! / lu) * k],
       r = [p[0] + (v[0]! / lv) * k, p[1] + (v[1]! / lv) * k];
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6,
+    const m = f < 0.015 ? 3 : 6;
+    for (let j = 0; j <= m; j++) {
+      const t = j / m,
         s = 1 - t;
       o.push([s * s * q[0]! + 2 * s * t * p[0] + t * t * r[0]!, s * s * q[1]! + 2 * s * t * p[1] + t * t * r[1]!]);
     }
@@ -313,16 +319,21 @@ uniform vec4 uCd;uniform vec3 uCc;
 float stops(vec3 p,vec3 d,float e){if(uCd.x<=0.)return 0.;vec3 m=vec3(0.,uCd.z,uCd.w);float k=dot(d,m);if(abs(k)<1e-4)return 0.;float t=-dot(p,m)/k;if(t<=.001)return 0.;vec3 q=p+d*t;vec2 a=vec2(abs(q.x)-uCd.x,abs(dot(q,vec3(0.,uCd.w,-uCd.z))-uCd.y*.5)-uCd.y*.5);float s=.012+e*t;a=smoothstep(vec2(s),vec2(-s),a);return a.x*a.y;}
 vec3 fall(vec3 n){float h=n.y*.5+.5;return mix(mix(uFloor*.50,vec3(.66,.665,.68),h),mix(uFloor*.9,vec3(.05,.052,.06),h),uDark);}
 `;
+/* How the water slopes at a place of the floor, to the right and to the front. `uWv`: the middle of the sheet and one over its size; none, all of it flat. */
+const WAVE = `
+uniform sampler2D uWa;uniform vec4 uWv;
+vec2 wave(vec2 p){return uWv.z>0.?textureLod(uWa,(p-uWv.xy)*uWv.zw+.5,0.).xy:vec2(0.);}
+`;
 const SHADE = `
-uniform sampler2DShadow uSh;uniform vec4 uTile;uniform mat4 uLM;
+uniform sampler2DShadow uSh;uniform int uTaps;uniform vec4 uTile;uniform mat4 uLM;
 const vec2 K[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
 float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-float lit(vec3 o,float w,float b){vec4 q=uLM*vec4(o,1.);vec3 s=q.xyz*.5+.5;if(max(abs(q.x),abs(q.y))>.985)return 1.;float a=hash(gl_FragCoord.xy)*6.283,c=cos(a),n=sin(a),t=0.;mat2 m=mat2(c,n,-n,c);for(int i=0;i<12;i++){vec2 u=clamp(s.xy+m*K[i]*w,.004,.996);t+=texture(uSh,vec3(u*uTile.zw+uTile.xy,s.z-b));}return t/12.;}
+float lit(vec3 o,float w,float b){vec4 q=uLM*vec4(o,1.);vec3 s=q.xyz*.5+.5;if(max(abs(q.x),abs(q.y))>.985)return 1.;float a=hash(gl_FragCoord.xy)*6.283,c=cos(a),n=sin(a),t=0.;mat2 m=mat2(c,n,-n,c);for(int i=0;i<uTaps;i++){vec2 u=clamp(s.xy+m*K[i]*w,.004,.996);t+=texture(uSh,vec3(u*uTile.zw+uTile.xy,s.z-b));}return t/float(uTaps);}
 `;
 const VS =
   HEAD +
   `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 t;
-uniform mat4 uVP,uM,uO,uR;uniform float uLathe,uTurn,uWob;out vec3 W,N,O,P;out vec2 T;out float A;
+uniform mat4 uVP,uM,uO,uR;uniform float uLathe,uTurn,uWob;out vec3 W,N,O,P;out vec2 T;out float A;invariant gl_Position;
 void main(){vec3 q=p,m=n;A=0.;if(uLathe>.5){float a=p.z+t.x*3.14159265*uTurn,r=p.x*(1.+uWob*(cos(a-.7)*sin(p.y*2.6)+.5*cos(2.*a+p.y*3.)));q=vec3(r*cos(a),p.y,-r*sin(a));m=vec3(n.x*cos(a),n.y,-n.x*sin(a));A=a;}
 vec4 o=uO*vec4(q,1.);vec4 w=uM*uR*o;W=w.xyz;O=o.xyz;P=(uR*o).xyz;N=mat3(uR)*mat3(uO)*m;T=t;gl_Position=uVP*w;}`;
 const FS =
@@ -382,35 +393,59 @@ void main(){
     col=col*(1.+col*.05)/(1.+col*.18)*1.08;
   vec3 s=pow(clamp(col,0.,1.),vec3(1./2.2));s+=(hash(gl_FragCoord.xy+7.)-.5)/255.;
   s=mix(s,pow(uFloor,vec3(1./2.2)),uFog);float g=uMade;F=vec4(s*g,g);}`;
+/* The same places and nothing else: what is nearest is settled before anything is lit, so that no light is worked out for what cannot be seen. */
+const DVS =
+  HEAD +
+  `layout(location=0)in vec3 p;layout(location=2)in vec2 t;uniform mat4 uVP,uM,uO,uR;uniform float uLathe,uTurn,uWob;invariant gl_Position;
+void main(){vec3 q=p;if(uLathe>.5){float a=p.z+t.x*3.14159265*uTurn,r=p.x*(1.+uWob*(cos(a-.7)*sin(p.y*2.6)+.5*cos(2.*a+p.y*3.)));q=vec3(r*cos(a),p.y,-r*sin(a));}
+vec4 o=uO*vec4(q,1.);vec4 w=uM*uR*o;gl_Position=uVP*w;}`;
 const SVS =
   HEAD +
   `layout(location=0)in vec3 p;layout(location=2)in vec2 t;uniform mat4 uLM,uO,uR;uniform float uLathe,uTurn;void main(){vec3 q=p;if(uLathe>.5){float a=p.z+t.x*3.14159265*uTurn;q=vec3(p.x*cos(a),p.y,-p.x*sin(a));}gl_Position=uLM*uR*uO*vec4(q,1.);}`;
 const SFS = HEAD + `out vec4 F;void main(){F=vec4(1.);}`;
 /* The floor under an objet: its own soft shadow and, where it lights up, its light. */
-const GVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP,uM;out vec3 W,O;void main(){O=vec3(p.x*2.6,0.,p.y*2.6);vec4 w=uM*vec4(O,1.);W=w.xyz;gl_Position=uVP*w;}`;
+const GVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP,uM;out vec3 W,Q;void main(){Q=vec3(p.x*2.2,0.,p.y*2.2);vec4 w=uM*vec4(Q,1.);W=w.xyz;gl_Position=uVP*w;}`;
 const GFS =
   HEAD +
   LIGHT +
   SHADE +
-  `in vec3 W,O;uniform float uFoot,uGlow,uMade;uniform vec3 uC;out vec4 F;
-void main(){float d=length(O.xz),edge=smoothstep(2.6,1.2,d);float s=1.-lit(vec3(O.x,.002,O.z),.018+.05*clamp(d/1.4,0.,1.),.002);float near=exp(-pow(d/(uFoot*1.18),4.))*.55+.2*exp(-d*d/(uFoot*uFoot*3.));
+  WAVE +
+  `in vec3 W,Q;uniform float uFoot,uGlow,uMade;uniform vec3 uC;out vec4 F;
+void main(){vec2 w=wave(W.xz);vec3 O=vec3(Q.x+w.x*.22,0.,Q.z+w.y*.22);float d=length(O.xz),edge=smoothstep(2.2,1.4,d);
+  /* A shadow falls only where the way to the light goes by the objet, never wider than this nor taller. */
+  vec2 to=uL.xz/uL.y*1.3;float by=length(O.xz+to*clamp(-dot(O.xz,to)/dot(to,to),0.,1.)),s=0.;if(edge>0.&&by<1.3)s=1.-lit(vec3(O.x,.002,O.z),.018+.05*clamp(d/1.4,0.,1.),.002);float near=exp(-pow(d/(uFoot*1.18),4.))*.55+.2*exp(-d*d/(uFoot*uFoot*3.));
   /* On the floor of a card the light is that floor's own. */
   float own=1.-step(1e-4,uCd.x);vec3 pool=own*uDark*vec3(.024,.0235,.023)*exp(-d*d*.9)*uMade*edge;
   float a=clamp(s*mix(.20,.62,uDark)+near*mix(.30,.62,uDark),0.,.85)*edge*uMade;vec3 g=uC*uGlow*exp(-d*d*1.1)*edge*uMade*mix(.10,.34,uDark);a+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max((uFloor*.12+pool)*a+(pool+g)*(1.-a)+(1.-own)*edge*(hash(gl_FragCoord.xy+3.)-.5)/255.,0.),max(0.,a));}`;
 /* The floor the card stands on: the pool of light it stands in, its shadow, the dark where it touches, and its light given back by the polish. */
-const TVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP;out vec3 W;void main(){W=vec3(p.x*7.,0.,p.y*7.);gl_Position=uVP*vec4(W,1.);}`;
+const TVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP;out vec3 V;void main(){V=vec3(p.x*7.,0.,p.y*7.);gl_Position=uVP*vec4(V,1.);}`;
 const TFS =
   HEAD +
   LIGHT +
-  `in vec3 W;uniform vec3 uEye;uniform float uMade;out vec4 F;
+  WAVE +
+  `in vec3 V;uniform vec3 uEye;uniform float uMade;out vec4 F;
 float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-void main(){float d=length(W.xz*vec2(.86,1.)),edge=smoothstep(6.4,2.4,d);
+void main(){vec2 w=wave(V.xz);vec3 W=vec3(V.x+w.x*.22,0.,V.z+w.y*.22);float d=length(W.xz*vec2(.86,1.)),edge=smoothstep(6.4,2.4,d);
   float s=stops(W+vec3(0.,.002,0.),uL,.16),q=length(vec2(max(abs(W.x)-uCd.x,0.),W.z*mix(1.,2.2,step(0.,W.z)))),near=exp(-q*7.)*.8+.3*exp(-q*1.9);
-  vec3 v=normalize(W-uEye),R=vec3(v.x,-v.y,v.z);float f=.045+.5*pow(1.-R.y,4.),up=max(0.,-dot(W,vec3(0.,uCd.z,uCd.w))/dot(R,vec3(0.,uCd.z,uCd.w)));
+  vec3 v=normalize(V-uEye),R=reflect(v,normalize(vec3(-w.x,1.,-w.y)));R.y=max(R.y,.02);float f=.045+.5*pow(1.-R.y,4.),up=max(0.,-dot(W,vec3(0.,uCd.z,uCd.w))/dot(R,vec3(0.,uCd.z,uCd.w)));
   vec3 back=uDark*uCc*stops(W+vec3(0.,.001,0.),R,.20)*f*3.2*exp(-up*.7);
   vec3 pool=uDark*vec3(.085,.083,.080)*exp(-d*d*.17);
   float a=clamp(s*mix(.24,.70,uDark)+near*mix(.22,.55,uDark)*(1.-s*.4),0.,.9)*edge*uMade;vec3 l=(pool*(1.-a)+back)*edge*uMade+(hash(gl_FragCoord.xy)-.5)/255.;
   F=vec4(uFloor*.12*a+max(l,0.),a);}`;
+/* The water itself, and only what its moving adds: a wave's side that leans to whoever looks shows them the light above the far end of the room, its other side the dark there. Flat, it adds nothing. */
+const WVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP;uniform vec4 uWv;out vec3 W;void main(){W=vec3(uWv.x+p.x*.5/uWv.z,0.,uWv.y+p.y*.5/uWv.w);gl_Position=uVP*vec4(W,1.);}`;
+const WFS =
+  HEAD +
+  LIGHT +
+  WAVE +
+  `in vec3 W;uniform vec3 uEye;out vec4 F;
+float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+void main(){vec2 w=wave(W.xz);if(dot(w,w)<${(FLAT * FLAT).toExponential()})discard;
+  vec2 e=abs((W.xz-uWv.xy)*uWv.zw)*2.;float edge=smoothstep(1.,.7,e.x)*smoothstep(1.,.7,e.y);
+  vec3 v=normalize(W-uEye),n=normalize(vec3(-w.x,1.,-w.y)),R=reflect(v,n);float up=R.y/max(.05,length(R.xz))+v.y/max(.05,length(v.xz)),side=dot(w,vec2(.8,-.3)),fr=.10+.90*pow(1.-max(0.,dot(-v,n)),3.);
+  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34)*smoothstep(3.2,1.,up);dim/=dim+.5;
+  vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.6*dim*fr,uDark)*edge;
+  l+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max(uFloor*mix(.36,.1,uDark)*a+l,0.),clamp(a+(hash(gl_FragCoord.yx)-.5)/255.,0.,1.));}`;
 /* The line everything starts from. */
 const LVS =
   HEAD +
@@ -432,11 +467,14 @@ type Uniform = number | number[];
 export class Studio {
   private g: WebGL2RenderingContext;
   private body: Program;
+  private first: Program;
   private cast: Program;
   private ground: Program;
   private thread: Program;
   private hole: Program;
   private floor: Program;
+  private water: Program;
+  private waves: WebGLTexture;
   private quad: Poured;
   private dyn: Poured;
   private depth: WebGLTexture;
@@ -471,13 +509,15 @@ export class Studio {
         return { p, u };
       };
     };
-    const body = mk(VS, FS), cast = mk(SVS, SFS), ground = mk(GVS, GFS), thread = mk(LVS, LFS), hole = mk(HVS, HFS), floor = mk(TVS, TFS);
+    const body = mk(VS, FS), first = mk(DVS, SFS), cast = mk(SVS, SFS), ground = mk(GVS, GFS), thread = mk(LVS, LFS), hole = mk(HVS, HFS), floor = mk(TVS, TFS), water = mk(WVS, WFS);
     this.body = body();
+    this.first = first();
     this.cast = cast();
     this.ground = ground();
     this.thread = thread();
     this.hole = hole();
     this.floor = floor();
+    this.water = water();
     this.quad = this.mesh({ v: [-1, -1, 0, 0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 0, 0, 0], ix: [0, 1, 2, 0, 2, 3], lathe: 0 });
     this.dyn = this.mesh({ v: [0, 0, 0, 0, 0, 0, 0, 0], ix: [0], lathe: 0 }, true);
     const S = this.S;
@@ -488,6 +528,16 @@ export class Studio {
       [g.TEXTURE_MIN_FILTER, g.LINEAR],
       [g.TEXTURE_MAG_FILTER, g.LINEAR],
       [g.TEXTURE_COMPARE_MODE, g.COMPARE_REF_TO_TEXTURE],
+      [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE],
+      [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE],
+    ] as V2[])
+      g.texParameteri(g.TEXTURE_2D, k, v);
+    this.waves = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, this.waves);
+    g.texStorage2D(g.TEXTURE_2D, 1, g.RG16F, NX, NZ);
+    for (const [k, v] of [
+      [g.TEXTURE_MIN_FILTER, g.LINEAR],
+      [g.TEXTURE_MAG_FILTER, g.LINEAR],
       [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE],
       [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE],
     ] as V2[])
@@ -541,12 +591,55 @@ export class Studio {
       const l = P.u[k];
       if (!l) continue;
       if (typeof v === 'number') {
-        if (k === 'uKind' || k === 'uSh') g.uniform1i(l, v);
+        if (k === 'uKind' || k === 'uSh' || k === 'uTaps' || k === 'uWa') g.uniform1i(l, v);
         else g.uniform1f(l, v);
       } else if (v.length === 2) g.uniform2fv(l, v);
       else if (v.length === 3) g.uniform3fv(l, v);
       else if (v.length === 4) g.uniform4fv(l, v);
       else g.uniformMatrix4fv(l, false, v);
+    }
+  }
+  /** Only how near they are. */
+  private near(T: Thing[], vp: M4): void {
+    const g = this.g;
+    g.useProgram(this.first.p);
+    g.colorMask(false, false, false, false);
+    g.depthFunc(g.LESS);
+    this.set(this.first, { uVP: vp });
+    for (const t of T) {
+      this.set(this.first, { uM: t.M, uR: t.R });
+      for (const p of t.parts) {
+        this.set(this.first, { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1, uWob: p.mat.wob || 0 });
+        g.bindVertexArray(p.m.a);
+        g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
+      }
+    }
+    g.colorMask(true, true, true, true);
+    g.depthFunc(g.LEQUAL);
+  }
+  /** One of them, in its light. */
+  private light(t: Thing & { tile: number[] }): void {
+    const g = this.g;
+    this.set(this.body, { uM: t.M, uR: t.R, uLamp: t.lamp || [0, 0, 0, 0], uTile: t.tile, uFog: t.fog, uMade: t.made });
+    for (const p of t.parts) {
+      const m = p.mat;
+      this.set(this.body, {
+        uO: p.O,
+        uLathe: p.m.lathe,
+        uTurn: p.turn ?? 1,
+        uWob: m.wob || 0,
+        uC: m.c,
+        uC2: m.c2 || [0, 0, 0],
+        uMetal: m.metal || 0,
+        uRough: m.rough,
+        uCoat: m.coat ?? 1,
+        uGlow: m.glow || 0,
+        uThin: m.thin || 0,
+        uKind: m.kind || 0,
+        uBow: m.bow || 0,
+      });
+      g.bindVertexArray(p.m.a);
+      g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
     }
   }
   /** The whole picture: the shadows first, then the floor under each, each of them, and the lines over all. */
@@ -583,9 +676,13 @@ export class Studio {
     g.viewport(0, 0, cv.width, cv.height);
     g.clearColor(0, 0, 0, 0);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);
+    const wet = sc.water && !sc.water.still ? sc.water : null;
+    g.activeTexture(g.TEXTURE1);
+    g.bindTexture(g.TEXTURE_2D, this.waves);
+    if (wet) g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, NX, NZ, g.RG, g.FLOAT, wet.slopes);
     g.activeTexture(g.TEXTURE0);
     g.bindTexture(g.TEXTURE_2D, this.depth);
-    const all = { uVP: sc.vp, uEye: sc.eye, uDark: sc.dark, uFloor: sc.floor, uL: this.L, uSh: 0, uLM: this.LM, uCd: sc.card ? [sc.card.w / 2, sc.card.h, Math.sin(sc.card.lean), Math.cos(sc.card.lean)] : [0, 0, 0, 1], uCc: sc.card?.c ?? [0, 0, 0] };
+    const all = { uVP: sc.vp, uEye: sc.eye, uDark: sc.dark, uFloor: sc.floor, uL: this.L, uSh: 0, uTaps: sc.taps ?? 12, uLM: this.LM, uCd: sc.card ? [sc.card.w / 2, sc.card.h, Math.sin(sc.card.lean), Math.cos(sc.card.lean)] : [0, 0, 0, 1], uCc: sc.card?.c ?? [0, 0, 0], uWa: 1, uWv: wet ? [wet.on.x, wet.on.z, 0.5 / wet.on.w, 0.5 / wet.on.d] : [0, 0, 0, 0] };
     g.enable(g.BLEND);
     g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     g.depthMask(false);
@@ -603,6 +700,11 @@ export class Studio {
         this.set(this.ground, { uM: t.M, uTile: t.tile, uFoot: t.foot, uGlow: t.glow, uC: t.warm || [1, 0.72, 0.4], uMade: t.made });
         g.drawElements(g.TRIANGLES, 6, g.UNSIGNED_INT, 0);
       }
+    if (wet) {
+      g.useProgram(this.water.p);
+      this.set(this.water, all);
+      g.drawElements(g.TRIANGLES, 6, g.UNSIGNED_INT, 0);
+    }
     g.enable(g.DEPTH_TEST);
     g.depthMask(true);
     if (sc.card) {
@@ -613,35 +715,19 @@ export class Studio {
       g.drawElements(g.TRIANGLES, this.dyn.n, g.UNSIGNED_INT, 0);
       g.enable(g.BLEND);
     }
+    /* Those that stand whole hide what is behind them, and only the nearest point of all is lit; those still half there are laid over them, the furthest first, each only its nearest side. */
+    const whole = T.filter((t) => t.made >= 0.999),
+      half = T.filter((t) => t.made > 0 && t.made < 0.999);
+    this.near(whole, sc.vp);
     g.useProgram(this.body.p);
     this.set(this.body, all);
-    for (const t of T)
-      if (t.made > 0)
-        for (const veil of t.made < 0.999 ? [1, 0] : [0]) {
-          g.colorMask(!veil, !veil, !veil, !veil);
-          g.depthFunc(t.made < 0.999 && !veil ? g.LEQUAL : g.LESS);
-          /* while it is still half there, only its nearest side is drawn */ this.set(this.body, { uM: t.M, uR: t.R, uLamp: t.lamp || [0, 0, 0, 0], uTile: t.tile, uFog: t.fog, uMade: t.made });
-          for (const p of t.parts) {
-            const m = p.mat;
-            this.set(this.body, {
-              uO: p.O,
-              uLathe: p.m.lathe,
-              uTurn: p.turn ?? 1,
-              uWob: m.wob || 0,
-              uC: m.c,
-              uC2: m.c2 || [0, 0, 0],
-              uMetal: m.metal || 0,
-              uRough: m.rough,
-              uCoat: m.coat ?? 1,
-              uGlow: m.glow || 0,
-              uThin: m.thin || 0,
-              uKind: m.kind || 0,
-              uBow: m.bow || 0,
-            });
-            g.bindVertexArray(p.m.a);
-            g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
-          }
-        }
+    g.depthFunc(g.LEQUAL);
+    for (const t of whole) this.light(t);
+    for (const t of half) {
+      this.near([t], sc.vp);
+      g.useProgram(this.body.p);
+      this.light(t);
+    }
     g.depthFunc(g.LESS);
     if (sc.lines.length) {
       g.depthMask(false);
@@ -656,6 +742,14 @@ export class Studio {
       }
     }
     g.bindVertexArray(null);
+  }
+  /** How long one picture takes (ms), to its last point. */
+  time(draw: () => void): number {
+    const g = this.g,
+      t = performance.now();
+    draw();
+    g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4));
+    return performance.now() - t;
   }
   /** Gives the graphics memory back at once, not when the page is swept. */
   end(): void {

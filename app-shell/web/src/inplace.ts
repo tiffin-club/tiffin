@@ -65,10 +65,10 @@ export const onRead = (f: () => void): (() => void) => { readers.add(f); return 
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
- * (owner 12-21: Focus showed an iPhone the old page).
+ * (owner 12-21: Focus showed an iPhone the old page). Beside the tongue it says whether this browser translates on the device (translator.ts).
  */
 export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`] : [])];
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`, ...('Translator' in globalThis ? ['here=1'] : [])] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 

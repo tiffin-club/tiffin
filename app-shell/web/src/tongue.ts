@@ -61,7 +61,9 @@ async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
 export function hearsWaiting(): void {
   const told = new WeakMap<HTMLIFrameElement, string>();
   addEventListener('message', (e: MessageEvent) => {
-    if ((e.data as { tiffin?: unknown } | null)?.tiffin !== 'tongue') return;
+    const said = e.data as { tiffin?: unknown; lines?: unknown; tap?: unknown } | null;
+    // One that tells its lines, or a tap, is heard by translator.ts.
+    if (said?.tiffin !== 'tongue' || said.lines || said.tap) return;
     const frame = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source), at = frame && wordsPath(frame.getAttribute('src') ?? '');
     if (frame && at && told.get(frame) !== at) { told.set(frame, at); void tell(frame, at).finally(() => told.delete(frame)); }
   });

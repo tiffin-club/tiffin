@@ -69,6 +69,29 @@ export function keyOf(text: string): Keyed | null {
   return { key: key + s.slice(from), nums };
 }
 
+/** A string as it was read, with its own numbers in it and its spaces as one: a translation that holds for it alone is kept by this. */
+export const rawOf = ({ key, nums }: Keyed): string => key.replace(PLACE, (m, i: string) => nums[Number(i)] ?? m);
+
+/**
+ * A translation made of a string with its numbers in it, with a place for each again, so that it holds for any other: null
+ * where a number is not found in it as it was, for a month or a count is a word in some tongues, or where another one is.
+ */
+export function placed(words: string, { key, nums }: Keyed, to: Tongue): string | null {
+  const digits = (s: string): string => (s.replace(PLACE, ' ').match(/\d+/g) ?? []).sort().join();
+  let out = words;
+  for (const [i, n] of nums.entries()) {
+    const said = [written(n, to), n].find((v) => at(out, v) >= 0);
+    if (said === undefined) return null;
+    const from = at(out, said), tail = /^[A-Za-zªº]*/, ends = tail.exec(out.slice(from + said.length))![0];
+    // 1st and 2nd are not one word with a place in it.
+    if (ends && ends !== tail.exec(key.split(`{${i}}`)[1] ?? '')![0]) return null;
+    out = `${out.slice(0, from)}{${i}}${out.slice(from + said.length)}`;
+  }
+  return digits(out) === digits(key) ? out : null;
+}
+/** Where a number stands in a text by itself, not as a part of a longer one or of a place. */
+const at = (s: string, n: string): number => new RegExp(`(?<![\\d{]|\\d[.,:])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d}]|[.,:]\\d)`).exec(s)?.index ?? -1;
+
 /** The words with this screen's own numbers in their places, as `to` writes them. */
 export const filled = (words: string, nums: readonly string[], to: Tongue): string => words.replace(PLACE, (m, i: string) => { const n = nums[Number(i)]; return n === undefined ? m : written(n, to); });
 

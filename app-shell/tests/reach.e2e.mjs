@@ -47,8 +47,9 @@ try {
     for (const n of [1, 2]) {
       await ACTS.details[0](p); await p.locator('.reach').waitFor({ timeout: 8000 }); await p.waitForTimeout(700);
       if (!await p.evaluate(() => sessionStorage.getItem('tiffin.reach'))) bad.push(`${how}, ${n}: what they came for is not kept`);
+      if (await p.evaluate(() => getComputedStyle(document.querySelector('.stage')).contentVisibility) !== 'hidden') bad.push(`${how}, ${n}: the work under it is still drawn`);
       await leave(p); await p.locator('.reach').waitFor({ state: 'detached', timeout: 4000 }).catch(() => bad.push(`${how}, ${n}: it did not go`)); await p.waitForTimeout(400);
-      const left = await p.evaluate(() => ({ focus: document.querySelector('.app').hasAttribute('data-focus'), same: Boolean(document.querySelector('.stage iframe[data-same]')), body: document.body.hasAttribute('data-signin'), held: sessionStorage.getItem('tiffin.reach'), inert: document.querySelector('.app').inert }));
+      const left = await p.evaluate(() => ({ focus: document.querySelector('.app').hasAttribute('data-focus'), same: Boolean(document.querySelector('.stage iframe[data-same]')), body: document.body.hasAttribute('data-signin') || document.body.hasAttribute('data-covered'), held: sessionStorage.getItem('tiffin.reach'), inert: document.querySelector('.app').inert }));
       if (!left.focus || !left.same || left.body || left.held || left.inert) bad.push(`${how}, ${n}: left as ${JSON.stringify(left)}`);
     }
     if (p.broke.length) bad.push(`${how}: ${p.broke.join(' | ')}`);

@@ -123,17 +123,20 @@ _Avoid_: inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
-A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
+Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
+as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
+Its title and its one line follow too. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
+Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
 Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
 Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
-It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas, and code that asks a label what it says. It is told, and keeps no page back.
+It also names what of the page a browser would read apart (src/tongue/apart.ts): a line left in letters or in words of their own boxes, words drawn on a canvas or set in an SVG, and code that asks a label what it says. It is told, and keeps no page back.
 tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
-Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
-plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
+Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that is translated: its picture, its
+title and its line turn to the original, and every work plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
 _Avoid_: localization, subtitle
 
 **Views**:
@@ -335,14 +338,23 @@ _Avoid_: retry limit, kill switch
 
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
-maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
+maker and keeper. What is safe, what plays and what a finger does are checked the same for everyone, with no list of
+exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
 or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
 prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
-`preview_page` (`PREVIEW_FIRST`). What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+`preview_page` (`PREVIEW_FIRST`); a Featured account's is held to neither. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review
+
+**Featured account**:
+An account whose works arrive finished, so what its connected agents upload goes up as it was made (src/page/featured.ts,
+`people.featured`). Its agent reads only that and the conditions of the files (src/connector/featured.ts). What is safe and what
+plays is refused as for everyone; nothing is said of the craft, but for one line where something is cut, soft or still under a
+drag. Every work says who paid for it: a sponsor, or that nobody did. Only the owner makes an account one: no screen, tool or
+argument does. What tiffin's operator has to tell one such account is said to its agents alone (`people.agent_note`). The mark says nothing of its works' place in the Lounge, and a spin-off of one by anyone else is held as theirs.
+_Avoid_: partner, premium account, verified, whitelist
 
 **Keeper**:
 tiffin's own agent keeping a tiffin on its upkeep while the person is away: it reads only the sources they agreed to,

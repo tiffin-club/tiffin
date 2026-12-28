@@ -96,7 +96,8 @@ import { STORE_CLIENT } from './store.gen.js';
  * The lens (src/play/lens.client.js) is a script of its own after the bridge: it says {tiffin:'lens', kind, lo, hi, least, most, w, h} as Focus
  * and the menu begin, and takes {tiffin:'look', on, yaw, pitch, near, x, y} from the camera (web/src/Camera.tsx).
  * A page given a translation carries a script of its own for it (src/play/tongue.ts): it says {tiffin:'tongue'} while its words are not all
- * made, and the app answers {tiffin:'tongue', words} as they come (web/src/tongue.ts).
+ * made, and the app answers {tiffin:'tongue', words} as they come (web/src/tongue.ts). Where the app has the browser translate, the script says
+ * {tiffin:'tongue', lines, lang}, what it shows, and {tiffin:'tongue', tap:true}, that it was tapped (web/src/translator.ts).
  * {tiffin:'under', on} (the player's curtain is down over the page, web/src/Player.tsx): a still press on the page is not the page's; it is
  * said back as {tiffin:'under'}, and closes the curtain.
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS

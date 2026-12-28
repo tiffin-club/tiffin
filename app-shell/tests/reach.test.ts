@@ -76,7 +76,7 @@ describe('signing in at a work', () => {
   });
   it('hides what is behind the card and shades it, and stands whole and still with less motion', () => {
     // As large as they are, wherever they stand, and none made again in sight: its next look comes behind the card.
-    expect(ringed).toContain('return round ? { ...placed(d), fog: .10 * (1 - Math.cos(a)), k: 1 }'); expect(ringed).toContain('if (far > 2.2 && !it.anew)');
+    expect(ringed).toContain('round ? { ...placed(d), fog: .10 * (1 - Math.cos(d / N * 2 * PI)), k: 1,'); expect(ringed).toContain('if (far > 2.2 && !it.anew)');
     expect(ringed).toContain('...(card ? { card } : {})'); expect(read('opening/draw.ts')).toContain('(1.-.92*stops(W,uL,.10))');
     expect(page).toContain("matchMedia('(prefers-reduced-motion: reduce)').matches"); expect(css).toMatch(/\.reach-stand \{[^}]*transition: none; \}/);
   });
