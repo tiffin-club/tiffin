@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { Lock } from './icons.js';
+import { layOver } from './inplace.js';
 import { nameOf } from './madeby.js';
 import { modelsOf } from './models.js';
 import { Ai } from './Beside.js';
@@ -28,16 +29,26 @@ export function Was({ picture, className, on, onOn }: { picture: string; classNa
 /** The whole of what it was, over the work. */
 export const Over = ({ picture, on, className }: { picture: string; on: boolean; className: string }): JSX.Element => <div className={`${className} came-over`} data-on={on ? '' : undefined} aria-hidden="true"><img src={picture} alt="" /><span>Before</span></div>;
 
-const seen = new Set<string>();
+const seen = new Set<string>(), left = new Set<string>();
+/** How long what they chose is seen before it goes. */
+const CHOSEN_MS = 700;
 /** The switch was there already: what it says now is the same work. */
 export const shownBefore = (of: string): void => { seen.add(of); };
 /** Who can see it: a lock for a moment, then the two to choose from. */
-export function Tell({ came, className }: { came: Came; className: string }): JSX.Element {
+export function Tell({ came, className, over = false }: { came: Came; className: string; /** It lies on the work itself: it goes once they have chosen, or their hand is on the work; who can see it is in its details from then on. */ over?: boolean }): JSX.Element | null {
   const [open, setOpen] = useState(came.up !== false || seen.has(came.of)), [going, setGoing] = useState<boolean | null>(null), up = going ?? came.up ?? false;
   useEffect(() => { if (open) return; const t = setTimeout(() => { seen.add(came.of); setOpen(true); }, LOCKED_MS); return () => clearTimeout(t); }, [open, came.of]);
-  const to = (yes: boolean): void => { if (going !== null || yes === came.up) return; setGoing(yes); shownBefore(came.of); void came.onUp(yes).finally(() => setGoing(null)); };
-  if (came.up === undefined) return <button className={`${className} came-tell tap`} type="button" data-one="" onClick={() => to(true)}>To the Lounge</button>;
-  return <div className={`${className} came-tell`} role="group" aria-label="Who can see it" data-open={open ? '' : undefined} data-up={up ? '' : undefined}>
+  const box = useRef<HTMLElement | null>(null), [gone, setGone] = useState(over && left.has(came.of)), leave = (): void => { left.add(came.of); setGone(true); };
+  useEffect(() => (over && !gone ? layOver(box.current) : undefined), [over, gone, open]);
+  useEffect(() => {
+    if (!over || gone) return;
+    const on = (e: PointerEvent): void => { if ((e.target as Element).closest?.('.reel, .player-stage')) leave(); };
+    addEventListener('pointerdown', on, true); return () => removeEventListener('pointerdown', on, true);
+  }, [over, gone]);
+  const to = (yes: boolean): void => { if (going !== null || yes === came.up) return; setGoing(yes); shownBefore(came.of); void came.onUp(yes).then((ok) => { if (over && ok) setTimeout(leave, CHOSEN_MS); }).finally(() => setGoing(null)); };
+  if (gone) return null;
+  if (came.up === undefined) return <button ref={box as RefObject<HTMLButtonElement>} className={`${className} came-tell tap`} type="button" data-one="" onClick={() => to(true)}>To the Lounge</button>;
+  return <div ref={box as RefObject<HTMLDivElement>} className={`${className} came-tell`} role="group" aria-label="Who can see it" data-open={open ? '' : undefined} data-up={up ? '' : undefined}>
     {open ? <><i /><button type="button" aria-pressed={!up} onClick={() => to(false)}>Only you</button><button type="button" aria-pressed={up} onClick={() => to(true)}>Everyone</button></> : <span role="img" aria-label="Only you"><Lock /></span>}</div>;
 }
 /** What was done, and by whom. */

@@ -1,8 +1,8 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
-import { safeQuery } from './safe.js';
+import { GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
@@ -85,18 +85,19 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
     addEventListener('message', on);
     return () => removeEventListener('message', on);
   }, [run, p.id, staged]);
-  // Nothing of the app's lies over the card: the page keeps clear of the device's own edges alone, from its first frame
+  // Little of the app's lies over the card: the page keeps clear of the device's own edges, and of what is laid right on it (inplace.ts layOver), from its first frame
   // (?tfsafe=), and is told them again back from Focus (which told it its own marks, Pages.tsx) and when the screen turns.
-  const [box] = useState(() => safeQuery(deviceInsets()));
+  const [box] = useState(() => safeQuery(deviceInsets())), laid = useSyncExternalStore(onTake, laidNow);
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(deviceInsets(), lieNow(f))) }, '*'); };
+    const clear = (): Safe => { const r = (f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, deviceInsets()); };
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(clear(), lieNow(f))) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
     if (f.parentElement) ro?.observe(f.parentElement); ro?.observe(f);
     return () => ro?.disconnect();
-  }, [staged, shown, mine, quiet]);
+  }, [staged, shown, mine, quiet, laid]);
   if (!run) return null;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).

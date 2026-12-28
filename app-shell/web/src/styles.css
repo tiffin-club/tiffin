@@ -275,6 +275,13 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: var(--rim); width: calc(100px * var(--q)); height: calc(56px * var(--q)); display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
 /* The way to say what to change (Door.tsx): two of their AIs side by side, or the one and a pen where words wait. While one is at it they breathe. */
+.grows { position: absolute; z-index: 42; overflow: hidden; pointer-events: none; }
+.grows.finds { z-index: 8; }
+.app .grows.door > i { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none; }
+.app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
+.app[data-talk] .grows.door > i { opacity: 0; transition: opacity 200ms var(--ease); }
+/* Where a finger rests on a work's screen and on the talk, the phone picks out no words and offers no menu of its own: only where they write, and in what an AI said. */
+@media (hover: none) { :is(.view, .beside, .tk, .reel-name) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .tk :is(textarea, .tk-flow) { -webkit-user-select: text; user-select: text; } }
 .door { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .app .door i { width: 100%; height: 100%; }
 .app .door i { display: flex; align-items: center; justify-content: center; gap: 12px; }
@@ -2292,7 +2299,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 }
 
 /* The two places stand at the foot of a phone, in the middle of a wide screen's top. */
-.tabs { --seg: 104px; position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); translate: -50% 0; z-index: 11; height: 56px; }
+.tabs { --seg: 104px; position: fixed; left: 50%; bottom: max(28px, var(--safe-bottom)); translate: -50% 0; z-index: 11; height: 56px; }
 .tabs button { height: 48px; font-size: var(--fs-3); line-height: 22px; }
 .tabs .thumb { height: 48px; }
 .tabs:active .thumb { top: 2px; height: 52px; }
@@ -2598,7 +2605,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .beside, .beside *, .beside::before { animation: none !important; transition: none !important; } }
 
 /* The index (Index.tsx): every work by its picture, over the Lounge and under the pill. */
-.ix { position: fixed; z-index: 11; display: grid; place-items: center; left: calc(50% + 120px); bottom: max(28px, env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: var(--r-full); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); pointer-events: auto; }
+.ix { position: fixed; z-index: 11; display: grid; place-items: center; left: calc(50% + 120px); bottom: max(28px, var(--safe-bottom)); width: 56px; height: 56px; border-radius: var(--r-full); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); pointer-events: auto; }
 .ix[aria-pressed='true'] { background: var(--t1); color: var(--deep); }
 .ix svg { width: 24px; height: 24px; }
 .app:is([data-focus], [data-reel]) .ix { display: none; }
@@ -2784,10 +2791,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 }
 
 /* Mine's filter (spec: filter, found). */
-.filter-button { position: absolute; z-index: 9; left: 19px; bottom: calc(var(--safe-bottom) + 20px); width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
+.filter-button { position: absolute; z-index: 9; left: 19px; bottom: max(28px, var(--safe-bottom)); width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 .filter-button:is([aria-expanded='true'], [data-asked]) { background: var(--t1); color: var(--deep); }
-.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(var(--safe-bottom) + 88px); padding: 8px 12px 12px; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); color: var(--t1); opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: calc(50% - 148px) calc(100% + 40px); transition: transform .2s var(--ease), opacity .16s, visibility 0s .2s; }
+.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(max(28px, var(--safe-bottom)) + 68px); padding: 8px 12px 12px; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); color: var(--t1); opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: calc(50% - 148px) calc(100% + 40px); transition: transform .2s var(--ease), opacity .16s, visibility 0s .2s; }
 .finder[data-on] { opacity: 1; visibility: visible; transform: none; transition: transform .24s var(--ease), opacity .14s, visibility 0s; }
+.finder[data-comes] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; transition: none; }
+.finder[data-comes] > * { animation: fade 200ms var(--ease) 120ms backwards; }
+.filter-button[data-grows] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tn { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 4px; }
 .tn b { font-size: var(--fs-9); line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .clr { flex: none; min-height: 44px; padding: 0 12px; margin: -4px -12px 0 0; font-size: var(--fs-3); font-weight: 500; color: var(--t2); }
@@ -3026,8 +3036,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .app[data-view] .player-stage { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + var(--card-low)); left: var(--card-in); right: var(--card-in); overflow: hidden; border-radius: var(--r-card); isolation: isolate; --cast: .34; box-shadow: 0 14px 12px rgb(0 0 0 / calc(.154 * var(--cast))), 0 14px 40px rgb(0 0 0 / calc(.887 * var(--cast))), 0 14px 96px rgb(0 0 0 / calc(.956 * var(--cast))); }
   :root[data-look='light'] .app[data-view] .player-stage { --cast: .16; }
   .app[data-view] .player-stage .pages { inset: 0; }
-  .app[data-view]:has(.player-stage) .cube { opacity: 0; }
 }
+/* Behind a work on its screen is its own colour alone, whichever list it was opened from. */
+.app[data-view]:has(.player-stage, .reel-over) .cube { opacity: 0; }
 .view-again { left: var(--rim); width: min(264px, calc(100% - 120px - 2 * var(--rim))); bottom: var(--foot); height: calc(56px * var(--q)); border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; text-align: center; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 
 /* Above the hands of Mine, in their margin. */
@@ -3159,6 +3170,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-nudge[data-on] { opacity: 1; pointer-events: auto; }
 .tk-nudge i { width: 40px; height: 5px; border-radius: 3px; background: currentColor; opacity: .8; }
 .tk-hand { flex: none; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.tk-rest { display: contents; }
+.tk-hand[data-faces] .tk-rest { flex: 1 0 100%; display: flex; gap: 12px; margin: 0 calc(-1 * var(--rx)); padding: 0 var(--rx); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
+.tk-hand[data-faces] .tk-rest > button { flex: none; width: 60px; padding: 0 8px; }
+.tk-hand[data-faces] .tk-rest b { display: none; }
 .tk-hand p { flex: 1 0 100%; font-size: var(--fs-3); line-height: 22px; opacity: .7; }
 .tk-hand :is(a, button) { display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 24px 0 8px; border-radius: 30px; background: var(--tint); font-size: var(--fs-4); font-weight: 500; animation: tk-up 280ms var(--ease) calc(var(--n, 0) * 40ms + 60ms) backwards; }
 .tk-hand b { font-weight: 500; }
