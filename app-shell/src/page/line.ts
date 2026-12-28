@@ -6,6 +6,8 @@ import { filesAt, type LinkEnv } from './link.js';
 import { handleOf } from './node.js';
 import { HELD } from './report.js';
 import { COPIED, openTo } from './remix.js';
+import { mergeOpenSource } from './opensource.js';
+import { keepTerms, shownTerms } from './terms.js';
 import { filesStamp, latest, shaOf, stampOf, versionOf, versionsOf } from './versions.js';
 
 /*
@@ -62,6 +64,11 @@ export async function joinsLine(env: Env, person: string, page: string, said: un
       // The last word on it stands: the first was often said of the joining, and not of the page.
       ...(from && what ? [env.DB.prepare(`UPDATE page_versions SET message = ?1 WHERE page_id = ?2 AND version = (SELECT MIN(version) FROM page_versions WHERE page_id = ?2) AND COALESCE(message, '') NOT LIKE '${COPIED}%'`).bind(what, id)] : []),
     ]);
+    // The open source it stands on joins its own: the list of the page it was made from, under the list it already has.
+    if (from) {
+      const list = mergeOpenSource((await shownTerms(env.DB, from.id)).openSource ?? [], (await shownTerms(env.DB, id)).openSource ?? []);
+      if (list.length) await keepTerms(env.DB, id, { open_source: list }, Date.now());
+    }
     return from && (await env.DB.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version LIMIT 1').bind(id).first<{ message: string | null }>())?.message || null;
   } };
 }

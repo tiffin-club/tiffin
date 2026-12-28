@@ -168,7 +168,7 @@ describe('the open source a page stands on', () => {
     w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
     expect(await w.call('ben', 'get_page_source', { id })).toMatch(/"quoted":\{[^\n]*"open_source":\[\{"name":"three\.js"/);
   });
-  it('goes on to a spin-off, copied or made anew, which then says its own and changes nothing of the original\'s', async () => {
+  it('goes on to a spin-off, copied or made anew, which adds its own by address and changes nothing of the original\'s', async () => {
     const w = await world(), id = await w.put('ana', { open_source: [THREE, RAPIER] });
     w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id); await allowRemix(w.db, 'ana', id, true);
     const idIn = (s: string): string => /id: (pg_[a-z0-9]+)/.exec(s)![1]!;
@@ -177,7 +177,7 @@ describe('the open source a page stands on', () => {
     const [anew] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Snow harbour', html: HTML.replace('night', 'snow'), made_from: id }, fetch, 'app:Claude') as unknown as [{ id: string }];
     expect((await w.details(anew.id, 'ben')).openSource).toEqual([THREE, RAPIER]);
     const [own] = await publishPage(w.env, 'ben', { subject: 'Snow', title: 'Ice harbour', html: HTML.replace('night', 'ice'), made_from: id, open_source: [RAPIER] }, fetch, 'app:Claude') as unknown as [{ id: string }];
-    expect((await w.details(own.id, 'ben')).openSource).toEqual([RAPIER]);
+    expect((await w.details(own.id, 'ben')).openSource).toEqual([THREE, RAPIER]);
     await w.call('ben', 'update_page', { id: copied, open_source: [] });
     expect(await w.details(copied, 'ben')).not.toHaveProperty('openSource');
     expect((await w.details(id, null)).openSource).toEqual([THREE, RAPIER]);

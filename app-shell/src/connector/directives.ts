@@ -15,6 +15,8 @@ import { ENDING_DIRECTIVE } from '../make/ending.js';
 export const LEAD_DIRECTIVE = 'IF you design -> ONE lead object; MUST NOT APPEAR: rounded SaaS cards, generic gradients, wall-of-text blog; 60 fps, pixelRatio ≤ 1.5 on phones, 3D ≤ 2 MB, paused off screen.';
 /** Craftsman self-consciousness (owner 2026-12-28): what was praised once — a reference, a past hit, a recipe, even a voice or a structure that worked — is no template to copy; every work is made anew for its own subject, mood and reader. */
 export const CRAFT_DIRECTIVE = 'IF you make a work -> no reference, past hit or recipe is a template: craft it anew for its subject, mood and reader.';
+/** The open-source works a page is built with (owner 2026-12-28, src/page/opensource.ts): each one's name, address and licence, kept with the page; a spin-off starts with its original's list. */
+export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_source: [{name, url, license}]; a spin-off keeps its original\'s list.';
 export const DIRECTIVES: readonly string[] = [
   'IF your session can leave a command running in the background -> take_ask: run it; you hear them.',
   'IF the person says put it on tiffin -> upload it with publish_page: whole html + its files.',
@@ -27,6 +29,7 @@ export const DIRECTIVES: readonly string[] = [
   ENDING_DIRECTIVE,
   LEAD_DIRECTIVE,
   CRAFT_DIRECTIVE,
+  OPEN_SOURCE_DIRECTIVE,
   'IF you publish -> play on iPhone Safari at 390x844 by touch; IF your session runs a browser (Playwright) -> play the page there yourself at 390x844.',
   'IF preview_page is listed -> preview_page BEFORE publish_page (never played = refused). IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject (one chapter of its magazine).',
