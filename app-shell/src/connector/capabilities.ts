@@ -60,6 +60,22 @@ export function askedOf(args: { about?: unknown; kind?: unknown }): { subject: s
   return opens && (!named || named === opens) ? { subject: about.slice(at + 1).trim(), kind: opens } : { subject: about, kind: named };
 }
 
+/**
+ * The connector's own tools asked beside the page material (2026-12-28, token economy): kind "tools" (or an about that
+ * opens "tools:") is the tool catalogue — no subject names every tool and what each is for, and a tool's name (or
+ * "all") gives its description and input schema. null where neither word is there, so askedOf answers it as before.
+ * It is kept out of KINDS, which are what tiffin can give a page and answer every whole request together.
+ */
+export function askedTools(args: { about?: unknown; kind?: unknown }): string | null {
+  const k = String(args.kind ?? '').trim().toLowerCase(), about = String(args.about ?? '').trim();
+  const at = about.indexOf(':'), head = at > 0 ? about.slice(0, at).trim().toLowerCase() : '';
+  if (k !== 'tools' && k !== 'tool' && head !== 'tools' && head !== 'tool') return null;
+  return head === 'tools' || head === 'tool' ? about.slice(at + 1).trim() : about;
+}
+
+/** Said of the tools in every whole answer (kind omitted): the list carries the core alone, and the rest are named on demand. */
+export const TOOLS_LINE = 'Every tool answers tools/call by name, whether or not it is in your list: find_capabilities kind tools names the rest, with a line each, and about "tools: <name>" gives a tool\'s description and input schema.';
+
 /** At most this many APIs come back for a subject. */
 export const MOST = 5;
 
@@ -234,6 +250,7 @@ const GIVES_READING: Record<string, string> = {
 
 export interface Capabilities {
   subject: string;
+  /** Where the tools left off tools/list are named (kind tools), one line in every whole answer. */ tools?: string;
   /** The grammar this was read from (grammar.ts), with the frame and the quality chapter. */ grammar?: string;
   frame?: typeof FRAME | string;
   quality?: typeof QUALITY_CHAPTER | string;
@@ -320,5 +337,6 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
+  if (!kind) out.tools = TOOLS_LINE;
   return out;
 }

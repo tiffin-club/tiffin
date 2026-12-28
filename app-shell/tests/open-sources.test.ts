@@ -163,7 +163,10 @@ describe('the list as the app and its agents read it', () => {
       expect(prop.description).toMatch(/merges by address/);
     }
     expect(tools.find((t) => t.name === 'open_page')!.description).toContain('open_source');
-    expect(tools.find((t) => t.name === 'get_page_version')!.description).toContain('open_source');
+    // get_page_version is off the list: its description is read from the catalogue on ask.
+    const asked = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN.ana, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'find_capabilities', arguments: { kind: 'tools', about: 'get_page_version' } } }) }), w.env as never);
+    const gv = JSON.parse(((await asked.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text) as { name: string; description: string };
+    expect([gv.name, gv.description]).toEqual(['get_page_version', expect.stringContaining('open_source')]);
   });
 });
 
