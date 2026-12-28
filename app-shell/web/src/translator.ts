@@ -238,7 +238,6 @@ async function nameNow(id?: string): Promise<boolean> {
     // Latin letters alone are a name in any tongue, until the work itself has said which it speaks.
     const speech = speeches.get(p.id) ?? (/[^\P{L}\p{Script=Latin}]/u.test(texts.join('')) ? speechOf(texts) : null);
     if (!speech) continue;
-    if (speech.main === to) { unnamed.delete(p.id); continue; }
     const by = texts.map((t) => sayerFor(rawKey(t), to, speech));
     if (by.includes(undefined)) continue;
     unnamed.delete(p.id);
