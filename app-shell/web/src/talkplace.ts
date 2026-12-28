@@ -18,7 +18,7 @@ export function talkAt(W: number, H: number, t: TalkAt): TalkPlace {
   const up = t.grown ?? 0, side = sideOf(W, H), small = W < 600, big = side && W >= 1200, type = t.mode === 'type', keys = type ? t.keys : 0;
   if (!side) {
     const e = small ? 16 : 24, tall = keys ? 60 : 64, y = keys ? H - keys - 10 - 60 : H - 24 - 64, at = (y - up) / H, rw = Math.min(600, W - 56), rx = Math.max(28, (W - 600) / 2);
-    const over = t.mode === 'room' || (type && t.room && !keys), ground: [number, number] = over ? (small ? [.4, .58] : [.33, .53]) : type && t.room ? [-.3, .1] : type ? [at - .26, at - .06] : [at - .66, at - .26];
+    const over = t.mode === 'room' || (type && t.room && !keys), ground: [number, number] = over ? [.33, .53] : type && t.room ? [-.3, .1] : type ? [at - .26, at - .06] : [at - .66, at - .26];
     return { side, big, e, b: 48, h: 56, x: e, w: W - 2 * e, tall, low: keys ? keys + 10 : null, rx, rw, top: type && t.room && keys ? null : Math.round(H * (small ? .505 : .55)), ground };
   }
   const z = seatOf(W, H), ch = H - 2 * (big ? 50 : 40), half = Math.round((H - Math.round(ch * .81)) / 2), talk = t.mode === 'room' || t.room;

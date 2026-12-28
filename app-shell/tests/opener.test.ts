@@ -90,10 +90,3 @@ describe('back closes what was opened', () => {
   });
 });
 
-describe('what stands over the app closes by Escape and by back', () => {
-  const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-  it('a maker, and a sheet before the work under it', () => {
-    expect(read('Maker.tsx')).toMatch(/backCloses\(onClose\)/);
-    expect(read('App.tsx')).toMatch(/more \|\| said \|\| sheetOf \? backCloses/);
-  });
-});

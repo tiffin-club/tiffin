@@ -4,7 +4,7 @@ import { AGENT_LINKS, markFor } from './agents.js';
 import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
-import { mateSays, UP, useHeld } from './Door.js';
+import { Dots, mateSays, UP, useHeld } from './Door.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
 import { Back, Beside, Close, Doc, LeadPlay, Mic, Pen, Plus, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
@@ -178,7 +178,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
           : <button className="tap" type="button" onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}><Face app={way.name} /><b>Copy for {nameOf(way.name)}</b></button>)}
         {rest.map((a, i) => <button key={a.name} className="tap" type="button" style={{ '--n': i + 1 } as CSSProperties} onClick={() => { onTo(a.name); void onGive(last, a.name); }}><Face app={a.name} /><b>{nameOf(a.name)}</b></button>)}
         {!rest.length && <button className="tap" type="button" onClick={onConnect}><i className="tk-plus"><Plus /></i><b>{ais.length ? 'Connect another' : 'Connect your AI'}</b></button>}</div>}
-      <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its">{i.said}</p>)}</div>)}</div>
+      <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its">{i.said}</p>)}{t === turn && state === 'on' && !waits && <Dots key={`dots ${t.its.length}`} late={t.its.length > 0} />}</div>)}</div>
       <button className="tk-nudge" type="button" aria-label="Read on" data-on={below ? '' : undefined} tabIndex={below ? 0 : -1} onClick={() => flow.current?.scrollBy({ top: flow.current.clientHeight * .8, behavior: 'smooth' })}><i /></button>
     </div>}
     {mode === 'room' && open && state !== 'ask' && state !== 'mute' && <button className="tk-stop tap" type="button" onClick={() => onStop(last)}>Stop</button>}
@@ -218,7 +218,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
         : mode === 'speak' ? <button className="tk-say" type="button" aria-label={hold ? 'Let go to send' : 'Send'} onClick={() => { if (!hold) void settle(); }}>{aim && <i className="tk-mark"><Mark app={aim} bare /></i>}</button>
           : mode === 'sure' ? <span className="tk-sure"><button className="tap" type="button" aria-label="Change the words" onClick={rewrite}><Pen /></button><button className="tap" type="button" aria-label="Send now" onClick={() => void say(whole(heard!))}><Up /><svg className="tk-tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100" /></svg></button></span>
             : answers.length ? <button className="tk-say" type="button" aria-label={`Say more to ${who}`} onClick={() => setMode('type')}><Pen /></button>
-              : <><button className="tk-more1" type="button" aria-label={`Say more to ${who}`} {...press} onClick={() => setMode('type')}>{draftOf(page) || 'Say more'}</button>{hears && <button className="tk-mic tap" type="button" aria-label="Speak" onClick={talkTo}><Mic size={24} /></button>}</>}
+              : <><button className="tk-more1" type="button" aria-label={`Say more to ${who}`} {...press} onClick={() => setMode('type')}>{draftOf(page) || 'Say more'}</button>{hears && !matchMedia('(hover: none)').matches && <button className="tk-mic tap" type="button" aria-label="Speak" onClick={talkTo}><Mic size={24} /></button>}</>}
     </div>
   </div>;
 }

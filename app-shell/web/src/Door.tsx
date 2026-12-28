@@ -34,8 +34,10 @@ export function useHeld(on: ((y: number) => void) | undefined): { onPointerDown:
 export function Door({ to, ais, busy, calls, waits, onPress, onHold }: { /** The one the words go to. */ to: string | null; ais: readonly Ai[]; /** One of them is at it. */ busy: boolean; /** What they said is on its way, or waits for them. */ calls?: boolean; /** Words about this work are written and not sent. */ waits?: boolean; onPress: () => void; /** Held, at this height; none where this place cannot hear. */ onHold?: ((y: number) => void) | undefined }): JSX.Element {
   const first = to ?? ais[0]?.name ?? '', next = ais.find((a) => a.name !== first && markFor(a.name))?.name, says = `Change it with ${first ? nameOf(first) : 'your AI'}`, held = useHeld(onHold), a = markFor(first), b = next && markFor(next);
   return <button className="focus-say door tap" type="button" data-busy={busy ? '' : undefined} aria-label={says} title={says} onClick={onPress} {...held}>
-    <i>{a ? <Mark d={a} /> : <Pen />}{a && !busy && !calls && (waits ? <Pen className="door-pen" /> : b && <Mark d={b} />)}</i></button>;
+    <i>{a ? <Mark d={a} /> : <Pen />}{busy ? <Dots /> : a && !calls && (waits ? <Pen className="door-pen" /> : b && <Mark d={b} />)}</i></button>;
 }
+/** It has what was said, and is at it: nothing of what it does is known until it says so. */
+export const Dots = ({ late = false }: { /** Under what it has already said, a moment after. */ late?: boolean }): JSX.Element => <span className="dots" aria-hidden="true" data-late={late ? '' : undefined}><i /><i /><i /></span>;
 const Mark = ({ d }: { d: string }): JSX.Element => <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d={d} /></svg>;
 
 /** What one is at, for whoever hears it. */

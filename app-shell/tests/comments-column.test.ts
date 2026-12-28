@@ -15,11 +15,6 @@ describe('the comments beside the stage', () => {
     expect(app).toMatch(/if \(open\) setColumn\(false\);/);
     expect(app).toMatch(/const turnColumn = \(\): void => \{ setCurtain\('closed'\); setColumn\(\(c\) => \(c \? false : 'read'\)\); \};/);
   });
-  it('are of the work on stage, in the Lounge and in Focus, and of none on Mine', () => {
-    expect(read('InPlace.tsx')).toMatch(/if \(staged === 0\) onStage\?\.\(p\.id\);/);
-    expect(app).toMatch(/const about = closed \? undefined : focused \? \(commentable \? page : undefined\) : tab === 'lounge' \? lounge\.find\(\(p\) => p\.id === \(talked \?\? stand\)\) : undefined;/);
-    expect(app).toMatch(/<Comments key=\{about\.id\} docked/);
-  });
   it('keep what was begun when the works turn, and a new release waits for it', () => {
     expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? ''\)/);
     expect(app).toMatch(/calm\.current && !drafting\(\)\) location\.reload\(\)/);

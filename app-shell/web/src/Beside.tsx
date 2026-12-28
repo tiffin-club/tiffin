@@ -7,8 +7,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
 import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
+import { Dots } from './Door.js';
 import { mark } from './Connect.js';
-import { softOf } from './glass.js';
+import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
 import { Back, Bin, Bookmark, Check, Chev, Flag, GitHub, Going, Heart, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
@@ -231,7 +232,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
     <i className="beside-ground" aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
     <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>
-    <button className="beside-play tap" type="button" style={inkAt(z.e + 64, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <button className="beside-play tap" type="button" style={inkAt(z.e + 64 * GL.q, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
     {came?.picture && !shown && <Was key={came.of} picture={came.picture} className="beside-was" on={was} onOn={onWas} />}
     <div ref={box} className="beside-words">
       <h1 data-long={[...name].length > 26 ? '' : undefined}>{name}</h1>
@@ -254,7 +255,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         {onShare && <button type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
         {own ? onTrash && <button type="button" aria-label="Trash" title="Trash" onClick={() => setSure(true)}><Bin /></button> : <button type="button" aria-label={reported ? 'Reported' : 'Report'} title={reported ? 'Reported' : 'Report'} disabled={reported} onClick={onReport}>{reported ? <Check /> : <Flag />}</button>}</>}</div>}
     {talkTo && <div className="beside-talk" data-only={older || came ? '' : undefined}>
-      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}{talkTo.draft && <span>{talkTo.draft}</span>}</button>
+      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}{talkTo.busy ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
       {talkTo.onSpeak && <button className="beside-mic" type="button" aria-label="Speak" title="Speak" onClick={talkTo.onSpeak}><Mic /></button>}
     </div>}
   </div>;

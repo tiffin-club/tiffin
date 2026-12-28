@@ -6,7 +6,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
   const slot = button?.parentElement, card = slot?.querySelector<HTMLElement>('.card');
   if (!button || !slot || !card) return;
   const canvas = document.createElement('canvas'); canvas.className = 'glass'; canvas.setAttribute('aria-hidden', 'true');
-  let lens: Lens | null = null, url = '', frame = 0, gone = false, drawn = '', inked = -1e3, dark = false;
+  let lens: Lens | null = null, url = '', frame = 0, gone = false, drawn = '', inked = -1e3, dark = false, darkToo = false;
   const draw = (): void => {
     if (!lens?.img || !canvas.clientWidth) return;
     const c = canvas.getBoundingClientRect(), b = button.getBoundingClientRect();
@@ -23,6 +23,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
     const l = lens.lightAt(b.left - c.left + b.width / 2, b.top - c.top + b.height / 2), k = tintAt(l, Boolean(lens.light));
     dark = dark ? k > .46 : k > .56;
     slot.style.setProperty('--ink-on', dark ? '#161614' : '#fff');
+    if (also && o) { const j = tintAt(lens.lightAt(o.left - c.left + o.width / 2, o.top - c.top + o.height / 2), Boolean(lens.light)); darkToo = darkToo ? j > .46 : j > .56; also.style.setProperty('--ink-on', darkToo ? '#161614' : '#fff'); }
   };
   // Over the work as it plays: its own canvas or film, handed out by the glass's eye inside its frame (src/play/glass.client.js),
   // is laid over the cover where the glass stands.

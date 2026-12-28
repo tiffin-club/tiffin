@@ -119,10 +119,13 @@ export const Strip = forwardRef<HTMLDivElement, {
   useEffect(() => {
     const el = box.current; if (!el) return;
     let t = 0;
-    const scrolled = (): void => { grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
+    // The mark and the face go up with the works; the bar stays.
+    const head = (): void => document.documentElement.style.setProperty('--lounge-y', `${-Math.min(200, Math.max(0, el.scrollTop))}px`);
+    head();
+    const scrolled = (): void => { head(); grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
     el.addEventListener('scroll', scrolled, { passive: true });
     const ro = new ResizeObserver(() => { place(); rest(); grow(); }); ro.observe(el);
-    return () => { clearTimeout(t); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
+    return () => { clearTimeout(t); document.documentElement.style.removeProperty('--lounge-y'); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
   }, [magazines.length]);
   // Focus lays the page's own frame over the whole stage from where its card stands now, and leaving it has the work just left in sight.
   const was = useRef<string | undefined>(undefined);

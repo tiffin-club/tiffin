@@ -24,7 +24,7 @@ describe('where a link from a page leads', () => {
     for (const u of ['https://soundcloud.com/forss', 'https://soundcloud.com/forss/likes', 'https://soundcloud.com/discover', 'https://soundcloud.com/search/sounds'])
       expect(outOf(u)).toMatchObject({ kind: 'link' });
     const sc = JSON.stringify({ method: 'playProgress', value: { currentPosition: 4000, relativePosition: 0.1 } });
-    expect(playtimeOf('https://w.soundcloud.com', sc)).toEqual({ t: 4, playing: true });
+    expect(playtimeOf('https://w.soundcloud.com', sc)).toEqual({ t: 4, playing: true, of: 40 });
     expect(playtimeOf('https://w.soundcloud.com', JSON.stringify({ method: 'pause', value: { currentPosition: 5000 } }))).toEqual({ t: 5, playing: false });
     expect(playtimeOf('https://evil.example', sc)).toBeNull();
   });

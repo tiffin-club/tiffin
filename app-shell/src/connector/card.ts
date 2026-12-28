@@ -102,7 +102,7 @@ html[data-mode=fullscreen] #under{display:none}
 .face[data-ai=claude]{background:#d97757;box-shadow:none}.face[data-ai=gemini]{background:#2f6fed;box-shadow:none}
 .face[data-has]::after{content:"";position:absolute;top:-1px;right:-1px;width:9px;height:9px;border-radius:50%;border:2px solid var(--floor);background:#f0a63c}
 .face[data-has=unsent]::after{content:none}
-.said{flex:1;min-width:0;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.said{flex:1;min-width:0;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 .way{position:relative;flex:none;min-width:44px;height:28px;padding:0 4px;font-weight:500}.way::after,.dots::after{content:"";position:absolute;inset:-8px 0}
 .dots{position:relative;flex:none;width:44px;height:28px;margin-right:-10px;display:grid;place-items:center;color:var(--soft)}
 button:disabled{opacity:.5}
@@ -136,11 +136,15 @@ button:disabled{opacity:.5}
 .ai{padding:0 8px;border-radius:22px;opacity:.6}.ai[aria-pressed=true]{opacity:1}.ai[aria-pressed=true] .face{outline:2px solid var(--ink);outline-offset:2px}
 .chip{padding:0 16px;border-radius:22px;background:var(--fill);font-size:14px;max-width:280px}.chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tells{padding:8px 4px;color:var(--soft);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
-#under>.tell{display:flex;gap:10px;margin:2px 12px 0}
+#under>.tell{position:relative;display:flex;gap:10px;margin:2px 12px 0}
 .tell input{flex:1;min-width:0;height:48px;padding:0 18px;border:0;outline:0;border-radius:24px;background:var(--fill);color:inherit;font:400 16px/23px Pretendard,-apple-system,system-ui,sans-serif;text-overflow:ellipsis}
 .tell input::placeholder{color:var(--low);opacity:1}
 .tell button{flex:none;width:48px;height:48px;display:grid;place-items:center;border-radius:50%;background:var(--fill);color:var(--low);transition:background-color .2s,color .2s}.tell button svg{width:22px;height:22px}
 .tell input:not(:placeholder-shown)+button{background:var(--ink);color:var(--floor)}
+.waits{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;gap:10px;pointer-events:none}.waits[hidden]{display:none}
+.three{display:flex;align-items:center;gap:5px;width:30px;height:24px}.three i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.28;animation:dot 1.4s ease-in-out infinite}.three i:nth-child(2){animation-delay:180ms}.three i:nth-child(3){animation-delay:360ms}
+@keyframes dot{30%{opacity:.95}60%,100%{opacity:.28}}@media(prefers-reduced-motion:reduce){.three i{animation:none}}
+.tell[data-on]:not(:focus-within) input::placeholder{color:transparent}.tell:focus-within .waits,.tell:has(input:not(:placeholder-shown)) .waits{display:none}
 /* Less height, and it gives way in steps: the hand small beside the words, then no numbers and one row, then the line alone, then that line over the picture. */
 html:is([data-fit='1'],[data-fit='2'],[data-fit='3'],[data-fit='4']) :is(.said,.name){-webkit-line-clamp:1}
 html[data-fit='1'] #under{grid-template-columns:minmax(0,1fr) auto}html[data-fit='1'] #under>:not(.chg,.hand){grid-column:1/-1}
@@ -243,13 +247,14 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = under.hidden = true; }
 
   /** What stands under the work: each part drawn again only as it changes, so what is held or typed stays. */
-  var head = el('div', 'ch'), chg = el('div', 'chg'), sets = el('div', 'sets'), hand = el('div', 'hand'), strip = el('div', 'strip'), line = el('div', 'tell'), field = el('input'), sendB = press('', 'Send', bold('M12 19V5m-6 6l6-6 6 6', 2), function () { speak(field.value); }), parts = {}, all = false;
+  var head = el('div', 'ch'), chg = el('div', 'chg'), sets = el('div', 'sets'), hand = el('div', 'hand'), strip = el('div', 'strip'), line = el('div', 'tell'), waits = el('span', 'waits'), field = el('input'), sendB = press('', 'Send', bold('M12 19V5m-6 6l6-6 6 6', 2), function () { speak(field.value); }), parts = {}, all = false;
   field.type = 'text'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = ' ';
-  strip.hidden = true; line.append(field, sendB); under.append(head, chg, sets, hand, strip, line);
+  strip.hidden = true; waits.setAttribute('role', 'img'); line.append(field, sendB, waits); under.append(head, chg, sets, hand, strip, line);
   function part(e, is, does) { is = JSON.stringify(is); if (parts[e.className] === is) return; parts[e.className] = is; does(); }
   function many(n) { return n > 999999 ? round(n / 1e6) + 'M' : n > 999 ? round(n / 1000) + 'K' : String(n); }
   function round(x) { return x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x); }
   function disc(a) { var i = face(a); i.setAttribute('data-ai', (a.name || '').toLowerCase().split(/[^a-z]/)[0]); return i; }
+  function dots1() { var d = el('span', 'three'); d.append(el('i'), el('i'), el('i')); return d; }
   /** Their own versions, the latest last. */
   function versions() { return page.line && own() ? page.line.nodes.filter(function (n) { return n.page_id === page.id && n.version !== null && !n.gone; }).sort(function (a, b) { return a.version - b.version; }) : []; }
   function draw() {
@@ -283,7 +288,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     var who1 = held && f.by ? f.by : was || !own() ? null : (f && f.by) || null, by = at && at.by && at.by !== 'person' ? at.by.replace('app:', '') : null;
     if (!who1 && own() && by) who1 = (f && f.ais.find(function (a) { return a.name === by; })) || { name: by, say: by };
     if (!own()) who1 = { name: '', say: page.by || theirs[page.id].maker || '?' };
-    var text = kept ? 'Shown to everyone' : held && f.text ? f.text : was ? (at && (at.words || at.changed)) || (vs.length ? '' : 'Before') : page.said || (at && (at.words || at.changed)) || (f && f.text) || '';
+    var text = kept ? 'Shown to everyone' : held && f.text && !(f.on && !f.on.said) ? f.text : was ? (at && (at.words || at.changed)) || (vs.length ? '' : 'Before') : page.said || (at && (at.words || at.changed)) || (f && f.text) || '';
     part(chg, [page.id, text, who1, f && [f.has, f.change, f.here, f.open, f.copy, f.before && f.before.at], was, kept, l, rest, all, vs.length, roomy()], function () {
       var kids = [];
       if (who1) { var i = disc(who1); if (held && f.has) i.setAttribute('data-has', f.has); kids.push(i); }
@@ -321,6 +326,10 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     var a = f && who(f), ask = own() ? 'Change something' : 'Spin it off';
     sayB.textContent = own() ? 'Change' : 'Spin-off'; sayB.setAttribute('aria-label', ask); sayB.hidden = !f;
     field.placeholder = a && !a.here ? ask + ' with ' + a.say : ask; field.setAttribute('aria-label', field.placeholder);
+    // Its face and three dots stand where the words go for as long as it is at it; pressed, the line is theirs to write in.
+    var works = f && !was && f.on && f.by ? f.by : null;
+    part(waits, [works], function () { waits.replaceChildren.apply(waits, works ? [disc(works), dots1()] : []); if (works) waits.setAttribute('aria-label', works.say + ' is on it'); });
+    waits.hidden = !works; line.toggleAttribute('data-on', Boolean(works));
     if (form && f) stripDraw(f);
     if (root.hasAttribute('data-fit')) fit();
   }

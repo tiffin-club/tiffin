@@ -168,7 +168,7 @@ export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, 
   </>;
 }
 
-export function More({ reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, tells = false, onTell, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine, handle }: {
+export function More({ rest = false, reason = false, page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, tells = false, onTell, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine, handle }: {
   /** Opens on what is told of the work; and asked before that is told: true, and something else is in the way. */ tells?: boolean; onTell?: () => boolean;
   /** Plays it with its line laid under it. */ onLine: () => void;
   /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
@@ -176,7 +176,7 @@ export function More({ reason = false, page, favorite, reported, onFavorite, onR
   /** A work played in this device's tongue, or any while they are played as written (tongue.ts): whether they are, and the tap that turns it over. */ written?: { on: boolean; onTap: () => void } | undefined;
   /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   /** What names the version of their own that is on stage to an agent. */ handle?: string;
-  /** Straight to the reasons a page is reported. */ reason?: boolean; page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
+  /** From what the work is (About.tsx): only what has no place there. */ rest?: boolean; /** Straight to the reasons a page is reported. */ reason?: boolean; page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
   /** A page its owner hid from Mine is back there (D3). */ onShown?: () => void;
   /** The key it was opened by, for its Details; its owner's new key, or none once the link is stopped. */ viaKey?: string | null; onKey?: (key: string | null) => void;
@@ -240,20 +240,20 @@ export function More({ reason = false, page, favorite, reported, onFavorite, onR
         {onBring && <button className="row tap" type="button" onClick={onBring}><span className="row-mark"><Plus size={20} /></span>Put another work with it</button>}
         {onPast && <button className="row tap" type="button" onClick={onPast}><span className="row-mark"><Bubble size={20} /></span>What you said</button>}</div>}
       <div className="rows">
-        <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
+        {!rest && <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>}
         {handle && <button className="row tap" type="button" onClick={() => void copySoon(Promise.resolve(`tiffin ${handle}`)).then((ok) => { if (ok) setTaken(true); })}><span className="row-mark">{taken ? <Check /> : <Copy />}</span>{taken ? 'Copied' : 'Copy this version for an agent'}</button>}
         {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
-        {written && <button className="row tap" type="button" aria-pressed={written.on} onClick={written.onTap}><span className="row-mark"><Letters /></span>Original language{written.on && <span className="row-tail"><Check /></span>}</button>}
+        {written && !rest && <button className="row tap" type="button" aria-pressed={written.on} onClick={written.onTap}><span className="row-mark"><Letters /></span>Original language{written.on && <span className="row-tail"><Check /></span>}</button>}
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={() => { if (!onTell?.()) showDetails(); }}><span className="row-mark"><Info /></span>Details</button>}
       </div>
-      {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
+      {own === null && !rest && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
       {own?.hidden && <div className="rows">
         <button className="row tap" type="button" onClick={() => { void api.hidePage(page.id, false).then((ok) => { if (ok) { setOwn({ made: own.made }); onShown?.(); } }); }}><span className="row-mark"><Eye /></span>Show in Mine</button>
       </div>}
-      {own && ((onHide && !own.hidden) || onToMine || onDelete) && <div className="rows">
+      {own && ((onHide && !own.hidden) || onToMine || (onDelete && !rest)) && <div className="rows">
         {onHide && !own.hidden && <HideRow onHide={onHide} />}
         {onToMine && <ToMineRow onToMine={() => onToMine(Boolean(own.hidden))} />}
-        {onDelete && <DeleteRow onDelete={onDelete} />}
+        {onDelete && !rest && <DeleteRow onDelete={onDelete} />}
       </div>}
       </>}
     </div>

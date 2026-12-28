@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 
 import { tintOf } from './initial.js';
 import { chooseLook, currentChoice, currentLook, type Choice } from './look.js';
 import { GL } from './glass.js';
-import { onGlass, slideGlass } from './glassway.js';
+import { onGlass, slideButtons, slideGlass } from './glassway.js';
 import { leadGlass } from './leadglass.js';
 import { AGENTS, Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
@@ -135,6 +135,7 @@ export function Profile(p: ProfileProps): JSX.Element {
               <button key={id} className="tap" type="button" role="radio" aria-checked={look === id} onClick={() => { chooseLook(id); setLook(id); dispatchEvent(new Event('tiffin:glass')); }}>{label}</button>)}
           </div>
           <Glass cover={p.sample} />
+          <Buttons />
           <h2>Account</h2>
           {person && <>
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} chevron onClick={() => setPage('apps')} />
@@ -176,10 +177,10 @@ export function Profile(p: ProfileProps): JSX.Element {
     </div>
     {perms && <Permissions onChanged={p.onMay} onClose={() => setPerms(false)} />}
     {confirm && <><button className="tap pf-veil" type="button" aria-label="Cancel" onClick={() => setConfirm(false)} />
-      <div className="pf-sheet" role="alertdialog" aria-labelledby="pf-wipe">
-        <b id="pf-wipe">Delete everything?</b>
-        <button className="tap pf-danger" type="button" onClick={() => { setConfirm(false); p.onDelete(); }}>Delete</button>
-        <button className="tap pf-cancel" type="button" onClick={() => setConfirm(false)}>Cancel</button>
+      <div className="pf-sheet" data-wipe="" role="alertdialog" aria-labelledby="pf-wipe">
+        <b id="pf-wipe">Delete your works, words and account</b>
+        <Hold label="Hold to delete my data" onHeld={() => { setConfirm(false); p.onDelete(); }} />
+        <button className="tap pf-cancel" type="button" onClick={() => setConfirm(false)}>Keep them</button>
       </div></>}
   </div>;
 }
@@ -231,6 +232,24 @@ function Glass({ cover }: { cover?: string }): JSX.Element {
   const keep = (): void => slideGlass(GL.z, true);
   return <div className="pf-slide">{[0, 1, 2].map((i) => <i key={i} style={i < 2 ? face(cover) : undefined} />)}
     <input type="range" min={0} max={1} step={.01} value={z} aria-label="Glass, from clear to solid" onChange={(e) => slideGlass(+e.target.value)} onPointerUp={keep} onKeyUp={keep} onBlur={keep} /></div>;
+}
+
+/** How large the buttons are: the ones over the work above it show it as it slides. */
+function Buttons(): JSX.Element {
+  const [q, setQ] = useState(GL.q);
+  useEffect(() => onGlass(() => setQ(GL.q)), []);
+  const keep = (): void => slideButtons(GL.q, true);
+  return <div className="pf-slide" data-buttons=""><i />
+    <input type="range" min={.92} max={1.3} step={.01} value={q} aria-label="Size of the buttons" onChange={(e) => slideButtons(+e.target.value)} onPointerUp={keep} onKeyUp={keep} onBlur={keep} /></div>;
+}
+
+/** What cannot be taken back is held, not pressed: let go before it is full and nothing has happened. */
+function Hold({ label, onHeld }: { label: string; onHeld: () => void }): JSX.Element {
+  const [on, setOn] = useState(false), held = useRef(onHeld); held.current = onHeld;
+  useEffect(() => { if (!on) return; const t = setTimeout(() => { setOn(false); navigator.vibrate?.(8); held.current(); }, 1200); return () => clearTimeout(t); }, [on]);
+  const off = (): void => setOn(false);
+  return <button className="pf-danger" type="button" data-on={on ? '' : undefined} onPointerDown={(e) => { if (e.isPrimary && !e.button) setOn(true); }} onPointerUp={off} onPointerCancel={off} onPointerLeave={off} onKeyUp={off} onBlur={off}
+    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOn(true); } }} onContextMenu={(e) => e.preventDefault()}><span>{label}</span></button>;
 }
 
 /** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */

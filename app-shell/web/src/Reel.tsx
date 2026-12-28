@@ -18,7 +18,7 @@ import type { Turning } from './turning.js';
 const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
 
 /** How long the reel takes to come out of its card. */
-const OUT_MS = 320;
+const OUT_MS = 380;
 
 /**
  * The Lounge's reel: the work chosen in the grid (Strip.tsx) with the whole screen, the next a swipe up and the one before a

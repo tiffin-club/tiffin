@@ -66,7 +66,7 @@ export function Connect({ still = false, bare = false, row, onApp }: { still?: b
   if (row !== undefined) {
     const a = lifted === null ? null : AGENTS[lifted]!, last = a ? Math.max(0, ...apps.filter((x) => x.live && a.seen.test(x.name)).map((x) => x.at ?? 0)) : 0;
     return <div className="mcp" data-row="" aria-label="Connect an AI app">
-      <Dial count={AGENTS.length} step={84} onLift={setLifted} label={(i) => `${AGENTS[i]!.name}${stateOf(AGENTS[i]!) === 'on' ? ', connected' : ''}`} go={go}
+      <Dial count={AGENTS.length} step={84} first={AGENTS.findIndex((x) => stateOf(x) === 'on')} onLift={setLifted} label={(i) => `${AGENTS[i]!.name}${stateOf(AGENTS[i]!) === 'on' ? ', connected' : ''}`} go={go}
         item={(i) => { const x = AGENTS[i]!, at = stateOf(x); return { id: x.id, on: at === 'on', stale: at === 'stale', hit: false, face: <i className="by-ai" data-ai={at === 'off' ? undefined : x.id === 'chatgpt' ? 'gpt' : x.id}>{x.face}</i> }; }} />
       {!a ? row : stateOf(a) === 'on'
         ? <button className="tap mcp-at" type="button" onClick={onApp}><span>{a.name}{last > 0 && <small>Last here {new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small>}</span><svg {...I} width={18} height={18}><path d="M9 5l7 7-7 7" /></svg></button>
@@ -93,7 +93,7 @@ const WIDTH = 76;
 type DialItem = { id: string; on: boolean; stale?: boolean; hit: boolean; face: JSX.Element };
 type Marks = { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void };
 const Still = ({ count, item, label, go }: Marks): JSX.Element => <div className="mcp-still">{Array.from({ length: count }, (_, i) => { const it = item(i); return <button key={it.id} className="tap mcp-icon" type="button" aria-label={label(i)} data-on={it.on} data-stale={it.stale || undefined} data-hit={it.hit} onClick={() => go(i)}>{it.face}</button>; })}</div>;
-function Dial({ count, item, label, go, step: STEP = WIDTH, onLift }: Marks & { step?: number; onLift?: (i: number | null) => void }): JSX.Element {
+function Dial({ count, item, label, go, step: STEP = WIDTH, first, onLift }: Marks & { step?: number; /** The one that starts in the middle, once it is known. */ first?: number; onLift?: (i: number | null) => void }): JSX.Element {
   const ring = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const swept = useRef(0), pos = useRef(0), vel = useRef(0), target = useRef<number | null>(null), drag = useRef<{ x: number; t: number; moved: number } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
@@ -136,6 +136,8 @@ function Dial({ count, item, label, go, step: STEP = WIDTH, onLift }: Marks & { 
     if (armed === i) { setArmed(null); go(i); return; }
     setArmed(i); centre(k); rest();
   };
+  const begun = useRef(false);
+  useEffect(() => { if (first === undefined || first < 0 || begun.current) return; begun.current = true; if (armedRef.current !== null || drag.current || pos.current > STEP) return; centre(first + count); if (target.current !== null) { pos.current = target.current; target.current = null; } }, [first]);
   useEffect(() => () => clearTimeout(idle.current), []);
   return <div className="mcp-row" ref={ring} data-armed={armed !== null || undefined}
     onPointerEnter={(e) => { if (e.pointerType === 'mouse') near.current = true; }} onPointerLeave={() => { near.current = false; }}
