@@ -10,12 +10,13 @@ import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
-import { isWords, makeWords, wordsDue, type WordsMsg } from './tongue/keep.js';
+import { isWords, makeWords, readsIt, wordsDue, type WordsMsg } from './tongue/keep.js';
+import { linkIn, loungeIn, saying } from './tongue/shown.js';
 import type { EngineEnv } from './tongue/translate.js';
-import { isTongue } from './tongue/which.js';
+import { isTongue, tongueWanted } from './tongue/which.js';
 import { metered, type MeterEnv } from './make/meter.js';
 import { tracks } from './track/track.js';
-import { pages } from './page/bundle.js';
+import { loungeSince, pages, placeOf } from './page/bundle.js';
 import { asks } from './ask/asks.js';
 import { given } from './ask/says.js';
 import { feed } from './page/feed.js';
@@ -160,13 +161,19 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     }
     if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
     const shell = await asset(request, env, '/', { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': shellCsp(new URL(request.url).origin, siblingsOf(env)), 'referrer-policy': 'no-referrer', 'permissions-policy': SHELL_PERMISSIONS });
+    if (!shell.ok) return shell;
+    // It says the tongue of what plays in it, so that a viewer's browser translates it (src/tongue/shown.ts).
+    const to = env.DB ? tongueWanted(request.headers.get('accept-language')) : null, k = url.searchParams.get('k');
+    let viewer: Promise<string | null> | null = null;
+    const viewerOf = (): Promise<string | null> => viewer ??= env.DB ? personOf(request, env.DB).then((p) => p?.id ?? null) : Promise.resolve(null);
     // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
-    if (!url.searchParams.has('p') || !shell.ok) return shell;
-    const named = await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
-      async (row) => canSee(env, row, env.DB ? (await personOf(request, env.DB))?.id ?? null : null, url.searchParams.get('k')), url.searchParams.get('k'));
+    let named = url.searchParams.has('p') ? await sharedShell(await shell.clone().text(), env.DB, url.searchParams.get('p'), env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
+      async (row) => canSee(env, row, await viewerOf(), k), k,
+      async (row) => (to && readsIt(row, await viewerOf(), k) ? linkIn(env.DB!, env.R2, row, to) : null)) : null;
+    if (!named && to) { const tongue = await loungeIn(env.DB!, to, placeOf(env), loungeSince(env)); if (tongue) named = saying(await shell.clone().text(), tongue); }
     if (!named) return shell;
     const h = new Headers(shell.headers);
-    h.delete('etag'); h.delete('content-length');
+    h.delete('etag'); h.delete('content-length'); h.set('vary', 'accept-language');
     return new Response(named, { status: 200, headers: h });
   }
 
