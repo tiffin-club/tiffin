@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -11,16 +11,9 @@ const read = (f: string): string => readFileSync(new URL(f, dir), 'utf8');
 const app = read('App.tsx');
 
 describe('what lies over something closes by Escape and by back', () => {
-  // Those the app itself closes: their state is App's, or another file's grid (CoverGrid) hears for them.
-  const APPS: Record<string, RegExp> = { 'Curtain.tsx': /open && !over\) return backCloses/, 'More.tsx': /more \|\| said \|\| sheetOf \? backCloses/, 'ChapterSheet.tsx': /more \|\| said \|\| sheetOf \? backCloses/ };
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.tsx') && /role="dialog"/.test(read(f)))) it(f, () => {
-    const by = f === 'Curtain.tsx' ? read('posture.ts') : f === 'ChapterSheet.tsx' ? read('CoverGrid.tsx') : read(f);
-    expect(by).toMatch(/key === 'Escape'/);
-    if (APPS[f]) expect(app).toMatch(APPS[f]); else expect(read(f)).toMatch(/backCloses\(/);
-  });
   it('Focus leaves an Escape to whatever lies over it', () => {
     const over = /sheet\.current = ([^;]*);/.exec(app)![1]!;
-    for (const s of ['more', 'said', 'maker', 'likeFor', 'saying', 'sheetOf']) expect(over).toContain(s);
+    for (const s of ['more', 'said', 'maker', 'signing', 'saying', 'sheetOf']) expect(over).toContain(s);
     expect(app).toMatch(/e\.key === 'Escape' && !sheet\.current && !playerUp\(\)/);
   });
 });

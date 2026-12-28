@@ -18,7 +18,7 @@ describe('a page\'s typefaces in another tongue', () => {
     expect(withTongue(page('x').replace('<p>', '<style>@import url("/assets/fonts/g/u-0f.css");</style><p>'), given('ja'))).toContain('@import url("/assets/fonts/g/u-0f.css?han=device")');
   });
   it('are the page\'s own in every other', () => {
-    for (const to of ['en', 'ko', 'es', 'fr', 'de']) expect(withTongue(page('/assets/fonts/g/noto-sans-kr.css'), given(to)), to).not.toContain('han=device');
+    for (const to of ['en', 'ko', 'es', 'fr', 'de']) expect(withTongue(page('/assets/fonts/g/noto-sans-kr.css'), given(to)), to).not.toContain('.css?han=device');
   });
   it('lose only those characters, and a slice of nothing else is not there to ask for', () => {
     expect(withoutHan(face('U+4e00-9fff, U+3042'))).toBe('\n');

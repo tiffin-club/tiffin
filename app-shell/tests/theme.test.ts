@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 const light = css.match(/^:root\[data-look='light'\] \{[\s\S]*?\n\}\n(?::root\[data-look='light'\] [^\n]*\n)+/m)?.[0] ?? '';
-const darkRule = css.match(/^([^{}\n]*)\{[^}]*--deep: #0f0f10[^}]*\}/m)?.[1] ?? '';
+const darkRule = css.match(/^([^{}\n]*)\{[^}]*--deep: #111112[^}]*\}/m)?.[1] ?? '';
 
 describe('light mode', () => {
   it('replaces the surface and ink tokens when the look is light', () => {
@@ -20,7 +20,7 @@ describe('light mode', () => {
   });
 
   it('keeps raw greys out of the rules: they are tokens', () => {
-    const rules = css.replace(/\{[^}]*--deep: #0f0f10[^}]*\}/, '').replace(light, '');
+    const rules = css.replace(/\{[^}]*--deep: #111112[^}]*\}/, '').replace(light, '');
     for (const raw of ['#141414', '#2a2a2d', '#3a3a3e', '#ff8f80', '#d6d8dd', 'rgba(237, 237, 237']) {
       expect(rules, raw).not.toContain(raw);
     }
@@ -33,20 +33,21 @@ describe('light mode', () => {
   });
 
   it('paints the opening and the status bar for both', () => {
-    expect(html).toMatch(/<meta name="theme-color" content="#0f0f10">/);
-    expect(readFileSync(new URL('../web/public/look.js', import.meta.url), 'utf8')).toMatch(/'#f2f2f7' : '#0f0f10'/);
+    expect(html).toMatch(/<meta name="theme-color" content="#111112">/);
+    expect(readFileSync(new URL('../web/public/look.js', import.meta.url), 'utf8')).toMatch(/'#f6f6f4' : '#111112'/);
     expect(html).toMatch(/html\[data-look='light'\][^}]*#opening/);
   });
 
-  it('is Apple\'s grouped light: system grey ground, white groups', () => {
-    expect(light).toMatch(/--deep: #f2f2f7/);
+  it('is a warm near-white ground, white groups', () => {
+    expect(light).toMatch(/--deep: #f6f6f4/);
     expect(light).toMatch(/--card: #fff/);
   });
 
   it('gives the switch a white knob that casts a shadow, not an ink one', () => {
     expect(css).toMatch(/\.switch::after[^}]*background: var\(--knob\)/);
     expect(css).toMatch(/\.pf-switch i[^}]*background: var\(--knob\)/);
-    expect(light).toMatch(/\.switch::after, :root\[data-look='light'\] \.pf-switch i \{ box-shadow/);
+    expect(light).toMatch(/\.switch::after \{ box-shadow/);
+    expect(css).toMatch(/\.pf-switch i \{[^}]*filter: drop-shadow/);
   });
 
   it('turns the wordmark dark where it sits on a light card', () => {

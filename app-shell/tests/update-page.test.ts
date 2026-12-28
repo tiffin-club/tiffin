@@ -59,7 +59,7 @@ describe('update_page changes a page under the same id and link', () => {
     expect(linkOf(r)).toBe(link);
     // A change to a page others can reach lands by itself once it passes (2026-12-28, opt-out); no press to approve it.
     expect(said(r)).toMatch(/is changed under the same link/);
-    expect(said(r)).not.toMatch(/Show everyone/);
+    expect(said(r)).not.toMatch(/press Everyone/);
     expect(dec(w.kept.get(`pages/${id}/index.html`))).toContain('second');
     await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });

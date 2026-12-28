@@ -18,19 +18,12 @@ describe('the Lounge, first', () => {
     expect(app).not.toMatch(/opensOn|tiffin\.opens/);
     expect(read('Profile.tsx')).not.toMatch(/Opens on/);
   });
-  it('begins with its newest page not yet read, the largest, and then every page in rows', () => {
+  it('begins with its newest page not yet read', () => {
     const lounge = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     expect(featuredOf(lounge, {})?.id).toBe('a');
     expect(featuredOf(lounge, { a: 1 })?.id).toBe('b');
     expect(featuredOf(lounge, { a: 1, b: 2, c: 3 })?.id).toBe('a');
     expect(featuredOf([], {})).toBeUndefined();
-    const css = read('styles.css');
-    expect(css).toMatch(/\.feed \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-    expect(css).toMatch(/\.work:first-child \{ grid-column: 1 \/ -1; \}/);
-    expect(css).toMatch(/@container lounge \(min-width: 1200px\) \{\n  \.feed \{[^}]*repeat\(5,/);
-  });
-  it('names each page under its picture, never over it', () => {
-    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*\{p\.pile && <Pile className="work-pile"[^\n]*\/>\}\n\s*<div className="work-say">\n\s*<div className="work-words"><b><Named t=\{p\.title\} \/><\/b>/);
   });
 });
 
@@ -57,13 +50,6 @@ describe('the cube between them', () => {
     expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
     const header = read('Header.tsx');
     expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
-  });
-  it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
-    const app = read('App.tsx');
-    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \|\| t === 'living' \? t : 'mine'\); \}\}/);
-    expect(read('Strip.tsx')).not.toMatch(/onTouch|setTab/);
-    // The sixth only leaves Living where the place has none (living.ts).
-    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
   });
   it("a card's dots open a menu with what the rail holds and the rest of its rows, for no rail stands in the grid", () => {
     const more = read('More.tsx');

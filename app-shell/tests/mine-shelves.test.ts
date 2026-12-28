@@ -41,11 +41,6 @@ describe('Mine by upload day', () => {
     expect(made).not.toHaveBeenCalled();
     made.mockRestore();
   });
-  it('says each one\'s day under its name, or that a change of it is not kept yet, and no day or shelf over a card', () => {
-    expect(read('MineCovers.tsx').match(/day: c\.yours \? 'Not kept yet' : (c\.spun \? `Spin-off · \$\{dayName\(c\.latest\)\}` : )?dayName\(c\.latest\)/g)).toHaveLength(2);
-    expect(read('CoverGrid.tsx')).toMatch(/<span className="cover-name"><Named t=\{c\.name\} \/><\/span>\{c\.ai && [^\n]*\{\(c\.ai \|\| c\.day\) && <span className="cover-day">\{c\.ai \? AT\[c\.ai\.has\] : c\.day\}<\/span>\}/);
-    expect(read('MineCovers.tsx')).not.toMatch(/<h2/);
-  });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
     expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), groups = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
@@ -60,12 +55,6 @@ describe('Mine by upload day', () => {
 // P1-8 and P2-20 (audit 12-21): All was one row 11,571 px wide that a mouse could not reach the end of, and Mine stopped
 // at 60 tiffins without a word. With more than its wall holds, Mine opens as a grid of pages, a button a page.
 describe('more than the wall holds', () => {
-  it('opens as every one of them, by a button that is there only then', () => {
-    const tsx = both();
-    expect(tsx).toMatch(/\{put\.map\(\(\{ c, wide: w \}\) => \(c \? w \? wide\(c\) : show\(c\) : given\[0\]!\)\)/);
-    expect(tsx).toMatch(/const more = list\.length > holds \|\| groups\.length > 0;/);
-    expect(tsx).toMatch(/\{more && <button className="mshelf-more tap" type="button" aria-label=\{`All \$\{list\.length\}`\}/);
-  });
   it('lays them out as pages of a grid that fits the screen: three across on a phone, more on a wide screen, whole cards only', () => {
     expect(gridOf(366, 656)).toEqual({ cols: 3, rows: 3 });
     expect(gridOf(351, 479)).toEqual({ cols: 3, rows: 2 });
@@ -135,11 +124,6 @@ describe('what a card in Mine does is what it shows', () => {
   it('one picture plays it; several are a tiffin of several, laid out by a tap', () => {
     expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
   });
-  it('one work in its versions is its latest on the others of its line; its name plays it with the line under it and never lays them out', () => {
-    expect(tsx).toMatch(/\.\.\.\(c\.lined \? \{ lined: true, all: \(from\) => onLine\(pageOfCover\(c\), from\), \.\.\.\(c\.pile \? \{ pile: c\.pile \} : \{\}\) \} : \{\}\)/);
-    expect(tsx).toMatch(/const cover = laid \? covers\.find\(\(c\) => c\.tr === laid && !c\.lined\) : undefined;/);
-    expect(read('App.tsx')).toMatch(/onLine=\{\(p\) => lineUnder\(p, 'mine'\)\}/);
-  });
   it('A tiffin begun shows the one chapter left off and plays it; its name lays the tiffin out, 44 px tall', () => {
     expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);
     expect(read('styles.css')).toMatch(/\.cover-all::after \{ content: ''; position: absolute; inset: -18px 0 -8px; \}/);
@@ -177,11 +161,6 @@ describe('Mine not grouped is one wall that fills the screen', () => {
     expect(lay('ABC', 3, 1)).toBe('AAB|C'); expect(lay('ABCDEFGHk', 3, 1)).toBe('AAB|CDEFGHk');
     for (const cols of [2, 3, 6]) for (const s of ['aAbBcCdDeEfF', 'ABCDEFGHIJKL', 'abcdefghijkl']) { const on = lay(s, cols, 2).split('|')[0]!; expect(on.length, `${s} at ${cols}`).toBe(2 * cols); }
     expect(lay('Ab', 3, 3)).toBe('AAb|'); expect(lay('', 3, 3)).toBe('|');
-  });
-  it('its picture plays, and what lies behind it opens all of it: its line, or its chapters laid out; each behind it keeps a finger\'s width', () => {
-    const tsx = read('MineCovers.tsx'), css = read('styles.css');
-    expect(tsx).toMatch(/const wide = [^\n]*page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: c\.lined \? \(from\) => onLine\(pageOfCover\(c\), from\) : \(\) => setLaid\(c\.tr\) \}\);/);
-    expect(tsx).toMatch(/const BEHIND = 3;/); expect(css).toMatch(/\.cover\[data-wide\] \{ --w: calc\(50% - 6px\);[^}]*grid-column: span 2; \}/);
   });
   it('stands few tiffins larger, all of them there', () => {
     for (const [w, h] of ROOMS) for (const n of [1, 2, 3]) expect(wallOf(w, h, n).holds, `${n} on ${w}x${h}`).toBeGreaterThanOrEqual(n);

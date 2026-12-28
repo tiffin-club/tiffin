@@ -1,4 +1,8 @@
 import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Filter, Found, useSift } from './Filter.js';
+import type { Reach } from './Beside.js';
+import { Piles, Small } from './Piles.js';
+import { SIDE } from './sidework.js';
 import type { Cover, PageInfo, Pile } from './api.js';
 import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
 import { type Ask, type Hears, isOpen, standOf } from './asking.js';
@@ -35,7 +39,7 @@ const COPIED_MS = 2400;
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, own, level, onReach, onSwitch, empty, upload }: {
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -49,11 +53,17 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** Nothing of the app's lies over it (the curtain, a sheet, the profile): a card may play. */
   clear: boolean;
   /** Goes on with a tiffin where it was left. */
-  onCover: (cover: Cover) => void;
+  onCover: (cover: Cover, /** Its Play: the whole screen at once, on a phone. */ whole?: boolean) => void;
   /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   /** Opens the line of a work, out of where its picture stands. */
   onLine: (page: PageInfo, from: DOMRect) => void;
+  /** The details of one work. */
+  onMore: (id: string) => void;
+  /** Their own works with their numbers, for the filter. */
+  own: PageInfo[];
+  /** Who can open one of theirs, and what sets it to them alone or to everyone. */
+  level: (p: PageInfo) => Reach; onReach: (p: PageInfo, all: boolean) => void; /** The one whose switch is up: what is on its way needs no other word there. */ onSwitch: (id: string | null) => void;
   empty?: ReactNode;
   /** Puts a file of theirs in Mine; none signed out. */
   upload?: ReactNode;
@@ -70,19 +80,22 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** The AI at a tiffin of theirs, or the one it waits for. */
   const aiOn = (c: Cover): Pick<Card, 'ai'> => {
     const ids = new Set([c.id, ...(c.line ?? []).map((p) => p.id)]), a = asks.find((x) => isOpen(x) && (ids.has(x.page) || ids.has(x.as))), name = a && (a.app ?? a.told?.app ?? a.for);
-    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : {};
+    // What has just come of theirs, or waits for them, stands with the AI it came from.
+    const came = asks.find((x) => x.state === 'done' && x.made && ids.has(x.made.page) && (!x.seen || c.yours)) ?? (c.yours ? { app: c.from } : undefined);
+    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : came?.app ? { ai: { name: nameOf(came.app), has: 'came' } } : {};
   };
   /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
   const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);
-  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.yours ? 'Not kept yet' : c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
+  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
     ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
-    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => onLine(pageOfCover(c), from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
-  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: c.yours ? 'Not kept yet' : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
+    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => lineOf(c, from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
+  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
   const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
   const sentCard = (p: PageInfo): Card => ({ key: p.id, name: whose(p), label: whose(p), faces: [faceOf(p, p.title)], unseen: p.sent?.fresh ?? false, go: () => onOpen(received, p.id, false) });
   const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
     unseen: received.some((p) => p.sent?.fresh), ...(received[0].sent ? { day: received[0].sent.name } : {}), ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
+  const sift = useSift(covers, own);
   const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     if (!floor) return;
@@ -102,10 +115,12 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     };
     return lay(lay(wall?.holds ?? 0).put.length);
   }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
+  /** A press on a work of several versions: they come under it, or on a wide screen the work itself, which has them beside it. */
+  const lineOf = (c: Cover, from: DOMRect): void => { if (matchMedia(SIDE).matches) onOpen([pageOfCover(c)], c.id, true); else onLine(pageOfCover(c), from); };
   const begun = (c: Cover): boolean => c.seen > 0 && c.seen < c.count;
   const show = (c: Cover): Card => ({ ...(begun(c) ? going(c) : card(c)), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
   /** The same with what lies behind it beside it: its picture plays, and those behind it and its name open all of it. */
-  const wide = (c: Cover): Card => ({ ...show(c), wide: true, behind: behindOf(c), faces: [faceOf(c, c.lined ? c.subject : c.title)], page: pageOfCover(c), go: () => onCover(c), all: c.lined ? (from) => onLine(pageOfCover(c), from) : () => setLaid(c.tr) });
+  const wide = (c: Cover): Card => ({ ...show(c), wide: true, behind: behindOf(c), faces: [faceOf(c, c.lined ? c.subject : c.title)], page: pageOfCover(c), go: () => onCover(c), all: c.lined ? (from) => lineOf(c, from) : () => setLaid(c.tr) });
   const more = list.length > holds || groups.length > 0;
   // A group's pictures are those the first board does not show already, where enough are left; all of them stand in it opened.
   const fresh = new Set(groups[0]?.covers), front = (g: (typeof groups)[number]): Cover[] => { const rest = g === groups[0] ? [] : g.covers.filter((c) => !fresh.has(c)); return rest.length > 2 ? rest : g.covers; };
@@ -148,18 +163,25 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** What stands around the one laid out: its group's others. */
   const kin = kinOf(all, cover?.tr);
   const plays = usePlaying(awake && !over && clear);
+  // The mark, the face and what stands with them go up with the works; the bar stays, and the works show through its glass.
+  useEffect(() => {
+    const root = document.documentElement, away = (): void => { root.style.removeProperty('--mine-y'); };
+    if (!floor || !here || over) { away(); return; }
+    const read = (): void => root.style.setProperty('--mine-y', `${-Math.min(200, Math.max(0, floor.scrollTop))}px`);
+    read(); floor.addEventListener('scroll', read, { passive: true });
+    return () => { floor.removeEventListener('scroll', read); away(); };
+  }, [floor, here, over]);
+  useEffect(() => { floor?.scrollTo(0, 0); }, [floor, sift.f]);
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
-    {covers.length || given.length ? <div className="mshelves" ref={setFloor} inert={over}>
-      {find}{upload}
-      {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
-      {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
-      {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
-        : wall && <section className="mshelf" aria-label="Mine" style={{ gridTemplateColumns: `repeat(${wall.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${wall.rows}, minmax(0, ${cardOf(room.w - 24, wall.cols, WALL_UNDER)}px))` }}>
-          {put.map(({ c, wide: w }) => (c ? w ? wide(c) : show(c) : given[0]!)).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
-        </section>}
-    </div> : <>{asked === null && empty}{find}{!over && upload}</>}
+    {covers.length || given.length ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" ref={setFloor} inert={over} data-size={sift.size}>
+      {!sift.found && more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
+      {!sift.found && loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
+      {sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
+        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} level={level} onReach={onReach} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} />}
+    </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
+    {!over && here && <Filter sift={sift} away={!awake} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
     {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}

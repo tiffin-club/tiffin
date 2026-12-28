@@ -4,6 +4,8 @@ import { placeOf } from './place.js';
 import { copyIdOf } from './copy.js';
 import { exemplarsFor, isExemplar, nearTo, STUDY_MOST, type Exemplar } from '../connector/exemplars.js';
 import { pilesOf } from './line.js';
+import { handleOf } from './node.js';
+import { HELD } from './report.js';
 import { isEverydaySource } from './opensource.js';
 import { CATEGORIES, categoryOf, type Category } from './tags.js';
 
@@ -18,7 +20,23 @@ import { CATEGORIES, categoryOf, type Category } from './tags.js';
  * read: a page in Mine, in the Trash, hidden, disabled, reported or of another place stands in no answer. A project is
  * counted by the original work of its line, so a spin-off that carries its original's list on adds nothing to the count.
  */
-export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true; /** Others of its line in the Lounge (line.ts): how many, and the latest of them, each a picture or its colour. */ line_of?: { n: number; pile: string[] } }
+export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true; /** Others of its line in the Lounge (line.ts): how many, and the latest of them, each a picture or its colour. */ line_of?: { n: number; pile: string[] }; /** Where it was made from, where that lineage is public (the original stands in the Lounge, the same rule as sourceFor): pg_x@3, or pg_x where the version is not known. */ made_from?: string; /** The original's title, quoted as its maker's words. */ made_from_title?: string }
+/**
+ * Where the works found were made from, told only where the lineage is public: the original itself stands in the Lounge
+ * and is not hidden, disabled, deleted or held, or its Lounge copy does (src/page/views.ts sourceFor, the one rule for who
+ * may know an original). Any other original is not named, and nothing says that one was left out.
+ */
+async function lineageOf(db: D1Database, ids: readonly string[]): Promise<Map<string, { made_from: string; made_from_title: string }>> {
+  const out = new Map<string, { made_from: string; made_from_title: string }>();
+  for (const part of chunks([...new Set(ids)])) {
+    const rows = (await db.prepare(`SELECT p.id, p.remixed_from AS from_id, p.remixed_version AS ver, s.title AS from_title,
+        (s.lounge_at IS NOT NULL OR EXISTS (SELECT 1 FROM pages c WHERE c.copy_of = s.id AND c.lounge_at IS NOT NULL AND c.hidden_at IS NULL AND c.disabled_at IS NULL AND c.deleted_at IS NULL AND c.id NOT IN (${HELD}))) AS open
+      FROM pages p JOIN pages s ON s.id = p.remixed_from
+      WHERE p.id IN (${marks(part.length)}) AND p.remixed_from IS NOT NULL AND s.disabled_at IS NULL AND s.deleted_at IS NULL`).bind(...part).all<{ id: string; from_id: string; ver: number | null; from_title: string; open: number }>()).results;
+    for (const r of rows) if (r.open) out.set(r.id, { made_from: r.ver !== null ? handleOf(r.from_id, r.ver) : r.from_id, made_from_title: quoted(r.from_title, 80) });
+  }
+  return out;
+}
 
 /**
  * A work to study before a page is designed: one tiffin picked by hand and wrote of (`exemplar`), or any other of the Lounge.
@@ -222,10 +240,12 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
   const close = pool.filter(({ p }) => p.cover).map((x) => ({ ...x, on: onSubject(x.p, words, subject) })).filter((x) => x.on || (kind && x.p.feat?.cat === kind)).sort((a, b) => b.on - a.on || (a.on ? b.n - a.n : 0)).slice(0, FOUND_MOST);
   const piles = await pilesOf(env.DB, placeOf(env), [...new Set([...works.map((w) => w.page), ...close.map((x) => x.p.id)])]);
   for (const w of works) { const p = piles.get(w.page); if (p) w.line_of = { n: p.n, pile: p.of.map((o) => (o.cover ? origin + encodeURI(o.cover) : o.color)) }; }
+  const picksOf = exemplarsFor(about, new Set(byId.keys()), category), lineage = await lineageOf(env.DB, [...works.map((w) => w.page), ...close.map((x) => x.p.id), ...picksOf.map((e) => e.page)]);
+  for (const w of works) { const l = lineage.get(w.page); if (l) Object.assign(w, l); }
   const sources = await loungeSources(env.DB, pool, words, origin);
-  const work = (p: LoungePage, near?: Near): StudyWork => { const exemplar = isExemplar(p.id); return { found: shown(p), ...(exemplar ? { exemplar } : {}), ...(near ? { near } : {}) }; };
+  const work = (p: LoungePage, near?: Near): StudyWork => { const exemplar = isExemplar(p.id), l = lineage.get(p.id), found = shown(p); return { found: l ? { ...found, ...l } : found, ...(exemplar ? { exemplar } : {}), ...(near ? { near } : {}) }; };
   const fits = nearTo(subject.join(' '), category), asked = subject.length > 0 || category !== undefined;
-  const picks = exemplarsFor(about, new Set(byId.keys()), category).map((e) => work(byId.get(e.page)!, !asked ? undefined : fits(e) ? 'subject' : 'bar'));
+  const picks = picksOf.map((e) => work(byId.get(e.page)!, !asked ? undefined : fits(e) ? 'subject' : 'bar'));
   // One of a line of spin-offs and one of a tiffin, so two works of one thing do not stand for the subject.
   const own: StudyWork[] = [], had = new Set<string>();
   for (const { p, on } of close) {
@@ -234,6 +254,6 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
     had.add(line).add(p.tr);
   }
   const study = [...own, ...picks].sort((a, b) => (asked ? NEAR.indexOf(a.near!) - NEAR.indexOf(b.near!) : 0)).filter((x, i, all) => all.findIndex((y) => y.found.page === x.found.page) === i).slice(0, STUDY_MOST);
-  const at = async (page: string): Promise<StudyWork | undefined> => { const p = byId.get(page) ?? byId.get(await copyIdOf(page)); return p && work(p); };
+  const at = async (page: string): Promise<StudyWork | undefined> => { const p = byId.get(page) ?? byId.get(await copyIdOf(page)); if (!p) return undefined; const l = lineage.get(p.id) ?? (await lineageOf(env.DB, [p.id])).get(p.id), found = shown(p), exemplar = isExemplar(p.id); return { found: l ? { ...found, ...l } : found, ...(exemplar ? { exemplar } : {}) }; };
   return { works, sources, study, picks, at };
 }

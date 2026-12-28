@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>tiffin</title>
-<meta name="theme-color" content="#0f0f10">
+<meta name="theme-color" content="#111112">
 <script src="/look.js"></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- The home-screen app's window starts below the status bar: no page under it, so iOS has nothing to blur there
@@ -18,13 +18,14 @@
 <meta name="twitter:card" content="summary">
 <!-- For an agent that comes by itself: tiffin told in one page, and the button it asks to be let in with (src/connector/front.ts). -->
 <link rel="alternate" type="text/plain" href="/mcp/skill" title="tiffin, for agents">
+<link rel="stylesheet" href="/assets/fonts/pretendard-1.3.9.css">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   /* The mark first, drawn before any script, gone the moment the first page is in (owner: never an empty first second). */
-  html, body { margin: 0; height: 100%; background: #0f0f10; }
+  html, body { margin: 0; height: 100%; background: #111112; }
   /* Under the status band (.status-strip), which is the app's own ground from the first frame; the mark may stand on a work's colour. */
-  #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147482999; background: #0f0f10; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
+  #opening { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2147482999; background: #111112; transition: opacity .3s cubic-bezier(.22,1,.36,1); }
   #opening img { width: 120px; height: auto; }
   /* The name goes first, or it is seen through the work that comes. */ #opening.gone > img { opacity: 0; transition: opacity .06s; }
   html[data-arrive='page'] #opening { display: none; }
@@ -34,10 +35,10 @@
   #opening.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s cubic-bezier(.22,1,.36,1), visibility 0s .3s; }
   /* A link's front, over its drawn work, lifts off as the lid of a box (src/App.tsx); with less motion it fades as above. */
   @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { html[data-arrive='page'] #opening.lid.gone:not([data-bare]) { opacity: 1; translate: 0 -105%; box-shadow: 0 24px 48px rgba(0, 0, 0, .35); transition: translate .6s cubic-bezier(.65,0,.35,1), visibility 0s .6s; } }
-  /* Zero specificity for html and body: the app's own rule (the page's tone) wins once its CSS is in; only #opening keeps this. */ :where(html[data-look='light'], html[data-look='light'] body) { background: #f2f2f7; } html[data-look='light'] #opening { background: #f2f2f7; } html[data-look='light'] #opening img { filter: invert(1); }
+  /* Zero specificity for html and body: the app's own rule (the page's tone) wins once its CSS is in; only #opening keeps this. */ :where(html[data-look='light'], html[data-look='light'] body) { background: #f6f6f4; } html[data-look='light'] #opening { background: #f6f6f4; } html[data-look='light'] #opening img { filter: invert(1); }
   /* Read by an agent, a screen reader and a keyboard; on screen once it has the focus. */
   #agents-in { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #agents-in:focus { position: fixed; z-index: 2147483000; left: 16px; top: max(16px, env(safe-area-inset-top)); width: auto; height: 48px; clip-path: none; padding: 0 24px; border-radius: 999px; background: #ededed; color: #0f0f10; font: 500 16px/48px system-ui; text-decoration: none; }
+  #agents-in:focus { position: fixed; z-index: 2147483000; left: 16px; top: max(16px, env(safe-area-inset-top)); width: auto; height: 48px; clip-path: none; padding: 0 24px; border-radius: 999px; background: #ededed; color: #111112; font: 500 16px/48px system-ui; text-decoration: none; }
 </style>
 </head>
 <body>

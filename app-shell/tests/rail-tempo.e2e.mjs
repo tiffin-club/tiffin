@@ -54,7 +54,7 @@ const fixtures = async (ctx) => {
 };
 
 /** Into the reel, by a tap on the first card; what was seen of that tap is dropped. */
-const reel = async (p) => { await p.locator('.work .card').first().tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
+const reel = async (p) => { await p.locator('.lead-play').tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
 const bad = [];
 const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
 const browser = await chromium.launch();
@@ -69,9 +69,11 @@ try {
     await p.locator('.work[data-plays] .card-live[data-drawn]').first().waitFor({ timeout: 15000 });
     await reel(p);
     const tap = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    const bring = () => p.locator('.reel-name').tap({ force: true, timeout: 5000 });
     for (const [where, x, y] of [['near the rail', w * 0.7, h * 0.47], ['far from it', w * 0.12, h * 0.25]]) {
       await p.waitForTimeout(700);
-      await tap(x, y); await p.waitForTimeout(2100); await tap(x, y); await p.waitForTimeout(2100);
+      // The rail is asked for by the work's name (a short tap on the page is the controls' size); a tap on the page puts it away.
+      await bring(); await p.waitForTimeout(2100); await tap(x, y); await p.waitForTimeout(2100);
       const [a, b] = await p.evaluate(() => window.__seen.splice(0)), i = came(a), o = went(b), at = `${name}, a tap ${where}: `;
       if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); writeFileSync(`${SHOTS}/${name}-${where.split(' ')[0]}.json`, JSON.stringify({ in: a, out: b })); }
       console.log(at + JSON.stringify({ in: i, out: o }));
@@ -84,7 +86,7 @@ try {
     const x = w * 0.5, y = h * 0.4, tapQuick = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
     // A cut is .9 or more in one frame; the transition is .32 at its steepest, and twice that where this machine drops a frame.
     const jump = (run) => Math.max(...run.slice(1).map((f, i) => Math.abs(f.pill - run[i].pill) / Math.max(1, (f.t - run[i].t) / 16.7)));
-    await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(2100);
+    await bring(); await p.waitForTimeout(90); await tapQuick(); await p.waitForTimeout(90); await bring(); await p.waitForTimeout(2100);
     const [, off, on] = await p.evaluate(() => window.__seen.splice(0));
     if (SHOTS) console.log('off ' + off.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' ') + '\non  ' + on.slice(0, 12).map((f) => f.t + ':' + f.pill.toFixed(2)).join(' '));
     check(jump(off.filter((f) => f.t < 110)) < 0.7, `${name}: put away while it comes, it turns round where it is (${jump(off.filter((f) => f.t < 110)).toFixed(2)} a frame)`);
@@ -100,7 +102,7 @@ try {
   await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await fixtures(ctx);
   const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500); await reel(p);
-  await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
+  await p.locator('.reel-name').tap({ force: true }); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
   const [a, b] = await p.evaluate(() => window.__seen.splice(0)), part = (run) => run.filter((f) => f.icons.some((o) => o > 0.02 && o < 0.98)).length;
   check(came(a).whole !== undefined && part(a) === 0 && part(b) === 0 && b.at(-1).icons.length === 0, `with less motion the rail is there and away at once (${part(a)}, ${part(b)} frames between)`);
 } finally {

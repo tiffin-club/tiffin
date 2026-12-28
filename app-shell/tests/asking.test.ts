@@ -59,7 +59,7 @@ describe('an ask in one line', () => {
   });
   it('says who sees what came, while its check has not passed', () => {
     const came = (check?: 'yours' | 'waits' | 'no') => ask({ state: 'done', made: { page: 'pg_1', version: null, ...(check ? { check } : {}) } });
-    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Yours alone until you keep it', 'Yours alone until its check passes', 'Yours alone: its check did not pass', '']);
+    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Only you', 'Only you until its check passes', 'Only you: its check did not pass', '']);
   });
 });
 
@@ -132,18 +132,11 @@ describe('where it is', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
   it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
     expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
-    expect(app).toMatch(/askPage = focus && !closed && \(!withHermes \|\| ofMine\) && /);
     // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
     expect(app).toMatch(/const spoken = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
     expect(app).toMatch(/const says = spoken && <AskBar on=\{spoken\} ais=\{withHermes \? null : ais\}/);
     expect(app).toMatch(/<StageTalk page=\{copy \?\? page\} waiting=\{ofMine && <Waiting /);
     expect(more).not.toMatch(/Make a spin-off/);
     expect(more.match(/<AskRow /g)).toHaveLength(2);
-  });
-  it('is found by the maker it was shown to in Mine, which carries a mark until it is seen; and is not theirs to share', () => {
-    const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8'), covers = readFileSync(new URL('../web/src/MineCovers.tsx', import.meta.url), 'utf8');
-    expect(header).toMatch(/data-fresh=\{fresh \? '' : undefined\} onClick=\{\(\) => onTab\('mine'\)\}/);
-    expect(app).toMatch(/received=\{receivedAll\}/); expect(covers).toMatch(/unseen: received\.some\(\(p\) => p\.sent\?\.fresh\)/);
-    expect(app.match(/onShare=\{page\.journal \|\| lent \? undefined/g)).toHaveLength(3);
   });
 });

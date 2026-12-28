@@ -12,13 +12,13 @@ export type Turning = (typeof TURNS)[number];
 export const TURNING_KEY = 'tiffin.turn';
 
 /**
- * The turns a person picks from (owner 2026-12-20: "기본효과 동의"): paper first, the default, then push and fade. The cube
+ * The turns a person picks from (owner 2026-12-20: "기본효과 동의"): push first, the default, then paper and fade. The cube
  * is the pill's alone now, Lounge to Mine, so a turn means going to another work and the cube going to another place.
  */
-export const CHOICES = ['paper', 'push', 'fade'] as const satisfies readonly Turning[];
+export const CHOICES = ['push', 'paper', 'fade'] as const satisfies readonly Turning[];
 
-/** What a kept value names: paper, push or fade; anything else (none kept, a cube, a cover or a cut kept before) reads as paper. */
-export const turningOf = (v: unknown): Turning => ((CHOICES as readonly unknown[]).includes(v) ? (v as Turning) : 'paper');
+/** What a kept value names: paper, push or fade; anything else (none kept, a cube, a cover or a cut kept before) reads as push: the works stand edge to edge and go by together. */
+export const turningOf = (v: unknown): Turning => ((CHOICES as readonly unknown[]).includes(v) ? (v as Turning) : 'push');
 
 /** Which way the works turn (owner 2026-12-20: "위아래 양옆 선택권은 줘"): across, the default, or up and down. */
 export const WAYS = ['across', 'down'] as const;

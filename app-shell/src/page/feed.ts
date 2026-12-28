@@ -1,8 +1,8 @@
 import { personOf } from '../account/auth.js';
-import { fillFeats } from './feat.js';
+import { fillFeats, fillKinds } from './feat.js';
 import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
 import type { By } from '../store/curator.js';
-import { followedOf, followOf, makerOf } from './maker.js';
+import { followedOf, followOf, builtWith, makerOf } from './maker.js';
 import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
@@ -12,6 +12,8 @@ import { near } from './near.js';
 import { pilesOf, type Pile } from './line.js';
 import { sourceKey, worksOn } from './opensource.js';
 import { repoOf } from './repo.js';
+import { paidFor } from './terms.js';
+import { slidesFor } from './slides.js';
 import { inTongue } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
 
@@ -20,7 +22,7 @@ import { tongueOf } from '../tongue/which.js';
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */
@@ -51,7 +53,7 @@ export function byPosted<T>(sent: { at: number; pages: T[] }[], stores: { at: nu
   return [...sent, ...stores].sort((a, b) => b.at - a.at).flatMap((g) => g.pages);
 }
 
-/** What a card counts: its likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts), and its comments. */
+/** What a card counts: its likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts), and its comments; and what it says beside them, who paid and its slides. */
 async function counter(db: D1Database, listed: readonly string[], asker: string | null): Promise<<T extends PageInfo>(x: T) => T> {
   // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
   // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
@@ -62,7 +64,8 @@ async function counter(db: D1Database, listed: readonly string[], asker: string 
   const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
     .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
   const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
-  return (x) => ({ ...x, likes: sum(counts, x.id), comments: sum(said, x.id) });
+  const [paid, slid] = await Promise.all([paidFor(db, groups), slidesFor(db, listed)]);
+  return (x) => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), likes: sum(counts, x.id), comments: sum(said, x.id) });
 }
 
 /** Answers the lists; null for anything else. */
@@ -74,6 +77,12 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     if (!env.DB || !/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
     const m = await makerOf(near(request, env.DB), id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
+  }
+  // What stands on one open source project in the Lounge (src/page/maker.ts builtWith).
+  if (path === '/api/built' && request.method === 'GET') {
+    const of = url.searchParams.get('url') ?? '';
+    if (!env.DB || of.length > 500 || !/^https:\/\/\S+$/.test(of)) return json({ error: 'NOT_FOUND' }, 404);
+    return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
   if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {
@@ -117,6 +126,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   }
   if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
     const p = await personOf(request, env.DB);
+    if (p) await fillKinds({ ...env, DB: env.DB }, p.id, placeOf(env)).catch(() => undefined);
     return json({ tiffins: p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [] });
   }
   if (path === '/api/feed' && request.method === 'GET') {

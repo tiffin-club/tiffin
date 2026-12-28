@@ -69,8 +69,8 @@ try {
     if (rest0.length !== 3 || rest0.filter((c) => c.endsWith('plays')).join() !== 'heavy plays') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
     if ((await loaded()).length) bad('a page is loaded in Focus\'s place, out of Focus: ' + (await loaded()));
     // The reel, a tap away: the grid behind it lets its pages go, and only the reel's own run.
-    await touch('touchStart', 195, 422); await app.waitForTimeout(60); await touch('touchEnd');
-    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('a tap did not open the reel on the page playing'));
+    await app.locator('.lead-play').click();
+    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('Play did not open the reel on the page playing'));
     await app.locator('.reel .leaf:not([data-rel="0"]) .card-live').first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => bad('the next work is not loaded beside the one on screen'));
     await app.waitForTimeout(2500);
     if (await app.locator('.work .card-live').count()) bad('pages of the grid stay loaded behind the reel');

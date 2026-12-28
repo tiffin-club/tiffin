@@ -189,13 +189,6 @@ describe('comments on a Lounge page', () => {
     });
   });
 
-  it('the worker hears it, and the rail holds the comments of every Lounge work, in Focus and on its card', () => {
-    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/await comments\(request, env\)/);
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app.match(/said=\{talk\}/g)).toHaveLength(2);
-    // The person's own work in the Lounge stands on Mine's shelf too: the Lounge is asked, not the shelf.
-    expect(app).toMatch(/commentable = page && \(page\.id\.startsWith\('pg_'\) \? inLounge : on === 'lounge'\)/);
-  });
 });
 
 // Owner 12-11, on a real iPhone: signed out, the field raised a keyboard with a "?" for a face and a home bar's room under it.

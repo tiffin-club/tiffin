@@ -51,6 +51,11 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
+**Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`
+top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
+pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
+name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
    `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
    its place as it happens, in one line (`AskLine.tsx`), and goes once it is read (6 s; what waits for their word stays until it is answered or the work is called back);
@@ -151,7 +156,7 @@ and so does the thing's own button. The topmost first:
 | On top | Escape leads to |
 | --- | --- |
 | A clip's player, full or down over the page | The small window, and it plays on. The small window covers nothing and takes no Escape; its `✕` ends it. |
-| The menu, the comments, the chapters, a maker's page, Like's sign-in | What it was opened over: the page still playing in Focus, or the card. |
+| The menu, the comments, the chapters, a maker's page, the sign-in at a work (`opening/Reach.tsx`) | What it was opened over: the page still playing in Focus, or the card. |
 | A work's versions, under it as it stands back (`LineStrip.tsx`) | The work set back, as everyone has it. |
 | The rail, the place and the line around a work set back | The work, over the whole screen again. |
 | The line to say what to change (`AskLine.tsx`) | The page still playing in Focus; what was begun is there when the line is opened again. |
@@ -193,6 +198,11 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
   height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags; the ease is
   `cubic-bezier(.32, .72, 0, 1)` over 500 ms or less.
+- **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
+  goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
+  (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
+  front. A drag holds the near row 1:1, `←/→` and a tap go one further. A drag up or down, or `↑/↓`, looks at them
+  from just over the floor to high above, and it stays so (before a card it comes back). With less motion there is no water.
 - **Overscroll**: modals, drawers and sheets `overscroll-behavior: contain` (Vercel MUST).
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a

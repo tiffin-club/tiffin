@@ -28,7 +28,7 @@ export interface Foot {
   fixes: string[];
   is: 'idle' | 'waiting' | 'taken' | 'done' | 'failed' | 'held';
   /** `has`: where what they said is (asking.ts standOf), which the AI's mark over the row shows. */
-  text?: string; by?: Face; has?: 'unsent' | 'asked' | 'on' | 'quiet';
+  text?: string; by?: Face; has?: 'unsent' | 'asked' | 'on' | 'quiet'; /** It has what was said and is at it, and `said` of how it goes where it has said it. */ on?: { said?: true };
   /** Where it waits for an AI: the way to that AI, or the words for the one here. */
   open?: string; copy?: string; here?: string;
   /** The change that waits for their word, by its name. */
@@ -53,7 +53,7 @@ export async function footOf(env: Env, person: string, page: { id: string; link_
     ais: ais.map((x) => ({ ...faceOf(x.name), ...(x.hears || x.name === chat.app ? { hears: true as const } : {}), ...(x.has ? { has: x.has } : {}), ...(x.name === chat.app ? { here: true as const } : {}), ...(x.noticed ? { noticed: x.noticed.words } : {}) })),
     to: aiFor(ais, apps, on), fixes: fixesOf(on), is: is as Foot['is'],
     ...(a ? { text: lineOf(a, ais) } : k ? { text: k.said ?? 'Changed' } : {}), ...(app ? { by: faceOf(app) } : {}),
-    ...(stands ? { has: stands } : {}),
+    ...(stands ? { has: stands } : {}), ...(a?.state === 'taken' && !a.asking && stands !== 'quiet' ? { on: a.working?.said?.trim() ? { said: true as const } : {} } : {}),
     ...(way && 'here' in way ? way : { ...(way?.open ? { open: way.open } : {}), ...(way?.copy ? { copy: way.copy } : {}) }),
     ...(k ? { change: k.change } : {}), ...(on.look ? { look: { ...on.look, says: lookSays(on.look) } } : {}),
     ...(at ? { before: { at, ...(key ? { picture: `${chat.origin}/mcp/picture/${page.id}/${at}/${key}` } : {}), ...(hand ? { by: faceOf(hand) } : {}) } } : {}),

@@ -11,6 +11,7 @@ import { CHANGE, CHANGE_LINE } from './change.js';
 import { FILM, FILM_LINE } from './film.js';
 import { SCROLL, SCROLL_LINE } from './scroll.js';
 import { DESIGN, DESIGN_LINE } from './design.js';
+import { GLOSSARY_LINE, glossaryFor, type Glossary } from './glossary.js';
 import { CRAFT_LINE, craftFor } from './craft.js';
 import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
@@ -43,8 +44,12 @@ import { GUIDE_LINE, modelGuide, type ModelGuide } from './guide.js';
  * - brand: a Brand Kit and its remix policy as typed JSON Schema with an anonymous example (src/connector/brand.ts).
  * - guide: the model guide — concept, Viral Pacing & Retention Rules, free audio, Brand Kit, recipes, Liquid Glass tokens
  *   (src/connector/guide.ts); the get_model_guide tool answers the same.
+ * - glossary: an optional multi-domain craft vocabulary — 3D, WebGL and post-processing; product UI and editorial;
+ *   kinetic motion; sound and micro-acoustics; 2D, SVG and data; game feel — terms in ten groups, each with what it
+ *   looks like and its cue (src/connector/glossary.ts); in a line in every whole answer, and about "glossary: audio|ui|motion"
+ *   narrows kind glossary to that domain.
  */
-export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft', 'brand', 'guide'] as const;
+export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft', 'brand', 'guide', 'glossary'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /**
@@ -263,6 +268,7 @@ export interface Capabilities {
   craft?: ReturnType<typeof craftFor> | string;
   brand?: (typeof BRAND_KIT & { read?: string }) | string;
   guide?: ModelGuide | string;
+  glossary?: Glossary | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
     libraries_from: string[]; fonts: { hosted: string[]; google_ready: string[]; google: string };
@@ -333,6 +339,7 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'craft' || kind === 'sound') out.craft = kind ? craftFor(kind === 'sound' ? 'sound' : s) : CRAFT_LINE;
   if (!kind || kind === 'brand') out.brand = kind ? (eyes ? { ...BRAND_KIT, read: BRAND_READ } : BRAND_KIT) : BRAND_KIT_LINE;
   if (!kind || kind === 'guide') out.guide = kind ? modelGuide() : GUIDE_LINE;
+  if (!kind || kind === 'glossary') out.glossary = kind ? glossaryFor(s) : GLOSSARY_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;

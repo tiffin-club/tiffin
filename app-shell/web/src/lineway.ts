@@ -8,19 +8,6 @@ export interface Lay { w: number; h: number; x: (col: number) => number; y: (row
 const RATIO = 0.62, EDGE = 8, SAY = 24, LEAST = 32;
 type At = Pick<LineNode, 'col' | 'row'>;
 
-/** Under the work on stage: every card a finger wide, however many there are; more than the room, and it is scrolled. */
-const CARD = { w: 44, h: 60, along: 20, down: 16, edge: 6 };
-export function stripOf(at: readonly At[]): Lay {
-  const { w, h, along, down, edge } = CARD, cols = Math.max(...at.map((n) => n.col)), rows = Math.max(...at.map((n) => n.row));
-  return { w, h, x: (c) => edge + c * (w + along), y: (r) => edge + r * (h + down), wide: 2 * edge + w + cols * (w + along), deep: 2 * edge + h + rows * (h + down) };
-}
-
-/** Where what is being made of a step will stand: of its maker's own page, after the last of its row; of anyone else's, in rows of their own. */
-export function growsOf(nodes: readonly LineNode[], from: LineNode, n: number, own: boolean): At[] {
-  const last = Math.max(...nodes.filter((o) => o.row === from.row).map((o) => o.col)), low = Math.max(...nodes.map((o) => o.row));
-  return Array.from({ length: n }, (_, i) => (own ? { col: last + 1 + i, row: from.row } : { col: from.col + 1, row: low + 1 + i }));
-}
-
 /** The least height in which this many rows stand whole. */
 export const deepOf = (rows: number): number => Math.ceil(2 * EDGE + rows * (LEAST / RATIO + SAY));
 

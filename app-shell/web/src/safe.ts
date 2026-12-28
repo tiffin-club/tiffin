@@ -35,8 +35,8 @@ export function boxOf(marks: readonly Mark[], width: number, height: number, dev
   return { top: Math.round(box.top), right: Math.round(box.right), bottom: Math.round(box.bottom), left: Math.round(box.left) };
 }
 
-/** The air between Focus's ✕ and a page that keeps the safe box: told the button's own edge, a page set its last line on it (owner 12-22, "Rises 4:18"). */
-export const FOOT_AIR = 12;
+/** The air between Focus's Pause and a page that keeps the safe box: told the button's own edge, a page set its last line on it (owner 12-22, "Rises 4:18"). */
+export const FOOT_AIR = 14;
 
 /** How far up a mark of Focus's foot may stand, and the room it keeps from a page's words. */
 export const FOOT_UP_MAX = 220;

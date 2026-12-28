@@ -1,6 +1,6 @@
 // Two people at one work, each with an app of theirs to connect, in a real browser on the real worker (wrangler dev, local D1/R2, its
 // own empty state): Ana on a phone, Ben at a desk (SWAP=1: the other way round). What their AIs call is really called, at /mcp, by the test that uses this
-// (ask.e2e.mjs, show.e2e.mjs). SHOTS=<dir> keeps screenshots.
+// (talk.e2e.mjs, show.e2e.mjs). SHOTS=<dir> keeps screenshots.
 import { execSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -70,6 +70,7 @@ export async function two(port) {
   };
   /** Kept under a key of the place's own files, as the server would. */
   const store = (key, value) => execSync(`npx wrangler r2 object put 'tiffin-us/${key}' --pipe --local --persist-to ${STATE}`, { cwd: CWD, input: JSON.stringify(value), stdio: ['pipe', 'ignore', 'ignore'] });
+  const file = (key, path) => execSync(`npx wrangler r2 object put 'tiffin-us/${key}' --file ${path} --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
   const sizes = [{ viewport: { width: 390, height: 844 }, hasTouch: true }, { viewport: { width: 1440, height: 900 } }];
   if (process.env.SWAP) sizes.reverse();
   const ana = await person('ana', sizes[0]), ben = await person('ben', sizes[1]);
@@ -80,6 +81,6 @@ export async function two(port) {
   /** A work's own first screen, sent with it as its picture. */
   const front = async (html) => { const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); await p.setContent(html); const b = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); await p.close(); return { assets: [{ name: 'front.jpg', base64: b }], cover: 'front.jpg' }; };
   const put = async (p, title, html) => { const r = await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html, ...await front(html) }); return r.id ?? r.page?.id; };
-  return { BASE, browser, sql, store, ana, ben, connect, put, front, done };
+  return { BASE, browser, sql, store, file, ana, ben, connect, put, front, done };
   } catch (e) { await done(); throw e; }
 }

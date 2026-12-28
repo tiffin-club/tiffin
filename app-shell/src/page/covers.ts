@@ -68,7 +68,7 @@ export async function filesOf(r2: R2Bucket, id: string, /** With a change's own 
     for (let cursor: string | undefined, more = true; more;) {
       const l = await r2.list({ prefix: under, include: ['httpMetadata'], ...(cursor ? { cursor } : {}) });
       for (const o of l.objects) {
-        if (/^(?:look-|tiffin-front)/.test(o.key.split('/').pop()!) || had.has(o.key.slice(under.length))) continue;
+        if (/^(?:look-|tiffin-front|tiffin-slide-)/.test(o.key.split('/').pop()!) || had.has(o.key.slice(under.length))) continue;
         had.add(o.key.slice(under.length));
         if ((bytes += o.size) > FILES_BYTES) return out;
         const type = o.httpMetadata?.contentType;
