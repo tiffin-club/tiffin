@@ -67,4 +67,9 @@ describe('every call that makes a page says how to declare one played with the h
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(PLAY).length - 1).toBe(1);
     expect(FRAME.in_the_page.played).toBe(PLAY);
   });
+  it('says what of the app\'s stands over a work, watched and in the hands, as the screens draw it (docs/INTERACTION_SPEC.md §0, 12-27)', () => {
+    expect(PLAY).toMatch(/only watched.*four corners/);
+    expect(PLAY).toMatch(/In their hands one small round mark.*way out.*foot.*left/);
+    expect(PLAY).not.toMatch(/never on its top|gone while a finger|two (?:small round )?marks/);
+  });
 });
