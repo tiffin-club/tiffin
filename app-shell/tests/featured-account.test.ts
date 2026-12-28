@@ -26,6 +26,18 @@ function eyes(o: Record<string, unknown> = {}, errors: string[] = []): Fetcher {
     return Response.json({ outs: loads.map((l, i) => (i === 0 && l.viewport.width === 390 ? out : { ok: false })) });
   } } as unknown as Fetcher;
 }
+/** C-Side as preview_page asks it: a phone screen that moves, and nothing wrong on it. */
+function steps(): Fetcher {
+  let n = 0;
+  return { fetch: async (_u: string, init: { body: string }) => {
+    const { loads } = JSON.parse(init.body) as { loads: { viewport?: { width?: number }; steps: Record<string, unknown>[] }[] };
+    const answer = (s: Record<string, unknown>): unknown => {
+      const e = String(s.eval ?? ''), i = n++;
+      return s.shot ? SHOT.slice(0, -2) + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + (i % 23)) : s.touch ? [[10, 10], [80, 20]] : e.includes('tiffinseek') ? [1.5, false] : e.includes('__tiffinFrames') ? 4 : e.includes('__tiffinT0') ? 7 : e.startsWith('(function(){var out=[],w=document.createTreeWalker') ? 'Tide table' : [];
+    };
+    return Response.json({ outs: loads.map((l) => (l.viewport?.width === 390 ? { ok: true, outputs: l.steps.map(answer), errors: [], asked: [], seen: l.steps.filter((s) => s.shot).map((_, i) => ({ moved: i ? 0.25 : null, flat: false })) } : { ok: false })) });
+  } } as unknown as Fetcher;
+}
 const at = `${PHONE_AT} front`;
 const CLIPPED = { kind: 'TEXT_CLIPPED', selector: 'p.lede', px: '40 px of 200 cut', css: 'overflow:hidden', at };
 const WALL = { kind: 'TEXT_WALL', selector: 'body', px: '517 characters of words on one screen', css: '', at };
@@ -136,10 +148,12 @@ describe('a Featured account uploads its finished work as it is', () => {
   });
 
   it('preview_page, asked for all the same, plays it and says only whether it would go up', async () => {
-    const w = await world();
-    const seen = await w.call('star', 'preview_page', { html: ESSAY, at: [1.5] });
-    if (!seen.error) expect(seen.text).not.toMatch(/Fix this first|quality|AI_SLOP|NO_AUDIO|Beside yours/);
-    else expect(seen.text).toMatch(/did not answer/);
+    const w = await world(steps()), star = await w.call('star', 'preview_page', { html: ESSAY, at: [1.5] }), ana = await w.call('ana', 'preview_page', { html: ESSAY, at: [1.5] });
+    expect(ana.text).toMatch(/AI_SLOP_ESSAY/);
+    expect(star.error, star.text).toBe(false);
+    expect(star.text).toMatch(/Nothing here that publish_page refuses/);
+    expect(star.text).not.toMatch(/Fix this first|quality|AI_SLOP|NO_AUDIO|Beside yours/);
+    expect(star.got).toEqual({ kept: true, refused: null });
   });
 });
 
