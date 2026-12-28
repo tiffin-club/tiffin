@@ -34,6 +34,9 @@ export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
 /** A spin-off, and nothing else: a page, and a second taken from it with a plus; struck through where others may take none. */
 export const Fork = ({ size = 26, off }: { size?: number; off?: boolean }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" />{off && <path d="M3 3l18 18" />}</svg>;
+/** GitHub's own mark, on a link to a repository there. */
+export const GitHub = (): JSX.Element =>
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>;
 export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>
@@ -61,6 +64,8 @@ export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4
 export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l9-6z" fill="currentColor" /></svg>;
 /** The work from its first moment again (Pause.tsx). */
 export const FromStart = (): JSX.Element => <I><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4.5v4h4" /></I>;
+/** Two tongues' letters: a work as it was written (More.tsx). */
+export const Letters = (): JSX.Element => <I><path d="M4 6h9M8.5 4v2M11 6c-.8 3.6-3 6.3-6.5 8M6 9c1 2.2 2.8 3.9 5 5M12.5 20l4-9.5 4 9.5M14 17h5" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
 /** Two sliders: what can be set. */
 export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;

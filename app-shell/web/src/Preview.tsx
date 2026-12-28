@@ -29,7 +29,8 @@ export function Preview({ p }: { p: PageInfo }): JSX.Element {
     };
     addEventListener('message', on); return () => removeEventListener('message', on);
   }, []);
-  return <span ref={at} className="cover-live" aria-hidden="true" data-stood={stood ? '' : undefined}>{scale > 0 && <iframe ref={frame} src={playSrc(p.id, p.key, safeQuery(SHOT_BOX), versionOf(p))} title="" tabIndex={-1} sandbox="allow-scripts" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` } as CSSProperties} />}</span>;
+  const src = playSrc(p.id, p.key, safeQuery(SHOT_BOX), versionOf(p));
+  return <span ref={at} className="cover-live" aria-hidden="true" data-stood={stood ? '' : undefined}>{scale > 0 && <iframe key={src} ref={frame} src={src} title="" tabIndex={-1} sandbox="allow-scripts" style={{ width: PHONE_W, height: PHONE_H, transform: `scale(${scale})` } as CSSProperties} />}</span>;
 }
 
 /** Which card plays (plays.ts playsOf). `over` and `out` go on a card a mouse can rest on; a finger never does. */

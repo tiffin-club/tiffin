@@ -1,4 +1,5 @@
 import { atHead } from './bridge.js';
+import { hanFromDevice } from './fonts.js';
 import { TONGUE_CLIENT } from './tongue.gen.js';
 
 /*
@@ -15,4 +16,4 @@ export interface Given {
 /** Data in a script element: nothing in it can end the element or begin a comment. */
 const data = (v: unknown): string => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
-export const withTongue = (html: string, g: Given): string => atHead(html, `<script type="application/json">${data(g)}</script><script>${TONGUE_CLIENT}</script>`);
+export const withTongue = (html: string, g: Given): string => atHead(/^(?:ja|zh)/.test(g.to) ? hanFromDevice(html) : html, `<script type="application/json">${data(g)}</script><script>${TONGUE_CLIENT}</script>`);

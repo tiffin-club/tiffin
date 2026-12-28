@@ -29,5 +29,39 @@ export function withFonts(html: string): string {
   return links + html;
 }
 
+/*
+ * A page read in Japanese or Chinese (src/play/tongue.ts) has its characters from the person's device, which has them in that
+ * tongue's own forms and in every weight. The typefaces kept here come in slices by character, and a page put into one of
+ * those tongues would ask for dozens of them, and wait, for characters its maker never set.
+ */
+const DEVICE = '?han=device';
+/** Chinese characters, kana, their punctuation and their full-width forms. */
+const HAN = [[0x2e80, 0x30ff], [0x31c0, 0x9fff], [0xf900, 0xfaff], [0xfe30, 0xfe4f], [0xff00, 0xffef], [0x20000, 0x3ffff]] as const;
+/** The page asking for its typefaces without them. */
+export const hanFromDevice = (html: string): string => html.replace(/\/assets\/fonts\/[\w./-]+\.css(?=["')])/g, (css) => css + DEVICE);
+/** A stylesheet of typefaces without them; a slice of nothing else is left out. */
+export function withoutHan(css: string): string {
+  return css.replace(/@font-face\s*\{[^}]*\}/g, (face) => {
+    const said = /unicode-range:\s*([^;}]+)/i.exec(face)?.[1];
+    if (!said) return face;
+    const left = said.split(',').map((r) => r.trim()).flatMap((r) => {
+      const m = /^U\+([0-9a-f]+)(?:-([0-9a-f]+))?$/i.exec(r);
+      if (!m) return [r];
+      const from = parseInt(m[1]!, 16), to = parseInt(m[2] ?? m[1]!, 16);
+      if (!HAN.some(([a, b]) => from <= b && to >= a)) return [r];
+      return HAN.reduce<number[][]>((all, [a, b]) => all.flatMap(([f, t]) => (f! > b || t! < a ? [[f!, t!]] : [[f!, a - 1], [b + 1, t!]].filter(([x, y]) => x! <= y!))), [[from, to]])
+        .map(([f, t]) => `U+${f!.toString(16)}${f === t ? '' : '-' + t!.toString(16)}`);
+    });
+    return left.length ? face.replace(said, () => left.join(', ')) : '';
+  });
+}
+/** What is answered for one of these files, as it was asked for. */
+export async function deviceHan(url: URL, r: Response): Promise<Response> {
+  if (!r.ok || url.search !== DEVICE || !url.pathname.endsWith('.css')) return r;
+  const headers = new Headers(r.headers);
+  headers.delete('content-length'); headers.delete('etag');
+  return new Response(withoutHan(await r.text()), { headers });
+}
+
 /** What an agent that makes a page is told about them (the in-app makers, the connector, the plugin's skill). */
 export const FONTS_NOTE = 'Pretendard (Korean and Latin sans), Newsreader (serif) and IBM Plex Mono are already hosted: name them in font-family and write no @font-face, no font file and no font as data for them';

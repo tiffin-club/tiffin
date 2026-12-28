@@ -58,7 +58,7 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, termsOf } from './terms.js';
+import { dropTerms, keepTerms, sayRepo, termsOf } from './terms.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -1406,7 +1406,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // A file by assets/<path>, or by its bare path: a page made beside its files (an Explore work's video: 'loop.mp4', 12-21;
   // a built app's img/pic.jpg) names it so, and under <base href="/play/<id>/"> that asks for /play/<id>/<path>.
   const play = path.match(new RegExp(`^/play/(${ID})(?:/(.+))?$`));
-  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|line|words|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|change|restore|untrash|forever|remix|remixable))?)?$`));
+  const api = path.match(new RegExp(`^/api/pages(?:/(${ID})(?:/(data|load|action|feedback|seen|meta|hide|lounge|pin|audit|share|link|view|details|line|words|export|live|versions(?:/\\d{1,9}/(?:picture|keep))?|changes|subscription|maintainer(?:\/trigger)?|change|restore|untrash|forever|remix|remixable|repo))?)?$`));
   const up = path.match(new RegExp(`^/api/pages/(${ID})/assets/(.+)$`));
   if (!play && !api && !up) return null;
   if (!env.DB || !env.R2) return play ? new Response('Not found', { status: 404 }) : json({ error: 'NOT_HERE' }, 404);
@@ -1678,6 +1678,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (what === 'remix' && method === 'POST') { const [out, status] = await remixPage(store, p.id, id, get, url.searchParams.get('k')); return json(out, status); }
   // The maker says whether others may remix it (src/page/remix.ts).
   if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
+  // Its maker says where the code it is built from is kept (src/page/repo.ts).
+  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayRepo(env.DB, p.id, id, t.repo ?? null)) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.

@@ -111,11 +111,11 @@ describe('a mark, a seen and an action need a page that plays for the one asking
     for (const tail of ['action', 'seen']) expect((await w.stranger.go(`/api/pages/${w.id}/${tail}?k=${w.key}`, post({ set: { level: 5 } }))).status).toBe(404);
     expect((w.raw.prepare('SELECT state FROM page_state WHERE page_id = ?').get(w.id) as { state: string }).state).toBe('{"level":3}');
   });
-  it('the app asks for a page opened by its link with that link\'s key: load, action and seen, and nothing else', async () => {
+  it('the app asks for a page opened by its link with that link\'s key: load, action, seen and asks, and nothing else', async () => {
     const { askPath } = await import('../web/src/inplace.js');
     const { readFileSync } = await import('node:fs');
-    for (const op of ['load', 'action', 'seen']) expect(askPath('pg_abc', op, 'g1.a+b')).toBe(`/api/pages/pg_abc/${op}?k=g1.a%2Bb`);
-    for (const op of ['load', 'action', 'seen']) expect(askPath('pg_abc', op, null)).toBe(`/api/pages/pg_abc/${op}`);
+    for (const op of ['load', 'action', 'seen', 'asks']) expect(askPath('pg_abc', op, 'g1.a+b')).toBe(`/api/pages/pg_abc/${op}?k=g1.a%2Bb`);
+    for (const op of ['load', 'action', 'seen', 'asks']) expect(askPath('pg_abc', op, null)).toBe(`/api/pages/pg_abc/${op}`);
     for (const op of ['feedback', 'command']) expect(askPath('pg_abc', op, 'g1.ab')).toBe(`/api/pages/pg_abc/${op}`);
     const src = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     // The page's own asks, the ones a turn held back, and the seen the app sends as a page leaves the stage.

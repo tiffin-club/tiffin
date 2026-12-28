@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, liveOf, mayLoad, offer, onTake, playSrc, reachOf, takenFrame, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
 
@@ -51,11 +51,13 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
   useEffect(() => { if (!run) { setDrawn(false); setStood(false); setShown(false); setWarm(false); } else if (stood && run === 'live') setShown(true); }, [run, stood]);
   useEffect(() => { if (!run || !stood || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, stood, warm, quiet]);
   const stands = run === 'held' && (quiet || shown || warm);
-  // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts): a new address loads, not yet drawn.
-  const version = versionOf(p);
-  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
+  // The tongue it is asked for in; one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
+  const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked); if (!mine && !coming) hl.current = asked;
+  // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts), or is asked for in another tongue: a new address loads, not yet drawn.
+  const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
+  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
   // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
   // quiets this card, and a pause sent after that would hold the page Focus just set playing.
@@ -88,6 +90,6 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** O
   if (!run) return null;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
-  return <iframe key={version ?? 0} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
+  return <iframe key={version} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p), undefined, hl.current)} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
     data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
 }

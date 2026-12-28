@@ -93,6 +93,13 @@ function namesIn(title: string, ask: readonly string[], words: Readonly<Record<s
   return Object.fromEntries(Object.entries(words).filter(([k, w]) => w && (k === own || (k.length > 1 && k.length <= NAME_LETTERS && !k.includes('{') && all.includes(k)))).slice(0, NAMES_KEPT));
 }
 
+/** Whether a string in Latin letters is a piece of the work's name that its translated title still has: a logo set over two lines. */
+function ofItsName(s: string, title: string, put: string): boolean {
+  if (s === title || !/^[\p{Script=Latin}\p{P}\p{Zs}]+$/u.test(s)) return false;
+  const words = (t: string): string => ` ${t.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ')} `, piece = words(s);
+  return words(title).includes(piece) && words(put).includes(piece);
+}
+
 /** Puts what is new of a page into one tongue, kept after every call, and says what there is of it. */
 async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: number, get: typeof fetch): Promise<Made> {
   const r2 = env.R2!, need = g.keys.filter((k) => needs(k, to, g.speech)), had = need.length ? await jsonOf<Dictionary>(r2, tongueAt(page.id, to)) : null;
@@ -102,9 +109,11 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
   for (const ask of asks) {
     const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
-    // What did not come back, or came back unread, is asked for once more. What is still not there stands as it is.
-    const b = left.length ? await translate(env, { title: page.title, to, words: left, nums: g.nums, known, again: true }, get) : null;
+    // What did not come back, or came back unread, is asked for once more, without the numbers it was seen with: they may have been written where their places stand. What is still not there stands as it is.
+    const b = left.length ? await translate(env, { title: page.title, to, words: left, known, again: true }, get) : null;
     for (const k of ask) { const was = a.said.get(k), now = b?.said.get(k); words[k] = now && (!was || !unread(k, now, to)) ? now : was ?? ''; }
+    const own = keyOf(page.title)?.key ?? '';
+    for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   }
@@ -126,9 +135,9 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
     FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND ${up()}`).bind(id).first<Page & { had: number | null; engine: string | null; state: string | null; made: string | null }>();
   if (!page || !page.lounge && (page.link_gen < 1 || !to)) return 'idle';
   if (page.state === 'ready' && page.had === page.version && page.engine === ENGINE) { const m = JSON.parse(page.made!) as MadeBy; if ((page.lounge ? TONGUES : [to!]).every((t) => m[t])) return 'idle'; }
-  // Taken for this go alone. A new version or a new engine begins its goes again, with nothing made of it.
+  // Taken for this go alone. A new version or a new engine begins its goes again; a new version with nothing made of it, a new engine with what there was, which stands until it is made anew.
   const row = await db.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'making', ?4, '{}', 1, ?5, ?6)
-    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, made = CASE WHEN version = ?2 AND engine = ?3 THEN made ELSE '{}' END, version = ?2, engine = ?3, next_at = ?5, at = ?6
+    ON CONFLICT(page_id) DO UPDATE SET state = 'making', goes = CASE WHEN version = ?2 AND engine = ?3 THEN goes + 1 ELSE 1 END, made = CASE WHEN version = ?2 THEN made ELSE '{}' END, version = ?2, engine = ?3, next_at = ?5, at = ?6
       WHERE state != 'making' OR next_at <= ?6 RETURNING asked, made, goes`)
     .bind(id, page.version, ENGINE, JSON.stringify(to ? [to] : []), now + HOLD_MS, now).first<{ asked: string; made: string; goes: number }>();
   // Being made: the tongue is written down, and whoever makes it sees it at the end.
@@ -195,12 +204,12 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
   return wait || Object.keys(words).length ? { to, words, wait } : null;
 }
 
-/** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`): what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
-export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
+/** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`), and whether any words of the work are in it (`tongue`): what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
+export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string; tongue?: true }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
   const ids = to ? pages.filter((p) => !p.key).map((p) => p.id) : [], parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
   const rows = (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT w.page_id AS id, json_extract(w.made, ?) AS made FROM page_words w WHERE w.page_id IN (${part.map(() => '?').join(',')}) AND w.version = ${VERSION('w.page_id')}`).bind(`$."${to}"`, ...part).all<{ id: string; made: string | null }>()).results))).flat();
   const names = new Map(rows.map((r) => [r.id, r.made ? JSON.parse(r.made) as Made : null]));
-  return pages.map((p) => { const n = names.get(p.id); return n?.title || n?.subtitle ? { ...p, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}) } : p; });
+  return pages.map((p) => { const n = names.get(p.id); return n?.n ? { ...p, tongue: true as const, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}) } : p; });
 }
 
 /** Sends the queue's word, where there is a queue; the clock reads the Lounge either way. */

@@ -56,15 +56,19 @@ export const mayLoad = (cards: Iterable<{ staged: number; stands: boolean }>): n
 export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
 
 let tongue: string | null = null;
-/** The tongue this device reads (tongue.ts), named in the address of every page from now on; none until it is told. */
-export const readIn = (to: string | null): void => { tongue = to; };
+const readers = new Set<() => void>();
+/** The tongue works are asked for in (tongue.ts tongueNow), named in the address of every page from now on; none until it is told. */
+export const readIn = (to: string | null): void => { tongue = to; for (const f of readers) f(); };
+export const tongueAsked = (): string | null => tongue;
+/** Hears each change of it (for useSyncExternalStore). */
+export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
  * (owner 12-21: Focus showed an iPhone the old page).
  */
-export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(tongue ? [`hl=${tongue}`] : [])];
+export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 
@@ -96,11 +100,16 @@ export const pressedNow = (): unknown => lastCard;
 export const takenNow = (): string | null => taken?.id ?? null;
 /** The frame Focus holds now. */
 export const takenFrame = (): unknown => taken?.frame ?? null;
-/** Hears each take and give back (for useSyncExternalStore). */
+let coming = false;
+/** A new version of the work on stage is on its way in over it (Pages.tsx freshen), or stands or has been left: it has the line to itself, and the cards behind it are asked for anew after it. */
+export function comes(on: boolean): void { if (coming === on) return; coming = on; for (const f of heard) f(); }
+export const isComing = (): boolean => coming;
+/** Hears each take and give back, and `comes` (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 
 /**
  * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
- * a signed-in holder of the link does on it is kept as its owner's is (load, action and seen ask playsFor / canSee, src/page/link.ts).
+ * a signed-in holder of the link does on it is kept as its owner's is (load, action, seen and asks ask playsFor / canSee,
+ * src/page/link.ts; asks keeps the link's key for who may ask a spin-off of it, src/ask/asks.ts).
  */
-export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen') ? '?k=' + encodeURIComponent(key) : ''}`;
+export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen' || op === 'asks') ? '?k=' + encodeURIComponent(key) : ''}`;
