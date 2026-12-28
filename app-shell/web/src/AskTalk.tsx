@@ -24,7 +24,7 @@ const Word = ({ k, flip, onKeep, onUndo }: Word0 & { k: Kept }): JSX.Element => 
 </>;
 /** A change of their page that waits for their word, and the one they undid last: in any talk over that page. */
 export const Waiting = ({ k, gone, ...ways }: Word0 & { k?: Kept; gone: Kept | null }): JSX.Element => <>
-  {k && <li data-is="change" data-now=""><p><b>{k.said ?? 'Changed'}</b><span>{[k.app && nameOf(k.app), 'Yours alone until you show everyone'].filter(Boolean).join(' · ')}</span></p><div className="st-acts"><Word k={k} {...ways} /></div></li>}
+  {k && <li data-is="change" data-now=""><p><b>{k.said ?? 'Changed'}</b><span>{[k.app && nameOf(k.app), 'Only you'].filter(Boolean).join(' · ')}</span></p><div className="st-acts"><Word k={k} {...ways} /></div></li>}
   {gone && <li data-is="doing"><p>Undone: {gone.said ?? 'the last change'}</p><button className="st-act tap" type="button" onClick={() => ways.onUndo(gone, true)}>Bring back</button></li>}
 </>;
 

@@ -2631,7 +2631,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-talk > :first-child { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; padding-left: 20px; border-radius: var(--r-full); }
 .beside-talk span { flex: 1; min-width: 0; margin-left: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-9); text-align: left; }
 .beside .beside-talk .by-ai { width: 26px; height: 26px; color: inherit; }
-.beside .beside-talk .by-ai svg { width: 26px; height: 26px; }
+.beside .beside-talk :is(.by-ai svg, button > svg:first-child) { flex: none; width: 26px; height: 26px; }
 .beside-mic { width: 48px; height: 48px; margin-right: 6px; display: grid; place-items: center; border-radius: var(--r-full); }
 .beside-talk[data-only] .beside-mic { display: none; }
 .beside-talk[data-only] > :first-child { justify-content: center; padding: 0; }

@@ -13,7 +13,7 @@ import type { Source } from './SourceSheet.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
-import { Upright, Wide, Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
+import { Upright, Wide, Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, Pen, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
 import { madeBy, type modelsOf } from './models.js';
@@ -283,7 +283,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         {onShare && <button type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
         {own ? onTrash && <button type="button" aria-label="Trash" title="Trash" onClick={() => setSure(true)}><Bin /></button> : <button type="button" aria-label={reported ? 'Reported' : 'Report'} title={reported ? 'Reported' : 'Report'} disabled={reported} onClick={onReport}>{reported ? <Check /> : <Flag />}</button>}</>}</div>}
     {talkTo && <div className="beside-talk" data-only={older || came ? '' : undefined}>
-      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}{talkTo.busy ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
+      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Pen />}{talkTo.busy ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
       {talkTo.onSpeak && <button className="beside-mic" type="button" aria-label="Speak" title="Speak" onClick={talkTo.onSpeak}><Mic /></button>}
     </div>}
   </div>;
