@@ -54,7 +54,7 @@ export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edit
 export function modelGuide(model?: unknown): ModelGuide {
   const m = typeof model === 'string' && model.trim() ? model.trim().slice(0, 80) : 'any';
   const base = {
-    about: 'How to use tiffin with your model today: what an edition is, the Viral Pacing & Retention Rules, the free audio to bring, the Brand Kit and its remix policy, the recipes for recurring editions and spin-off input swaps, the optional multi-domain craft glossary (find_capabilities kind glossary; about "glossary: audio", "ui", "motion" or "glossary: robotics" narrows it), and the footwork of Liquid Glass.',
+    about: 'How to use tiffin with your model today: what an edition is, the Viral Pacing & Retention Rules, the free audio to bring, the Brand Kit and its remix policy, the recipes for recurring editions and spin-off input swaps, the optional multi-domain craft glossary (find_capabilities kind glossary; about "glossary: audio", "ui", "motion", "robotics", "racing", "cinema", "fashion", "food", "finance", "bio" or "science" narrows it), and the footwork of Liquid Glass.',
     model: m,
     concept: CONCEPT,
     order: ORDER,

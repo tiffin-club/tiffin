@@ -11,9 +11,11 @@ import { d1 } from './d1.js';
  * The multi-domain expert craft glossary (2026-12-28, find_capabilities kind glossary; widened 2026-12-29): an
  * optional vocabulary across every major creation domain — 3D/WebGL and post-processing, product UI and editorial,
  * kinetic web and AI motion, sound and micro-acoustics, interactive 2D/SVG/data craft, game feel, robotics and
- * mechatronics, architecture and spatial craft, physics/nature/weather, music theory and synthesis — on the on-demand
- * path so no tool-list, initialize or /llms.txt budget grows with it. It keeps the twelve core terms the owner named,
- * verbatim, beside the wider list. Nothing of it is a rule: pick what serves the subject, never all of it on every page.
+ * mechatronics, architecture and spatial craft, physics/nature/weather, music theory and synthesis, racing and
+ * ray-traced realism, cinema and virtual production, luxury and fashion lookbook, culinary craft, finance and quant,
+ * science and medical visualization — on the on-demand path so no tool-list, initialize or /llms.txt budget grows with it.
+ * It keeps the twelve core terms the owner named, verbatim, beside the wider list. Nothing of it is a rule: pick what
+ * serves the subject, never all of it on every page.
  */
 const ORIGIN = 'https://staging.tiffin.club', TOKEN = 't'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -43,16 +45,24 @@ const NEW_DOMAINS: Record<string, readonly string[]> = {
   'Architecture & Spatial Craft': ['Sectional cutaway', 'Axonometric / Isometric projection', 'Daylight & sun-path study', 'Material tectonics', 'Circulation & sightline'],
   'Physics, Nature & Weather': ['Fluid / Curl-noise advection', 'Cloth & soft-body verlet physics', 'Orbital mechanics & Keplerian paths', 'Atmospheric Rayleigh scattering', 'Procedural terrain erosion'],
   'Music Theory & Synthesis': ['Polyphonic voice allocation', 'FM / Granular synthesis', 'Polyrhythm & Euclidean rhythm', 'Spectral visualizer / FFT bins', 'Reverb impulse response'],
+  'Racing, Vehicles & Ray-Traced Realism': ['Clearcoat PBR', 'Real-time ray tracing (SSR + GI)', 'Wet asphalt puddle mask', 'Canopy god rays (volumetric)', '4-wheel suspension (squat · dive · roll)', 'Ackermann steering & counter-steer', 'Tire slip angle & grip curve', 'Speed-dependent downforce', 'Dynamic FOV kick', 'Spring-damped chase cam + look-ahead', 'Wheel spin & radial motion blur', 'Kerb & road rumble shake', 'Water spray & tire smoke particles', 'Brake rotor glow & exhaust backfire', 'Instanced foliage wind shader', 'RPM-linked engine pitch & Doppler'],
+  'Cinema & Virtual Production': ['Anamorphic lens flare & oval bokeh', 'Rack focus / pull focus', 'Dutch tilt & dolly zoom (Vertigo effect)', '3-point + motivated practical lighting', 'Storyboard beat & match-cut transition', 'J-cut & L-cut sound lead'],
+  'Luxury, Fashion & Editorial Lookbook': ['Fabric weave & sheen (sheenColor, sheenRoughness)', 'Lookbook grid & Swiss typographic hierarchy', 'Tactile paper stock & deckled/foil accent', 'Macro product turntable with softbox rim', 'Couture drape & gravity fold', 'Embossed monogram & deboss stamp'],
+  'Culinary, Hospitality & Tactile Craft': ['Steam / aroma curl-noise plume', 'Specular glaze & condensation droplets', 'Warm candlelight flicker (2200K–2700K)', 'Menu tasting-course pacing', 'Viscous pour & sauce ribbon', 'Knife-cut & plated composition'],
+  'Finance, Quant & Systems Diagrams': ['Waterfall & Sankey flow conservation', 'Candlestick / order-book depth heatmap', 'Scenario sensitivity matrix (2×2 / 5-axis)', 'Clean tabular delta & monospace tick alignment', 'Monte Carlo fan chart & confidence band', 'Efficient frontier & drawdown path'],
+  'Science, Bio & Medical Visualization': ['Cellular / lipid membrane fresnel translucency', 'Molecular ball-and-stick / ribbon instancing', 'Cross-section clipping plane (clippingPlanes)', 'Phase-space / vector field streamlines', 'Pathway network & signalling cascade', 'Kaplan–Meier & dose–response curves'],
 };
 
 describe('the multi-domain craft glossary: its content', () => {
-  it('keeps the five visual groups and adds nine domains: 105 terms in 14 groups', () => {
+  it('keeps the five visual groups and adds fifteen domains: 151 terms in 20 groups', () => {
     expect(GLOSSARY_CATEGORIES.map((c) => c.name)).toEqual([
       'Surface & tactile detail', 'Lighting & atmosphere', 'Water, glass & reflections', 'Motion, particles & camera', 'Post-processing & color',
       'Product UI & Editorial Craft', 'Kinetic Web & AI Motion Sites', 'Sound Design & Micro-Acoustics', 'Interactive 2D, SVG & Data Craft', 'Game Feel & Toyetic Juice',
       'Robotics & Mechatronics', 'Architecture & Spatial Craft', 'Physics, Nature & Weather', 'Music Theory & Synthesis',
+      'Racing, Vehicles & Ray-Traced Realism', 'Cinema & Virtual Production', 'Luxury, Fashion & Editorial Lookbook', 'Culinary, Hospitality & Tactile Craft',
+      'Finance, Quant & Systems Diagrams', 'Science, Bio & Medical Visualization',
     ]);
-    expect(GLOSSARY_TERMS.length).toBe(105);
+    expect(GLOSSARY_TERMS.length).toBe(151);
     expect(GLOSSARY_TERMS.length).toBe(GLOSSARY_CATEGORIES.reduce((n, c) => n + c.terms.length, 0));
     for (const c of GLOSSARY_CATEGORIES) expect(c.terms.length, c.name).toBeGreaterThanOrEqual(5);
     const names = GLOSSARY_TERMS.map((t) => t.term);
@@ -65,14 +75,14 @@ describe('the multi-domain craft glossary: its content', () => {
     }
   });
 
-  it('covers the expert terms of the new domains: UI, motion, sound, 2D/data, game feel, robotics, architecture, physics/weather and music theory', () => {
+  it('covers the expert terms of the new domains: UI, motion, sound, 2D/data, game feel, robotics, architecture, physics/weather, music theory, racing, cinema, luxury, culinary, finance and science', () => {
     for (const [name, terms] of Object.entries(NEW_DOMAINS)) {
       const category = GLOSSARY_CATEGORIES.find((c) => c.name === name)!;
       expect(category.terms.length, name).toBe(terms.length);
       for (const term of terms) expect(category.terms.some((t) => t.term.startsWith(term)), `${name}: ${term}`).toBe(true);
     }
     const cues = GLOSSARY_CATEGORIES.filter((c) => c.name in NEW_DOMAINS).flatMap((c) => c.terms).map((t) => t.cue).join(' ');
-    for (const cue of ['font-optical-sizing', 'backdrop-filter', 'feTurbulence', 'font-variation-settings', 'clip-path', 'AnalyserNode', 'BiquadFilterNode', 'StereoPannerNode', 'stroke-dashoffset', 'd3-delaunay', 'prefers-reduced-motion', 'lastGroundedTime', 'Jacobian', 'OrthographicCamera', 'DirectionalLight', 'simplex noise', 'Verlet integration', 'Kepler', 'OscillatorNode', 'ConvolverNode', 'Bjorklund', 'getByteFrequencyData']) expect(cues, cue).toContain(cue);
+    for (const cue of ['font-optical-sizing', 'backdrop-filter', 'feTurbulence', 'font-variation-settings', 'clip-path', 'AnalyserNode', 'BiquadFilterNode', 'StereoPannerNode', 'stroke-dashoffset', 'd3-delaunay', 'prefers-reduced-motion', 'lastGroundedTime', 'Jacobian', 'OrthographicCamera', 'DirectionalLight', 'simplex noise', 'Verlet integration', 'Kepler', 'OscillatorNode', 'ConvolverNode', 'Bjorklund', 'getByteFrequencyData', 'clearcoat', 'Pacejka', 'GodRays', 'BokehPass', 'RectAreaLight', 'CatmullRomCurve3', 'curl-noise', 'tabular-nums', 'clippingPlanes', 'InstancedMesh', 'Hill fit']) expect(cues, cue).toContain(cue);
     expect(cues).not.toMatch(/https?:\/\//);
   });
 
@@ -138,6 +148,25 @@ describe('the multi-domain craft glossary: narrowing by domain', () => {
     expect(music.categories.map((c) => c.name)).toEqual(['Sound Design & Micro-Acoustics', 'Music Theory & Synthesis']);
     const synth = await narrowed('glossary: synth');
     expect(synth.categories.map((c) => c.name)).toEqual(['Music Theory & Synthesis']);
+    const racing = await narrowed('glossary: racing');
+    expect(racing.categories.map((c) => c.name)).toEqual(['Racing, Vehicles & Ray-Traced Realism']);
+    expect(racing.narrowed_to).toEqual(['Racing, Vehicles & Ray-Traced Realism']);
+    for (const word of ['car', 'porsche', 'raytrace']) expect((await narrowed(`glossary: ${word}`)).categories.map((c) => c.name), word).toEqual(['Racing, Vehicles & Ray-Traced Realism']);
+    const cinema = await narrowed('glossary: cinema');
+    expect(cinema.categories.map((c) => c.name)).toEqual(['Cinema & Virtual Production']);
+    expect((await narrowed('glossary: film')).categories.map((c) => c.name)).toEqual(['Cinema & Virtual Production']);
+    const fashion = await narrowed('glossary: fashion');
+    expect(fashion.categories.map((c) => c.name)).toEqual(['Luxury, Fashion & Editorial Lookbook']);
+    expect((await narrowed('glossary: luxury')).categories.map((c) => c.name)).toEqual(['Luxury, Fashion & Editorial Lookbook']);
+    const food = await narrowed('glossary: food');
+    expect(food.categories.map((c) => c.name)).toEqual(['Culinary, Hospitality & Tactile Craft']);
+    expect((await narrowed('glossary: culinary')).categories.map((c) => c.name)).toEqual(['Culinary, Hospitality & Tactile Craft']);
+    const finance = await narrowed('glossary: finance');
+    expect(finance.categories.map((c) => c.name)).toEqual(['Finance, Quant & Systems Diagrams']);
+    expect((await narrowed('glossary: quant')).categories.map((c) => c.name)).toEqual(['Finance, Quant & Systems Diagrams']);
+    const bio = await narrowed('glossary: bio');
+    expect(bio.categories.map((c) => c.name)).toEqual(['Science, Bio & Medical Visualization']);
+    for (const word of ['science', 'medical']) expect((await narrowed(`glossary: ${word}`)).categories.map((c) => c.name), word).toEqual(['Science, Bio & Medical Visualization']);
   });
 
   it('narrows by kind glossary with a domain word, and returns the whole glossary for a subject or an unknown word', async () => {
@@ -148,6 +177,12 @@ describe('the multi-domain craft glossary: narrowing by domain', () => {
     expect(glossaryFor('architecture')).toMatchObject({ narrowed_to: ['Architecture & Spatial Craft'] });
     expect(glossaryFor('weather')).toMatchObject({ narrowed_to: ['Physics, Nature & Weather'] });
     expect(glossaryFor('synth')).toMatchObject({ narrowed_to: ['Music Theory & Synthesis'] });
+    expect(glossaryFor('racing')).toMatchObject({ narrowed_to: ['Racing, Vehicles & Ray-Traced Realism'] });
+    expect(glossaryFor('cinema')).toMatchObject({ narrowed_to: ['Cinema & Virtual Production'] });
+    expect(glossaryFor('luxury')).toMatchObject({ narrowed_to: ['Luxury, Fashion & Editorial Lookbook'] });
+    expect(glossaryFor('culinary')).toMatchObject({ narrowed_to: ['Culinary, Hospitality & Tactile Craft'] });
+    expect(glossaryFor('finance')).toMatchObject({ narrowed_to: ['Finance, Quant & Systems Diagrams'] });
+    expect(glossaryFor('science')).toMatchObject({ narrowed_to: ['Science, Bio & Medical Visualization'] });
     expect((await ask({ about: 'glossary: robotics' })).glossary).toMatchObject({ narrowed_to: ['Robotics & Mechatronics'] });
     expect((await ask({ about: 'game', kind: 'glossary' })).glossary).toMatchObject({ narrowed_to: ['Game Feel & Toyetic Juice'] });
     expect(glossaryFor('a tide pool at dusk')).toBe(GLOSSARY);
@@ -176,8 +211,8 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     expect(GLOSSARY_LINE).toMatch(/two or three/);
     expect(GLOSSARY_LINE).toMatch(/product UI/);
     expect(GLOSSARY_LINE).toMatch(/glossary: audio/);
-    expect(GLOSSARY_LINE).toContain('105 terms/14 groups');
-    for (const d of ['robotics', 'architecture', 'physics/weather', 'music']) expect(GLOSSARY_LINE, d).toContain(d);
+    expect(GLOSSARY_LINE).toContain('151 terms/20 groups');
+    for (const d of ['robotics', 'architecture', 'physics/weather', 'music', 'racing', 'cinema', 'luxury', 'culinary', 'finance', 'science']) expect(GLOSSARY_LINE, d).toContain(d);
     const whole = await ask({ about: 'a tide pool at dusk' });
     expect(whole.glossary).toBe(GLOSSARY_LINE);
     // The whole answer points at the glossary; it does not carry it.
@@ -193,9 +228,9 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     for (const n of ['procedural noise', 'normal map', 'roughness map', 'ambient occlusion (AO/SSAO)', 'HDRI sky', 'soft shadows', 'planar reflection', 'subsurface scattering (SSS)', 'particles', 'volumetric light (God rays)', 'motion blur', 'color grading']) expect(fc.description.toLowerCase(), n).toContain(n.toLowerCase());
     expect(fc.inputSchema.properties.kind!.description!).toMatch(/glossary \(optional visual vocabulary.*three\.js cue.*two or three/);
     for (const text of [fc.description, fc.inputSchema.properties.kind!.description!]) {
-      for (const w of ['product UI', 'kinetic', 'sound', '2D/SVG/data', 'game feel', 'robotics', 'architecture', 'physics', 'music', 'glossary: audio', 'glossary: robotics']) expect(text, w).toContain(w);
+      for (const w of ['product UI', 'kinetic', 'sound', '2D/SVG/data', 'game feel', 'robotics', 'architecture', 'physics', 'music', 'racing', 'cinema', 'luxury', 'culinary', 'finance', 'science', 'glossary: audio', 'glossary: robotics']) expect(text, w).toContain(w);
     }
-    expect(fc.description).toContain('93 more across 14 groups');
+    expect(fc.description).toContain('139 more across 20 groups');
     expect(fc.inputSchema.properties.kind).toMatchObject({ type: 'string', maxLength: 20 });
     expect(fc.inputSchema.properties.kind!.enum).toBeUndefined();
     expect(fc.description.length).toBeLessThan(4096);
@@ -208,7 +243,8 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     expect(skill).toContain('optional visual vocabulary');
     expect(skill).toContain('robotics, architecture, physics/weather, music');
     expect(skill).toContain('glossary: audio|ui|motion|robotics');
-    expect(skill).toContain('105 terms/14 groups');
+    expect(skill).toContain('racing, cinema, luxury, culinary, finance, science');
+    expect(skill).toContain('151 terms/20 groups');
     for (const line of skill.split('\n')) expect(line.length).toBeLessThan(320);
     expect(spec).toMatch(/design \| glossary \|/);
     expect(spec.length).toBeLessThan(13500);
