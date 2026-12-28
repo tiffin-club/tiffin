@@ -65,7 +65,7 @@ describe('works as they were written', () => {
 
 describe('a work that has words in the tongue of who asks', () => {
   it('says so where the app lists it, though its name stands as it is, and by its link', async () => {
-    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID);
+    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID, 'en'); await w.make(ID, 'ko');
     const of = async (q: string) => ((await (await feed(new Request('https://staging.tiffin.club/api/feed?tab=lounge' + q), w.env as never))!.json()) as { pages: { tongue?: true }[] }).pages.map((p) => p.tongue);
     expect([await of('&hl=en'), await of('&hl=ko'), await of('')]).toEqual([[true], [undefined], [undefined]]);
     expect(linkedOf(ID, { look: { title: 'LISTEN', tiffin: 't', color: '#000', tongue: true } })!.page).toMatchObject({ tongue: true });
