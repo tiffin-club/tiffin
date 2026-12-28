@@ -321,9 +321,10 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (!words.size) return;
     document.documentElement.lang = to;
     try {
-      // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next line.
+      // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next
+      // line. A line of Korean breaks between its words, and no line of Japanese begins with a small letter or a long mark.
       const css = new CSSStyleSheet();
-      css.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? '' : 'body,body *{word-break:normal!important}'));
+      css.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : 'body,body *{word-break:normal!important;line-break:strict}'));
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
     } catch (_) {
     }
