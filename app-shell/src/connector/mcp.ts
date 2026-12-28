@@ -1,6 +1,6 @@
 import { waitsFor } from '../page/confirm.js';
 import { markOf, PROPOSED } from '../ask/proposed.js';
-import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, takeAsk, waitingOf, type Answers, type Others, type RunsOn } from '../ask/asks.js';
+import { answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, setWorking, takeAsk, waitingOf, WORKING_MAX, type Answers, type Others, type RunsOn } from '../ask/asks.js';
 import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
@@ -388,12 +388,13 @@ const TOOLS = [
   },
   {
     name: 'take_ask',
-    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". Where it says proposed by the work, the work wrote the words and the person sent them: use them for that work alone. With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Take one when they ask for it, or give you its id. With no id it also gives a command that waits in the background of your session and ends the moment they say something: it is quiet and costs nothing until then. Where your session can leave one running, run it once you have made or changed a work here.',
+    description: 'What the person said to a work in tiffin while it played, for an AI of theirs to make: "warmer light", "what if it snowed". Where it says proposed by the work, the work wrote the words and the person sent them: use them for that work alone. With no id it lists what waits. With an id (ak_...) you take it: the work goes on playing where they are, they see that it is with you, and the page you send comes up in the same place. Once you have it, tell them so at once, before you start and again as it moves: take_ask again with id and working, one short line they read where they said it. Take one when they ask for it, or give you its id. With no id it also gives a command that waits in the background of your session and ends the moment they say something: it is quiet and costs nothing until then. Where your session can leave one running, run it once you have made or changed a work here.',
     inputSchema: { type: 'object', properties: {
       id: { type: 'string', description: 'The ask (ak_...); leave it out to see what waits' },
       model: { type: 'string', maxLength: 80, description: 'With an id: the model you are, by the name or id its provider gives it. They see which one is at it. Where your settings do not tell you, leave it out' },
       thinking: { type: 'string', maxLength: 24, description: 'Your thinking (reasoning) level as you were set, beside the model. Where your settings do not tell you, leave it out' },
       cannot: { type: 'string', maxLength: 200, description: 'Only where it cannot be made: why, in one line the person reads where they are' },
+      working: { type: 'string', maxLength: WORKING_MAX, description: 'With an id: one short line they read where they said it while you work on it, such as "On it — making the sea warmer now." It takes the ask if it waits, says you are at it, and is said again as it moves.' },
       wait: { type: 'boolean', description: 'With no id, the command to wait with comes too; false is the list alone. true: what is listed here is not told again as you wait' },
     }, additionalProperties: false },
     annotations: { title: 'What they said to a work', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -710,7 +711,7 @@ const EYES = [
 ] as const;
 
 /** What take_ask answers: the person's own words, and where what is made of them goes. */
-async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at (wait.ts), unless the list alone was asked for; `told`: they have the list as told to them, once. */ wait: { give: () => Promise<string>; told: boolean } | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false, /** What the app says it runs on. */ on: RunsOn = {}): Promise<unknown> {
+async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: string, id: unknown, cannot: unknown, /** An address to wait at (wait.ts), unless the list alone was asked for; `told`: they have the list as told to them, once. */ wait: { give: () => Promise<string>; told: boolean } | null = null, /** Asked through tiffin_pages: what to call next is said in the tools an old list has. */ old = false, /** What the app says it runs on. */ on: RunsOn = {}, /** One short line of how its work goes, they read where they said it (working). */ line: unknown = null): Promise<unknown> {
   if (!env.R2) return text(SAID.NOT_HERE!, true);
   if (id === undefined || id === '') {
     const all = await waitingOf(env.DB, person, placeOf(env), app);
@@ -723,6 +724,9 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   if (typeof cannot === 'string' && cannot.trim()) return await failAsk(env.DB, person, app, ask, quoted(cannot, 200)) ? text('They are told, where they said it.') : text(ASK_SAID.ENDED, true);
   const t = await takeAsk({ ...env, DB: env.DB, R2: env.R2 }, person, app, ask, on);
   if ('error' in t) return text(askSaid(t), true);
+  // Said in the same call it is taken, or after: they read it where they said it, and it says the app is at it.
+  const line0 = typeof line === 'string' ? quoted(line, WORKING_MAX) : '', told0 = line0 ? await setWorking(env.DB, person, app, ask, line0) : null;
+  const working = told0?.working, ack = working ? `You told them where they said it: "${working.said}".` : `Tell them at once that you have it: call take_ask again with id ${ask} and working, one short line of what you will do ("On it — making the sea warmer"), before you start, and again as it moves.`;
   // Said over an earlier version of it, that is the one to start from; what comes of it is still the page's next.
   const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
   const how = t.own
@@ -730,7 +734,7 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
     : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
   // The other work's title is its maker's: quoted apart, and never in the person's own words.
   const two = t.with ? `\n\nThey put another work with it, ${t.with.page} (its title, quoted: "${quoted(t.with.title, 80)}"), ${t.with.own ? 'their own' : 'someone else\'s, whose maker lets them make a spin-off of it'}: read it too, with ${old ? `tiffin_pages, tiffin "${t.with.page}"` : `get_page_source, id ${t.with.page}`}. Make one work of the two, not one after the other: what each is played for is in it, in one hand and one look. ${t.with.page} stays as it is, and is named beside what you send.` : ' Where they name another work of theirs or of the Lounge, my_tiffins or find_in_lounge finds it.';
-  return { ...(text(`${t.ask.proposed ? 'The work proposed this in tiffin and they sent it' : 'They said this in tiffin'} at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${at} played (its title, quoted: "${quoted(t.title, 80)}"):\n${t.ask.proposed ? `${JSON.stringify(t.ask.words)}\n${PROPOSED}` : `"${t.ask.words}"`}\n\n${how}${two}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, ...(t.from ? { from: at } : {}), ...(t.with ? { with: t.with.page } : {}), own: t.own, words: t.ask.words, ...markOf(t.ask) } };
+  return { ...(text(`${t.ask.proposed ? 'The work proposed this in tiffin and they sent it' : 'They said this in tiffin'} at ${new Date(t.ask.at).toISOString().slice(0, 16)}Z, while ${at} played (its title, quoted: "${quoted(t.title, 80)}"):\n${t.ask.proposed ? `${JSON.stringify(t.ask.words)}\n${PROPOSED}` : `"${t.ask.words}"`}${t.ask.label ? `\nThey pressed: "${quoted(t.ask.label, 60)}".` : ''}\n\n${ack}\n\n${how}${two}\nIt goes on playing where they are, and what you send comes up there. ${old ? '' : ' Where it cannot be made, call this again with cannot.'}`) as object), structuredContent: { ask, page: t.page, ...(t.from ? { from: at } : {}), ...(t.with ? { with: t.with.page } : {}), own: t.own, words: t.ask.words, ...(t.ask.label ? { label: t.ask.label } : {}), ...(working ? { working } : {}), ...markOf(t.ask) } };
 }
 /** With a page's new data, what the person said to it that waits: a run its app started by itself has nobody to say it. */
 const saidToIt = async (db: D1Database, person: string, place: string, by: string, page: string): Promise<string> => {
@@ -745,6 +749,7 @@ const ASK_SAID = {
   NOT_FOUND: 'There is no such ask of this person\'s: take_ask with no id lists what waits.',
   BAD_ASK: 'There is no such ask of this person\'s on that page: take_ask with no id lists what waits. Leave ask out where there is none.',
   TAKEN: 'Another AI of theirs is making this one now. Leave it to that one: take_ask with no id lists what still waits.',
+  EXPIRED: 'It waited two days for an AI of theirs and was let go, so nothing was made of it. They can say it again.',
   STOPPED: 'The person stopped this ask in tiffin, so nothing was changed. If they want it after all, they can say so here: then send it with no ask.',
   ENDED: 'That ask is over: it was made, or could not be. take_ask with no id lists what waits.',
   SHUT: 'Its maker no longer lets others make spin-offs of that work, so this one cannot be made. They are told, where they said it.',
@@ -1335,7 +1340,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const lines = works.map((w, i) => `${i + 1}. ${w.page}, ${w.url}${w.template ? ', a template (get_page_source reads its code)' : ''}; quoted: ${JSON.stringify({ title: w.title, ...(w.line ? { line: w.line } : {}), ...(w.maker ? { by: w.maker } : {}), ...(w.category ? { category: w.category } : {}), ...(w.tags ? { tags: w.tags } : {}) })}`);
           return ok(m.id, found([QUOTED, ...lines].join('\n')));
         }
-        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === false ? null : { give: () => startWait(env.DB!, who, origin), told: args.wait === true }, false, madeSaid({ model: args.model, thinking: args.thinking }, app)));
+        if (name === 'take_ask') return ok(m.id, await askCall({ ...env, DB: env.DB! }, who.person, app, args.id, args.cannot, args.wait === false ? null : { give: () => startWait(env.DB!, who, origin), told: args.wait === true }, false, madeSaid({ model: args.model, thinking: args.thinking }, app), args.working));
         if (name === 'notice_page') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
           const n = await leaveNotice({ ...env, DB: env.DB!, R2: env.R2 }, who.person, app, args);

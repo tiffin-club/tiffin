@@ -1013,7 +1013,7 @@ export function App(): JSX.Element {
     const q = pageAskRef.current, to = pageAskTo.to;
     if (!q || q.sending || !me?.person || !to || pageAskTo.gone) return;
     setPageAsk({ ...q, to_ai: to, sending: true, error: null });
-    const r = await api.pageAsk(q.id, q.words, q.key, to), up = pageAskRef.current?.at === q.at;
+    const r = await api.pageAsk(q.id, q.words, q.key, to, q.ticket), up = pageAskRef.current?.at === q.at;
     if (!r.ask) {
       if (up) setPageAsk({ ...q, to_ai: to, sending: false, ...(r.error === 'NOT_CONNECTED' ? { refused: to } : { error: whyNot(r.error) }) });
       else answerPageAsk(q, { ok: false, body: { error: r.error ?? 'refused' } });
@@ -1496,7 +1496,7 @@ export function App(): JSX.Element {
       onSay={(title) => notify({ title })} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
-      onSignIn={() => { const { id, key, words, label } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), at: Date.now() }); begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
+      onSignIn={() => { const { id, key, words, label, ticket } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), ...(ticket ? { ticket } : {}), at: Date.now() }); begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />

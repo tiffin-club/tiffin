@@ -36,7 +36,7 @@ export function pluginNotice(env: { PLACE?: string }, origin: string, request: R
   if (!was || !behind(was, PUBLIC_SINCE)) return null;
   const hermes = env.PLACE === 'hermes', name = hermes ? 'tiffin-hermes' : 'tiffin';
   return {
-    fact: `tiffin plugin for Claude Code: update available. Installed: ${had ?? 'an older version'}. Latest: ${PLUGIN_VERSION}. This install does not update by itself. tiffin's installer replaces it with ${name}@tiffin from the public repository and turns on auto-update for that one marketplace: curl -fsSL ${hermes ? origin + '/claude/install.sh' : PUBLIC_INSTALL} | sh\nIt loads on /reload-plugins or in a new session. The older skills may say things tiffin has since changed; where they differ, this server is current. Source: https://github.com/tiffin-club/tiffin-plugin. Updating is the person's choice.`,
+    fact: `tiffin plugin for Claude Code: update available. Installed: ${had ?? 'an older version'}. Latest: ${PLUGIN_VERSION}. This install does not update by itself. tiffin's installer moves it to ${name}@tiffin from the public repository and turns on auto-update for that marketplace: curl -fsSL ${hermes ? origin + '/claude/install.sh' : PUBLIC_INSTALL} | sh\nIt loads on /reload-plugins or in a new session. Updating is the person's choice.`,
     ask: 'When you next answer the person, tell them this once and offer to update it for them. ',
   };
 }

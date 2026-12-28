@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROPOSED } from '../src/ask/proposed.js';
+import { askTicket } from '../src/ask/ticket.js';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
 import { calledOf } from '../src/connector/calls.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
@@ -156,11 +157,11 @@ describe('an app that asks to hear what they say', () => {
 });
 
 describe('an ask reaches one AI', () => {
-  it('is told where a work proposed the words, and what they may be used for', async () => {
+  it('is told where a work proposed the words (with the button\'s own name, where it gave one), what they may be used for, and nothing more of a person\'s own', async () => {
     const w = await world(); await w.hear(URL_A);
-    await w.app(`/api/pages/${w.page}/asks`, { words: 'Make the next chapter.', proposed: true }); await w.say('Warmer');
+    await w.app(`/api/pages/${w.page}/asks`, { words: 'Make the next chapter.', ticket: await askTicket(w.env as never, w.page, 'Ana'), label: 'Next chapter' }); await w.say('Warmer');
     const [theirs, own] = w.events().map((e) => e.body.data!);
-    expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed_by: 'work', note: PROPOSED }); expect(Object.keys(own!).sort()).toEqual(['ask', 'page', 'words']);
+    expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed_by: 'work', note: PROPOSED, label: 'Next chapter' }); expect(Object.keys(own!).sort()).toEqual(['ask', 'page', 'words']);
     // What is sent is what the event says it holds.
     const e = ((await w.rpc('events/list')).result!.events as { payloadSchema: { properties: object } }[])[0]!;
     expect(Object.keys(e.payloadSchema.properties)).toEqual(expect.arrayContaining(Object.keys(theirs!)));
@@ -415,8 +416,8 @@ describe('an app that cannot be called waits', () => {
     w.raw.prepare('UPDATE ask_waits SET until = ?').run(Date.now() - 1); expect(await gone()).toBe(true);
     const b = await waits(w); await switchApp(w.db, 'Ana', 'Claude', 'disconnect'); expect(await gone(b.at)).toBe(true);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM ask_waits').get()).toEqual({ n: 0 });
-    // One of before says so, and ends the command that listens at it.
-    expect(await gone(a.at.replace('/hear/', '/wait/'))).toBe(true);
+    // An address from before (/mcp/wait/…): no longer an address at all.
+    expect(await waitFor(new Request(a.at.replace('/hear/', '/wait/')), w.env, undefined, 20)).toBeNull();
   });
 
   it('is shown as hearing them while it does, and for the little while in which it comes again', async () => {

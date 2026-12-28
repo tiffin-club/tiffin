@@ -20,9 +20,9 @@ export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_so
 export const DIRECTIVES: readonly string[] = [
   'IF your session can leave a command running in the background -> take_ask: run it; you hear them.',
   'IF the person says put it on tiffin -> upload it with publish_page: whole html + its files.',
-  'IF an artifact or built app exists -> start_page_upload (kind bundle: one zip) or publish_page.',
-  'IF html or a file is too large (~64 KB) -> publish_page without html: a link comes back.',
-  'IF the page is up -> update_page (same link, lands by itself once passed); data/daily -> set_page_data; not yours -> get_page_source first.',
+  'IF an app or artifact exists -> start_page_upload (kind bundle: one zip) or publish_page.',
+  'IF html is too large (~64 KB) -> publish_page without html: a link comes back.',
+  'IF the page is up -> update_page (same link, lands by itself); data/daily -> set_page_data; not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,
   SYNTH_DIRECTIVE,
@@ -30,10 +30,11 @@ export const DIRECTIVES: readonly string[] = [
   LEAD_DIRECTIVE,
   CRAFT_DIRECTIVE,
   OPEN_SOURCE_DIRECTIVE,
+  'IF take_ask gives you an ask -> tell them at once with take_ask (id, working): one short line that you have it and what you will do; again as it moves.',
   'IF you publish -> play on iPhone Safari at 390x844 by touch; IF your session runs a browser (Playwright) -> play the page there yourself at 390x844.',
-  'IF preview_page is listed -> preview_page BEFORE publish_page (never played = refused). IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
+  'IF preview_page is listed -> preview_page BEFORE publish_page (unplayed = refused). IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject (one chapter of its magazine).',
-  'IF a call returns advice or a refusal -> apply the code and resend.',
+  'IF a call returns advice or refusal -> apply the code and resend.',
 ];
 /**
  * Viral Pacing & Retention Rules (2026-12-27): five anonymous rules for a light, contagious, high-impact interactive
