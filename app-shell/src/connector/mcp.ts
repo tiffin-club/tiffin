@@ -16,7 +16,7 @@ import { copyIdOf } from '../page/copy.js';
 import { besideIt, cameFrom, joinsLine } from '../page/line.js';
 import { autoOf, byItselfOn, kindsSaid, resay, saidOf, WHERE, whereSaid, type Held } from '../page/byitself.js';
 import { KINDS, type Kind } from '../make/personal.js';
-import { asMade, inShort, isFeatured, saidOver, saysWhoPaid } from '../page/featured.js';
+import { asMade, inShort, isFeatured, noteOf, saidOver, saysWhoPaid } from '../page/featured.js';
 import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
@@ -1394,7 +1394,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'initialize': {
         const more = (env.MORE ?? []).map((x) => x.says).join('');
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more : whereSaid(env, INSTRUCTIONS) + more + (env.CSIDE ? SEEN_HERE : '')) });
+          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more + await noteOf(env.DB!, who.person) : whereSaid(env, INSTRUCTIONS) + more + (env.CSIDE ? SEEN_HERE : '')) });
       }
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env, await isFeatured(env.DB!, who.person)) });
@@ -1485,7 +1485,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const rows = (await env.DB!.prepare('SELECT id, name FROM tiffins WHERE made_by = ? ORDER BY made_at DESC LIMIT 20').bind(who.person).all<{ id: string; name: string }>()).results;
           const trash = env.R2 ? (await trashOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person)).map((t) => `In the Trash: ${t.title} (${t.id}), erased on ${new Date(t.until).toISOString().slice(0, 10)}; restore_page brings it back`) : [];
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
-          if (!all.length) return ok(m.id, text('No tiffins yet. publish_page with a subject starts one.'));
+          // Read again here, since an app reads its instructions once, as it connects.
+          const note = await noteOf(env.DB!, who.person);
+          if (!all.length) return ok(m.id, text('No tiffins yet. publish_page with a subject starts one.' + note));
           const words = typeof args.about === 'string' ? args.about.toLowerCase().split(/\s+/).filter(Boolean) : [];
           const found = all.filter((l) => words.every((x) => l.toLowerCase().includes(x)));
           if (!found.length) return ok(m.id, text(`None of the ${all.length} here holds all of those words. Fewer words may find it; with no about, the newest come.`));
@@ -1494,7 +1496,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
           const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
           const said = from ? [] : await waitingOf(env.DB!, who.person, placeOf(env), app);
-          return ok(m.id, text((said.length ? waits(said) + '\n\n' : '') + found.slice(from, to).join('\n') + rest + BY_PAGE));
+          return ok(m.id, text((said.length ? waits(said) + '\n\n' : '') + found.slice(from, to).join('\n') + rest + BY_PAGE + (from ? '' : note)));
         }
         if (name === 'group_tiffins') {
           const groups = groupsIn(args.groups);
