@@ -1458,6 +1458,12 @@ export function App(): JSX.Element {
   const leadId = endlessMags[0] ? workOf(endlessMags[0]).id : undefined;
   shut.current = () => { if (beside) setColumn(false); return beside; };
   slash.current = () => { if (!about) return false; setColumn('write'); document.querySelector<HTMLInputElement>('.comments input')?.focus(); return true; };
+  /** A work on a maker's page is opened over it: along the Lounge where it stands there, seen first or played at once. */
+  const ofMaker = (line: PageInfo[], id: string, seen: boolean): void => {
+    const key = endlessMags.find((m) => workOf(m).id === id)?.key;
+    setMakerUnder(true);
+    if (key) { setTab('lounge'); setViewing(seen); reelAt(key); } else if (seen) seat({ line, id }); else setFocused({ line, id });
+  };
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
@@ -1513,11 +1519,9 @@ export function App(): JSX.Element {
         const key = which === 'all' ? endlessMags.find((m) => workOf(m).id === id)?.key : undefined;
         if (key) { setTab('lounge'); setViewing(true); reelAt(key); } else seat({ line: which === 'all' ? lounge : mine.filter((p) => (which === 'saved' ? p.kept : !p.kept)), id });
       }} />}
-    {maker && <Maker page={maker} known={lounge} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} hidden={makerUnder} onClose={() => setMaker(null)} onOpen={(line, id) => {
-        const key = endlessMags.find((m) => workOf(m).id === id)?.key;
-        setMakerUnder(true);
-        if (key) { setTab('lounge'); setViewing(true); reelAt(key); } else seat({ line, id });
-      }} />}
+    {maker && <Maker page={maker} known={lounge} wide={side} signIn={me?.person ? null : me?.google ? '/auth/google/start' : undefined} hidden={makerUnder} onClose={() => setMaker(null)}
+        acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
+        onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}

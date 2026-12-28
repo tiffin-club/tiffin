@@ -1875,7 +1875,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .maker-head h2 { margin: 0; font-size: var(--fs-5); line-height: 24px; font-weight: 500; color: var(--t1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .maker-count { display: flex; align-items: center; gap: 4px; margin: 0; font-size: var(--fs-2); line-height: 16px; color: var(--t3); font-variant-numeric: tabular-nums; }
 .maker-count b { font-weight: 500; color: var(--t2); }
-.maker-count b + svg { margin-left: 12px; }
+.maker-count b { font-weight: 400; }
+.maker-count svg { margin-left: 8px; }
 /* Follow (CONTEXT.md Follow): one 44 px pill in the head; filled to ask, quiet once following, so its state is its shape. */
 .maker-follow { flex: none; height: 44px; padding: 0 16px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--on-t1); background: var(--t1); transition: background-color 140ms cubic-bezier(.22, 1, .36, 1), color 140ms cubic-bezier(.22, 1, .36, 1); }
 .maker-follow[aria-pressed='true'] { color: var(--t1); background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
@@ -2569,7 +2570,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* A maker's page as the design draws it: Back at the top left, the face and name, two works a row. */
 .app:not([data-focus], [data-reel]) .maker { z-index: 9; }
 .maker[data-hidden] { visibility: hidden; }
-.app:is([data-focus], [data-reel]):has(.maker:not([data-hidden])) .header { opacity: 1; visibility: visible; pointer-events: auto; z-index: 41; }
+.app:is([data-focus], [data-reel]):has(.maker:not([data-hidden])) .header { opacity: 1; visibility: visible; pointer-events: auto; z-index: 41; translate: none; }
 .app:is([data-focus], [data-reel]):has(.maker:not([data-hidden])) .header > :is(.mark, .end, .ix) { visibility: hidden; }
 .app:has(.maker):not([data-focus], [data-reel]) .header > :is(.mark, .end, .ix) { visibility: hidden; }
 .maker { padding: 0 24px calc(var(--safe-bottom) + 112px); animation-duration: 200ms; }
@@ -2586,18 +2587,41 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-follow { min-width: 84px; }
 .maker-follow:not([aria-pressed='true']) { color: var(--deep); }
 .maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
-.maker-nums { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; min-height: 44px; font-size: var(--fs-2); color: var(--t2); font-variant-numeric: tabular-nums; }
-.maker-nums b { font-weight: 400; }
-@media (max-width: 599px) { .app:has(.maker:not([data-hidden])) .header .tabs { top: calc(var(--safe-top) - 4px); bottom: auto; } }
-@media (min-width: 1200px) {
-  .maker { padding: 0 64px 96px; }
-  .maker-head { position: absolute; left: 64px; top: 104px; width: 304px; flex-direction: column; align-items: flex-start; row-gap: 16px; padding: 0; }
-  .maker-close { position: fixed; left: 40px; top: 28px; width: 56px; height: 56px; }
-  .maker-face { width: 168px; height: 168px; font-size: var(--fs-10); }
-  .maker-who { flex: none; max-width: 100%; }
-  .maker-head h2 { font-size: var(--fs-10); line-height: 56px; }
-  .maker-works { margin-left: 336px; padding-top: 104px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
-}
+.maker-acts { display: flex; margin-top: 4px; }
+.maker-acts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
+.maker-acts b { font-weight: 400; }
+.maker-acts button[aria-label='Like']:active { transform: scale(1.2, .84); }
+.maker-acts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
+.maker-more { position: absolute; right: -12px; top: calc(125cqw - 4px); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
+.maker-works .slot { container-type: inline-size; }
+.maker-works .card-name { padding-right: 36px; }
+@media (max-width: 599px) { .app:has(.maker:not([data-hidden])) .header .tabs { top: calc(var(--head-y) - 4px); bottom: auto; } }
+/* Where there is room: who they are beside the most loved of theirs and the next, and every row under it filled to its end. */
+.maker[data-wide] { --u: min(1px, 100vw / 1440); padding: 104px 64px 24px; }
+.maker[data-wide] .maker-close { position: fixed; left: 40px; top: 28px; width: 56px; height: 56px; z-index: 3; }
+.maker-mag { container-type: inline-size; }
+.maker-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: calc(32 * var(--u)); margin-bottom: calc(72 * var(--u)); align-items: start; }
+.maker-row > .slot { gap: 0; }
+.maker-row > * { grid-column: span 3; position: relative; min-width: 0; }
+.maker-row[data-n='1'] > * { grid-column: span 12; --shape: 12 / 5; }
+.maker-row[data-n='2'] > * { grid-column: span 6; --shape: 1; }
+.maker-row[data-n='3'] > *, .maker-row[data-n='lead'] > :last-child, .maker-row[data-n='alone'] > :first-child { grid-column: span 4; }
+.maker-row[data-n='lead'] > [data-lead] { grid-column: span 5; }
+.maker-row[data-n='alone'] > [data-lead] { grid-column: span 8; --shape: 5 / 4; }
+.maker-row .card { display: block; width: 100%; aspect-ratio: var(--shape, 4 / 5); border-radius: var(--r-m); }
+.maker-row [data-lead] .card { border-radius: var(--r-l); }
+.maker-row .lead-play { left: 20px; bottom: 20px; width: 112px; height: 52px; }
+.maker-row .card-name { display: block; margin-top: 14px; padding: 0; font-size: var(--fs-4); font-weight: 500; line-height: 22px; }
+.maker-row .maker-side { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; }
+.maker-row .maker-head { display: grid; justify-items: start; gap: 0; padding: 0; }
+.maker-row .maker-face { width: calc(168 * var(--u)); height: calc(168 * var(--u)); font-size: clamp(32px, 4.878cqi, 64px); }
+.maker-row .maker-who { display: block; max-width: 100%; }
+.maker-row .maker-head h2 { margin-top: 24px; font-size: clamp(24px, 3.6585cqi, 48px); line-height: 1.15; letter-spacing: -.02em; white-space: normal; overflow-wrap: anywhere; }
+.maker-row .maker-count { margin-top: 8px; font-size: var(--fs-3); }
+.maker-row .maker-follow { margin-top: 20px; }
+.maker-lead .card-name { margin: 0; font-size: clamp(24px, 3.0488cqi, 40px); line-height: 1.175; letter-spacing: -.015em; text-wrap: balance; word-break: keep-all; }
+.maker-lead[data-long] .card-name { font-size: clamp(17px, 2.1342cqi, 28px); }
+.maker-lead .maker-said { display: block; }
 .app:has(.maker) .tabs .thumb { opacity: 0; }
 
 /* Mine (spec: a column of hands of cards). */

@@ -17,7 +17,7 @@ import { Named } from './Named.js';
 import { jellied } from './jelly.js';
 
 /** Play gives under a finger, and has the bending glass under it. */
-const pressed = (el: HTMLButtonElement | null): (() => void) | void => {
+export const pressed = (el: HTMLButtonElement | null): (() => void) | void => {
   if (!el) return;
   const give = jellied(el), glass = leadGlass(el);
   return () => { give?.(); glass?.(); };

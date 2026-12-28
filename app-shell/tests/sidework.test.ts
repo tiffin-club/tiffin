@@ -1,3 +1,4 @@
+import { rowsOf } from '../web/src/Maker.js';
 import { describe, expect, it } from 'vitest';
 import type { LineNode } from '../web/src/api.js';
 import { bandsOf, clearestOf, handOf, partedAt, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
@@ -44,5 +45,12 @@ describe('a hand gone through', () => {
     expect(partedAt(h, 29, 30, 1).z).toBeGreaterThan(partedAt(h, 28, 30, 1).z);
     expect(partedAt(h, 31, 30, 1).z).toBeGreaterThan(partedAt(h, 32, 30, 1).z);
     expect(partedAt(h, 31, 30, 0)).toMatchObject({ x: 0, y: 0 });
+  });
+});
+
+describe("a person's page where there is room", () => {
+  it('fills every row to its end: one to four alone, five as three and two, more in threes and fours', () => {
+    const sizes = (n: number): number[] => rowsOf(Array.from({ length: n }, (_, i) => i)).map((r) => r.length);
+    expect([0, 1, 4, 5, 6, 9, 11].map(sizes)).toEqual([[], [1], [4], [3, 2], [3, 3], [3, 4, 2], [3, 4, 4]]);
   });
 });
