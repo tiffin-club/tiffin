@@ -157,13 +157,12 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
-    {covers.length || given.length ? <div className="mshelves" ref={setFloor} inert={over}>
-      {find}{upload}
+    {covers.length || given.length ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" ref={setFloor} inert={over}>
       {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
       {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
       {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
         : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} onPlay={onCover} onMore={onMore} />}
-    </div> : <>{asked === null && empty}{find}{!over && upload}</>}
+    </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
     {!over && here && <Filter pages={own} onOpen={(list, id) => onOpen(list, id, true)} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
