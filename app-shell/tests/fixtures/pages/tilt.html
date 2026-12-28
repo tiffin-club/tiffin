@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tiffin-mode" content="play">
+<title>Tilt the marble</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14261F; color: #F7F5EF; font: 16px system-ui; overflow: hidden; touch-action: none; }
+  #marble { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px; border-radius: 36px; background: radial-gradient(circle at 34% 30%, #FFE3B0, #E8853D 60%, #8C3E12); }
+  #n { position: absolute; left: 24px; top: max(24px, var(--tf-safe-top, 96px)); font-variant-numeric: tabular-nums; }
+  #start { position: absolute; left: 50%; bottom: max(24px, var(--tf-safe-bottom, 150px)); width: 160px; height: 56px; margin-left: -80px; border: 0; border-radius: 28px; background: #F7F5EF; color: #14261F; font: 600 17px system-ui; }
+</style>
+</head>
+<body>
+<div id="marble"></div><b id="n">No tilt</b><button id="start" type="button" hidden>Start</button>
+<script>
+  // As games out there have it: one that asks where the browser wants it asked, from its own button (?ask), and one that only listens.
+  window.__got = []; window.__said = null;
+  function turned(e) {
+    window.__got.push([e.type, e.beta, e.gamma, e instanceof DeviceOrientationEvent]);
+    document.getElementById('n').textContent = 'Tilt ' + Math.round(e.gamma) + ' / ' + Math.round(e.beta);
+    document.getElementById('marble').style.transform = 'translate(' + e.gamma * 4 + 'px,' + e.beta * 4 + 'px)';
+  }
+  var asks = document.documentElement.hasAttribute('data-ask') && typeof DeviceOrientationEvent.requestPermission === 'function', start = document.getElementById('start');
+  if (!asks) addEventListener('deviceorientation', turned);
+  else {
+    start.hidden = false;
+    start.addEventListener('click', function () {
+      DeviceOrientationEvent.requestPermission().then(function (s) { window.__said = s; if (s === 'granted') { start.hidden = true; window.ondeviceorientation = turned; } }, function (e) { window.__said = e.name; });
+    });
+  }
+</script>
+</body>
+</html>

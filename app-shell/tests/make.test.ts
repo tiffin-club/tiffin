@@ -124,7 +124,7 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     expect(makes[1]!.user).toMatch(/STALE[\s\S]*SHALLOW|SHALLOW[\s\S]*STALE/);
     // The first answer wrote no kit: that comes back with the rest, not in a round of its own.
     expect(makes[1]!.user).toContain('"at":"kit"');
-    const t = (await tiffinFor(w.shared.db, 'p1', { id: (out as { tiffin: string }).tiffin })) as { upkeep: { character: string; sources: { kind: string }[] }; keptBy: string };
+    const t = (await tiffinFor(w.shared.db, 'p1', { id: (out as { tiffin: string }).tiffin }, '')) as { upkeep: { character: string; sources: { kind: string }[] }; keptBy: string };
     expect(t.upkeep).toMatchObject({ character: 'tracking', sources: [{ kind: 'feed' }] });
     expect(t.keptBy).toBe('tiffin');
     // What it read is marked, so the keeper's first keeping hears only what is new.
@@ -332,7 +332,7 @@ describe('the in-app agent makes a tiffin: sources proven, upkeep agreed, a firs
     const out = await makeTiffin(w.env, { id: 'p1', topics: [] }, { subject: 'Lisbon', character: 'travel' }, m.rails, web.get);
     expect(out).toMatchObject({ page: expect.stringMatching(/^pg_/), tries: 1 });
     expect(m.sent.at(-1)!.user).toContain('"properties.timeseries.0.data.instant.details.air_temperature":1.6');
-    const t = (await tiffinFor(w.shared.db, 'p1', { subject: 'Lisbon' })) as { upkeep: { sources: { url: string }[] } };
+    const t = (await tiffinFor(w.shared.db, 'p1', { subject: 'Lisbon' }, '')) as { upkeep: { sources: { url: string }[] } };
     expect(t.upkeep.sources[0]!.url).toContain('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.72&lon=-9.13');
   });
 

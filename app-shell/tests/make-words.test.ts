@@ -13,7 +13,7 @@ describe('a run says what it cost once it has ended', () => {
   it('sums its ledger in dollars; a run still making, or on the person\'s own plan, says none', async () => {
     const { db, raw } = d1();
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
-    const run = (await openRun(db, { person: 'p1', kind: 'make', lock: 'make:p1', track: null, asked: {}, rules: 'x' })).row;
+    const run = (await openRun(db, { person: 'p1', kind: 'make', lock: 'make:p1', track: null, asked: {}, rules: 'x', place: '' })).row;
     const house: Rail = { chat: async () => ({ text: 'ok', model: 'claude-opus-5-5', tokens: { in: 1000, out: 200 } }) };
     const rails = metered(db, run.id, { house });
     await rails.house!.chat({ tier: 'top', system: '', user: '', maxTokens: 1 });

@@ -44,14 +44,16 @@ export const keyStep = (_axis: Axis, key: string): 1 | -1 | 0 =>
 /**
  * A finger's path told the way the bridge tells a drag, for a surface that is not a page (the rail): it locks to an axis
  * once it is clearly along one (10 px, one and a half times the other), then reports how far along that axis, and on
- * release how fast over its last 100 ms (px per ms; none if the hand rested before letting go).
+ * release how fast over its last 100 ms (px per ms; none if the hand rested before letting go). Only between a press and its
+ * end: a mouse passing over the surface moves too, and is no sweep (owner 12-23).
  */
 export function sweeper() {
-  let sx = 0, sy = 0, axis: Axis | 'no' | null = null, pts: [number, number][] = [], last: Drag = {};
-  const reset = (): void => { axis = null; pts = []; last = {}; };
+  let on = false, sx = 0, sy = 0, axis: Axis | 'no' | null = null, pts: [number, number][] = [], last: Drag = {};
+  const reset = (): void => { on = false; axis = null; pts = []; last = {}; };
   return {
-    start(x: number, y: number, t: number): void { sx = x; sy = y; reset(); pts = [[t, y]]; },
+    start(x: number, y: number, t: number): void { sx = x; sy = y; reset(); on = true; pts = [[t, y]]; },
     move(x: number, y: number, t: number): Drag | null {
+      if (!on) return null;
       const dx = x - sx, dy = y - sy;
       if (axis === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
         axis = Math.abs(dy) > 1.5 * Math.abs(dx) ? 'y' : Math.abs(dx) > 1.5 * Math.abs(dy) ? 'x' : 'no';

@@ -12,10 +12,14 @@
  * cookie, so its html is given <base href="/play/<id>/~<files key>/">: the key is signed for the page and its link number,
  * so Stop link and New link shut the files of the old link with the page. Without the secret, a twin's files stay open as
  * before; production's private pages' files are shut, and /api/health says SECRET_MISSING (review 12-21, S3).
+ * The base ends in a stamp of the page's files, ~v<10 hex>/ (owner 12-22: a file replaced under its own name stayed the old
+ * one in a browser that had kept it): another file, another address. The stamp opens nothing; the route takes it off.
  */
 import { isProduction } from '../gate.js';
+import { same } from '../safety/same.js';
+import { filesStamp } from './versions.js';
 
-export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string }
+export interface LinkEnv { VAULT_SECRET?: string; APP_ORIGIN?: string; DB?: D1Database }
 
 /** How long a key of before (`<until>.<sig>`) was given for; no key is given so any more. */
 export const LINK_DAYS = 30;
@@ -38,12 +42,6 @@ export async function linkKey(env: LinkEnv, id: string, gen = 1): Promise<string
   return `g${gen.toString(36)}.${b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${id}.g${gen}`)))}`;
 }
 
-const same = (a: string, b: string): boolean => {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-};
-
 /** Whether a link's key opens this page now: its live link's key, or a key of before on its first link, until that key's day. */
 export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: number }, key: string | null, now = Date.now()): Promise<boolean> {
   const g = key?.match(/^g([0-9a-z]{1,6})\.([A-Za-z0-9_-]{43})$/);
@@ -57,9 +55,22 @@ export async function linkOpens(env: LinkEnv, page: { id: string; link_gen: numb
   return same(m[2]!, b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.${until}`))));
 }
 
-/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped. */
+/** Its maker showed it to this person, the maker of the work it was made from (src/ask/asks.ts): theirs to play, and to answer, until it is taken back or put away. */
+export const shownTo = async (db: D1Database, page: string, person: string | null): Promise<boolean> =>
+  Boolean(person) && Boolean(await db.prepare('SELECT 1 FROM asks WHERE shown_to = ? AND made_id = ? AND shown_at IS NOT NULL AND put_at IS NULL LIMIT 1').bind(person, page).first());
+
+/** Who may see a page: anyone once it is in the Lounge; its owner; anyone holding the key of the link its owner has not stopped; the one it was shown to. */
 export async function canSee(env: LinkEnv, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null, now = Date.now()): Promise<boolean> {
-  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || linkOpens(env, row, key, now);
+  return row.lounge_at !== null || (viewer !== null && viewer === row.made_by) || await linkOpens(env, row, key, now) || Boolean(env.DB && viewer && await shownTo(env.DB, row.id, viewer));
+}
+
+/**
+ * Whether a page plays for this person, so that what they do on it may be kept (a mark, a seen, an action): anyone canSee
+ * lets in, and someone who saved it by its live link (kept_pages at the link's number), who holds no key any more.
+ */
+export async function playsFor(env: LinkEnv & { DB: D1Database }, row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, key: string | null): Promise<boolean> {
+  if (await canSee(env, row, viewer, key)) return true;
+  return viewer !== null && row.link_gen > 0 && !!(await env.DB.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(viewer, row.id, row.link_gen).first());
 }
 
 /** The key a page's files are asked for by while it plays: the page and its link number, signed. Null without the secret. */
@@ -74,6 +85,24 @@ export async function filesOpen(env: LinkEnv, page: { id: string; link_gen: numb
   return want !== null && same(key, want);
 }
 
+/** The key a page's html is asked for whole by (source.ts): given to its maker's agent alone, as the files key is in the html of whoever plays the page. Gone with the page's link number. */
+export async function sourceKey(env: LinkEnv, page: { id: string; link_gen: number }): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.source.${page.link_gen}`))).slice(0, 22) : null;
+}
+
+/** The key a picture of one version is asked for by, in a view that sends no cookie (src/connector/play.ts): it opens that picture alone, and goes with the page's link number as its files do. */
+export async function pictureKey(env: LinkEnv, page: { id: string; link_gen: number }, version: number): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.picture.${version}.${page.link_gen}`))).slice(0, 22) : null;
+}
+
+/** The key an earlier version's own files are asked for by while its maker plays it beside the one now: that version's alone, and gone with the page's link number. */
+export async function wasKey(env: LinkEnv, page: { id: string; link_gen: number }, version: number): Promise<string | null> {
+  const h = await hmacOf(env);
+  return h ? b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page.id}.was.${version}.${page.link_gen}`))).slice(0, 22) : null;
+}
+
 /** Production with no secret it can use: nothing private may open by a name alone (S3). */
 export const secretMissing = async (env: LinkEnv): Promise<boolean> => isProduction(env) && !(await hmacOf(env));
 
@@ -83,8 +112,29 @@ export async function filesOpenToAll(env: LinkEnv, page: { id: string; link_gen:
   return (await filesKey(env, page.id, page.link_gen)) === null && !isProduction(env);
 }
 
-/** Where a page plays and asks for its files: its plain path in the Lounge (or without the secret), else under its files key. */
-export async function filesAt(env: LinkEnv, page: { id: string; link_gen: number; lounge_at: number | null }): Promise<string> {
+/** Where a page asks for its files as it plays: under its files key unless it is in the Lounge (or without the secret), then under its files' stamp. */
+export async function filesAt(env: LinkEnv & { DB: D1Database }, page: { id: string; link_gen: number; lounge_at: number | null; /** Where it was read already. */ stamp?: string | null }): Promise<string> {
   const k = page.lounge_at === null ? await filesKey(env, page.id, page.link_gen) : null;
-  return k ? `/play/${page.id}/~${k}/` : `/play/${page.id}/`;
+  const stamp = page.stamp !== undefined ? page.stamp : await filesStamp(env.DB, page.id);
+  return `/play/${page.id}/${k ? `~${k}/` : ''}${stamp ? `~v${stamp}/` : ''}`;
+}
+
+/** How long a press on tiffin's card in a chat is taken for, after the card was given the page. */
+const PRESS_MS = 30 * 60_000;
+const pressSig = async (env: LinkEnv, page: string, person: string, app: string, until: number): Promise<string | null> => {
+  const h = await hmacOf(env);
+  return h && b64url(await crypto.subtle.sign('HMAC', h, enc.encode(`${page}.press.${person}.${until}.${app}`)));
+};
+/**
+ * What tiffin's card in a chat sends back with what a page's owner presses there (src/connector/foot.ts): their yes to a change, or
+ * words to another of their AIs. A tool the card alone is to call is only asked to stay out of a model's reach, so this is what
+ * tells a press from a call: it is given beside the page, where an app keeps what is for its view and not for its model.
+ */
+export async function pressKey(env: LinkEnv, page: string, person: string, app: string, now = Date.now()): Promise<string | null> {
+  const until = now + PRESS_MS, sig = await pressSig(env, page, person, app, until);
+  return sig && `${until.toString(36)}.${sig}`;
+}
+export async function pressed(env: LinkEnv, page: string, person: string, app: string, key: unknown, now = Date.now()): Promise<boolean> {
+  const m = /^([0-9a-z]{1,12})\.([A-Za-z0-9_-]{43})$/.exec(typeof key === 'string' ? key : ''), until = m ? parseInt(m[1]!, 36) : 0;
+  return until > now && until <= now + PRESS_MS && same(m![2]!, await pressSig(env, page, person, app, until) ?? '');
 }

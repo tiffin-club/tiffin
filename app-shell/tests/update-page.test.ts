@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-21: an agent that fixes a page it put up changes that page, under the same id and
@@ -35,7 +36,7 @@ async function world() {
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, VAULT_SECRET: 'v'.repeat(32) };
   let n = 0;
-  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   return { one: as(T1), two: as(T2), kept, raw, env };
 }
 const said = (r: Out['result']): string => r.content![0]!.text!;
@@ -56,22 +57,26 @@ describe('update_page changes a page under the same id and link', () => {
     expect(r.isError).toBeFalsy();
     expect(idOf(r)).toBe(id);
     expect(linkOf(r)).toBe(link);
+    // A change to a page others can reach lands by itself once it passes (2026-12-28, opt-out); no press to approve it.
+    expect(said(r)).toMatch(/is changed under the same link/);
+    expect(said(r)).not.toMatch(/Show everyone/);
+    expect(dec(w.kept.get(`pages/${id}/index.html`))).toContain('second');
+    await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
     expect(dec(w.kept.get(`pages/${id}/index.html`))).toContain('second');
     expect(w.kept.has(`pages/${id}/assets/a.png`)).toBe(true);
     expect(w.kept.has(`pages/${id}/assets/b.png`)).toBe(true);
     // Its data stays as it was when none is sent.
     expect(JSON.parse(dec(w.kept.get(`pages/${id}/data.json`)))).toEqual({ tide: 1 });
-    expect(said(r)).toMatch(/changed under the same link/);
   });
 
   it('takes a new title and data when sent, and keeps the old ones when not', async () => {
     const w = await world();
     const { id } = await published(w);
-    await w.one('update_page', { id, html: floorPage('<p>x</p>'), title: 'High tide', data: { tide: 2 }, change_description: 'High tide now' });
+    await w.one('update_page', { id, html: floorPage('<p>x</p>'), title: 'High tide', data: { tide: 2 }, change_description: 'High tide now' }); await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'High tide' });
     expect(JSON.parse(dec(w.kept.get(`pages/${id}/data.json`)))).toEqual({ tide: 2 });
-    await w.one('update_page', { id, html: floorPage('<p>y</p>'), change_description: 'Wording' });
+    await w.one('update_page', { id, html: floorPage('<p>y</p>'), change_description: 'Wording' }); await pressKeep(w.env, id);
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'High tide' });
   });
 

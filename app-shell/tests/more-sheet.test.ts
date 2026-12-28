@@ -13,17 +13,18 @@ const more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8
 describe('Focus\'s rail, and the short menu behind its ⋯', () => {
   it('stands beside the page with Like, Send to the Lounge, Share, Turn over and ⋯, in that order', () => {
     const at = (s: string): number => rail.indexOf(s);
-    for (const s of ['aria-label="Like"', "'Send to the Lounge'", 'aria-label="Share"', 'aria-label="Turn over"', 'aria-label="More"']) expect(at(s)).toBeGreaterThan(-1);
-    expect(at('aria-label="Like"')).toBeLessThan(at("'Send to the Lounge'"));
-    expect(at("'Send to the Lounge'")).toBeLessThan(at('aria-label="Share"'));
+    for (const s of ['aria-label="Like"', 'aria-label={publishSays(publish)}', 'aria-label="Share"', 'aria-label="Turn over"', 'aria-label="More"']) expect(at(s)).toBeGreaterThan(-1);
+    expect(at('aria-label="Like"')).toBeLessThan(at('aria-label={publishSays(publish)}'));
+    expect(at('aria-label={publishSays(publish)}')).toBeLessThan(at('aria-label="Share"'));
     expect(at('aria-label="Share"')).toBeLessThan(at('aria-label="Turn over"'));
     expect(at('aria-label="Turn over"')).toBeLessThan(at('aria-label="More"'));
   });
   it('no longer puts Previous, Next, Like or Copy link in the menu', () => {
     expect(app).not.toMatch(/>Previous<|>Next</);
-    // Neither ⋯ carries rows of its own: a card's quick tap brings up the rail itself (owner 2026-12-20, feel.test.ts).
-    expect(app).not.toMatch(/head=\{/);
-    expect(more).not.toMatch(/Copy link|onCopy|>Share</);
+    // Only the grid's ⋯ carries the rail's own rows: no rail stands there (owner 12-25). Beside a rail the menu has none of them.
+    expect(app).toMatch(/const onGrid = !focus && !reeling;/);
+    expect(app).toMatch(/<More from=\{onGrid \? 'card' : undefined\} head=\{onGrid \? <CardRows /);
+    expect(more.slice(more.indexOf('export function More('))).not.toMatch(/Copy link|onCopy|>Share<|'Like'/);
   });
   it('Escape closes the menu, and only the menu', () => {
     expect(more).toMatch(/e\.key === 'Escape'\) \{ e\.stopPropagation\(\); onClose\(\); \}/);

@@ -24,6 +24,11 @@ const ON_CDN = new RegExp(`(["'])https?:\\/\\/${HOSTS}\\/three(?:@[^/"'?]*)?(?:\
 const BARE_EXAMPLES = /(["'])three\/examples\/jsm\/([^"']+)\1/g;
 const IMPORT_MAP = /<script\b[^>]*\btype\s*=\s*["']?importmap["']?[^>]*>([\s\S]*?)<\/script\s*>/i;
 
+/** Each address of three on a CDN the page wrote, by its host and the version it named (null where it named none). */
+export const threeOnCdn = (html: string): { host: string; version: string | null }[] =>
+  [...html.matchAll(new RegExp(`https?:\\/\\/(${HOSTS})\\/three(?:@([^/"'?]*))?`, 'g'))].map((m) => ({ host: m[1]!, version: m[2] ?? null }))
+    .filter((t, i, all) => all.findIndex((u) => u.host === t.host && u.version === t.version) === i);
+
 /** Whether a page's scripts use three at all (by its bare name or on a CDN). */
 export const usesThree = (html: string): boolean => /(["'])three(?:\/[^"']*)?\1/.test(html) || new RegExp(ON_CDN.source).test(html);
 

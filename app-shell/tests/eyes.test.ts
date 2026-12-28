@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
-import { hold, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
+import { hold, looksADay, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
+import { rememberPreview } from '../src/page/previewed.js';
 
 /*
  * The eyes tiffin lends a connected agent where C-Side is set up: look at a page, watch a clip, then
@@ -32,7 +33,7 @@ const cside = (seen: { path: string }[] = []): Fetcher => ({ fetch: async (u: st
   return Response.json({ outs: [{ ok: true, outputs: [step.frames ? step.frames.at.map((t: number) => ({ t, type: 'image/jpeg', b64: JPEG })) : [{ src: 'https://f1.example/a.jpg', alt: 'Kimi Antonelli', w: 1600, h: 900, type: 'image/jpeg', b64: JPEG }]] }] });
 } }) as unknown as Fetcher;
 
-async function world(over: { CSIDE?: Fetcher } = {}) {
+async function world(over: { CSIDE?: Fetcher; LOOKS_PER_DAY?: string } = {}) {
   const { db, raw } = d1(), { r2, kept } = bucket();
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p2', 'b@x', 'B', '', 0)").run();
@@ -41,7 +42,7 @@ async function world(over: { CSIDE?: Fetcher } = {}) {
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, ...over };
   let n = 0;
   const call = async (method: string, params?: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, ...(params ? { params } : {}) }) }), env as never)).json()) as { result: { tools?: { name: string }[]; content?: { type: string; text?: string; data?: string }[]; isError?: boolean } };
-  const tool = (name: string, args: unknown) => call('tools/call', { name, arguments: args });
+  const tool = (name: string, args: unknown) => call('tools/call', { name, arguments: stated(name, args) });
   return { call, tool, kept, raw, r2, env };
 }
 
@@ -81,11 +82,13 @@ describe('the eyes tiffin lends a connected agent', () => {
     const w = await world({ CSIDE: cside() });
     const id = (await w.tool('look_at_page', { url: 'https://f1.example/' })).result.content![1]!.text!.slice(0, 25);
     const html = floorPage('<img src="assets/lake.jpg">');
+    await rememberPreview(w.env.DB, 'p1', { html, assets: [{ name: 'lake.jpg', capture: id }] });
     const out = (await w.tool('publish_page', { subject: 'F1', title: 'Miami', html, assets: [{ name: 'lake.jpg', capture: id }], cover: 'lake.jpg' })).result;
     expect(out.isError).toBeUndefined();
     const page = out.content![0]!.text!.match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(w.kept.has(`pages/${page}/assets/lake.jpg`)).toBe(true);
     // An id nobody holds is not an asset.
+    await rememberPreview(w.env.DB, 'p1', { html, assets: [{ name: 'lake.jpg', capture: 'cap_000000000aaaaaaaaaaaa' }] });
     const gone = (await w.tool('publish_page', { subject: 'F1', title: 'Miami 2', html, assets: [{ name: 'lake.jpg', capture: 'cap_000000000aaaaaaaaaaaa' }] })).result;
     expect(gone.isError).toBe(true);
     expect(gone.content![0]!.text).toContain('not held any more');
@@ -111,19 +114,11 @@ describe('the eyes tiffin lends a connected agent', () => {
     expect(r.content![0]!.text).toContain('Enough pages and clips');
   });
 
-  it('says the day\'s browser time is spent, not that a page has no pictures, and counts no look for it', async () => {
-    const seen: { path: string }[] = [];
-    const w = await world({ CSIDE: cside(seen) });
-    Object.assign(w.env, { CSIDE_DAY_SECONDS: '18000' });
-    const day = new Date().toISOString().slice(0, 10);
-    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('cside:eyes', ?, 10692)").run(day);
-    for (const [name, url] of [['look_at_page', 'https://f1.example/'], ['watch_video', `https://youtu.be/${ID}`]] as const) {
-      const r = (await w.tool(name, { url })).result;
-      expect(r.isError).toBe(true);
-      expect(r.content![0]!.text).toMatch(/spent the time.*00:00 UTC/);
-    }
-    expect(seen).toEqual([]);
-    expect(w.raw.prepare("SELECT n FROM spend WHERE key = 'look:p1'").get()).toBeUndefined();
+  it('takes the day\'s number from the env where it says one, else the code\'s', async () => {
+    expect([looksADay({}), looksADay({ LOOKS_PER_DAY: '7' }), looksADay({ LOOKS_PER_DAY: '0' }), looksADay({ LOOKS_PER_DAY: 'many' })]).toEqual([LOOKS_PER_DAY, 7, LOOKS_PER_DAY, LOOKS_PER_DAY]);
+    const w = await world({ CSIDE: cside(), LOOKS_PER_DAY: '2' });
+    w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('look:p1', ?, 2)").run(new Date().toISOString().slice(0, 10));
+    expect((await w.tool('look_at_page', { url: 'https://f1.example/' })).result.isError).toBe(true);
   });
 
   it('does not say a clip has no captions when they may only have failed to come', async () => {

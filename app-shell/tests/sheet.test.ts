@@ -31,7 +31,7 @@ describe('the comments sheet uses it', () => {
   const src = readFileSync(new URL('../web/src/Comments.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   it('drags from anywhere on it, held by its list', () => {
-    expect(src).toMatch(/useDragToClose\(panel, list, onClose\)/);
+    expect(src).toMatch(/useDragToClose\(panel, list, onClose, docked\)/);
   });
   it('contains its overscroll, selects nothing and presses nothing mid-drag, and moves only by translate', () => {
     expect(css).toMatch(/\.comments \{[^}]*overscroll-behavior: contain;/);

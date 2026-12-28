@@ -85,6 +85,10 @@ describe('the app serves it', () => {
     expect((await get('/look.js', 'script')).status).toBe(200);
     expect((await get('/somewhere', 'document')).status).toBe(302);
   });
+  it('the manifest describes the app by the line tiffin.club opens on (holding/tests/first-line.test.mjs)', async () => {
+    const { description } = await (await get('/manifest.webmanifest', 'manifest')).json() as { description: string };
+    expect(description).toBe('A social feed you can touch');
+  });
   it('the app put on a home screen has its icon: the manifest names it, the page links it for iOS, and each is served', async () => {
     const { icons } = await (await get('/manifest.webmanifest', 'manifest')).json() as { icons: { src: string; sizes: string; type: string; purpose: string }[] };
     expect(icons.map((i) => `${i.sizes} ${i.purpose}`).sort()).toEqual(['192x192 any', '192x192 maskable', '512x512 any', '512x512 maskable']);
@@ -113,5 +117,12 @@ describe('the app serves it', () => {
     const page = await get('/play/weather');
     expect(page.headers.get('strict-transport-security')).toContain('max-age=31536000');
     expect(page.headers.get('x-frame-options')).toBeNull();
+  });
+  it('a plugin\'s installer and files carry the public hardening too, found or not', async () => {
+    const env = { ASSETS, APP_ORIGIN: 'https://hermes.tiffin.club', PLACE: 'hermes' } as never;
+    for (const [path, status] of [['/hermes/install.sh', 200], ['/hermes/tiffin/plugin.yaml', 200], ['/claude/install.sh', 200], ['/claude/tree.json', 200], ['/hermes/none', 404], ['/claude/none', 404]] as const) {
+      const r = await handle(new Request('https://hermes.tiffin.club' + path), env);
+      expect([path, r.status, r.headers.get('strict-transport-security'), r.headers.get('x-frame-options'), r.headers.get('x-content-type-options')]).toEqual([path, status, 'max-age=31536000; includeSubDomains; preload', 'DENY', 'nosniff']);
+    }
   });
 });

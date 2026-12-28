@@ -19,6 +19,9 @@
 <button id="brake" type="button">Brake</button>
 <script>
   // Steering is a drag across the whole screen; it counts what reaches it.
+  // The arrow keys steer too; a mouse's press is the game's alone, as many games have it (preventDefault: the browser then gives the page no keys).
+  window.__keys = []; addEventListener('keydown', function (e) { if (/^Arrow/.test(e.key)) { e.preventDefault(); window.__keys.push(e.key); } });
+  addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse') e.preventDefault(); });
   window.__moves = 0; window.__dx = 0; var x0 = 0;
   addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
   addEventListener('touchmove', function (e) { window.__moves++; window.__dx = e.touches[0].clientX - x0; document.getElementById('n').textContent = window.__moves; }, { passive: true });

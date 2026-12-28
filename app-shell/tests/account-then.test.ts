@@ -8,6 +8,7 @@ vi.mock('../src/account/google.js', async (real) => ({
   verifyIdToken: async () => ({ sub: 'owner1', email: 'owner@example.com', name: 'Owner', picture: '' }),
 }));
 const { account } = await import('../src/account/auth.js');
+const { handle } = await import('../src/worker.js');
 
 /*
  * Owner 12-18: the maker of a private page opens its link where tiffin has no session (ChatGPT's in-app browser on an
@@ -29,6 +30,26 @@ describe('a known person signing in on the way to their page', () => {
     expect(back.status).toBe(302);
     expect(back.headers.get('location')).toBe(ORIGIN + '/?p=pg_2f416v716511605g1g');
     expect(jar.get('tf_sess')).toBeTruthy();
+  });
+
+  // Owner 2026-12-23: the doctor's link is sent to someone whose AI app has no tools; through the whole Worker, as they open it.
+  it('is sent back to the doctor, and it opens', async () => {
+    const { db, raw } = d1(), ORIGIN = 'https://staging.tiffin.club';
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('g_owner1', 'owner@example.com', 'Owner', '', 0, 0)").run();
+    const env = { DB: db, APP_ORIGIN: ORIGIN, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret', STAGING_PASS: 'x', ASSETS: { fetch: async () => new Response('the app') } };
+    const jar = new Map<string, string>();
+    const go = async (path: string): Promise<Response> => {
+      const r = await handle(new Request(ORIGIN + path, { headers: { 'sec-fetch-dest': 'document', cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') } }), env as never);
+      for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); }
+      return r;
+    };
+    expect(await (await go('/mcp/doctor')).text()).toContain('Sign in to check your AI apps');
+    const google = new URL((await go('/auth/google/start')).headers.get('location')!);
+    const back = await go(`/auth/google/callback?state=${google.searchParams.get('state')}&code=c`);
+    expect(back.headers.get('location')).toBe(ORIGIN + '/mcp/doctor');
+    const page = await go('/mcp/doctor');
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('owner@example.com');
   });
 
   it('backing out of Google, or a sign-in that fails, comes back to that page too, with why', async () => {

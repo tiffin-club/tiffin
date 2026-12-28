@@ -25,7 +25,8 @@ describe('tags on the device', () => {
     const out = mixed(magazinesOf([pg('a', 'sports'), pg('b', 'sports'), pg('c', 'style')])).map((m) => m.chapters[0]!.feat.cat);
     expect(out).toEqual(['sports', 'style', 'sports']);
   });
-  it('shows the one category over a work\'s name in the Lounge', () => {
-    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/\{hero && categoryName\(p\.feat\?\.cat\) && <small className="card-cat">/);
+  it('shows the one category in a work\'s Details, and nowhere over it', () => {
+    expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).toMatch(/cat=\{categoryName\(page\.feat\?\.cat\)\}/);
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).not.toMatch(/categoryName/);
   });
 });

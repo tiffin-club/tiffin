@@ -49,7 +49,7 @@ export const STACK_GUIDE: Readonly<Record<Stack, string>> = {
     'Motion: each block enters with opacity, translateY and clip-path together on cubic-bezier(0.22, 1, 0.36, 1), 60 ms after the one before, worked out from t (tk.spring.at(t, {from, to}) is a spring that can be scrubbed). Run the clock with tk.scrub(dur, draw); at its end the back face shows.',
     'Depth from the kit, once each: tk-grain over the front, tk-glass for a pane over a photograph.',
     'The back face works: what to read or open next, each a link from the material. A tap on a card grows it with tk.flip or a spring, and the answer starts within 100 ms.',
-    'Before it is done: at 360 px wide every headline fits its box with no word cut off, and no text sits under the header, the rail or the foot.',
+    'Before it is done: at 360 px wide every headline fits its box with no word cut off, and the page stands as far from one edge as from the other.',
   ].join('\n'),
 
   commerce: [

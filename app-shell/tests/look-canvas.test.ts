@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { forLook, PHONE_UA, ERRS, VOIDS } from '../src/make/critic.js';
+import { forLook, PHONE, PHONE_UA, ERRS, VOIDS } from '../src/make/critic.js';
 import { GEOMETRY, type Defect } from '../src/make/geometry.js';
 import { CANVAS_CLIENT, withCanvas } from '../src/play/canvas.js';
 
@@ -52,5 +52,35 @@ describe('the look plays a page as /play serves it', () => {
     expect(seen.defects.map((d) => d.kind)).not.toContain('CANVAS_FLAT');
     // What the polyfill lays over the canvas, unseen, to be hit (opacity 0), is drawn in the canvas: no empty box.
     expect(seen.voids).toEqual([]);
+  });
+});
+
+/*
+ * The look's own finger (critic.ts DRAG) is made of events, so the browser knows no pointer of its id. Three's
+ * OrbitControls lets its pointer go on pointerup, which then throws, and hermes refused every page with OrbitControls at
+ * publishing for it (12-23); preview_page, whose finger is real, saw nothing wrong.
+ */
+const HOLDS = `<!doctype html><html><head></head><body style="margin:0"><canvas id="c" style="display:block;width:390px;height:600px;touch-action:none"></canvas>
+<script>var c=document.getElementById('c');c.addEventListener('pointerdown',function(e){c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointerup',function(e){window.up=1;c.releasePointerCapture(e.pointerId);window.after=1})</script></body></html>`;
+describe('the look\'s own finger', () => {
+  const drag = PHONE.steps[PHONE.names.indexOf('drag')]!.eval as string;
+
+  it('may be captured and let go: both are held in the page the look plays', () => {
+    const page = forLook(HOLDS);
+    for (const f of ['setPointerCapture', 'releasePointerCapture']) expect(page).toContain(`'${f}'`);
+  });
+
+  it.skipIf(!browser)('so a page that captures it and lets it go is not heard throwing; one that throws by itself still is', async () => {
+    const heardOf = async (html: string): Promise<{ errs: string; after: unknown }> => {
+      const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      try {
+        await page.setContent(forLook(html));
+        expect(await page.evaluate(drag)).toBe(true);
+        return { errs: JSON.stringify(await page.evaluate(ERRS)), after: await page.evaluate('window.after') };
+      } finally { await page.close(); }
+    };
+    expect(await heardOf(HOLDS)).toEqual({ errs: '[]', after: 1 });
+    expect((await heardOf(HOLDS.replace('window.up=1;', "throw new Error('mine');"))).errs).toContain('mine');
   });
 });

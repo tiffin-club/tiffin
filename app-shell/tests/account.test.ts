@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
+import { testLoginOn } from '../src/gate.js';
 import { minAge, oldEnough } from '../src/account/age.js';
 import { d1 } from './d1.js';
 
@@ -90,6 +91,15 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
     const prod = browser({ DB: db, APP_ORIGIN: 'https://app.tiffin.club' } as ReturnType<typeof staging>);
     expect((await prod.go('/auth/test', { method: 'POST' })).status).toBe(404);
     expect((await me(prod)).test).toBe(false);
+  });
+  it('a twin with a test key asks for it even where a Google secret is missing', async () => {
+    const { db } = d1(), TEST_KEY = 'k'.repeat(32);
+    for (const env of [{ ...staging(db), TEST_KEY }, { ...staging(db), TEST_KEY, GOOGLE_CLIENT_ID: 'id' }, { ...staging(db), TEST_KEY: 'short' }]) {
+      const b = browser(env);
+      expect((await b.go('/auth/test', { method: 'POST' })).status).toBe(404);
+      expect((await me(b)).test).toBe(false);
+    }
+    expect([testLoginOn({ ...staging(db), TEST_KEY }, TEST_KEY), testLoginOn({ ...staging(db), TEST_KEY }, 'z'.repeat(32))]).toEqual([true, false]);
   });
   it('Google\'s answer finishes only in the browser that asked for it', async () => {
     const { db } = d1(), env = { ...staging(db), GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };

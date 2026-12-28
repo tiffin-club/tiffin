@@ -3,7 +3,7 @@
  *
  * A page is served with a Content-Security-Policy sandbox and no allow-same-origin, so it runs with no origin of its
  * own: it cannot read the app's cookies or storage, open a window or move the top page. It may load scripts, styles
- * and fonts from a few public libraries, the typefaces the app hosts (src/play/fonts.ts) and its page kit (src/play/microkit.ts), and nothing else it can talk to (no http(s) in connect-src). A link it shows
+ * and fonts from a few public libraries, the typefaces the app hosts (src/play/fonts.ts) and its page kit (src/play/microkit.ts), and nothing else it can talk to (no http(s) in connect-src; no WebRTC, which no policy holds, so the page's first script takes it away: src/play/store.client.js). A link it shows
  * leaves only through the app (src/play/bridge.ts), which is where tiffin keeps the one way out to a store.
  */
 
@@ -59,7 +59,7 @@ export function marked(html: string, pictures: readonly string[] = []): string {
  * model mark (true: no pictures from the web but a clip's thumbnail; a list: also those sites), or the page is a
  * bundle (`own`: where its own files are; it shows nothing else, src/page/bundle.ts).
  */
-export function playHeaders(appOrigin: string, model: boolean | readonly string[] | { own: string } = false): Headers {
+export function playHeaders(appOrigin: string, model: boolean | readonly string[] | { own: string } = false, opts: { fileFrame?: boolean } = {}): Headers {
   const own = typeof model === 'object' && !Array.isArray(model) ? (model as { own: string }).own : null;
   const pictures = Array.isArray(model) ? pictureHosts(model.map((h) => 'https://' + h)).map((h) => ' https://' + h).join('') : '';
   return new Headers({
@@ -80,7 +80,8 @@ export function playHeaders(appOrigin: string, model: boolean | readonly string[
       own ? `img-src data: blob: ${own}` : model ? 'img-src data: blob: https://i.ytimg.com' + pictures : 'img-src data: blob: https:',
       own ? `media-src data: blob: ${own}` : model ? 'media-src data: blob:' : 'media-src data: blob: https:',
       'worker-src blob:',
-      `frame-ancestors ${appOrigin}`,
+      // A packaged TV (the local .wgt, loaded from file://) frames a page only with a paired TV's own frame key (tvk, src/tv/frame.ts); every other play keeps the app origin alone.
+      `frame-ancestors ${appOrigin}${opts.fileFrame ? ' file:' : ''}`,
     ].join('; '),
   });
 }

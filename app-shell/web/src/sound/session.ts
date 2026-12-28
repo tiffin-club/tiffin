@@ -5,7 +5,11 @@
  * document the Microphone permission policy allows may set it: the app may (SHELL_PERMISSIONS), a played page may not.
  * Back to 'auto' when that page leaves the stage, so the app's own taps and air go on obeying the switch.
  */
-export function pageSound(on: boolean, nav: Navigator = navigator): void {
+let sounds = false, hears = 0;
+function set(nav: Navigator): void {
   const s = (nav as Navigator & { audioSession?: { type: string } }).audioSession;
-  if (s) try { s.type = on ? 'playback' : 'auto'; } catch { /* a WebKit that refuses it */ }
+  if (s) try { s.type = hears ? 'play-and-record' : sounds ? 'playback' : 'auto'; } catch { /* a WebKit that refuses it */ }
 }
+export function pageSound(on: boolean, nav: Navigator = navigator): void { sounds = on; set(nav); }
+/** The page on stage hears the microphone (phone.ts): 'playback' has none, so while it does the page both sounds and hears. One hold may begin before the last has quite ended: each says its own end. */
+export function pageHears(on: boolean, nav: Navigator = navigator): void { hears += on ? 1 : -1; set(nav); }

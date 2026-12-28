@@ -2,11 +2,14 @@ import { useEffect, useState, type JSX } from 'react';
 import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Close, Eye, Followers, Fork, Pin, Works } from './icons.js';
+import { Loop } from './Loop.js';
+import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
+import { Named } from './Named.js';
 
 /**
  * A maker's public page, @name (owner 2026-12-20, final spec): opened by a tap on the name under one of their Lounge works.
- * Their picture and name, how many works, plays and remixes as shapes and figures, in one short row that stays with its close
+ * Their picture and name, how many works, plays and spin-offs as shapes and figures, in one short row that stays with its close
  * button; then their Lounge works, newest first, two portrait tiles a row on a phone (owner 12-21, IMG_2690: one landscape card
  * a row was a feed, not a gallery). A tap on a work opens it in Focus along their works. Up to three works its maker pinned
  * stand first (CONTEXT.md Pin): on their own page each tile carries a pin to switch, on anyone else's a pinned tile wears it. It shows only what the Lounge already shows; it is asked by a work, never by an id.
@@ -19,7 +22,8 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
-  const line: (PageInfo & { pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
+  useEffect(() => backCloses(onClose), []);
+  const line: (PageInfo & { loop?: string; pinned?: true })[] = (m?.pages ?? []).map((p) => ({ ...p, tiffin: '', likes: 0 }));
   // The pin turns at once; the page is asked again so the pinned stand first and a fourth lets the oldest go.
   const pin = (id: string, on: boolean): void => {
     setM((x) => x && { ...x, pages: x.pages.map((q) => (q.id === id ? { ...q, pinned: on || undefined } as typeof q : q)) });
@@ -39,7 +43,7 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
         {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true">{m.name.slice(0, 1)}</span>}
         <div className="maker-who">
           <h2>@{m.name}</h2>
-          <p className="maker-count" aria-label={`${m.pages.length} works, ${m.views} views, ${m.remixes} remixes, ${m.followers} followers`}><Works /><b>{m.pages.length}</b><Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
+          <p className="maker-count" aria-label={`${m.pages.length} works, ${m.views} views, ${m.remixes} spin-offs, ${m.followers} followers`}><Works /><b>{m.pages.length}</b><Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
         </div>
       </>}
       {m && !m.own && signIn !== undefined && <button className="maker-follow tap" type="button" aria-pressed={Boolean(m.following)} onClick={follow}>{m.following ? 'Following' : 'Follow'}</button>}
@@ -47,10 +51,10 @@ export function Maker({ page, onOpen, onClose, signIn }: { page: string; onOpen:
     </header>
     {m === null ? <p className="maker-none">This maker's page is not open.</p> : m && <div className="maker-works">
       {line.map((p) => <div key={p.id} className="slot">
-        <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)} />
+        <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.loop && <Loop src={p.loop} />}</button>
         {m.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
           : p.pinned && <span className="maker-pin" aria-label="Pinned"><span><Pin on /></span></span>}
-        {((t) => <span className="card-name">{t.name}{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}
+        {((t) => <span className="card-name"><Named t={t.name} />{t.rest && <span className="card-rest">{t.rest}</span>}</span>)(titleParts(p.title))}
       </div>)}
     </div>}
   </div>;

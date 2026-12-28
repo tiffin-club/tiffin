@@ -40,10 +40,10 @@ describe('a page in place, offered and taken', () => {
     expect(pages).toMatch(/sort\(\(a, b\) => seen\(b\) - seen\(a\)\)\[0\]/);
     // The card pressed is the one taken, never its twin under or over it.
     expect(pages).toMatch(/el\.parentElement === pressedNow\(\) \? 1e9 : 0/);
-    expect(read('Strip.tsx')).toMatch(/onPointerDown=\{\(e\) => \{ pressedOn\(e\.currentTarget\.parentElement\);/);
+    expect(read('Reel.tsx')).toMatch(/onPointerDown=\{\(e\) => \{ pressedOn\(e\.currentTarget\.parentElement\);/);
   });
   it('is offered once it has played on screen, and made as Focus makes its own frames', () => {
-    expect(inPlace).toMatch(/const f = run && shown \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\); return \(\) => withdraw\(p\.id, f\);/);
+    expect(inPlace).toMatch(/const f = run && \(shown \|\| \(drawn && run === 'live'\) \|\| mine\) \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\); return \(\) => withdraw\(p\.id, f\);/);
     expect(inPlace).toMatch(/sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
   });
   it('taken, is neither paused nor refused by its card: Focus answers it', () => {
@@ -55,14 +55,22 @@ describe('a page in place, offered and taken', () => {
 
 describe('Focus on a page it took', () => {
   it('loads no frame of its own for it, and counts the taken one as its own', () => {
-    expect(pages).toMatch(/\{holds\(p\.id\) \? null : <iframe/);
+    expect(pages).toMatch(/\{holds\(p\.id\) && swap\?\.id !== p\.id \? null : <iframe/);
     expect(pages).toMatch(/frames\.current\[id\] = el; take\(id, el\); drewIn\(id, el\);/);
     expect(pages).toMatch(/el\.isConnected && el\.closest\('\.face'\)\?\.hasAttribute\('data-on'\)/);
   });
   it('goes on from where it was: no seek to the start', () => {
     // A page the card held resumes only while it is not inside: the pause is lifted before 'inside' (the e2e's line stood at 0).
-    expect(pages).toMatch(/postMessage\(\{ tiffin: 'pause', on: coveredRef\.current \}, '\*'\);\n    w\?\.postMessage\(\{ tiffin: 'inside', on: true \}, '\*'\);/);
+    expect(pages).toMatch(/postMessage\(\{ tiffin: 'pause', on: coveredRef\.current \}, '\*'\);\n    w\?\.postMessage\(\{ tiffin: 'inside', on: true, game: gameRef\.current \}, '\*'\);/);
     expect(pages).toMatch(/if \(!current \|\| takenNow\(\) !== current\.id\) tell\(\{ tiffin: 'seek', t: 0 \}\);/);
+  });
+  it('tells the page it gives back that it left Focus, before the card holds or plays it', () => {
+    // Untold, a page back in its card ran on under the curtain, and the press that led in again clicked it (12-22).
+    expect(pages).toMatch(/const giveBack = [\s\S]{0,300}postMessage\(\{ tiffin: 'inside', on: false \}, '\*'\); delete frames\.current\[id\];[\s\S]{0,240}take\(null\);/);
+  });
+  it('takes the keys back from a page no longer on stage, as the turn begins and as it is given back (12-22: Ctrl+→ and Escape were dead after a turn)', () => {
+    expect(pages).toMatch(/if \(p\.id !== current\?\.id\) \{ freeKeys\(frames\.current\[p\.id\]\);/);
+    expect(pages).toMatch(/if \(el\) \{ freeKeys\(el\);/);
   });
   it('gives it back, its pose taken off, when it closes or has turned away', () => {
     expect(pages).toMatch(/if \(id && !\(focus && \(id === current\?\.id \|\| id === pair\)\)\) giveBack\(\);/);

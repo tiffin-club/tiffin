@@ -23,3 +23,19 @@ describe('a curtain step it does not have', () => {
     expect(app).not.toMatch(/begin\('about'\)/);
   });
 });
+
+// Owner 12-22 (staging, 1905 by 915): "항상 저 창은 열려있나요? 왜 죠?" The last step of joining turned the open panel to the agents'
+// dial, and nothing folded it: it stood over a fifth of the screen until the person found its grip.
+describe('joining, once done', () => {
+  it('folds the curtain, from the agreement and from the tone', () => {
+    expect(app).toMatch(/const joined = \(\): void => \{ begin\('home', false\); setCurtain\('closed'\); \};/);
+    expect(app).toMatch(/if \(currentLook\(\) === 'dark'\) advance\('Agreed', 'tone'\); else joined\(\);/);
+    expect(app).toMatch(/if \(c\.go === 'home'\) \{ joined\(\); return; \}/);
+    expect(app).not.toMatch(/advance\([^)]*'home'/);
+  });
+  it('never opens it by itself for someone signed in', () => {
+    const boot = app.slice(app.indexOf('if (arrival.young'), app.indexOf('if (arrival.young') + 1400);
+    expect(boot).toMatch(/if \(m\.person\) begin\('home', false\);/);
+    expect(boot).not.toMatch(/begin\('home'\)/);
+  });
+});

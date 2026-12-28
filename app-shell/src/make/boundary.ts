@@ -10,8 +10,10 @@
  * The rule is told once, in BOUNDARY, to every call that makes a page; the docs are CONTENT_BOUNDARY.md at the root.
  */
 
+import { WHOLE } from './lean.js';
+
 /** What every call that makes a page is told. */
-export const BOUNDARY = 'The page is content inside the tiffin app, never the app. The app alone draws its header, its rail, its ✕ to close, the page dots and the arrows that turn pages, and its blurred glass controls. The page draws none of these: no bar fixed across the top or the bottom, no ✕ or close button at the top right, no row of dots, no page count, no Back and Next or pair of arrows at the sides, no small blurred glass button (nor .tk-glass behind a control), and no words on how to use the app (swipe, tap Next). Its own controls are part of its subject and look like it.';
+export const BOUNDARY = `The page is content inside the tiffin app, never the app. The app alone draws its header, its rail, its ✕ to close, the page dots and the arrows that turn pages, and its blurred glass controls. The page draws none of these: no bar fixed across the top or the bottom, no ✕ or close button at the top right, no row of dots, no page count, no Back and Next or pair of arrows at the sides, no small blurred glass button (nor .tk-glass behind a control), and no words on how to use the app (swipe, tap Next). Its own controls are part of its subject and look like it. ${WHOLE}`;
 
 /**
  * The look's measure of the line, run inside GEOMETRY (src/make/geometry.ts) with its helpers (W, H, live, add, st):

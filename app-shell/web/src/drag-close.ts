@@ -1,13 +1,13 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { mayDrag, released, SETTLE_MS } from './sheet.js';
 
-/** Drag `panel` down to close it. A touch on `list` drags only where `mayDrag` says; a field keeps its touch. */
-export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, onClose: () => void): void {
+/** Drag `panel` down to close it, unless it is `fixed` (a column beside the stage). A touch on `list` drags only where `mayDrag` says; a field keeps its touch. */
+export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, onClose: () => void, fixed = false): void {
   // The latest onClose, read when the sheet is let go: a parent that draws again mid-drag must not restart the drag.
   const shut = useRef(onClose); shut.current = onClose;
   useEffect(() => {
     const el = panel.current;
-    if (!el) return;
+    if (!el || fixed) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     let y0 = 0, can = false, on = false, dy = 0, pts: [number, number][] = [], scrolledAt = -Infinity, done = 0;
     const scrolled = (e: Event): void => { scrolledAt = e.timeStamp; };

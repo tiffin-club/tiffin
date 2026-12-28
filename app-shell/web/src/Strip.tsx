@@ -1,189 +1,170 @@
-import { forwardRef, useEffect, useRef, useState, type CSSProperties, type JSX, type PointerEvent as Press, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
-import { Eye, Fork } from './icons.js';
-import { feel } from './feel.js';
-import { durationOf, reachOf, type Tap } from './wave.js';
-import { depthOf, pressOf } from './shield.js';
-import { hold, ripple, type Hold } from './membrane.js';
-import { Leaves, type Leaf } from './Leaves.js';
-import { InPlace } from './InPlace.js';
-import { pressedOn } from './inplace.js';
-import type { Magazine } from './magazine.js';
-import { categoryName } from './category.js';
-import type { Turning } from './turning.js';
+import { isShot } from './ready.js';
+import { Dots } from './icons.js';
+import { growOf, type Held, shrinkOf, type Step } from './shield.js';
+import { Staged } from './Leaves.js';
+import { InPlace, useNear } from './InPlace.js';
+import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
+import { workOf, type Magazine } from './magazine.js';
+import { Reel } from './Reel.js';
+import { stageKeys } from './stageKeys.js';
+import { Pile, type Spread } from './Pile.js';
+import { Named } from './Named.js';
 
-/** How far a remembered card is dragged sideways before it is forgotten, in CSS pixels. */
-export const AWAY = 96;
-
-/** A shelf of the Lounge: its pages and the name it is filed under (none for the Lounge's own). */
+/** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
 
-/**
- * A face of the home, every card big (the earlier Mine's). The Lounge (owner 2026-12-20, final): one work full screen at a
- * time, its featured page first, the next a sideways swipe away (pager). Mine, scrolled up and down: the person's uploads,
- * what they saved, what was shared with them, what they read.
- * Nothing here plays: a card is a page's
- * picture (or its colour) and its name. A quick tap brings up the card's rail beside it (App.tsx); a slow press breaks through the shield into Focus (shield.ts).
- */
-/**
- * The press's depth (--p), on the card and on its slot: the page that plays in place over the card (InPlace.tsx) and the
- * membrane's canvas over it sink with the card (styles.css), as the poster did before #873.
- */
-const depthOn = (el: HTMLElement, p: number): void => { el.style.setProperty('--p', String(p)); el.parentElement?.style.setProperty('--p', String(p)); };
+/** The header's place at the grid's top (styles.css). */
+const headOf = (el: HTMLElement): number => parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
+/** How many works are drawn at first, and how many more each time the end comes near. */
+const FEW = 8, MORE = 10;
+/** The scroll has come to rest: only then does another work play, so nothing heavy starts under the finger. */
+const RESTS_MS = 140;
+/** A page's way back into its card. */
+const HOME_MS = 320, HOME = { duration: HOME_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' };
+/** Farther than any page is loaded (inplace.ts liveOf): behind the reel a card is its picture alone. */
+const AWAY = 9;
 
+/**
+ * The Lounge (feed.ts): the works in rows under the header, up and down, without an end (magazine.ts). Each is its picture, with
+ * its name and its maker under it and nothing over it; the one scrolled to plays, muted and untouched. A tap on one opens the
+ * reel on it (Reel.tsx), out of its card and over the whole screen; left, the reel goes back into the card of the work it stood on.
+ */
 export const Strip = forwardRef<HTMLDivElement, {
-  shelves: Shelf[];
-  /** The Lounge's featured page: the first not yet read, full screen at the top, under the header. */
-  featured?: PageInfo;
   /** Someone else played this page of the person's since they last opened it (strip.ts isNews): its card is lit. */
   news: (p: PageInfo) => boolean;
   /** What the Lounge shows while it holds nothing (First.tsx). */
   empty?: ReactNode;
-  /** Broke through the shield: the page in Focus; `torn`, it comes up from behind the torn membrane (membrane.ts). */
-  onOpen: (id: string, shelf: Shelf['id'], torn?: boolean) => void;
-  /** A quick tap (or Enter): the card's rail, beside it on the screen's right edge; a tap says where, so the rail rises in its wave's order. */
-  onMenu: (id: string, shelf: Shelf['id'], tap?: Tap) => void;
-  /** The Lounge (owner 2026-12-20, final spec): one work full screen at a time, the next one a sideways swipe away, as the earlier Mine. */
-  pager?: boolean;
-  /** The Lounge: a work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
+  /** The dots by a name: what can be done with the work. */
+  onMenu: (id: string) => void;
+  /** The work the reel stands on, by its key; none, the grid. */
+  reel: string | null;
+  onReel: (key: string) => void;
+  /** What the reel needs of its own (Reel.tsx). */
+  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'picked' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
+  /** A work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */
   onMaker?: (id: string) => void;
-  /** Mine's remembered works (rank.ts): a card dragged sideways off its shelf is forgotten, its signal wiped. */
-  onForget?: (id: string) => void;
-  /** The pager's turn, as the person chose (turning.ts; owner 2026-12-20: paper by default). */
-  turn?: Turning;
-  /** Something covers the Lounge (Focus, the curtain, a sheet): its cards stand as posters (M1, inplace.ts). */
+  /** A press on what a work stands on: its line, spread. */
+  onSpread: Spread;
+  /** Something covers the Lounge (Focus, the curtain, a sheet): what plays is held (inplace.ts). */
   quiet?: boolean;
-  /** The app has just opened: the work on screen comes up from its own colour, not from its picture (opened.ts). */
+  /** The app has just opened: the first work comes up from its own colour (opened.ts). */
   opening?: boolean;
-  /** The Lounge's magazines, in the person's order and without an end (magazine.ts). */
-  magazines?: Magazine<PageInfo>[];
-  /** Mine (owner 2026-12-20): a tap opens the work in Focus at once, with no shield to break. */
-  tapOpens?: boolean;
-  /** The pager began to turn: what stands over a card goes. */
-  onTurn?: () => void;
-}>(function Strip({ shelves, featured, news, empty, onOpen, onMenu, pager = false, since, onMaker, onForget, turn = 'paper', magazines, onTurn, tapOpens = false, quiet = false, opening = false }, ref): JSX.Element {
-  // Opening, the work on screen loads alone until it has drawn, or the 4 s its picture waits have gone by (styles.css card-late).
-  const [firstUp, setFirstUp] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setFirstUp(true), 4000); return () => clearTimeout(t); }, []);
-  // A remembered card being dragged away: it follows the finger sideways, and past AWAY it goes.
-  const drag = useRef<{ el: HTMLElement; id: string; x: number; dx: number } | null>(null);
-  // The press under way: one card at a time. Its depth is written straight onto the card (--p), every frame, so nothing waits on React.
-  const press = useRef<{ el: HTMLElement; pid: number; id: string; shelf: Shelf['id']; t0: number; x: number; y: number; moved: number; frame: number; done: boolean; skin: Hold } | null>(null);
+  /** The page in Focus, opened from no reel: when it is left, the Lounge has it in sight. */
+  playing?: string;
+  /** The work that plays now. */
+  onStage: (id: string) => void;
+  /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
+  magazines: Magazine<PageInfo>[];
+}>(function Strip({ news, empty, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const end = (keep = false): void => {
-    const q = press.current; if (!q) return;
-    cancelAnimationFrame(q.frame); press.current = null;
-    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); depthOn(q.el, 0); }
+  useImperativeHandle(ref, () => box.current!);
+  const [upTo, said] = useNear();
+  const [count, setCount] = useState(FEW), shown = magazines.slice(0, count);
+  /** How far each work is from playing, by its key; the first plays until the rows have been measured. */
+  const [stages, setStages] = useState<ReadonlyMap<string, number> | null>(null);
+  const pictures = (): HTMLElement[] => [...(box.current?.querySelectorAll<HTMLElement>('.slot') ?? [])];
+  /** Laid out, not as it is seen: the face may still be turning with the cube. */
+  const spots = (): Spot[] => pictures().map((e) => ({ top: e.offsetTop, height: e.offsetHeight }));
+  /** Where a page stands in its card, and how far its card is from the stage's corner, for Focus to lay it over the whole stage. */
+  const place = (): void => {
+    const el = box.current; if (!el?.clientWidth) return;
+    const stage = { w: el.clientWidth, h: el.clientHeight };
+    el.style.setProperty('--w', `${stage.w}px`); el.style.setProperty('--h', `${stage.h}px`); el.style.setProperty('--shape', String(stage.w / stage.h));
+    // Read all, then write all.
+    const all = pictures().map((e, i) => ({ e, x: e.offsetLeft, y: e.offsetTop - el.scrollTop, w: e.offsetWidth, h: e.offsetHeight, lead: i === 0 }));
+    for (const c of all) {
+      const d = drawnIn(c, stage, c.lead);
+      for (const [k, v] of Object.entries({ '--fw': `${d.w}px`, '--fh': `${d.h}px`, '--s': String(d.s), '--fx': `${d.x}px`, '--x': `${c.x}px`, '--y': `${c.y}px` })) c.e.style.setProperty(k, v);
+    }
   };
-  useEffect(() => () => end(), []);
-  const down = (e: Press<HTMLButtonElement>, id: string, shelf: Shelf['id']): void => {
-    if (e.button !== 0 || !e.isPrimary) return;
-    end();
-    const el = e.currentTarget, r = el.getBoundingClientRect();
-    el.style.setProperty('--sx', `${e.clientX - r.left}px`); el.style.setProperty('--sy', `${e.clientY - r.top}px`); depthOn(el, 0);
-    el.setAttribute('data-held', '');
-    const skin = still.current || tapOpens ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
-    const q = { el, pid: e.pointerId, id, shelf, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, done: false, skin };
-    press.current = q;
-    const t0 = performance.now();
-    const tick = (now: number): void => {
-      if (press.current !== q) return;
-      const ms = now - t0;
-      const p = depthOf(ms);
-      depthOn(el, p); skin.depth(p);
-      if (pressOf(ms, q.moved, false) === 'focus') {
-        // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
-        q.done = true; end(true);
-        feel('breach'); skin.tear();
-        el.removeAttribute('data-held'); depthOn(el, 0);
-        onOpen(id, shelf, !still.current);
-        return;
-      }
-      q.frame = requestAnimationFrame(tick);
-    };
-    q.frame = requestAnimationFrame(tick);
+  /** A card as Focus's way in and out measures it. */
+  const heldOf = (e: HTMLElement): Held => { const n = (k: string): number => parseFloat(e.style.getPropertyValue(k)) || 0; return { x: e.offsetLeft, y: e.offsetTop - box.current!.scrollTop, w: e.offsetWidth, h: e.offsetHeight, s: n('--s') || 1, fx: n('--fx'), round: parseFloat(getComputedStyle(e).borderRadius) || 0 }; };
+  /** Left, the page goes back into its card. */
+  const goBack = (slot: HTMLElement | undefined): void => {
+    const page = slot?.querySelector<HTMLElement>('.card-live'); if (!slot || !page || still.current) return;
+    slot.setAttribute('data-back', '');
+    page.animate(shrinkOf(heldOf(slot), box.current!.clientWidth, page.offsetWidth), HOME).finished.catch(() => undefined).then(() => slot.removeAttribute('data-back'));
   };
-  const move = (e: Press<HTMLButtonElement>): void => {
-    const g = drag.current;
-    if (g) { g.dx = e.clientX - g.x; g.el.style.setProperty('--dx', `${g.dx}px`); g.el.style.setProperty('--fade', String(Math.max(0.2, 1 - Math.abs(g.dx) / (AWAY * 2.2)))); return; }
-    const q = press.current; if (!q) return;
-    if (onForget && q.shelf === 'remembered' && Math.abs(e.clientX - q.x) > 12 && Math.abs(e.clientX - q.x) > Math.abs(e.clientY - q.y)) {
-      const slot = q.el.parentElement as HTMLElement; end();
-      drag.current = { el: slot, id: q.id, x: q.x, dx: e.clientX - q.x }; slot.setAttribute('data-drag', '');
-      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ }
+  const keys = shown.map((m) => m.key).join(' '), now = useRef(shown); now.current = shown;
+  /** What plays, once the scroll rests; and more works drawn before the end comes into sight. */
+  const rest = (): void => {
+    const el = box.current; if (!el?.clientHeight || !now.current.length) return;
+    const at = spots(), rows = rowsOf(at), r = rowAt(at, rows, el.scrollTop, el.scrollTop + el.clientHeight, el.scrollTop < 8);
+    const next = new Map([...stagesOf(rows, r)].map(([i, far]) => [now.current[i]!.key, far] as const));
+    setStages((was) => (was && was.size === next.size && [...next].every(([k, v]) => was.get(k) === v) ? was : next));
+  };
+  const grow = (): void => { const el = box.current; if (el && el.clientHeight && el.scrollHeight - el.scrollTop - el.clientHeight * 2 < 0) setCount((c) => (c < magazines.length ? c + MORE : c)); };
+  useLayoutEffect(() => { place(); rest(); grow(); }, [keys, magazines.length]);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    let t = 0;
+    const scrolled = (): void => { grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
+    el.addEventListener('scroll', scrolled, { passive: true });
+    const ro = new ResizeObserver(() => { place(); rest(); grow(); }); ro.observe(el);
+    return () => { clearTimeout(t); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
+  }, [magazines.length]);
+  // Focus lays the page's own frame over the whole stage from where its card stands now, and leaving it has the work just left in sight.
+  const was = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (playing) { if (!was.current) place(); was.current = playing; return; }
+    const id = was.current, el = box.current; was.current = undefined;
+    if (!id || !el) return;
+    const i = magazines.findIndex((m) => workOf(m).id === id), on = pictures().filter((e) => e.firstElementChild?.getAttribute('data-page') === id);
+    if (on.some((e) => e.offsetTop < el.scrollTop + el.clientHeight && e.offsetTop + e.offsetHeight > el.scrollTop)) { goBack(on.find((e) => e.querySelector('.card-live'))); return; }
+    if (i < 0) return;
+    if (i >= count) setCount(i + MORE);
+    requestAnimationFrame(() => pictures()[i]?.scrollIntoView({ block: 'center' }));
+  }, [playing]);
+  // The reel over the grid, and, left, on its way back into the card of the work it stood on.
+  const sheet = useRef<HTMLDivElement>(null), out = useRef<Step[] | null>(null), [last, setLast] = useState(reel), [home, setHome] = useState<string | null>(null);
+  if (last !== reel) { setLast(reel); setHome(reel ? null : last); }
+  const over = reel ?? home, held = quiet || over !== null;
+  const open = (key: string, slot: HTMLElement): void => { out.current = growOf(heldOf(slot), box.current!.clientWidth); onReel(key); };
+  const going = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!home) {
+      // The keyboard is back on the card the reel went into.
+      const i = magazines.findIndex((m) => m.key === going.current); going.current = null;
+      if (i >= 0 && !reel) pictures()[i]?.querySelector<HTMLElement>('.card')?.focus({ preventScroll: true });
       return;
     }
-    q.moved = Math.max(q.moved, Math.hypot(e.clientX - q.x, e.clientY - q.y));
-    if (pressOf(0, q.moved, false) === 'none') end();
+    if (going.current === home) return;
+    const el = box.current!, i = magazines.findIndex((m) => m.key === home), done = (): void => setHome((h) => (h === home ? null : h));
+    if (i >= count) { setCount(i + MORE); return; }
+    const slot = pictures()[i];
+    if (!slot) { done(); return; }
+    going.current = home;
+    if (slot.offsetTop < el.scrollTop + headOf(el) || slot.offsetTop + slot.offsetHeight > el.scrollTop + el.clientHeight) slot.scrollIntoView({ block: 'center' });
+    if (still.current || !sheet.current) { done(); return; }
+    void sheet.current.animate(growOf(heldOf(slot), el.clientWidth).reverse(), { ...HOME, fill: 'forwards' }).finished.catch(() => undefined).then(done);
+  }, [home, count]);
+  useEffect(() => (held ? undefined : stageKeys()), [held]);
+  const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
+    const p = workOf(m), lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since;
+    const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
+    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
+      <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
+        <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
+          onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
+        <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
+      </div>
+      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
+      <div className="work-say">
+        <div className="work-words"><b><Named t={p.title} /></b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
+        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>
+      </div>
+    </article>;
   };
-  const letGo = (): void => {
-    const g = drag.current; if (!g) return;
-    drag.current = null; g.el.removeAttribute('data-drag');
-    if (Math.abs(g.dx) >= AWAY && onForget) {
-      g.el.style.setProperty('--dx', `${Math.sign(g.dx) * 120}vw`); g.el.style.setProperty('--fade', '0'); g.el.setAttribute('data-gone', '');
-      window.setTimeout(() => onForget(g.id), still.current ? 0 : 240);
-    } else { g.el.style.setProperty('--dx', '0px'); g.el.style.setProperty('--fade', '1'); }
-  };
-  /** The quick tap's ripple (wave.ts, drawn by membrane.ts): from the finger out to the far corner; the card gives a little as it leaves. */
-  const wave = (el: HTMLElement, cx: number, cy: number): Tap => {
-    const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
-    if (!still.current) {
-      ripple(el, x, y, reach);
-      el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
-      window.setTimeout(() => el.removeAttribute('data-thud'), durationOf(reach));
-    }
-    return { x: cx, y: cy, reach, t0: performance.now() };
-  };
-  const up = (e: Press<HTMLButtonElement>): void => {
-    if (drag.current) { letGo(); return; }
-    const q = press.current; if (!q) return;
-    const did = pressOf(e.timeStamp - q.t0, q.moved, true);
-    end();
-    if (did === 'menu' && tapOpens) onOpen(q.id, q.shelf);
-    else if (did === 'menu') onMenu(q.id, q.shelf, wave(q.el, e.clientX, e.clientY));
-    else if (did === 'focus' && !q.done) onOpen(q.id, q.shelf);
-  };
-  const card = (p: PageInfo, s: Shelf['id'], hero = false): JSX.Element => {
-    const lit = news(p);
-    const breath = since !== undefined && (p.changed ?? 0) > since;
-    return <div key={p.id} className="slot" data-hero={hero ? '' : undefined} data-breath={breath ? '' : undefined} style={pager ? { '--tint': p.color } as CSSProperties : undefined}>
-      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-        onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id, s); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { letGo(); end(); }} onPointerLeave={(e) => { if (!drag.current && e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
-        onContextMenu={(e) => e.preventDefault()}
-        // A finger's press ends by its move or its lift, never by a leave, and only the pressing pointer's own leave counts: when
-        // the page playing over the card (InPlace.tsx) changes what lies under the point, the browser moves another pointer's
-        // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
-        // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
-        onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); if (tapOpens) onOpen(p.id, s); else onMenu(p.id, s); } }} />
-      {pager && hero && <InPlace p={p} quiet={quiet} wait={opening && !firstUp} onDrawn={() => setFirstUp(true)} />}
-      <span className="card-name">{hero && categoryName(p.feat?.cat) && <small className="card-cat">{categoryName(p.feat?.cat)}</small>}{p.title}</span>
-      {pager && p.maker && onMaker && <button className="card-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>@{p.maker.name}</button>}
-      {p.views !== undefined && <span className="card-count" aria-label={`${p.views} views, ${p.remixes ?? 0} remixes`}><Eye />{p.views}<Fork size={14} />{p.remixes ?? 0}</span>}
-    </div>;
-  };
-  const shown = shelves.filter((s) => s.pages.length);
-  // The Lounge as magazines (magazine.ts; owner 2026-12-20): up and down from one tiffin to the next, across along a
-  // tiffin's chapters, one full screen at a time, turned as the person chose (Leaves.tsx). It never ends (magazine.ts endless).
-  if (pager) {
-    const mags = magazines ?? [];
-    const chapter = (m: Magazine<PageInfo>, p: PageInfo, j: number, first: boolean): Leaf => ({ id: p.id, look: cardLook(p), node: <section className="shelf" aria-label={first && p.id === featured?.id ? 'Featured' : 'Lounge'} data-shelf={first && p.id === featured?.id ? 'featured' : 'lounge'}>
-      {card(p, 'lounge', true)}
-      {m.chapters.length > 1 && <span className="chapter-dots" aria-label={`Chapter ${j + 1} of ${m.chapters.length}`}>{m.chapters.map((c, k) => <i key={c.id} data-on={k === j ? '' : undefined} />)}</span>}
-    </section> });
-    return <div className="strip" ref={ref} data-featured={featured ? '' : undefined} data-pager="" data-opening={opening ? '' : undefined}>
-      {mags.length ? <Leaves turn={turn} way="down" axisOnly onMove={onTurn} leaves={mags.map((m, i) => ({ id: m.key, look: cardLook(m.chapters[m.at] ?? m.chapters[0]!),
-        node: <Leaves turn={turn} way="across" axisOnly onMove={onTurn} start={m.at} leaves={m.chapters.map((p, j) => chapter(m, p, j, i === 0))} /> }))} />
-        : empty}
-    </div>;
-  }
-  return <div className="strip" ref={ref} data-featured={featured ? '' : undefined}>
-    {featured && <section className="shelf" aria-label="Featured" data-shelf="featured">{card(featured, 'lounge', true)}</section>}
-    {shown.length ? shown.map((s) => <section key={s.id} className="shelf" id={s.id} aria-label={s.label ?? 'Lounge'} data-shelf={s.id}>
-      {s.label && <h2 className="shelf-name">{s.label}</h2>}
-      {s.pages.filter((p) => p !== featured).map((p) => card(p, s.id))}
-    </section>) : empty}
-  </div>;
+  return <>
+    <div className="strip" ref={box} data-opening={opening ? '' : undefined} inert={over !== null}>
+      {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
+    </div>
+    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={magazines} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
+  </>;
 });

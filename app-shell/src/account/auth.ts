@@ -1,7 +1,10 @@
 import { countryOf, oldEnough, type Born } from './age.js';
 import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyIdToken, type GoogleClaims } from './google.js';
 import { drop, held, hold, take } from './held.js';
-import { isTwin, TEST_DOMAIN, testLoginOn } from '../gate.js';
+import { invitePage } from '../connector/consent.js';
+import { audit } from '../admin/audit.js';
+import { byItselfOn, onlyMe } from '../page/byitself.js';
+import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
 /*
  * How a person comes in, ported from Campsite (worker/auth.ts, age.ts, about.ts; owner 12-07) onto D1:
@@ -10,8 +13,10 @@ import { isTwin, TEST_DOMAIN, testLoginOn } from '../gate.js';
  *   signed in. Someone too young is not asked again for a year, and nothing of them is kept.
  * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
+ * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
+ * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
  */
-export interface AccountEnv { DB?: D1Database; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. */ TWIN_PEOPLE?: string }
+export interface AccountEnv { DB?: D1Database; LOUNGE_BY_ITSELF?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -22,7 +27,9 @@ export const TOPICS = ['sports', 'music', 'film', 'games', 'tech', 'science', 'f
 
 export const cookieOf = (req: Request, name: string): string | null => (req.headers.get('cookie') ?? '').match(new RegExp('(?:^|;\\s*)' + name + '=([A-Za-z0-9_-]{16,80})'))?.[1] ?? null;
 export const bake = (name: string, value: string, seconds: number): string => `${name}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
-const hash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
+const hash = (token: string): Promise<string> => sessionHash(token);
+/** A session as it is kept: its token's SHA-256. */
+export const sessionHash = async (token: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))), (b) => b.toString(16).padStart(2, '0')).join('');
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
   const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   for (const c of cookies) h.append('set-cookie', c);
@@ -48,7 +55,9 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  * Where someone goes once they are in, when they started signing in on the way somewhere (an AI app asking to connect,
  * src/connector/oauth.ts): held for their device, taken once. Only an address on this origin.
  */
-const THEN = { test: (t: string): boolean => /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || PAGE_THEN.test(t) };
+// A phone pairing a TV (web/src/tv/PairPage.tsx) signs in on the way and comes back to the code it scanned: /tv/pair?c=XXXX.
+const TV_THEN = /^\/tv\/pair\?c=\d{4}$/;
+const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || /^\/in\/[A-Za-z0-9_-]{22}$/.test(t) || PAGE_THEN.test(t) || TV_THEN.test(t) };
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
   return t && THEN.test(t) ? t : null;
@@ -62,7 +71,23 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
 const THEN_S = 900;
 const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1|&like=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
-  if (then && PAGE_THEN.test(then)) await hold(db, 'then:' + device, then, THEN_S);
+  if (then && (PAGE_THEN.test(then) || TV_THEN.test(then))) await hold(db, 'then:' + device, then, THEN_S);
+};
+
+/**
+ * Someone with one Google account is signed in with no list to choose from (owner 2026-12-25). After signing out, a sign-in
+ * that did not finish, or an account not let in, the next one from this browser shows the list: they may want another.
+ */
+const chooseNext = (db: D1Database, device: string): Promise<void> => hold(db, 'choose:' + device, true, SESSION_S);
+
+/**
+ * A sign-in on the way somewhere that does not finish comes back there, saying why (a page, owner 12-18; an AI app's request
+ * or the doctor, 12-24), never to the app's front. The address is left held, for a second try.
+ */
+const unfinished = async (db: D1Database, env: AccountEnv, device: string | null, query: string): Promise<Response> => {
+  if (device) await chooseNext(db, device);
+  const then = device ? await held<string>(db, 'then:' + device) : null;
+  return then && THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}${then.includes('?') ? '&' : '?'}${query}`, 'cache-control': 'no-store' } }) : back(env, query);
 };
 
 /** The person signed in on this request, if any. */
@@ -85,32 +110,80 @@ async function signIn(db: D1Database, personId: string, now = Date.now()): Promi
 
 type Age = 'ok' | 'no' | null;
 const ageOf = async (db: D1Database, device: string): Promise<Age> => (await held<Age>(db, 'age:' + device)) ?? null;
+/** A person handed from one twin to the other; its code is kept only as its SHA-256. */
+interface Handoff { person: string; from: string; to: string }
+const HANDOFF_S = 60, HANDOFFS_A_MINUTE = 10;
+/** A handoff code is randomId(24), base64url: anything else of another shape opens nothing and is never hashed or looked up. */
+const HANDOFF_CODE = /^[A-Za-z0-9_-]{24,}$/;
 interface Pending { verifier: string; nonce: string; device: string }
+/** Someone Google verified whom a twin does not let in yet, held for this device while they ask: with the ask form's own token. */
+interface Asking { email: string; name: string; csrf: string }
+/** Asks waiting for the owner at once; past it a new one is not kept. */
+const ASK_S = 3600, ASKS_WAITING = 200;
+type Answer = 'asked' | 'approved' | 'rejected';
+/** What this browser's account was told, once Google has said whose it is; `state` null: it has not asked yet. */
+async function askingOf(db: D1Database, device: string | null): Promise<(Asking & { state: Answer | null }) | null> {
+  const asking = device ? await held<Asking>(db, 'invite:' + device) : null; if (!asking) return null;
+  return { ...asking, state: (await db.prepare('SELECT state FROM invites WHERE email = ?').bind(asking.email).first<{ state: Answer }>())?.state ?? null };
+}
+/** Asks once: an address that has asked stays as it was answered. This browser goes on knowing it, for as long as it would be signed in. */
+async function askIn(db: D1Database, device: string, { email, name, csrf }: Asking): Promise<void> {
+  await db.prepare("INSERT INTO invites (email, name, asked_at, state) SELECT ?, ?, ?, 'asked' WHERE (SELECT COUNT(*) FROM invites WHERE state = 'asked') < ? ON CONFLICT (email) DO NOTHING")
+    .bind(email, name, Date.now(), ASKS_WAITING).run();
+  await hold(db, 'invite:' + device, { email, name, csrf } satisfies Asking, SESSION_S);
+}
 
 /** Answers the sign-in and account routes; null for anything else. */
 export async function account(request: Request, env: AccountEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (!/^\/(auth\/(google\/(start|callback)|test|logout)|api\/(me|age|join|about))$/.test(path)) return null;
+  if (!/^\/(auth\/(google\/(start|callback)|test|logout|handoff|invite)|api\/(me|age|join|invite|about|auth\/handoff))$/.test(path)) return null;
   const db = env.DB;
   if (!db) return json({ error: 'NOT_HERE' }, 404);
   // A write must come from the app itself: a custom header a form on another site cannot send.
-  if (request.method === 'POST' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+  // The ask form is a plain page's, with no script to set one: it carries its own token.
+  if (request.method === 'POST' && path !== '/auth/invite' && request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
   const had = cookieOf(request, DEV);
   const device = had ?? randomId(18);
   const minted = had ? [] : [bake(DEV, device, 365 * 86_400)];
 
   if (path === '/api/me' && request.method === 'GET') {
     const person = await personOf(request, db);
-    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device);
+    const more = person && await db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>();
+    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device), asking = person || joining || !isTwin(env) ? null : await askingOf(db, had);
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
         // How their pages turn (profile.ts /api/turn); null: never chosen on the account.
-        turn: (await db.prepare('SELECT turn FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null }>())?.turn ?? null },
+        turn: more?.turn ?? null },
       joining: joining && { name: joining.name, email: joining.email },
+      // Not let in yet: whose account it is, and how their ask stands.
+      ...(asking ? { asking: { email: asking.email, state: asking.state } } : {}),
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
+      // A new account brings an agent before it goes on (owner 2026-12-27, web/src/OneAgent.tsx); the test sign-in's does not.
+      ...(more && more.agent_at === null && !person!.email.endsWith('@' + TEST_DOMAIN) ? { needsAgent: true } : {}),
       // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
+      // Whether this person's works stay in Mine; there only where works go to the Lounge by themselves (src/page/byitself.ts).
+      ...(person && byItselfOn(env) ? { onlyMe: await onlyMe(db, person.id) } : {}),
     }, 200, minted);
+  }
+
+  // A twin's closed sign-in: asking to be let in. Only for the address Google just verified on this device.
+  if (path === '/auth/invite' && isTwin(env)) {
+    const asking = await askingOf(db, had);
+    const again = new Response(null, { status: 303, headers: { location: `${env.APP_ORIGIN}/auth/invite`, 'cache-control': 'no-store' } });
+    if (request.method === 'POST') {
+      const form = await request.formData().catch(() => null);
+      if (asking && form?.get('csrf') === asking.csrf) await askIn(db, had!, asking);
+      return again;
+    }
+    return invitePage(asking, asking?.state ?? null, minted);
+  }
+  // The same ask, from the app.
+  if (path === '/api/invite' && request.method === 'POST' && isTwin(env)) {
+    const asking = await askingOf(db, had);
+    if (!asking) return json({ error: 'SIGN_IN' }, 401);
+    await askIn(db, had!, asking);
+    return json({ asking: { email: asking.email, state: (await askingOf(db, had))?.state ?? null } });
   }
 
   if (path === '/auth/google/start' && request.method === 'GET') {
@@ -119,7 +192,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     await holdThen(db, device, url.searchParams.get('then'));
     const state = randomId(24), nonce = randomId(24), verifier = randomId(48);
     await hold(db, 'oauth:' + state, { verifier, nonce, device } satisfies Pending, OAUTH_S);
-    const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier) }), 'cache-control': 'no-store' });
+    const h = new Headers({ location: authorizeUrl({ clientId: env.GOOGLE_CLIENT_ID!, redirectUri: redirectUri(env), state, nonce, challenge: await challengeOf(verifier), choose: (await take(db, 'choose:' + device)) !== null }), 'cache-control': 'no-store' });
     for (const c of minted) h.append('set-cookie', c);
     return new Response(null, { status: 302, headers: h });
   }
@@ -127,12 +200,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   if (path === '/auth/google/callback' && request.method === 'GET') {
     if (!googleOn(env)) return json({ error: 'NOT_HERE' }, 404);
     const saved = await take<Pending>(db, 'oauth:' + (url.searchParams.get('state') ?? ''));
-    // A sign-in on the way to a page that does not finish comes back to that page, saying why (owner 12-18), never to the
-    // weather. The page's address is left held, for a second try.
-    const failed = async (query: string): Promise<Response> => {
-      const then = had ? await held<string>(db, 'then:' + had) : null;
-      return then && PAGE_THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}&${query}`, 'cache-control': 'no-store' } }) : back(env, query);
-    };
+    const failed = (query: string): Promise<Response> => unfinished(db, env, had, query);
     // Sign-in finishes only in the browser that started it: a callback link handed to someone else signs nobody in.
     if (!saved || saved.device !== had) return failed('auth_error=STATE_INVALID');
     if (url.searchParams.get('error')) return failed('auth_error=ACCESS_DENIED');
@@ -189,25 +257,62 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     return json({ ok: true, topics });
   }
 
+  if (path === '/api/auth/handoff' && request.method === 'POST' && isTwin(env)) {
+    const person = await personOf(request, db);
+    if (!person) return json({ error: 'SIGN_IN' }, 401);
+    const to = ((await request.json().catch(() => null)) as { to?: unknown } | null)?.to;
+    if (typeof to !== 'string' || !siblingsOf(env).includes(to)) return json({ error: 'NOT_SIBLING' }, 403);
+    if (!(await letsIn(db, env, person.email))) return json({ error: 'NOT_INVITED' }, 403);
+    const now = new Date().toISOString();
+    const n = (await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(`xauth:${person.id}:${now.slice(11, 16)}`, now.slice(0, 10)).first<{ n: number }>())?.n ?? 0;
+    if (n > HANDOFFS_A_MINUTE) return json({ error: 'TOO_MANY' }, 429);
+    const code = randomId(24);
+    await hold(db, 'xauth:' + await hash(code), { person: person.id, from: env.APP_ORIGIN!, to } satisfies Handoff, HANDOFF_S);
+    await audit(db, { actor: person.id, action: 'auth.handoff', target: to, place: env.APP_ORIGIN! });
+    return json({ url: `${to}/auth/handoff?code=${code}`, expires_in: HANDOFF_S });
+  }
+  if (path === '/auth/handoff' && request.method === 'GET' && isTwin(env)) {
+    // Only where a person is brought by a twin: a link on some other site, made with its maker's own code, signs nobody in as them.
+    if (request.headers.get('sec-fetch-site') === 'cross-site') return back(env, 'auth_error=HANDOFF');
+    const code = url.searchParams.get('code') ?? '';
+    const rec = HANDOFF_CODE.test(code) ? await take<Handoff>(db, 'xauth:' + await hash(code)) : null;
+    const known = rec && rec.to === env.APP_ORIGIN ? await db.prepare('SELECT id, email FROM people WHERE id = ?').bind(rec.person).first<{ id: string; email: string }>() : null;
+    if (!known || !(await letsIn(db, env, known.email))) return back(env, 'auth_error=HANDOFF');
+    return back(env, 'auth=ok', [await signIn(db, known.id)]);
+  }
+
   if (path === '/auth/logout' && request.method === 'POST') {
     const token = cookieOf(request, SESS);
     if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hash(token)).run();
+    if (had) await chooseNext(db, had);
     return json({ ok: true }, 200, [bake(SESS, '', 0)]);
   }
   return json({ error: 'NOT_FOUND' }, 404);
 }
 
-/** Whether a twin lets this address sign in with Google: anyone while TWIN_PEOPLE is empty; else one on it. Production lets anyone. */
+/** Whether TWIN_PEOPLE lets this address sign in to a twin: anyone while it is empty; else one on it. Production lets anyone. */
 export function twinLets(env: AccountEnv, email: string): boolean {
   if (!isTwin(env)) return true;
   const who = (env.TWIN_PEOPLE ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
   return !who.length || who.includes(email.trim().toLowerCase());
 }
 
+/** Whether this address may sign in: TWIN_PEOPLE's, always; else one who asked and was let in (`invites`). */
+export async function letsIn(db: D1Database, env: AccountEnv, email: string): Promise<boolean> {
+  return twinLets(env, email) || Boolean(await db.prepare("SELECT 1 FROM invites WHERE email = ? AND state = 'approved'").bind(email.trim().toLowerCase()).first());
+}
+
 /** Back from Google: someone who already joined is signed in; someone new is held on this device until they answer. */
 async function arrive(db: D1Database, env: AccountEnv, claims: GoogleClaims, device: string): Promise<Response> {
-  // A twin lifts the house's limits for everyone on it (HOUSE_UNLIMITED), so who signs in there is the owner's list (C1).
-  if (!twinLets(env, claims.email)) return back(env, 'auth_error=NOT_INVITED');
+  // Who signs in to a twin is the owner's list, or asked and was let in.
+  if (!(await letsIn(db, env, claims.email))) {
+    // Where they were going stays held (then:), so once approved the same way in lands there.
+    await chooseNext(db, device);
+    const asked = await db.prepare('SELECT 1 FROM invites WHERE email = ?').bind(claims.email).first();
+    await hold(db, 'invite:' + device, { email: claims.email, name: claims.name, csrf: randomId(24) } satisfies Asking, asked ? SESSION_S : ASK_S);
+    return new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}/?auth=ask`, 'cache-control': 'no-store' } });
+  }
+  await drop(db, 'invite:' + device);
   const id = 'g_' + claims.sub;
   const known = await db.prepare('SELECT id FROM people WHERE id = ?').bind(id).first();
   if (known) {

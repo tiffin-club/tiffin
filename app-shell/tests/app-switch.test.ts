@@ -32,10 +32,18 @@ describe('a person\'s switch on an app they connected', () => {
     const off = await w.A('POST', { name: 'Claude', on: false });
     expect(off.status).toBe(200);
     // Still linked, so its row stays in AI apps with its switch off (P0-4).
-    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true }]);
+    expect(((await off.json()) as { apps: unknown[] }).apps).toEqual([{ name: 'Claude', live: false, on: false, linked: true, may: ['pages:create', 'pages:edit', 'pages:trash', 'datasets', 'journal'], at: expect.any(Number) }]);
     expect(await w.call(TA)).toBe(401);
     expect((await w.A('POST', { name: 'Claude', on: true })).status).toBe(200);
     expect(await w.call(TA)).toBe(200);
+  });
+  it('comes with what the person allowed it; a token used or run out says nothing', async () => {
+    const w = await world(), may = async () => ((await (await w.A('GET', undefined)).json()) as { apps: { may: string[] }[] }).apps[0]!.may;
+    w.raw.prepare("UPDATE app_tokens SET scope = 'pages:create journal' WHERE person_id = 'pA'").run();
+    w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at, scope) VALUES ('old', 'access', 'pA', 'c_1', 1, 'pages:trash')").run();
+    expect(await may()).toEqual(['pages:create', 'journal']);
+    w.raw.prepare("UPDATE app_tokens SET scope = '' WHERE person_id = 'pA'").run();
+    expect(await may()).toEqual([]);
   });
   it('disconnected, every token it holds for that person is gone, and no one else\'s', async () => {
     const w = await world();
@@ -46,6 +54,17 @@ describe('a person\'s switch on an app they connected', () => {
     const refreshed = await token(new Request(ORIGIN + '/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: RA, client_id: 'c_1' }) }), w.db);
     expect([refreshed.status, ((await refreshed.json()) as { error: string }).error]).toEqual([400, 'invalid_grant']);
     expect(await w.call(TB)).toBe(200);
+  });
+  it('switched off, its refresh token buys nothing and is not spent; switched on, the same one works', async () => {
+    const w = await world(), renew = () => token(new Request(ORIGIN + '/oauth/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: RA, client_id: 'c_1' }) }), w.db, Date.now(), ORIGIN);
+    await w.A('POST', { name: 'Claude', on: false });
+    const no = await renew();
+    // Not invalid_grant: an app told that throws its key away, and switching it on would no longer bring it back.
+    expect([no.status, ((await no.json()) as { error: string }).error]).toEqual([403, 'access_denied']);
+    expect(w.raw.prepare("SELECT COUNT(*) AS n FROM app_tokens WHERE person_id = 'pA'").get()).toEqual({ n: 2 });
+    await w.A('POST', { name: 'Claude', on: true });
+    const yes = (await (await renew()).json()) as { access_token: string };
+    expect(await w.call(yes.access_token)).toBe(200);
   });
   it('touches only the caller\'s own connection, needs the app\'s own header, and says when there is nothing to switch', async () => {
     const w = await world();

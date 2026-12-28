@@ -18,26 +18,25 @@ describe('the Lounge, first', () => {
     expect(app).not.toMatch(/opensOn|tiffin\.opens/);
     expect(read('Profile.tsx')).not.toMatch(/Opens on/);
   });
-  it('features its newest page not yet read, full screen at its top, and then every page in big cards', () => {
+  it('begins with its newest page not yet read, the largest, and then every page in rows', () => {
     const lounge = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
     expect(featuredOf(lounge, {})?.id).toBe('a');
     expect(featuredOf(lounge, { a: 1 })?.id).toBe('b');
     expect(featuredOf(lounge, { a: 1, b: 2, c: 3 })?.id).toBe('a');
     expect(featuredOf([], {})).toBeUndefined();
     const css = read('styles.css');
-    expect(css).toMatch(/\.slot\[data-hero\] \.card \{ height: 100dvh; aspect-ratio: auto; border-radius: 0;/);
-    expect(css).toMatch(/\.shelf \{ grid-template-columns: repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\); gap: 20px 16px; \}/);
-    expect(css).not.toMatch(/minmax\(100px, 1fr\)/);
-    expect(read('Strip.tsx')).toMatch(/\{featured && <section className="shelf" aria-label="Featured" data-shelf="featured">\{card\(featured, 'lounge', true\)\}<\/section>\}/);
+    expect(css).toMatch(/\.feed \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.work:first-child \{ grid-column: 1 \/ -1; \}/);
+    expect(css).toMatch(/@container lounge \(min-width: 1200px\) \{\n  \.feed \{[^}]*repeat\(5,/);
   });
-  it('names each page under its card, never over the picture, but for the featured one at its foot', () => {
-    expect(read('Strip.tsx')).toMatch(/className="card tap"[\s\S]{0,1400}?\/>\s*(?:\{pager && hero && <InPlace[^\n]*\}\s*)?<span className="card-name">[^\n]*\{p\.title\}<\/span>/);
+  it('names each page under its picture, never over it', () => {
+    expect(read('Strip.tsx')).toMatch(/<\/Staged\.Provider>\n\s*<\/div>\n\s*\{p\.pile && <Pile className="work-pile"[^\n]*\/>\}\n\s*<div className="work-say">\n\s*<div className="work-words"><b><Named t=\{p\.title\} \/><\/b>/);
   });
 });
 
 describe('the Profile', () => {
   it('holds the person\'s uploads, what they saved, and what they read, the latest first', () => {
-    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: mine\.filter\(\(p\) => !p\.kept\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept && !p\.key\) \}, \{ id: 'shared', label: 'Shared with you', pages: mine\.filter\(\(p\) => p\.kept && p\.key\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}, \{ id: 'remembered'/);
+    expect(read('App.tsx')).toMatch(/\[\{ id: 'uploads', label: 'Uploads', pages: lineOfMagazines\(magazinesOf\(mine\.filter\(\(p\) => !p\.kept\)\)\) \}, \{ id: 'saved', label: 'Saved', pages: mine\.filter\(\(p\) => p\.kept && !p\.key\) \}, \{ id: 'shared', label: 'Shared with you', pages: mine\.filter\(\(p\) => p\.kept && p\.key\) \}, \{ id: 'read', label: 'Read', pages: archiveOf\(line, read\) \}, \{ id: 'remembered'/);
     expect(archiveOf([{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: 1, c: 3 }).map((p) => p.id)).toEqual(['c', 'a']);
   });
   it('counts a page read once it has been in Focus as long as a view, and keeps it on this device', () => {
@@ -58,35 +57,34 @@ describe('the cube between them', () => {
     expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
     const header = read('Header.tsx');
     expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
-    expect(read('styles.css')).toMatch(/\.tabs\[data-tab='mine'\] \.thumb \{ transform: translateX\(88px\); \}/);
   });
   it('turns only from the pill: no sweep, overscroll or edge reaches it', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \? 'lounge' : 'mine'\); \}\}/);
-    expect(read('Strip.tsx')).not.toMatch(/onTouch|addEventListener|setTab/);
-    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(5);
+    expect(app).toMatch(/onTab=\{\(t\) => \{ if \(closed\) unshut\(\); setFocused\(null\); setTab\(t === 'lounge' \|\| t === 'living' \? t : 'mine'\); \}\}/);
+    expect(read('Strip.tsx')).not.toMatch(/onTouch|setTab/);
+    // The sixth only leaves Living where the place has none (living.ts).
+    expect(app.match(/setTab\(/g)?.length).toBeLessThanOrEqual(6);
   });
-  it("a card's quick-tap menu holds the card's own rows alone, and a light featured page keeps the header readable", () => {
+  it("a card's dots open a menu with what the rail holds and the rest of its rows, for no rail stands in the grid", () => {
     const more = read('More.tsx');
-    expect(more).toMatch(/\{head\}[\s\S]*?\{from !== 'card' && <>[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
-    const css = read('styles.css');
-    expect(css).toMatch(/\.slot\[data-hero\]::before \{[^}]*linear-gradient\(rgba\(0, 0, 0, \.5\), transparent\)/);
-    expect(css).toMatch(/\.slot\[data-hero\]::after \{[^}]*rgba\(0, 0, 0, \.72\)/);
-    expect(css).toMatch(/\.slot\[data-hero\] \.card-name \{ z-index: 2;/);
+    expect(more).toMatch(/\{head\}[\s\S]*?Favorite[\s\S]*?<HideRow[\s\S]*?Delete/);
   });
-  it('shows the Lounge one work at a time, turned to the next as the person chose, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} pager opening=\{opening\} quiet=\{[^}]*\} turn=\{pageTurn\} magazines=\{endlessMags\} onTurn=\{\(\) => \{ setRailUp\(false\); setOpening\(false\); \}\} since=\{since\} onMaker=\{setMaker\} featured=\{featured\}/);
-    expect(read('Strip.tsx')).toMatch(/<Leaves turn=\{turn\} way="down" axisOnly onMove=\{onTurn\}/);
-    expect(read('Strip.tsx')).toMatch(/card\(p, 'lounge', true\)/);
-    const css = read('styles.css');
-    expect(css).toMatch(/\.strip\[data-pager\] \{[^}]*overflow: hidden; touch-action: none;/);
+  it('loads the work on screen alone until it has drawn, on a first visit too, where no Lounge was kept to open on (review 12-23)', () => {
+    const strip = read('Strip.tsx');
+    // How far a page may load is read from what each card says of itself, and starts at the one on screen (tests/two-ahead.test.ts).
+    expect(read('InPlace.tsx')).toMatch(/\[upTo, setUpTo\] = useState\(0\)/);
+    for (const f of [strip, read('Reel.tsx')]) { expect(f).toMatch(/\[upTo, said\] = useNear\(\)/); expect(f).toMatch(/upTo=\{upTo\} onNear=\{said\}/); }
+    expect(read('InPlace.tsx')).toMatch(/setUpTo\(mayLoad\(near\.current\.values\(\)\)\)/);
+  });
+  it('scrolls the Lounge under the header, without an end, and names the other face Mine', () => {
+    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} opening=\{opening\} quiet=\{[^}]*\} magazines=\{endlessMags\}/);
+    expect(read('styles.css')).toMatch(/\.strip \{[^}]*overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;/);
     expect(read('Header.tsx')).toMatch(/onTab\('mine'\)\}>Mine<\/button>/);
   });
   it("shows each of the person's own pages' views and remixes in Mine, its Lounge copy's counted in", () => {
-    const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8');
+    const routes = readFileSync(new URL('../src/page/feed.ts', import.meta.url), 'utf8');
     expect(routes).toMatch(/copyIdOf\(id\)/);
-    expect(routes).toMatch(/tally\('page_views'\), tally\('kept_pages'\)/);
+    expect(routes).toMatch(/tally\(\), madeFrom\(db, own\)/);
     expect(routes).toMatch(/owned\.has\(x\.id\) \? \{ views: views\.get\(x\.id\) \?\? 0, remixes: remixes\.get\(x\.id\) \?\? 0 \}/);
-    expect(read('Strip.tsx')).toMatch(/p\.views !== undefined && <span className="card-count"/);
   });
 });

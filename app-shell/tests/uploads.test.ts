@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
-import { CHUNK_MAX, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
+import { CHUNK_MAX, startUpload, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
 
 /*
  * A page sent in pieces: an app whose tool calls are capped near 64 KB (claude.ai) cannot hand publish_page a large html
@@ -32,7 +32,7 @@ async function world() {
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN };
   let n = 0;
-  const as = (token: string) => async (name: string, args: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json() as Out).result;
+  const as = (token: string) => async (name: string, args: unknown) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json() as Out).result;
   const list = async () => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/list' }) }), env as never)).json() as Out).result.tools!;
   const req = (url: string, init: RequestInit) => connector(new Request(url, init), env as never).then((r) => r!);
   const put = (url: string, body: Uint8Array) => req(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } });
@@ -157,7 +157,8 @@ describe('a page sent in chunks', () => {
     await w.mine('append_page_chunk', { upload_id: page, index: 0, chunk: floorPage() });
     expect(said(await w.mine('publish_page', { subject: 'S', title: 'T', html: floorPage(), assets: [{ name: 'a.png', upload_id: page }] }))).toContain('not a file');
     expect((await w.mine('publish_page', { subject: 'S', title: 'T', html: floorPage(), upload_id: page })).isError).toBe(true);
-    expect((await w.mine('publish_page', { subject: 'S', title: 'T' })).isError).toBe(true);
+    // With no page at all it is a link for the person's own hand (tests/link-instead.test.ts).
+    expect((await w.mine('publish_page', { subject: 'S', title: 'T' })).isError).toBeFalsy();
     expect((await w.mine('append_page_chunk', { upload_id: asset, index: 1, chunk: 'not base64!' })).isError).toBe(true);
   });
 
@@ -188,7 +189,7 @@ describe('a file sent whole to its put_url', () => {
     const start = await w.mine('start_page_upload', { kind: 'html' });
     const up = idOf(start), url = putOf(start);
     expect(url).toMatch(new RegExp(`^${ORIGIN}/mcp/upload/${up}\\?k=[A-Za-z0-9_-]{32,}$`));
-    expect(said(start)).toContain('curl');
+    expect(said(start)).toContain('curl -sS --fail-with-body -T <file>');
     const r = await w.put(url, bytes);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ upload_id: up, bytes: bytes.length, sha256: await sha256(bytes) });
@@ -228,18 +229,27 @@ describe('a file sent whole to its put_url', () => {
     for (const name of ['../lake.jpg', '/lake.jpg', 'img//lake.jpg', 'img\\lake.jpg']) expect((await w.mine('start_page_upload', { kind: 'asset', name })).isError, name).toBe(true);
   });
 
-  it('opens only with its own key, for its own upload, within its size, and only to PUT or POST', async () => {
+  it('opens only with its own key, for its own upload, within its size, and takes a file only by PUT or POST', async () => {
     const w = await world();
     const start = await w.mine('start_page_upload', { kind: 'html' });
     const url = new URL(putOf(start)), body = new TextEncoder().encode(floorPage());
     expect((await w.put(url.origin + url.pathname, body)).status).toBe(403);
     expect((await w.put(url.origin + url.pathname + '?k=' + 'x'.repeat(43), body)).status).toBe(403);
+    // A key left empty, cut short, run long, or of its own length with one place wrong is refused the same way (security
+    // audit 12-23: compared in time that does not depend on where the two first differ).
+    const k = url.searchParams.get('k')!;
+    const guess = (q: string): Promise<number> => w.put(url.origin + url.pathname + q, body).then((r) => r.status);
+    expect(await guess('?k=')).toBe(403);
+    expect(await guess('?k=' + k.slice(0, -1))).toBe(403);
+    expect(await guess('?k=' + k + 'x')).toBe(403);
+    expect(await guess('?k=' + k.slice(0, -1) + (k.endsWith('a') ? 'b' : 'a'))).toBe(403);
+    expect(await guess('?k=' + k.slice(1) + k.slice(0, 1))).toBe(403);
     const other = new URL(putOf(await w.theirs('start_page_upload', { kind: 'html' })));
     expect((await w.put(url.origin + other.pathname + url.search, body)).status).toBe(403);
     expect((await w.put(url.origin + '/mcp/upload/up_nothing' + url.search, body)).status).toBe(404);
     expect((await w.put(url.href, new Uint8Array(10_000_001))).status).toBe(413);
     expect((await w.put(url.href, new Uint8Array(0))).status).toBe(400);
-    expect((await w.req(url.href, { method: 'GET' })).status).toBe(405);
+    expect((await w.req(url.href, { method: 'DELETE' })).status).toBe(405);
     expect((await w.req(url.href, { method: 'POST', body })).status).toBe(200);
     // Sent whole, it takes the place of any chunks sent before.
     expect((await w.mine('publish_page', { subject: 'S', title: 'T', upload_id: idOf(start) })).isError).toBeUndefined();
@@ -262,7 +272,9 @@ describe('what the agent is told about where a page plays', () => {
     expect(JSON.stringify(await w.list())).not.toMatch(/no folders|flat,|plain file name/);
     expect(pub.description).toMatch(/img\/pic\.jpg/);
     const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*iPhone[^\n]*Safari/);
+    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
+    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
+    expect(DIRECTIVES_TEXT).toMatch(/play on iPhone Safari at 390x844 by touch/);
   });
 });
 
@@ -274,7 +286,19 @@ describe('my_tiffins names the tiffins publish_page files into', () => {
       w.raw.prepare('INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, ?, ?, ?, 1, 1)').run(`tr_${String(i).padStart(18, '0')}`, 'p1', `k${i}`, `S${i}`);
       w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES (?, 'tr_000000000000000000', ?, 'T', 1, 1)").run(`pg_${String(i).padStart(18, '0')}`, 'p1');
     }
-    expect(said(await w.mine('my_tiffins', {})).match(/\(tr_/g)).toHaveLength(120);
+    // 12-24: forty at a time, each answer saying how many there are and how to go on, so walking them gives every one.
+    const seen = new Set<string>();
+    for (let offset = 0; offset < 120; offset += 40) {
+      const page = said(await w.mine('my_tiffins', offset ? { offset } : {}));
+      expect(page).toContain(`${offset + 1} to ${offset + 40} of 120`);
+      for (const id of page.match(/tr_\d+/g)!) seen.add(id);
+    }
+    expect(seen.size).toBe(120);
+    expect(said(await w.mine('my_tiffins', { about: 's119' })).match(/\(tr_/g)).toHaveLength(1);
+    expect(said(await w.mine('my_tiffins', { about: 'volcano' }))).toContain('None of the 120');
+    expect((await w.mine('my_tiffins', { offset: 500 })).isError).toBe(true);
+    // An app that keeps the old tool list can send neither, and still reaches the oldest by its subject.
+    expect(said(await w.mine('tiffin_pages', { tiffin: 'S0' }))).toContain('(pg_');
     expect(said(await w.mine('tiffin_pages', { tiffin: 'tr_000000000000000000' })).match(/\(pg_/g)).toHaveLength(120);
   });
   it('lists each subject with its id (tr_...), and that id puts the next page into the same tiffin', async () => {
@@ -289,5 +313,32 @@ describe('my_tiffins names the tiffins publish_page files into', () => {
     expect(said(await w.mine('my_tiffins', {}))).toMatch(new RegExp(`^Deep Time \\(${id}\\): 2 pages`, 'm'));
     // Another person's list holds none of it.
     expect(said(await w.theirs('my_tiffins', {}))).not.toContain(id!);
+  });
+});
+
+describe('an upload costs no more than it may (security audit 12-23)', () => {
+  it('is read no further than its limit when its body says no length', async () => {
+    const w = await world(), url = said(await w.mine('start_page_upload', { kind: 'asset', name: 'a.png' })).match(/put_url: (\S+)/)![1]!;
+    const taken = { bytes: 0, stopped: false };
+    const body = new ReadableStream<Uint8Array>({ pull(c) { if (taken.bytes >= 64 << 20) return c.close(); taken.bytes += 1 << 20; c.enqueue(new Uint8Array(1 << 20)); }, cancel() { taken.stopped = true; } });
+    const r = await w.req(url, { method: 'PUT', body, duplex: 'half' } as RequestInit);
+    expect([r.status, await r.json()]).toMatchObject([413, { error: 'UPLOAD_TOO_BIG', max: 16 << 20 }]);
+    expect(taken.stopped).toBe(true);
+    expect(taken.bytes).toBeLessThan(20 << 20);
+    expect([...w.kept.keys()].filter((k) => k.endsWith('/whole'))).toEqual([]);
+  });
+
+  it('lets go of the old keys of everyone\'s uploads from the first page alone, however many are waiting', async () => {
+    const now = Date.now(), id = (at: number, n: number): string => 'up_' + at.toString(36).padStart(9, '0') + n.toString(36).padStart(16, '0');
+    const names = new Set([...Array.from({ length: 3 }, (_, n) => id(now - UPLOAD_HELD_MS - 1000, n)), ...Array.from({ length: 5000 }, (_, n) => id(now - 1000, n))].flatMap((x) => ['tmp/mcp-upload-keys/' + x, 'tmp/mcp-drops/' + x]));
+    const asked: string[] = [], gone: string[] = [];
+    // As R2 lists: in order, a thousand at a time.
+    const r2 = {
+      put: async () => ({}), delete: async (ks: string[]) => { gone.push(...ks); },
+      list: async (o: { prefix: string; cursor?: string }) => { asked.push(o.prefix); const all = [...names].filter((k) => k.startsWith(o.prefix)).sort(), at = Number(o.cursor ?? 0); return { objects: all.slice(at, at + 1000).map((key) => ({ key, size: 1 })), truncated: at + 1000 < all.length, cursor: String(at + 1000) }; },
+    } as unknown as R2Bucket;
+    expect(await startUpload(r2, 'p1', { kind: 'html' }, now)).toHaveProperty('id');
+    expect(asked).toEqual(['tmp/mcp-uploads/p1/', 'tmp/mcp-upload-keys/', 'tmp/mcp-drops/']);
+    expect(gone).toHaveLength(6);
   });
 });

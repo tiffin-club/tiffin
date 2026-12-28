@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { stated } from './floor.js';
 import { PHONE } from '../src/make/critic.js';
 import { publishPage } from '../src/page/bundle.js';
 import { d1 } from './d1.js';
+import { sentTo } from './box.js';
 
 /*
  * The same upload sent again makes no second page (owner 12-21, review of the Explore 46 audit). A bundle or a 3D page
@@ -18,10 +20,10 @@ function box(errors: string[] = []) {
   const n = { calls: 0 };
   let go: () => void = () => undefined;
   const gate = { held: false, open: new Promise<void>((r) => { go = r; }) };
-  const fetch = async (_u: string, init: { body: string }) => {
+  const fetch = async (_u: string, init: RequestInit) => {
     n.calls++;
     if (gate.held) await gate.open;
-    const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
+    const loads = (await sentTo(init) as unknown as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
     return Response.json({ outs: loads.map((l) => (l.viewport.width === 390 && l.steps.length === PHONE.steps.length
       ? { ok: true, outputs: PHONE.names.map((k) => (SAME as Record<string, unknown>)[k] ?? null), errors }
       : l.viewport.width === 390 ? { ok: true, outputs: [4, errors, []], errors } : { ok: true, outputs: [true, [], true, []] })) });
@@ -77,14 +79,34 @@ describe('the same upload sent again', () => {
     expect(w.pages()).toBe(1);
   });
 
-  it('is a new page where the title or the html differs, and after the first was refused', async () => {
+  it('from a connected app: the same content under another title, tiffin or app is the page already in Mine, and no tiffin is left behind', async () => {
+    const w = world(), env = { DB: w.db, R2: w.R2, CSIDE: box().CSIDE, VAULT_SECRET: SECRET };
+    const [first] = await publishPage(env, 'g_1', up(), fetch, 'app:Claude');
+    const tiffins = (): number => (w.raw.prepare('SELECT COUNT(*) AS n FROM tracks').get() as { n: number }).n;
+    for (const [sent, by] of [[up({ title: 'Glass, chapter 2' }), 'app:Claude'], [up({ subject: 'Elsewhere', title: 'Other' }), 'app:ChatGPT']] as const) {
+      expect((await publishPage(env, 'g_1', sent, fetch, by))[0]).toMatchObject({ id: (first as Out).id, tiffin: (first as { tiffin: string }).tiffin, title: 'Glass text editor', again: 'up' });
+    }
+    expect([w.pages(), tiffins()]).toEqual([1, 1]);
+    // Other data, or other files, is another page: chapters made from one template are told apart by what they hold.
+    expect((await publishPage(env, 'g_1', up({ title: 'Two', data: { n: 2 } }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
+    expect((await publishPage(env, 'g_1', up({ title: 'Three', assets: [{ name: 'app.js', base64: btoa('console.log(3)') }] }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
+    expect(w.pages()).toBe(3);
+  });
+
+  it('from tiffin itself: a template started again under another title is a new page', async () => {
+    const w = world(), env = { DB: w.db, R2: w.R2 };
+    await publishPage(env, 'g_1', up(), fetch, 'person');
+    expect((await publishPage(env, 'g_1', up({ title: 'Glass again' }), fetch, 'person'))[0]).not.toHaveProperty('again');
+    expect(w.pages()).toBe(2);
+  });
+
+  it('is a new page where the html differs, and after the first was refused', async () => {
     const w = world(), env = { DB: w.db, R2: w.R2, CSIDE: box().CSIDE, VAULT_SECRET: SECRET };
     await publishPage(env, 'g_1', up(), fetch, 'app:Claude');
-    expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 2' }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
     // The same title with other html is not the same upload; it is another chapter's title, sent back (chapter-titles.test.ts).
     expect(await publishPage(env, 'g_1', up({ html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude')).toEqual([{ error: 'TITLE_TAKEN' }, 409]);
     expect((await publishPage(env, 'g_1', up({ title: 'Glass, chapter 3', html: GOOD.replace('<h1>Glass', '<h1>Glass 2') }), fetch, 'app:Claude'))[0]).not.toHaveProperty('again');
-    expect(w.pages()).toBe(3);
+    expect(w.pages()).toBe(2);
     const bad = { DB: w.db, R2: w.R2, CSIDE: box(['ReferenceError: three is not defined']).CSIDE };
     const page = up({ title: 'Kudos', html: GOOD.replace('Glass', 'Kudos') });
     expect((await publishPage(bad, 'g_1', page, fetch, 'app:Claude'))[1]).toBe(422);
@@ -102,7 +124,7 @@ describe('the connector, told the same upload again', () => {
     w.raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
     w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_1', 'c_1', ?)").run(createHash('sha256').update(T).digest('hex'), Date.now() + 3_600_000);
     const env = { DB: w.db, R2: w.R2, APP_ORIGIN: 'https://staging.tiffin.club', VAULT_SECRET: SECRET };
-    const said = async (): Promise<string> => ((await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: up() } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+    const said = async (): Promise<string> => ((await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: stated('publish_page', up()) } }) }), env as never)).json()) as { result: { content: { text: string }[] } }).result.content[0]!.text;
     const first = await said(), again = await said();
     const link = first.match(/https:\S+&k=\S+/)![0];
     expect(again).toMatch(/^Glass text editor is already up: .*nothing new was made\. Its link: /);

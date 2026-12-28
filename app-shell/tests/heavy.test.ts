@@ -69,6 +69,8 @@ describe('a heavy interactive page goes in whole', () => {
     expect(kindOf('basis.ktx2')).toBe('image/ktx2');
     expect(kindOf('draco.wasm')).toBe('application/wasm');
     expect(kindOf('room.hdr')).toBe('image/vnd.radiance');
+    // A scene captured as Gaussian splats (owner 12-22): data a renderer reads, never run.
+    for (const f of ['room.ply', 'room.spz', 'room.splat']) expect(kindOf(f), f).toBe('application/octet-stream');
     // A built app's scripts and styles are its own files (served sandboxed by themselves); an html never is.
     expect(kindOf('x.js')).toBe('text/javascript');
     expect(kindOf('x.svg')).toBe('image/svg+xml');
@@ -82,10 +84,10 @@ describe('a heavy interactive page goes in whole', () => {
   it('a larger file goes up on its own, streamed by its owner, and no one else may add to the page', async () => {
     const w = await world();
     const m = (await (await w.go('/api/pages', { method: 'POST', json: { subject: 'Knot', title: 'Knot field', html: scene(10) } })).json()) as { id: string };
-    const big = new Uint8Array(40 * MB);
+    const big = new Uint8Array(25 * MB);
     const r = await w.go(`/api/pages/${m.id}/assets/city.glb`, { method: 'PUT', body: big, headers: { 'content-length': String(big.length) } });
     expect(r.status).toBe(200);
-    expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.bytes.length).toBe(40 * MB);
+    expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.bytes.length).toBe(25 * MB);
     expect(w.kept.get(`pages/${m.id}/assets/city.glb`)?.type).toBe('model/gltf-binary');
     expect((await w.go(`/api/pages/${m.id}/assets/x.html`, { method: 'PUT', body: 'x', headers: { 'content-length': '1' } })).status).toBe(400);
     const other = await world();

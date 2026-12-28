@@ -1,51 +1,55 @@
 import { describe, expect, it } from 'vitest';
-import { briefPage } from '../src/make/brief.js';
-import { CONTRACTS, dataFaults, shapeFaults } from '../src/track/character.js';
+import { askedOf, capabilitiesFor } from '../src/connector/capabilities.js';
+import { COMPONENTS, SPEC, SPEC_LINE, blockFaults } from '../src/make/blocks.js';
+import { QUALITY_CHAPTER } from '../src/connector/quality.js';
+import { qualityOf } from '../src/make/reads.js';
 
-/* Blocks: a brief is more than a list. A subject whose sources carry a fixture, a table or numbers gets
- * the module for it. A block is data the sources gave, never a slot: no data, no block. */
-const SOURCES = [{ kind: 'feed', url: 'https://news.club.example/rss', gives: ['headlines'] }] as never;
-const NOW = Date.parse('2026-12-09T12:00:00Z');
-const item = (n: number) => ({ title: `Seoul beat Ulsan ${n}`, why: 'It decides who leads at the winter break.', source: 'https://news.club.example/a/' + n, at: '2026-12-08', area: 'Results', weight: 3 - (n % 3) });
-const BASE = { asOf: '2026-12-09', lede: 'Seoul beat Ulsan 2–1 and went top', context: 'A late penalty decided it.', since: 'first', parts: ['Fixtures', 'Results', 'Table'], items: [item(1), item(2), item(3)] };
-const MATCH = { type: 'hero_match', home: 'FC Seoul', away: 'Ulsan HD', competition: 'K League 1', status: 'final', score: { home: 2, away: 1 }, at: '2026-12-08', source: 'https://news.club.example/a/1' };
-const TABLE = { type: 'standings_mini', title: 'K League 1', rows: [['FC Seoul', 38, 71], ['Ulsan HD', 38, 69], ['Jeonbuk', 38, 66], ['Pohang', 38, 60]].map(([name, played, points], i) => ({ name, played, points, mine: i === 0 })), source: 'https://news.club.example/table' };
-const METRICS = { type: 'metric_strip', metrics: [{ label: 'Goals', value: '61', delta: '+3' }, { label: 'Clean sheets', value: '14' }], source: 'https://news.club.example/stats' };
-const at = (data: object) => dataFaults('tracking', data, SOURCES, NOW).map((f) => `${f.code} ${f.at}`);
+/* The infographic components as typed data (spec 1, 2026-12-24): declared, a scale is read by code and not only by eye. */
+const S = 'https://example.org/a', D = '2026-12-24';
+const whole: Record<string, unknown>[] = [
+  { kind: 'headline_number', value: 429.18, unit: 'ppm', label: 'CO2', source: S, as_of: D },
+  { kind: 'bars', unit: '%', rows: [{ label: 'a', value: 3 }, { label: 'b', value: -2, pair: 1 }], source: S, as_of: D },
+  { kind: 'timeline', events: [{ date: D, label: 'x', source: S }] },
+  { kind: 'comparison', sides: ['a', 'b'], measures: [{ label: 'm', unit: 'kg', values: [1, null] }], source: S, as_of: D },
+  { kind: 'map', unit: 'M', places: [{ name: 'Seoul', lat: 37.5, lon: 127, value: 5 }], source: S, as_of: D },
+  { kind: 'verdict_table', claims: [{ claim: 'c', verdict: 'agree', sources: [S, 'https://example.com/b'] }, { claim: 'd', verdict: 'unknown', sources: [] }] },
+  { kind: 'quote', words: 'So it is.', who: 'Ana', where: S, when: D },
+  { kind: 'media', src: 'a.jpg', shows: 'a', credit: 'Ana', licence: 'CC BY 4.0' },
+  { kind: 'next', href: S, label: 'Read on', price: 12, currency: 'USD', seller: 'Shop', as_of: D },
+  { kind: 'disclosure', says: 'Paid for by Shop' },
+];
+const lacks = (i: number, more: Record<string, unknown>): string => blockFaults({ blocks: [{ ...whole[i], ...more }] })!.join();
 
-describe('blocks in a tracking brief’s data', () => {
-  it('are optional: a brief with none holds as it did', () => {
-    expect(at(BASE)).toEqual([]);
-    expect(at({ ...BASE, blocks: [] })).toEqual([]);
+describe('components', () => {
+  it('each named in the spec is one the reader knows, and whole ones lack nothing', () => {
+    expect(whole.map((b) => b.kind)).toEqual(Object.keys(COMPONENTS));
+    expect(blockFaults({ blocks: whole })).toEqual([]);
   });
-  it('take a match, a small table and a strip of numbers, each from an agreed source', () => {
-    expect(at({ ...BASE, blocks: [MATCH, TABLE, METRICS] })).toEqual([]);
+  it('says what an unfair or unsourced one lacks', () => {
+    expect(lacks(1, { from: 40 })).toMatch(/starts at 40 and does not say so/);
+    expect(lacks(1, { from: 40, from_label: 'from 40' })).toBe('');
+    expect(lacks(0, { value: 'high' })).toMatch(/not a number/);
+    expect(lacks(0, { source: undefined, as_of: undefined })).toMatch(/no source, no day/);
+    expect(lacks(5, { claims: [{ claim: 'c', verdict: 'agree', sources: [S, S] }] })).toMatch(/fewer than two sources/);
+    expect(lacks(4, { places: [{ name: 'x', lat: 137, lon: 0, value: 1 }] })).toMatch(/not on the earth/);
+    expect(lacks(8, { currency: undefined })).toMatch(/price goes with its currency/);
+    expect(blockFaults({ blocks: [whole[0], { kind: 'gauge' }] })).toEqual(['block 2 is no component ("gauge")']);
   });
-  it('are sent back where they are not what they say they are', () => {
-    expect(at({ ...BASE, blocks: [{ ...MATCH, type: 'banner' }] })).toEqual(['SHALLOW blocks.0.type']);
-    expect(at({ ...BASE, blocks: [{ ...MATCH, source: 'https://elsewhere.example/x' }] })).toEqual(['UNSOURCED blocks.0.source']);
-    expect(at({ ...BASE, blocks: [{ ...MATCH, score: undefined }] })).toEqual(['SHALLOW blocks.0.score']);
-    expect(at({ ...BASE, blocks: [{ ...TABLE, rows: TABLE.rows.slice(0, 3) }] })).toEqual(['SHALLOW blocks.0.rows']);
-    expect(at({ ...BASE, blocks: [{ ...METRICS, metrics: [{ label: 'Goals', value: '61' }] }] })).toEqual(['SHALLOW blocks.0.metrics']);
-    expect(at({ ...BASE, blocks: [MATCH, TABLE, METRICS, MATCH, MATCH] })).toEqual(['SHALLOW blocks']);
+  it('leaves a page that declares none alone, whatever else its data calls blocks', () => {
+    for (const d of [null, {}, { blocks: [] }, { blocks: 3 }, { blocks: [{ kind: 'stone', x: 1 }] }, { blocks: ['a'] }]) expect(blockFaults(d)).toBeNull();
   });
-  it('are told to the maker with the shape of the data', () => {
-    expect(CONTRACTS.tracking.data).toContain('"blocks"');
+  it('is one check of a preview, only where some are declared', () => {
+    const of = (data: unknown) => qualityOf('<a href="https://e.org">s</a>', [], data, { frames: [], wall: null, measured: false }).checks.find((c) => c.name === 'components');
+    expect(of(null)).toBeUndefined();
+    expect(of({ blocks: whole })!.ok).toBe(true);
+    expect(of({ blocks: [{ kind: 'bars', rows: [] }] })).toMatchObject({ ok: false });
   });
-  it('do not trip the shape of the page: blocks of different types sit in one list, and a day with none says []', () => {
-    expect(shapeFaults({ ...BASE, blocks: [MATCH, TABLE] }, { ...BASE, blocks: [METRICS] })).toEqual([]);
-    expect(shapeFaults({ ...BASE, blocks: [MATCH] }, { ...BASE, blocks: [] })).toEqual([]);
-  });
-});
-
-describe('briefPage draws the blocks', () => {
-  const html = briefPage('FC Seoul', 'en');
-  it('with a module for each type, from the data’s words only', () => {
-    for (const t of ['hero_match', 'standings_mini', 'metric_strip']) expect(html).toContain(t);
-    expect(html).toContain('data.blocks');
-  });
-  it('keeps a score behind a tap until the reader asks for it', () => {
-    expect(html).toMatch(/class="[^"]*veil|'veil/);
-    expect(html).toContain('aria-pressed');
+  it('is a kind of its own, offered and not asked for, and says tiffin draws none of them', () => {
+    expect(capabilitiesFor('x', 'components', false).components).toBe(SPEC);
+    expect(capabilitiesFor('x', undefined, false).components).toBe(SPEC_LINE);
+    expect(SPEC_LINE.length).toBeLessThan(500);
+    expect(askedOf({ about: 'components: voices' }).kind).toBe('components');
+    expect(QUALITY_CHAPTER.see_also).toMatch(/kind components/);
+    expect(SPEC.how).toMatch(/draws none of them itself yet.*offered, not asked for/);
   });
 });

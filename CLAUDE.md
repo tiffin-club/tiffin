@@ -2,6 +2,10 @@
 
 **tiffin has no agent of its own; it works with yours** (owner, 2026-12-19). A person's own agents make and upload; tiffin keeps, plays and passes on what they make. The curtain is where a person connects those agents (`app-shell/web/src/Connect.tsx`, a dial of their marks that turns on its own); the in-app maker and the Hermes gateway stay only as ordinary uploaders on their own account.
 
+**The name** (owner, 2026-12-23): tiffin is a name. Never translate it, in any language, the owner's Korean
+included (write tiffin or 티핀). It is a concierge curator, a very young, very capable French gentleman who
+controls everything (`CONTEXT.md` "The name").
+
 Product pivot from Campsite (`campsite.ing`) → **tiffin.club**.  
 This repository is the Tiffin brand + edge surface + future app monorepo seed under org `tiffin-club`.
 
@@ -13,7 +17,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 - **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
 
-- **What tiffin is (2026-12-19, the upload pivot):** "Your agents publish everywhere. tiffin is where you keep and pass them." Any agent, any model, uploads a web app made as html through tiffin's MCP connector instead of deploying it, and one link plays it for anyone. tiffin runs no agent of its own for this. Terms: `CONTEXT.md` ("Upload and share"); the curator, tracks and upkeep are on hold.
+- **What tiffin is (2026-12-19, the upload pivot):** "Your agents publish everywhere. tiffin is where you keep and pass them." Any agent, any model, uploads a web app made as html through tiffin's MCP connector instead of deploying it, and one link plays it for anyone. It is neutral to who or what made a work, and it is where a work goes on from one person to the next: anyone its maker allows may make a spin-off of it, and whether the maker takes anything back from one is theirs alone to choose. tiffin runs no agent of its own for this. Terms: `CONTEXT.md` ("Upload and share"); the curator, tracks and upkeep are on hold.
 - **Page:** one uploaded web app. No front and back, motion or source link is required of it (advice only). **Mine** is Shared and Received; numbers live only in a page's Details.
 - **Platform promises, kept in code:** a link lives until its owner stops it, and an upload can be exported as it was sent and deleted at any time; tiffin's own pages pass the same gate as every upload, with no list of exceptions, and a change to the gate is written in `POLICY_CHANGELOG.md` and never applied to what is already up; the person who uploads owns it, and tiffin takes only what storing, playing and sharing it need.
 - **Platform and content never mix:** tiffin.club draws its chrome (header, rail, curtain, ✕, page dots, turn arrows, its glass controls); a page draws only its subject, inside its card. Told, measured and refused in code: `CONTENT_BOUNDARY.md`.
@@ -28,7 +32,7 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 | | |
 |---|---|
 | Org | [`tiffin-club`](https://github.com/tiffin-club) (display **tiffin.club**, Free) |
-| **App development repo** | **[`tiffin-club/tiffin`](https://github.com/tiffin-club/tiffin)** — **private** |
+| **App development repo** | **[`tiffin-club/tiffin`](https://github.com/tiffin-club/tiffin)** — **public** ([Elastic License 2.0](LICENSE)) |
 | Org profile | [`tiffin-club/.github`](https://github.com/tiffin-club/.github) — public |
 | Default branch | `main` |
 | Local checkout | `~/projects/tiffin` → `origin https://github.com/tiffin-club/tiffin.git` |
@@ -39,6 +43,12 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 Do not open parallel personal forks under `ReliOptic/` for Tiffin product work unless the owner asks. Prefer PRs on `tiffin-club/tiffin`.
 
 Campsite code remains under `ReliOptic/Campsite` / `ReliOptic/campsite-duo` until a deliberate transfer.
+
+**This repository is public: it holds the app's code and nothing about running the service** (owner, 2026-12-25). Accounts
+and access settings, people's addresses, costs, the reasons behind limits, incidents, runbooks and internal screens go to
+the owner's private repository, never here: not in a file or a comment, a branch name, a commit message, an issue, a PR or
+its pictures. A comment says what the code does, not what went wrong or what it cost. If a task needs such a note, say so
+to the owner instead of writing it here.
 
 ## Host topology (locked)
 
@@ -60,7 +70,7 @@ cd ../staging-shell && wrangler deploy
 
 **Staging and Hermes always ship together**: the same commit, on staging's data. A merge to `main` releases both (`.github/workflows/release.yml`); by hand, `cd app-shell && npm run deploy:staging`. Never `wrangler deploy --env staging` alone. Held by `app-shell/tests/release.test.ts`.
 
-**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, switched on only where `env.PLACE === 'hermes'` (`wrangler.toml` `[env.hermes]`), and a test shows it off on staging.
+**Hermes is the agent version; staging is the product without agents** (owner, 2026-12-21). What goes to staging goes to Hermes; what the owner asks for on Hermes alone stays off staging. It ships in the same commit, in the whole app that Hermes alone runs (`app-shell/src/worker.ts`); staging and production run the core (`app-shell/src/core.ts`), and `app-shell/tests/core.test.ts` holds that nothing of it is in there.
 
 ## Infra / ERD (do not tangle)
 
@@ -87,10 +97,10 @@ staging.tiffin.club → tiffin-staging  → D1_tiffin_stg + R2_tiffin_stg (when 
 2. **Least code that does it.** No drive-by refactors.
 3. **Done means checked** on the real host (`tiffin.club` / `app` / `staging`), not only “deploy said ok”.
    For a change to what the owner sees on an iPhone (“Check as much as the change touches” below says how much), check it yourself on the installed app, on every iPhone screen class and the iPhone Duo (cover and inner: `--device iphone-duo-folded,iphone-duo-unfolded`; `all` leaves it out; and the inner display stood upright, which many people use: `--device iphone-duo-unfolded --orientation landscape`, 669x951), in light and dark. Then report with the screenshots you opened. Never end with "restart the app and check on your phone".
-   A staging release already does it (job `iphone` in `release.yml`: every screen class, light and dark; artifact `iphone-screens`): read that job's result and open its PNGs.
+   A staging release already does it (jobs `iphone` and `iphone-webkit` in `release.yml`: every screen class and the Duo, light and dark; artifacts `iphone-screens-*`): read their results and open their PNGs.
    For a change not yet released: `scripts/iphone-check.sh <url>` (PWA Stage, installed at `/opt/pwa-stage` by the cloud environment; every screen class, light and dark). Open the PNGs it lists; the last line `IPHONE-CHECK: FAIL` means fix before reporting. If it cannot run, `scripts/iphone-check.sh --selftest` says whether the machine or the page is at fault.
    It also runs the keyboard check (`tools/iphone/keyboard.mjs`: the visible area shrunk as a phone's keyboard shrinks it, 390x844 to 390x500 and the other classes; the page is the real bundle, signed in by a stand-in): the curtain must end on the keys, with its taps whole above the line. `TIFFIN_KEYBOARD_CHECK=0` leaves it out.
-   **Check as much as the change touches, and no more.** Run the unit test of the area you changed, then one smoke: `scripts/iphone-check.sh <url> --smoke` (one phone, dark, no keyboard sweep; `TIFFIN_KEYBOARD_CHECK=1` only when the curtain or keyboard code changed). Do not repeat the full class, WebKit or PWA sweep for a change that is not UI (backend, logic, tests, docs), nor after every fix of a UI one: run the full sweep once, for a change that moves layout across screens. The staging release's `iphone` and `keyboard` jobs run only when a UI file changed since what staging runs (`tools/iphone/ui-changed.mjs`), so a merge that is not UI is not swept there either. Report the unit test, the smoke screen you opened, and what you did not sweep.
+   **Check as much as the change touches, and no more.** Run the unit test of the area you changed, then one smoke: `scripts/iphone-check.sh <url> --smoke` (one phone, dark, no keyboard sweep; `TIFFIN_KEYBOARD_CHECK=1` only when the curtain or keyboard code changed). Do not repeat the full class, WebKit or PWA sweep for a change that is not UI (backend, logic, tests, docs), nor after every fix of a UI one: run the full sweep once, for a change that moves layout across screens. The staging release's `iphone`, `iphone-webkit`, `keyboard` and `signed-out` jobs run only when a UI file changed since what staging runs (`tools/iphone/ui-changed.mjs`), so a merge that is not UI is not swept there either. Report the unit test, the smoke screen you opened, and what you did not sweep.
    It is Chromium emulating iPhones, not WebKit: say "simulated iPhone classes". Ask the owner only for what it cannot show (real Safari paint, touch feel, push).
 4. Prefer reversible choices; report what you chose. Ask the owner only for: production cutover of the Campsite app, paid spend over trivial registrar/dev, irreversible remote deletes, security incidents.
 5. Korean when talking to the owner; English ok in code/commits.
@@ -116,7 +126,7 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 
 - Subject: `type(scope): why`
 - **One task, one PR**. However many asks come in one message, each gets its own branch, PR and merge; never two tasks in one PR (as #48 bundled the curtain with the status-bar blur).
-- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. GitHub cannot require checks on this private repo, so never merge around it. Then the next task.
+- The loop, Matt Pocock style, per task: grill the design yourself → PR with the decisions and the failing test first → code until green → check on the real host → squash-merge with `node tools/pr/merge.mjs <n>`, which refuses unless `task` and `app` (the release's check, tests and build) passed on the head. Never merge around it. Then the next task.
 - CI `pr` labels each PR `type:*` / `area:*` from its title and refuses it unless it is one canonical task with a filled
   `## Grill`, and `feat`/`fix` carry a test — the rule is `tools/pr/rules.mjs`, not these lines
 - Co-author trailer with the model name when Claude authors the commit
@@ -127,12 +137,14 @@ Secrets: Cloudflare + local env files only (mode 0600). Never in git, chat dumps
 - `holding/` — Worker `tiffin-web`
 - `app-shell/` — Worker `tiffin-app`
 - `staging-shell/` — Worker `tiffin-staging`
-- `cside/` — Worker `tiffin-cside`: C-Side, the browser brought from Campsite (a Container, staging only, reached by the app's binding)
+- `cside/` — Workers `tiffin-cside` (staging) and `tiffin-cside-production`: C-Side, the browser brought from Campsite (a Container, reached by the app's binding)
+- `bell/` — Workers `tiffin-bell` (staging) and `tiffin-bell-production`: a bell a person, held by an AI app of theirs that waits and rung as they speak (reached by the app's binding)
 - `brand/` — wordmark assets
 - `tools/sound/` — `ingest-suno.mjs`: a sheet of sounds (one WAV) split, levelled and placed in `app-shell/web/public/sounds/`, and the catalog's `PRESENT` updated
+- `tools/mcp-doctor/` — the connector asked step by step by the official MCP client: `node tools/mcp-doctor/run.mjs --base <origin>`. Run it first when someone's AI app has no tiffin tools; their own app's side is `/mcp/doctor`
 - `tools/pr/` — what a PR is (task, labels, grill, canon scopes), run by `.github/workflows/pr.yml`
-- `plugins/tiffin/` — Claude plugin (tiffin MCP + make-tiffin skill); marketplace at `.claude-plugin/marketplace.json`
-- `docs/HOST-TOPOLOGY.md`, `docs/PIVOT-CHECKLIST.md`
+- `plugins/tiffin/` — source of the Claude plugin (tiffin MCP, make-page, see-it-play, the craft skills). People install it from the public `tiffin-club/tiffin-plugin`, which copies each release by itself; never edit it there. How: `plugins/tiffin/README.md`
+- `docs/HOST-TOPOLOGY.md`
 
 ## Relationship to Campsite
 
@@ -149,6 +161,4 @@ Do not run Tiffin product work in the **Campsite** cloud environment.
 
 ## Google OAuth / SSO
 
-Parallel to Campsite GCP OAuth. Project **Tiffin** `<GCP_PROJECT_ID>`.  
-Public branding pages on tiffin.club; callbacks on app/staging.  
-Full checklist: `docs/GOOGLE-OAUTH.md`. Do not reuse Campsite client IDs on Tiffin hosts.
+Callbacks are on each host's own origin (`/auth/google/callback`, `/auth/google/workspace/callback`). Do not reuse Campsite client IDs on Tiffin hosts.

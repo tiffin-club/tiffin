@@ -21,6 +21,8 @@ export const BEAT_MS = 220;
 export const FEELS = {
   rail: { at: [0, BEAT_MS, BEAT_MS * 2], ms: 70 },
   breach: { at: [0], ms: 140 },
+  /** The membrane beginning to give, on the way there: one light touch (owner 12-23). */
+  give: { at: [0], ms: 12 },
   /** The wheel's ratchet: one short click a row. */
   tick: { at: [0], ms: 4 },
 } as const satisfies Record<string, Feel>;

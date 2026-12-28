@@ -14,12 +14,23 @@ describe('the keys, with no mouse', () => {
     expect(beyondOf(1, 0, 3)).toBe(false);
     expect(beyondOf(1, 2, 3)).toBe(true);
     expect(leaves).toMatch(/\(e\.key === 'ArrowRight' \|\| e\.key === 'ArrowLeft'\) && beyondOf\(d, atRef\.current, n\)\) \{ native\.tiffinBeyond = d; return; \}/);
-    expect(leaves).toMatch(/if \(native\.tiffinBeyond\) \{ e\.preventDefault\(\); go\(native\.tiffinBeyond\); return; \}/);
+    expect(leaves).toMatch(/if \(native\.tiffinBeyond\) \{ e\.preventDefault\(\); turnOn\(native\.tiffinBeyond\); return; \}/);
   });
-  it('the Lounge\'s turn is a Tab stop', () => {
+  it('the reel\'s turn is a Tab stop', () => {
     expect(leaves).toMatch(/data-at=\{at\} tabIndex=\{0\}/);
   });
-  it('in Focus, a plain ← → in the app\'s own window turns to the next work, as Ctrl or Cmd with it does', () => {
-    expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\)/);
+  it('the Lounge just opened, where nothing has the keyboard, scrolls by the same keys (review 12-23)', () => {
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/held \? undefined : stageKeys\(\)/);
+    // Over the grid the reel has them, from the first.
+    expect(readFileSync(new URL('../web/src/Reel.tsx', import.meta.url), 'utf8')).toMatch(/querySelector<HTMLElement>\('\.leaves'\)\?\.focus\(/);
+    const fx = readFileSync(new URL('../web/src/stageKeys.ts', import.meta.url), 'utf8');
+    // Only a key nobody has: one on a card, a button or in a field is its own.
+    expect(fx).toMatch(/e\.target !== document\.body \|\| e\.defaultPrevented/);
+    for (const k of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', "' '", 'Home', 'End']) expect(fx).toContain(`${k}: `);
+  });
+  // Owner 12-23: "화살표 움직이는 게임인데 다음 화면넘어가고": the page holds the keys in Focus, and a plain arrow turns nothing there.
+  it('in Focus only Ctrl or Cmd with ← → turns to the next work', () => {
+    expect(app).toMatch(/if \(across\(e\) && !writing\(e\.target\)\)/);
+    expect(app).not.toMatch(/across\(e\) \|\|/);
   });
 });

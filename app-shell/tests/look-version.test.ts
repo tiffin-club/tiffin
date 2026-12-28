@@ -16,7 +16,9 @@ describe('look.js is kept on the device under a name of its content', () => {
   });
   it('the build names it by its content', () => {
     const v = createHash('sha256').update(readFileSync(new URL('../web/public/look.js', import.meta.url))).digest('hex').slice(0, 10);
-    const named = (config.plugins as { name?: string; transformIndexHtml?: (h: string) => string }[]).find((p) => p.name === 'look-version')!;
+    // vite.config.ts is a function of the mode (mode tvwgt is the TV's local bundle alone): the app build is the other one.
+    const app = typeof config === 'function' ? config({ command: 'build', mode: 'production' }) : config;
+    const named = (app.plugins as unknown as { name?: string; transformIndexHtml?: (h: string) => string }[]).flat().find((p) => p.name === 'look-version')!;
     expect(named.transformIndexHtml!(readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'))).toContain(`<script src="/look.js?v=${v}"></script>`);
   });
 });

@@ -54,14 +54,15 @@ describe('one gate, every maker: where a page is published (POLICY_CHANGELOG.md,
     const R2 = { put: async (k: string, v: unknown) => { kept.set(k, v); return {}; }, get: async () => null, delete: async () => undefined, list: async () => ({ objects: [] }) } as unknown as R2Bucket;
     return { env: { DB: db, R2 }, kept };
   }
-  // Each maker's chapter has a title of its own (chapter-titles.test.ts).
+  // Each maker's chapter has a title of its own (chapter-titles.test.ts), and words of its own: a connected app's upload of
+  // content already in Mine is that page (same-upload.test.ts).
   const page = (html: string, title = 'Banff') => ({ subject: 'Banff', title, html });
   const FLAT = '<html><body><p>still</p></body></html>';
 
   it('a still page with no source link is kept for every maker, and its maker is told what the floor found (decision D2)', async () => {
     const { env } = await world();
     for (const by of MAKERS) {
-      const [out, status] = await publishPage(env, 'g_1', page(FLAT, 'Banff by ' + by), fetch, by);
+      const [out, status] = await publishPage(env, 'g_1', page(FLAT.replace('still', 'still, ' + by), 'Banff by ' + by), fetch, by);
       expect(status, by).toBe(200);
       expect(out, by).toMatchObject({ advice: expect.arrayContaining([expect.stringMatching(/source/)]) });
     }

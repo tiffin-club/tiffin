@@ -2,11 +2,11 @@
  * No rule keeps a page's words or controls out of a box any more (owner 12-19, docs/INTERACTION_SPEC.md §1): out of Focus the
  * app draws the page as a card below its header and the page is looked at, not played; in Focus it has the whole screen.
  * The app still tells the page what lies over it (--tf-safe-*, web/src/safe.ts) for pages made before; no call that makes a
- * page asks for it. A constant of this repository.
+ * page asks for it, and every one says the whole width is the page's (WHOLE, src/make/lean.ts). A constant of this repository.
  */
 
-/** The page played with the hands says so, so the app can offer it the whole screen (web/src/safe.ts, the bridge's 'play'). */
-export const PLAY = 'A page the person plays or steers with their hands (a game, a simulator, a 3D scene) says so with <meta name="tiffin-mode" content="play"> in its head: the app then shows its Focus button as the way in. Every other page leaves the meta out.';
+/** The page played with the hands says so, and has the whole screen: the app's marks keep off its controls and are away while it is played (web/src/safe.ts sideUp, the bridge's 'play'). */
+export const PLAY = 'A page the person plays or steers with their hands (a game, a simulator, a 3D scene) says so with <meta name="tiffin-mode" content="play"> in its head. The whole screen is then the page\'s, its foot and its sides too: a stick, pads and buttons stand where the thumbs are. The app keeps two small round marks, 44 px each, at the left and the right edge: at the foot, or higher up that edge where the page has a control there, never on its top. They are gone while a finger or a key is down. What a finger works is an element of its own that listens for it, not only painted on a canvas: the app sees where such an element stands and keeps off it. Every other page leaves the meta out, and has the app\'s two marks in its bottom corners, clear of its words and controls.';
 
 /*
  * The top row (2026-12-16, Block Down on 390 by 844: a "13% destroyed" readout set on its own at the top right lay

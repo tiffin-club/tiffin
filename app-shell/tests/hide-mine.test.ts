@@ -41,7 +41,7 @@ describe('Profile → Hidden', () => {
       { id: 'pg_a', title: 'pg_a', tiffin: 'Tides', color: '#123456' },
     ]);
   });
-  it('is a row of Profile under My Tiffins, each page with one button that shows it in Mine again, and Mine fetched again after', () => {
+  it('is a row of the Settings under My Tiffins, each page with one button that shows it in Mine again, and Mine fetched again after', () => {
     const tsx = readFileSync(new URL('../web/src/Profile.tsx', import.meta.url), 'utf8');
     expect(tsx).toMatch(/label="Hidden" onClick=\{\(\) => setPage\('hidden'\)\}/);
     expect(tsx).toMatch(/\{page === 'hidden' && <Hidden onShown=\{p\.onMineChanged\} \/>\}/);

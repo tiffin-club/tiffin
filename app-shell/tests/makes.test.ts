@@ -146,9 +146,9 @@ describe('wrangler.toml', () => {
     // The upload's own way in: publish_page names a subject, and the twin's env reaches the count.
     const { db, raw } = d1();
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at, agreed_at) VALUES ('p1', 'p1@example.com', 'P', '', 0, 0)").run();
-    for (let i = 0; i < 10; i++) expect('error' in await tiffinFor(db, 'p1', { subject: 'subject ' + i }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(false);
-    expect(await tiffinFor(db, 'p1', { subject: 'the eleventh' }, { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).not.toHaveProperty('error');
-    expect(await tiffinFor(db, 'p1', { subject: 'in production' }, { APP_ORIGIN: PRODUCTION })).toEqual({ error: 'TIFFIN_LIMIT' });
+    for (let i = 0; i < 10; i++) expect('error' in await tiffinFor(db, 'p1', { subject: 'subject ' + i }, '', { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).toBe(false);
+    expect(await tiffinFor(db, 'p1', { subject: 'the eleventh' }, '', { APP_ORIGIN: TWIN, TIFFINS_PER_DAY: '30' })).not.toHaveProperty('error');
+    expect(await tiffinFor(db, 'p1', { subject: 'in production' }, '', { APP_ORIGIN: PRODUCTION })).toEqual({ error: 'TIFFIN_LIMIT' });
     for (const name of ['staging', 'hermes']) expect(env(name), name).toContain('TIFFINS_PER_DAY = "off"');
     expect(vars.replace(/^\s*#.*$/gm, '')).not.toMatch(/^TIFFINS_PER_DAY\s*=/m);
   });

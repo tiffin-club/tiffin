@@ -25,17 +25,13 @@ describe('how a photograph sits on a screen', () => {
   it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each', () => {
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(FRAME).length - 1).toBe(1);
   });
-  it('is in the connector\'s make-page skill too', () => {
-    expect(readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8')).toMatch(/`object-fit: contain`, in front of a blurred, darkened copy[\s\S]*`object-fit: cover` with `object-position`/);
-  });
 
   it('puts a dark scrim under words and figures set on a photograph, a gradient or a translucent backdrop, and says how dark', () => {
     expect(SCRIM).toMatch(/linear-gradient/);
     expect(SCRIM).toMatch(/translucent backdrop/);
     expect(SCRIM).toMatch(/4\.5:1/);
   });
-  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in the connector\'s skill', () => {
+  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each', () => {
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(SCRIM).length - 1).toBe(1);
-    expect(readFileSync(new URL('../../plugins/tiffin/skills/make-page/SKILL.md', import.meta.url), 'utf8')).toMatch(/dark scrim[\s\S]*linear-gradient/);
   });
 });

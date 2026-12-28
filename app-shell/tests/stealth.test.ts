@@ -22,8 +22,8 @@ describe('the home keeps its chrome', () => {
     expect(app).not.toMatch(/className="wake"/);
   });
 
-  it('only Focus hides them', () => {
-    expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+  it('only Focus and the reel hide them', () => {
+    expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
   });
 
   it('the page is not told a mouse stirred: nothing waits to be woken', () => {

@@ -27,8 +27,9 @@ describe('the model portfolio', () => {
   it('prices a call by the family of the model that answered it', () => {
     expect(priceOf('claude-opus-5-5').in).toBe(4);
     expect(priceOf('claude-haiku-5-5').in).toBe(0.1);
-    expect(priceOf('claude-sonnet-5-5').in).toBeGreaterThan(priceOf('claude-haiku-5-5').in);
-    expect(priceOf('claude-sonnet-5-5').in).toBeLessThan(priceOf('claude-opus-5-5').in);
+    expect(priceOf('claude-sonnet-5-5')).toMatchObject({ in: 2, out: 10, cacheRead: 0.1, cacheWrite: 2.5 });
+    expect(priceOf('claude-opus-5-5')).toMatchObject({ in: 4, out: 20, cacheRead: 0.2, cacheWrite: 5 });
+    expect(priceOf('claude-haiku-5-5')).toMatchObject({ in: 0.1, out: 0.5, cacheRead: 0.01, cacheWrite: 0.125 });
     expect(priceOf('claude-haiku-6-0').in).toBe(0.1);
     expect(costOf('house', { text: 'x', model: 'claude-haiku-5-5', tokens: { in: 1_000_000, out: 1_000_000 } })).toBe(100_000 + 500_000);
     expect(costOf('house', { text: 'x', model: 'claude-opus-5-5', tokens: { in: 1_000_000, out: 0 } })).toBe(4_000_000);

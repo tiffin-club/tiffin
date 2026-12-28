@@ -4,6 +4,7 @@ import { pages } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { d1 } from './d1.js';
 import { audit } from '../src/page/audit.js';
+import { sentTo } from './box.js';
 
 /*
  * A kept page judged again by the five gates (spec M12): its owner asks, the page is played as it is kept, and its meta
@@ -74,7 +75,7 @@ describe('the owner\'s audit look', () => {
     const obj = (k: string) => { const v = keys.get(k)!; return { key: k, size: v.bytes.length, text: async () => new TextDecoder().decode(v.bytes), arrayBuffer: async () => v.bytes.buffer, httpMetadata: v.type ? { contentType: v.type } : {} }; };
     const R2 = { get: async (k: string) => (keys.has(k) ? obj(k) : null), list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }) } as unknown as R2Bucket;
     let sent: { name: string; type: string }[] = [];
-    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { sent = (JSON.parse(String(init.body)) as { files: { name: string; type: string }[] }).files; return Response.json({ outs: [] }); } } as unknown as Fetcher;
+    const CSIDE = { fetch: async (_u: string, init: RequestInit) => { sent = (await sentTo(init)).files; return Response.json({ outs: [] }); } } as unknown as Fetcher;
     await audit({ DB: db, R2, CSIDE }, 'g_1', 'pg_x');
     expect(sent.map((f) => [f.name, f.type]).sort()).toEqual([['img/pic.jpg', 'image/jpeg'], ['js/app.js', 'text/javascript'], ['loop.mp4', 'video/mp4'], ['sub/data.json', 'application/json']]);
   });

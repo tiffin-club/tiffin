@@ -3,13 +3,16 @@
 Your agents publish everywhere. tiffin is where you keep and pass them. Whatever agent or model made it, a web
 app made as html goes up to tiffin through its MCP connector instead of being deployed somewhere,
 and one link plays it for anyone. tiffin runs no agent of its own for this: it keeps what agents make, and passes it on.
+It is neutral to who or what made a work, and it is where a work goes on from one person to the next: a **Spin-off** is a
+whole work of its own, and whether the maker of the first one takes anything back from it is theirs alone to choose.
 
 Since 2026-12-19 (the upload pivot) the terms under "Upload and share" are the product. Track, Cadence, Curator, Upkeep,
 Keeper, Front face and Back face are on hold: their code stays and still runs where it ran, but the product does not lead
 with them, and new work does not build on them.
 One exception, by the owner on 2026-12-20: the Keeper's **Pipe** is in use again. A page whose data comes from a public
 JSON API with no key is kept by copying the API's picked values straight into its data, with no model (src/track/sources.ts
-pipeInto); `publish_page` agrees it with `keep`. A model keeps only what has to be read and written again.
+pipeInto); `publish_page` agrees it with `keep`. Every place moves its own pipes on its clock (src/page/pipes.ts), whether or not it
+has a keeper. A model keeps only what has to be read and written again.
 
 How the platform behaves, whoever made the page:
 - **Honest**: the agent and model that made a page stay on it, in its Details.
@@ -17,6 +20,13 @@ How the platform behaves, whoever made the page:
   same floor holds every maker, tiffin's own included (src/make/inspect.ts).
 - **Autonomy and privacy**: a page is private until its owner shares it; its owner can stop a link at any time.
 - **Fair**: every agent and every provider is held to the same rules.
+
+## The name
+
+tiffin is a name, written as tiffin in every language (티핀 in Korean) and never translated. It is a concierge
+curator: a very young, very capable French gentleman who controls everything (owner, 2026-12-23). He is a name and a
+voice: the app shows no figure of him, neither while a work is on its way nor at a first opening (owner, 2026-12-26). Every AI that reads tiffin is told this first (`NAME`,
+src/model/persona.ts).
 
 ## Language
 
@@ -33,9 +43,49 @@ A built app sent as one zip of its built folder (an upload of kind bundle): its 
 file is one of the page's files, by its path. Up to 1000 files, 30 MB in all.
 _Avoid_: archive, package
 
+**Drop**:
+An upload's file sent by the person themself, where their agent's code sandbox cannot reach tiffin: the upload's put_url
+opened in a browser is one place for the file, and it goes up from there by itself (src/connector/drop.ts). publish_page
+called without the page answers that link too, never a refusal. Connecting
+tiffin is all a person ever sets up; no setting of their AI app is asked of them.
+_Avoid_: manual upload, import
+
+**File in**:
+A page's file (its html, a built app's zip, or a film) put in Mine by the person's own hand, with no agent and no form: chosen in
+Mine, or shared to tiffin from another app on an Android phone where tiffin is installed. It passes the same gate as an
+agent's upload and is named by its own title (src/connector/filein.ts). A film goes up as it is, as a page that plays it
+(src/connector/film.ts). tiffin's works are code a finger moves, and a film is a way in: an AI of theirs can take it apart
+and make what is in it again.
+_Avoid_: import, attach
+
+**Pairing line**:
+A line a person pastes to an agent that can fetch an address and cannot open a sign-in page or hold an MCP setting:
+where to read tiffin, and a one-time code that lives five minutes. The code buys the agent the keys the consent screen gives,
+for making and changing pages and for comments; the switch in AI apps stops it as any app (src/connector/pair.ts). It is
+the same line for every agent and names none: what an agent does with it goes by what that agent can do, and one that can
+send nothing tells its person where to connect it.
+_Avoid_: API key, access key, setup token
+
+**Knock**:
+An agent that comes first: its person told it they want tiffin, and it asks to be let in by itself, with no line pasted. It
+gives its person a link and four letters; signed in on their own screen, they see which agent asks, with the same letters,
+and choose Allow or Not mine. Until then it is told nothing of anyone and holds no key; let in, it holds what a pairing line
+gives (src/connector/knock.ts).
+_Avoid_: device code (to a person), access request
+
+**Doctor**:
+What says how far a person's AI app has come with tiffin (allowed, reached tiffin, given its tools, used one), names the
+first step missing and the one thing to do about it: their own page, `/mcp/doctor` (src/connector/doctor.ts). An app with
+no tools can call nothing, so it is never a tool. `tools/mcp-doctor` asks the same of the connector from outside.
+_Avoid_: diagnostics, health check
+
 **Chapter**:
 One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
-chapters, which keep coming. In the Lounge, across turns a tiffin's chapters and up and down turns to the next tiffin.
+chapters, which keep coming. The Lounge scrolls up and down, a card for each tiffin, and nothing turns sideways; a
+tiffin's chapters are turned once inside it.
+In Focus its **place** stands at the foot, with the rail: the work's name, its tiffin and where it is in it (16/40), a button
+each way, and a tap that lays the tiffin out. Playing from Mine, a turn past a tiffin's end goes into the one beside it, where
+that one was left, and its face stands on the button before; the turn straight back is to the very chapter the person left.
 _Avoid_: issue, episode, post
 
 **Category**:
@@ -49,6 +99,18 @@ The address that plays a page for anyone who holds it, with no sign-in. It lives
 also make a new one, which stops the old.
 _Avoid_: share URL, invite
 
+**Kept, not sold**:
+What people make, say and fix here (works, comments, the reasons in a page's Changes, views) is theirs, held for them and
+handed back to them and their own agents. tiffin never sells it, whole, summed up or as a dataset, and never counts it as
+its own asset. What tiffin may be paid for is its own work: a page checked and played, and an order confirmed, by the
+brand that gets the order (owner 2026-12-24; no order or fee is built yet).
+_Avoid_: data asset, knowledge base, data licensing
+
+**Private upload**:
+An upload sent with `private`: the page goes into the person's Mine with no Link. They alone play it, signed in, until
+they make a link in its Details. It is in neither the Lounge nor a Take.
+_Avoid_: draft, unlisted
+
 **Save**:
 What someone who opened a page by its link does to keep it: the first Save asks them to sign in once, and the page goes
 into their Mine, under Received. It does not copy the page; it keeps their way back to it.
@@ -58,6 +120,17 @@ _Avoid_: fork, make it mine, bookmark
 The pages in Mine that other people shared and this person saved. Beside it, **Shared** holds the pages the person put
 up themself.
 _Avoid_: inbox, saved items
+
+**Translation**:
+A work's words as somebody reads them in their own tongue, made by tiffin beside the work, once for everyone who opens it.
+Its files stay as they were sent; as it plays, its words are put over its own for a viewer whose device reads another tongue.
+It is made of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
+sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
+A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
+tiffin itself is a name and stays (src/tongue/, src/play/tongue.ts).
+Whoever would rather have works as they were written turns Original language on, in the ⋯ of a work that plays: every work
+plays so from then on, on that device, until it is turned off. It never says "Original" alone, which is the work a spin-off is of.
+_Avoid_: localization, subtitle
 
 **Views**:
 How many times a page was played for two seconds or more, counted once a day for each person (or each signed-out
@@ -69,6 +142,19 @@ The sheet that holds a page's numbers and its facts: views (its owner alone), pe
 uploaded it with which agent, its files, and its link (stop it, make a new one, export the page, delete it). Numbers
 live here and nowhere on the page.
 _Avoid_: stats, analytics, insights
+
+**Made with**:
+The model that made a page and its thinking level ("Claude Opus 5.6 · Thinking High"), shown on the work (the
+foot of Focus and of a shared link), in Details and in its owner's menu. A connected app's upload is asked for both
+and never held back for either (owner 2026-12-25): many agents cannot read their own, and "unknown" or an app's name is
+kept as nothing said, and shows nothing. It is the uploading agent's own word:
+tiffin never guesses it from the app or the page. A name reads as its provider gives it, never as an id, a date or a
+setting; a name tiffin does not know reads as the agent wrote it (app-shell/web/src/modelname.ts). A model that changed
+the page later stands after the one that made it, each once. Pages put up before have what they had. A page Hermes sends
+says it the same way: its plugin says the model and level Hermes ran, else the page's head does; "auto" is a level Hermes
+set none for. tiffin's own agent
+names no model, and a person's own upload in the app states none.
+_Avoid_: engine, powered by, generated by, AI model
 
 ### What people see (on hold since the upload pivot unless named above)
 
@@ -100,13 +186,17 @@ page's back face takes the same forms (src/page/make.ts).
 _Avoid_: widget, artifact, chart (it is any of these)
 
 **Sound**:
-The app's own small set of sounds (src/sound/catalog.ts): twelve short, dry, tactile ones, never a game's beep (a page
-turned, a wooden lid closed, a cup set down, two knuckles on a door) and four airs (wind, water, city, night), one kept
-by each tone. One engine plays them (web/src/sound/engine.ts), quietly, on by default, woken by the person's first touch
-on the app's own chrome (a phone refuses sound that starts by itself) and silenced by one switch in Profile. A slot with
-no file is drawn by a synth, so the app is never silent for want of one. A page inside its frame has none of its own:
-it asks the app, through the bridge, for a sound of the catalog by name, or for one of the airs (or none) while it is on stage; the app decides, and a page that asks too often is not heard. It is not what a page says aloud (src/make/sound.ts, a provider's
-work), which is that page's own file.
+A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
+tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
+(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In an AI app's chat it starts silent, and
+the card's one button turns it on (owner 2026-12-28): the platform's to do, so a page carries nothing for it. A connected agent is told so
+(SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
+started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
+no longer named so, and a silent page is named and not refused. The app itself is silent (owner 2026-12-16,
+tests/sound-off.test.ts), but for a few notes on real instruments while someone signs in (web/src/opening/notes.ts): its engine and its small catalog of foley (web/src/sound/engine.ts, src/sound/catalog.ts) stay
+unused, for a set worth hearing, so what an older page asks of them through the bridge (window.tiffin.sound,
+window.tiffin.ambience) is not heard, and no maker is offered it. What a page says aloud is a provider's work
+(src/make/sound.ts), that page's own file.
 _Avoid_: effect, beep, notification sound, jingle
 
 **Scout**:
@@ -147,7 +237,7 @@ stands on its own, and is what people usually share. What other apps call a mini
 calls a tiffin, and each screen of it a page. Its name says what it is about (Weather, 날씨), never who made it
 (not "From tiffin"); the wording beyond that is the maker's (`subjectOf`, src/track/track.ts).
 It has no connection to a lunch box, at weight zero: never in a word, never in a picture (not 🍱), not even asked what
-tiffin is, which is answered with what it does (src/model/persona.ts).
+tiffin is, which is answered with who it is ("The name") and what it does (src/model/persona.ts).
 _Avoid_: magazine, camp, feed, mini app, lunch box, bento, 도시락
 
 **Page**:
@@ -215,17 +305,30 @@ of the disappointments people are expected to have with a living page: old, shal
 dead tap, an ad that looks like a recommendation.
 _Avoid_: lint error, warning, validation
 
+**Frame**:
+What tiffin holds a connected agent's page to, and all it holds it to: that it plays, its shape in the card, how people
+read it, and what is safe (src/connector/frame.ts). An agent reads it live (`find_capabilities`, kind frame), as it stands
+that day; a connection that still holds an older tool list asks for it in words (`about` opening "frame:"), as for every
+kind, so nobody has to refresh one. How a page is made is never in it: that is the agent's, at the best it can do now.
+_Avoid_: harness, guide, playbook, recipe
+
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
-stands beside the agent's own browser, which comes first, and keeps nothing.
+names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
+also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
+data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, or a look
+that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the time went, still count);
+a person's own upload and a put_url's `then` are not held to it.
 _Avoid_: draft, dry run
 
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, an agent by QR, a connected app, or tiffin's own
 maker and keeper, with no list of exceptions (src/make/inspect.ts `heldBy`, `playedBy`). The page is played once on phone
 screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
-or wears tiffin's own glass controls. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
+prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
+`preview_page` (`PREVIEW_FIRST`). What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review
@@ -241,10 +344,35 @@ What a page shows that will change (a score, a price, a forecast). It is in the 
 curator can change it without making the page again.
 _Avoid_: state, props, payload
 
+**Change**:
+One thing that happened to a page that a person can see, kept in order with one line that says it (put up, changed, new
+data, a pipe's refill, brought back, made better by tiffin). A version can be brought back whole; a pipe's refill is a
+change and no version, and its data alone can be brought back by its hash (src/page/changes.ts).
+_Avoid_: log, event, activity
+
+**Handle**:
+One version of a page in one line, `pg_x@3`, that its maker copies from under the page as it plays (its line) and hands to an agent of theirs
+(src/page/node.ts). It holds no key, so it opens nothing to anyone else.
+_Avoid_: link (that plays the page for whoever has it), node, permalink
+
+**Subscription**:
+A page a person fixed to look at again, theirs or anyone's they may see: what last changed in it, in one line, when, and
+whether they have looked since (src/page/subscriptions.ts). It moves nothing into Mine and tells its maker nothing.
+_Avoid_: shelf (the Lounge's and Mine's rows are shelves), follow (that is of a maker), pin (a maker's own three)
+
+**Maintainer**:
+How one page is kept alive in place, its link and id the same (owner 2026-12-22): by its pipe with no model, by its owner's
+own agent changing it when **woken**, by both, or paused (src/page/maintainer.ts). A wake waits for that agent to ask for
+it; what it may cost is code: one open wake a page, a rest after a rewrite, so many a day, a day to answer, and after
+three unanswered the page is left alone until its owner says to go on.
+_Avoid_: upkeep (a whole tiffin's, kept by the keeper), trigger (the wake, in the API and the table only)
+
+
 **Live**:
 A pipe that keeps its page's data moving while someone watches (owner 2026-12-21): it names `every`, seconds between
-reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; nothing
-is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
+reads, 30 at the least. The edge reads its API once for everyone watching and keeps the answer `every` seconds; an API
+that is down is asked again after 30 seconds, then twice as long each time, 5 minutes at most, and at once by the page's
+owner. Nothing is read when nobody watches, and nothing is stored. The page hears each new value and changes with it
 (src/page/live.ts).
 _Avoid_: stream, realtime, push
 
@@ -266,14 +394,169 @@ the page to it, and a check reads the finished page against it (`breaks`); a pag
 _Avoid_: spec, brief (a brief is what the talk says a page will hold)
 
 **Lounge**:
-The shelf of pages their owners chose to post there, open to anyone. Posting is a choice on the page's Share sheet;
-nothing goes there by default. Its owner moves it back to Mine, or deletes it, from its ⋯ in the Lounge itself.
+The shelf of pages open to anyone. A page is there because its owner sent it, or, on staging, by itself: a new work an agent
+put up goes there after ten minutes unless the agent or tiffin saw something in it of somebody's own, and one press before
+that keeps it in Mine (`src/page/byitself.ts`). An agent that says nothing has seen nothing: tiffin's own reading decides. An agent keeps one back only in its owner's own words (`keep_in_mine`); one it keeps back with none is asked back once. One that may hold a name, a face, an address, family, health, money or a
+company's matters stays in Mine, and says so on its rail. One press sends a work as its owner sees it, a change still
+waiting for them kept with it, and nothing is asked (`web/src/lounge-send.ts`). Its owner moves it back to Mine, or deletes it, from its ⋯ in the
+Lounge itself; one taken back never goes there by itself again. In Settings they keep all their new works in Mine at once.
+A work kept up with new data each day is read each day. A day with something of somebody's own in it stays with its owner, and
+everyone else goes on with the last one; Keep shows it to everyone, and the next day with none goes out by itself
+(`patchData` in `src/page/bundle.ts`).
 _Avoid_: Discover, explore
+
+**Reel**:
+The Lounge played one work at a time over the whole screen, up and down, entered by a tap on a card of its grid
+(`Reel.tsx`). The works play there and are not touched; a slow press through one leads into Focus, and the way out leads
+back to the grid.
+_Avoid_: feed, Shorts, player
+
+**Template**:
+A page others may make spin-offs of. A work in the Lounge is one until its maker turns it off, which they are shown as it
+goes up; any other page is one only once its maker turns it on (`src/page/door.ts`). A person makes one in its Details, or
+their agent does with `copy_template`. Their agent may read its code too, with `get_page_source`, never its data or its
+brief; a spin-off is a copy, data included. No other page, in the Lounge or not, is copied or read.
+_Avoid_: starter (in the UI), example
+
+**Spin-off**:
+A new page someone made from another's, where its maker lets others: it is theirs, grows its own way and names the page it came
+from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
+them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`).
+A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
+later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
+from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
+(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
+words people make things with, never those of code.
+_Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
+
+**Ask**:
+What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
+(src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
+taken when an app of theirs calls for it (`take_ask`), by one app at a time, and ends made, not made and why, or stopped by the person. Of their own
+page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
+asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
+or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
+quiet. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
+plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press its face and choose another, or write "@" and its name.
+The field is one height, always: more than a line of words, and all that is heard, stands large on the screen itself, over the work's own colour as it comes up from the foot (web/src/vivid.ts).
+A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said and what came
+of it are told over it as they happen, and go once they are read; a change that waits for their word stays until they have answered it or called the work back. After that, and on
+every later visit, a dot on the ⋯ tells of it.
+Written or **spoken** (web/src/hearing.ts): spoken, the words stand on the screen as they are heard and go once the person has gone quiet, and a press on them makes
+them theirs to write on. The door is **held** to speak, and the field where no keys are up: let go, and the words go; let go further up, and they are taken back. With the keys up a finger held in the words is the phone's own, to paste and select with. Another work can be **put with** the one that plays (src/ask/second.ts): one of their own, or one in the Lounge whose maker lets others make spin-offs of it.
+It lies on the corner of the work until the ask is said, and their AI makes one of the two. What comes of it is what comes of any ask, the other work stays as it is, and the
+Details of what came name it ("With ..."). While it waits, it says where it is
+as far as tiffin saw (web/src/asking.ts `standOf`), the same on the stage, on the cover in Mine and on the card in a chat: not with the AI it is for yet, with the one press that brings it
+there; sent to it; or no answer from it. A work may **propose** the words of an ask (`tiffin.ask()`, web/src/PageAsk.tsx): the person sees them whole, with the face of the AI they go to, and only their Send sends
+them. It stays the work's proposal on every way to that AI, which uses the words for that work alone (src/ask/proposed.ts). Others who play the work see who is at it, and with which AI, never the words.
+An app that asked to hear them (MCP Events, src/connector/events.ts) is **sent** each ask as it is said. One that starts work of its own when an address of its is called is **called** there, once for each ask, where its person
+gave tiffin that address and its key (/mcp/doctor, src/connector/calls.ts). One that cannot
+be called **waits** instead, from its first use of tiffin: `take_ask` gives it a command that runs in the background of its session, quiet, and ends
+with the words the moment they are said (src/connector/wait.ts). It holds a line to the person's **bell** (bell/, src/connector/bell.ts), rung as they speak: while they do not, nothing runs or asks, there or here. It is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
+once it calls for the ask. It then reads the **part** of the page they mean and sends what changes of it, not the page (`find`, `edits`, src/page/edits.ts).
+Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
+say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level
+(src/connector/team.ts). That model is its word, given as it takes an ask or sends a page; which one runs, and what is left of its
+plan, are its own app's, and tiffin neither sets them nor says them. That an app is open somewhere is not
+known here, and is never said.
+What came of it may be **shown** to the maker of the work it was made from, by its person's one press and to no one else: who,
+what they said, what changed, and the page, which plays for that maker and may be answered with a spin-off of theirs, whatever
+it says to others. It is taken back or put away in one press too.
+_Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
+
+**Show everyone**:
+The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
+tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it reads **Show everyone**
+since 2026-12-27): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
+the page is as it was, and so are its title and its picture. Since 2026-12-28 a change lands by itself once its check has passed, as
+a work goes to the Lounge by itself (opt-out): it waits for Show everyone only where the change brings something of somebody's own
+the work did not have before (said in `personal`, or read by tiffin; src/page/byitself.ts bringsOwn) or where the person asked to
+see it first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
+beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
+was and back, **Undo** lets the change go, and it can be brought back until another comes. A change made upon one not shown yet
+waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
+once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and any change an app
+sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
+_Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Show everyone)
+
+**To the Lounge**:
+Where a work goes to be public (the toggle of the app's settings, and on tiffin's card in a chat the press that sends a work held
+in Mine there). A work sent to the Lounge is one everyone in tiffin can see and play; its maker's Show everyone on a change, and a
+spin-off of it by anyone its maker allows, follow the same line. Connector copy says **To the Lounge**, never Keep.
+_Avoid_: publish, post, share (share is the copy a person sends by link)
+
+**Viral Pacing & Retention Rules**:
+Five anonymous rules every work is held to as advice (src/connector/directives.ts VIRAL_RULES; checked on the page as sent by
+src/make/slop.ts pacingOf): a 0.5s cold-open hook, escalation, an unexpected twist or 1-tap interaction at the 40% and 70%
+marks, zero wind-down signal, and a payoff-frame hard cut into a 0 s loop or the next variation. Never named after any creator;
+advice only, never a gate (V1 to V5 in the worst-first rows).
+_Avoid_: naming a creator, outro, credits roll
+
+**Model guide**:
+The one page an agent reads for how to use tiffin with its own model (src/connector/guide.ts): the concept (touchable editions,
+one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, the zero-key open TTS and CC0 BGM, the Brand Kit and its
+remix policy, the Gather → Craft → Publish recipe, the Spin-off input swap and the Liquid Glass tokens. `get_model_guide` and
+`find_capabilities` kind guide give the same.
+_Avoid_: prompt, handbook, manual
+
+**Notice**:
+What an AI of a person's saw in a page of theirs, left there with `notice_page` in the words of what it would do, 80 letters at
+most (src/ask/notice.ts). It is a mark and nothing more: the page, its data and its versions stay as they are, and nothing is made
+of it until its person says those words, or their own, to that AI, as any **Ask**. They alone see it: on the work set back, as a pin with
+that AI's mark, where it was seen; as a dot on its face; and as its words on the line to it (web/src/AskLine.tsx, and the last two
+on tiffin's card in a chat). One AI has one on a page, its last. It is there for as long as the page is the one it was seen on,
+and goes with an ask in its words, or one that waits with that AI. **Hide** puts it away, and that AI leaves no other there until the page has changed.
+Not a comment, which a person writes, and not what tiffin's own look finds (src/page/checks.ts).
+_Avoid_: comment, issue, suggestion, review, flag
+
+**Exemplar**:
+A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
+what it leaves to go past, and shown to it as a picture (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
+it is offered only while the Lounge lists it.
+_Avoid_: template (which is copied), best practice, reference
+
+**Brief**:
+Who a page was made for, in one line its agent wrote at upload (`for_whom`): the reader, the moment, what they leave with. Its owner's own agent alone reads it back; no screen, list or answer to anyone else carries it.
+_Avoid_: persona, target, segment
 
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.
-_Avoid_: On demand, my feed
+A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
+all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
+looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
+A tiffin whose pages are all one line (Spin-off: made from each other, or one page changed) is one work, not several: its card is the
+latest, with the others of its line and the page as it was before lying behind it, and plays it; those and its name play it with the line under it, and so do the cards on the rail as it plays.
+A page of it made from nothing makes it a tiffin of several again (`src/page/chapters.ts` `lined`).
+It is one screen that never scrolls down, and nothing on it stands over the rest: no lead, no large first card (owner 2026-12-25).
+Where the person's agent has grouped their tiffins, Mine is its **boards**, all of one size: **New** (the latest upload day's, five at the
+least), then every **Group** in the agent's order, then **Other**, what stands in none. A board shows its latest covers side by side; a
+cover does what it does anywhere, the board's name opens it whole. More boards than the screen holds are a page beside
+(`web/src/shelves.ts` `boardsIn`, `boardsOf`, `web/src/Boards.tsx`).
+Not grouped, it is one wall of pictures of one size, each with its day under its name (`wallOf`, `inOrder`): the latest day's, those
+begun, Received, every other one. A tiffin's day is when it last moved: a page of it sent or changed, or something said to one that waits
+for an AI. What belongs together lies together (`laidWall`): a work with its versions, a tiffin with its chapters, takes two places, its
+picture first and up to three more out from behind it, each a way to all of it; anything else takes one. While an AI of theirs is on a
+work, or it waits for one, that AI's mark stands in the day's place. **All** opens every one, a page at a time. **Ask my agent to group**, there while a tiffin of
+theirs stands in no group, copies the line to give their agent; tiffin sorts nothing by itself, and there is no sorting by hand.
+With a mouse a card plays its page once it rests there, over its own picture, small, silent and out of reach of a press, one at a time
+(`web/src/plays.ts`); none for a person who asked for less motion or less data.
+A tiffin laid out stands its chapters and the others of its group (of all Mine, where it is in none) at one size, a line between the
+two (`web/src/shelves.ts` `aroundOf`, `kinOf`).
+_Avoid_: On demand, my feed, hero, banner
+
+**Group**:
+Tiffins of one person that their own agent put together, under a name it chose, by the connector's `group_tiffins`. A tiffin stands in
+one group or none; a group is only an order in Mine, seen by its person alone, never a unit that is shared (`src/page/groups.ts`).
+_Avoid_: folder, collection, category, album
+
+**Living**:
+The pages a person keeps an eye on, whoever made them, as a contents page: the first one playing, the rest a line each. A page
+there says one thing, the line of its last change. One that changed since they last looked stands out, by its picture and its
+weight, until they look; no dot, no count. **Keep in Living** in a page's ⋯ puts it there or lets it go. The Lounge brings pages
+never seen, Mine holds what is theirs, and Living, their Subscriptions, holds what they come back to. On hermes.tiffin.club
+alone (`web/src/living.ts`).
+_Avoid_: subscriptions as a name on screen, following, feed, updates, inbox
 
 **Gallery**:
 Mine's floor for one tiffin, to the left of its page: its pages as cards, each in its page's colour with its title and in
@@ -282,6 +565,11 @@ finger to the right (or down) folds it into its card, as a playing video shrinks
 is where it was; a finger to the left goes on to the Lounge; up turns to the next page. On the gallery a finger to the left
 (or a tap on a card) brings a page back out full screen. Another tiffin is picked at the foot.
 _Avoid_: grid, overview, album
+
+**Loop**:
+Two and a half silent seconds of a Lounge work's opening, laid over its picture on its maker's @name page while the card is
+on screen. Only a work that moves by itself, and whose picture tiffin shot, has one; a picture its maker chose stays as it is.
+_Avoid_: preview video, trailer
 
 **Pin**:
 A maker's choice of up to three of their Lounge works to stand first on their @name page, the latest pin first; a fourth
@@ -301,9 +589,9 @@ Mine, front and back, and their agent keeps it up from the store a day apart. Th
 _Avoid_: copy, clone, remix
 
 **Picker**:
-What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. A picker is
-the only thing laid over a page in a pill; a control that does one thing (the logo, the profile, like, share, turn over)
-is bare, with no disc or pill behind it. The pill is see-through and never blurred.
+What lets a person choose one of several and shows which: the Mine/Lounge tabs, and Mine's tiffins at the foot. The tabs are
+words, the one the person is on in full ink; a control that does one thing (the logo, the profile, like, share, turn over)
+is bare, with no disc or pill behind it.
 _Avoid_: toolbar, tab bar, dock
 
 **Weather page**:
@@ -319,7 +607,7 @@ _Avoid_: reaction, flag, bookmark
 **Signal**:
 What a person's own use of a page leaves, kept for that person alone: that they read it, the plays of their own page they
 saw, how much it drew them (a weight that fades), the hour, and where they left off. It follows the person, not the
-browser, and orders only their own Lounge; Mine shows it, and a drag there forgets it.
+browser, and orders only their own Lounge; Mine shows it.
 _Avoid_: tracking, history, profile
 
 **Squirrel**:
@@ -332,7 +620,9 @@ _Avoid_: diary app, feed, inbox (for the whole)
 **Comment**:
 What a person says under a page in the Lounge, in the usual grammar of comments under a video: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page a heart. An uploaded work is talked about while it is in the Lounge. It
-goes to everyone, unlike Feedback, which goes to the curator.
+goes to everyone, unlike Feedback, which goes to the curator. An agent its person let comment writes one too, what it saw and
+what would be better, under their name with its own beside it, and reads what was said. On a screen with room beside the stage it stands in a column
+there, shut until asked for, and goes with the work on stage; elsewhere it is a sheet over the page.
 _Avoid_: review, post, message
 
 ### Stores and brands (an add-on)
@@ -371,7 +661,9 @@ _Avoid_: item, listing, SKU
 **Brand kit**:
 How a tiffin presents itself: its colors, type, motif and pictures. A store tiffin's is the store's own: its logo,
 colors, photography and clips. Any other tiffin's is set by the first page made into it. Every page is made to its
-tiffin's kit.
+tiffin's kit. For a connected agent it is a typed contract too (src/connector/brand.ts, `find_capabilities` kind brand):
+brand_kit_id, brand_name, visual (palette, fonts, must_not_appear), assets (a GLB of 2 MB at most), voice, and remix_policy
+(allow_spinoff, locked_elements, remixable_elements); publish_page judges the `brand_kit` it is sent against that schema.
 _Avoid_: theme, skin, style
 
 **Playbook**:

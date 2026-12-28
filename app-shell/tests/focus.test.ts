@@ -6,6 +6,7 @@ import { MAKE } from '../src/make/maker.js';
 import { PLAY } from '../src/make/safe.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { boxOf } from '../web/src/safe.js';
+import { FRAME } from '../src/connector/frame.js';
 
 /*
  * Focus: a game or a 3D simulator is steered with the hands, and the rail, the header and the app's own swipes
@@ -21,8 +22,8 @@ describe('what a page in focus is told', () => {
   });
   it('is told by message, the address never changing', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, size\.w, size\.h, at, pages\.length\]\)/);
-    expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus \}\)/);
+    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, size\.w, size\.h, at, pages\.length, game\]\)/);
+    expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\)/);
   });
 });
 
@@ -35,7 +36,7 @@ describe('the app lets go of the page in focus', () => {
     expect(pages).toMatch(/focusRef\.current && \(m\.tiffin === 'drag' \|\| m\.tiffin === 'release'\)/);
     expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
-    expect(pages).toMatch(/!coveredRef\.current && !focusRef\.current\) loadThen\(at \+ 1, \(\) => go\(at \+ 1\)\)/);
+    expect(pages).not.toMatch(/autoNext|NEXT_AFTER/);
   });
   it('still hands up the page\'s Escape, which leads out', () => {
     expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key, ctrlKey: m\.across === true \}\)\)/);
@@ -47,7 +48,7 @@ describe('the bridge lets the page keep everything in focus', () => {
   it('asks one question, `inside`, for the page\'s own flag and the app\'s, and never overwrites the page\'s', () => {
     expect(src.split('\n').filter((l) => !l.trim().startsWith('//') && l.includes('window.tiffinInside'))).toHaveLength(1);
     expect(src).toMatch(/return focused \|\| !!window\.tiffinInside/);
-    expect(src).toMatch(/e\.data\.tiffin === "inside"\) focused = e\.data\.on === true/);
+    expect(src).toMatch(/if \(e\.source !== parent \|\| !e\.data \|\| e\.data\.tiffin !== "inside"\) return;\n\s*var was = focused;\n\s*focused = e\.data\.on === true;/);
   });
   it('holds back the drag, the keys but Escape, the wheel, the tap and the story\'s hold while inside', () => {
     // The drag says nothing to the app inside; it only keeps the finger on what the page claims (focus-stroke.test.ts).
@@ -70,27 +71,32 @@ describe('the bridge lets the page keep everything in focus', () => {
 
 describe('the way in and the way out', () => {
   const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('a slow press on a card, in the Lounge or the Profile, is the way in: the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen=\{\(id, b, torn\) => setFocused\(\{ line: b, id, torn \}\)\}/);
-    expect(app).not.toMatch(/onPlay=/);
+  it('a slow press on the work in the reel is the way in, and a tap in the grid only opens the reel: the page comes on stage in Focus, never entering for the person', () => {
+    expect(app).toMatch(/onOpen: \(id, torn\) => setFocused\(\{ line: 'lounge', id, torn \}\)/);
+    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/onClick=\{\(e\) => open\(m\.key, e\.currentTarget\.parentElement!\)\}/);
+    // That a page is a game leads nobody in: it only puts a grip at the game's top edge in Focus (12-23).
+    expect(app).toMatch(/onPlay=\{\(id\) => setGames\(/);
+    expect(app.match(/onPlay=/g)).toHaveLength(1);
   });
-  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it', () => {
-    expect(app).toMatch(/aria-label="Close" data-on=\{focus \? '' : undefined\} tabIndex=\{focus \? 0 : -1\} aria-hidden=\{!focus\} onClick=\{\(\) => setFocused\(null\)\}/);
+  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it; the reel under it is left the same three ways, one step later', () => {
+    expect(app).toMatch(/aria-label="Close" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
     expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
     expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
-    expect(app).toMatch(/if \(curtain !== 'closed' \|\| profile\) setFocused\(null\);/);
+    expect(app).toMatch(/if \(reeling\) return backCloses\(\(\) => setReel\(null\)\)/);
+    expect(app).toMatch(/if \(!reeling \|\| focus \|\| profile \|\| railUp \|\| sheet\.current\) return false; setReel\(null\); return true;/);
+    expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
   });
   it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
-    expect(css).toMatch(/\.app\[data-focus\] \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
+    expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
   });
 });
 
 describe('every call that makes a page says how to declare one played with the hands', () => {
-  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in the make-page skill', () => {
+  it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in find_capabilities\' frame', () => {
     expect(PLAY).toContain('<meta name="tiffin-mode" content="play">');
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(PLAY).length - 1).toBe(1);
-    expect(read('../../plugins/tiffin/skills/make-page/SKILL.md')).toContain('<meta name="tiffin-mode" content="play">');
+    expect(FRAME.in_the_page.played).toBe(PLAY);
   });
 });

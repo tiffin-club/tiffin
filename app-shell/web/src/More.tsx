@@ -1,7 +1,14 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { api, type Details, type PageInfo, type PageVersion } from './api.js';
-import { Close, Copy, Down, Eye, Flag, Hide, Info, Star, Trash } from './icons.js';
+import { api, type Details, type Line, type PageInfo } from './api.js';
+import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, Kept, Plus, Publish, Share, Star, Trash, Fork, Check, GitHub, Letters } from './icons.js';
+import { forkLabel } from './fork.js';
+import { lift } from './keyboard.js';
+import { repoName, repoOf } from '../../src/page/repo.js';
+import { publishSays } from './Rail.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
+import { categoryName } from './category.js';
+import { LineRow } from './LineStrip.js';
+import { madeWith } from './modelname.js';
 import { ARMED_FOR, REASONS, reportTap, type ReportReason } from './report.js';
 
 /*
@@ -40,33 +47,8 @@ export function DeleteRow({ onDelete }: { onDelete: () => void }): JSX.Element {
     onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onDelete(); } }}><span className="row-mark"><Trash /></span>Delete</button>;
 }
 
-const ago = (at: number): string => { const s = (Date.now() - at) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
-const whoOf = (by: string): string => (by === 'person' ? 'You' : by === 'tiffin' ? 'tiffin' : nameOf(by.replace(/^app:/, '')));
-
-/**
- * A page's changes (P0-2), its owner's alone: newest first, who made each and its line. The one playing is a filled dot, the
- * others a ring; bringing one back takes two taps, as stopping a link does, and is a new change itself, so nothing is lost.
- */
-export function Changes({ list, onRestore, going: was = null }: { list: PageVersion[]; onRestore: (version: number) => void; /** One being brought back (tests). */ going?: number | null }): JSX.Element {
-  const [armed, setArmed] = useState<number | null>(null);
-  // A way back takes a few seconds on the server: the row chosen fills at once, and the list answers when it is in.
-  const [going, setGoing] = useState<number | null>(was);
-  useEffect(() => setGoing(was), [list]);
-  useEffect(() => { if (armed === null) return; const t = setTimeout(() => setArmed(null), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
-  return <div className="rows changes" aria-busy={going !== null || undefined}>
-    {list.map((v) => {
-      const line = v.message ?? (v.version === 1 ? 'Uploaded' : 'Changed');
-      const on = armed === v.version, now = going === null ? v.current : going === v.version;
-      return <button key={v.version} className="row tap" type="button" disabled={v.current || going !== null} data-current={now || undefined} data-armed={on ? '' : undefined}
-        aria-label={on ? `Bring back version ${v.version}` : `Version ${v.version}: ${line}, by ${whoOf(v.by)}${v.current ? ', playing now' : ''}`}
-        onClick={() => { if (!on) setArmed(v.version); else { setArmed(null); setGoing(v.version); onRestore(v.version); } }}>
-        <span className="row-mark"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="12" r="7" fill={now ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2.5" /></svg></span>
-        <b className="change-line">{line}</b><span>{whoOf(v.by)} · {ago(v.at)}</span>
-      </button>;
-    })}
-  </div>;
-}
-
+/** A price as a reader in the United States reads it, whole where it has no cents; a code no browser knows is said as it is. */
+const priceOf = (n: number, code: string): string => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: code, ...(Number.isInteger(n) ? { maximumFractionDigits: 0 } : {}) }).format(n); } catch { return `${code} ${n}`; } };
 const sizeOf = (b: number): string => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
 
 const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
@@ -79,15 +61,56 @@ export function countLine(d: Pick<Details, 'views' | 'people' | 'saved' | 'likes
   return parts.length ? parts.join(' · ') : d.views !== undefined ? 'No views yet' : '';
 }
 
+/** The repository a page is built from (src/page/repo.ts), put, changed or, emptied, taken off by its maker, where the row stands. */
+function RepoRow({ repo, onRepo }: { repo?: string | undefined; onRepo: (repo: string) => Promise<unknown> }): JSX.Element {
+  const [draft, setDraft] = useState<string | null>(null), [wrong, setWrong] = useState<string | null>(null), [going, setGoing] = useState(false);
+  const box = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), editing = draft !== null;
+  // With the keys up, the menu's foot rests on them (keyboard.ts lift), as the comments' does.
+  useEffect(() => {
+    const vv = window.visualViewport, el = box.current?.closest<HTMLElement>('.more-menu');
+    if (!editing || !vv || !el) return;
+    const calm = Math.max(innerHeight, vv.height);
+    const follow = (): void => {
+      const l = lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing: document.activeElement === field.current });
+      el.style.bottom = l ? `${l.bottom + 8}px` : ''; el.style.maxHeight = l ? `${l.height}px` : '';
+      box.current?.scrollIntoView({ block: 'nearest' });
+    };
+    follow(); vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
+    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); el.style.bottom = ''; el.style.maxHeight = ''; };
+  }, [editing]);
+  // What was wrong with it is said under it, in sight.
+  useEffect(() => { if (wrong) box.current?.scrollIntoView({ block: 'nearest' }); }, [wrong]);
+  const save = async (): Promise<void> => {
+    const v = (draft ?? '').trim();
+    if (going) return;
+    if (v && !repoOf(v)) { setWrong('That is not a GitHub repository'); return; }
+    setGoing(true);
+    try { await onRepo(v); setDraft(null); } catch { setWrong('Not saved. Try again'); } finally { setGoing(false); }
+  };
+  if (!editing) return <button className="row tap" type="button" onClick={() => { setWrong(null); setDraft(repo ? `github.com/${repoName(repo)}` : ''); }}><span className="row-mark"><GitHub /></span>{repo ? 'Change GitHub link' : 'Add GitHub link'}</button>;
+  return <div ref={box} className="repo-field">
+    <form className="row" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <span className="row-mark"><GitHub /></span>
+      <input ref={field} className="pf-input" type="text" inputMode="url" enterKeyHint="done" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} autoFocus maxLength={500} aria-label="GitHub link" aria-invalid={wrong !== null}
+        placeholder="github.com/you/work" value={draft} onFocus={(e) => e.currentTarget.select()} onChange={(e) => { setDraft(e.target.value); setWrong(null); }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); } }} />
+      <button className="tap" type="submit" aria-label="Save GitHub link" disabled={going}><Check /></button>
+    </form>
+    {wrong && <small className="made-by" role="alert">{wrong}</small>}
+  </div>;
+}
+
 /**
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
  */
-export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: Details; onLink?: (stop: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; /** Its owner's: its changes, and a way back to one. */ changes?: PageVersion[]; onRestore?: (version: number) => void }): JSX.Element {
+export function DetailsView({ d, cat, line, onLine, onLink, exportFrom, onAllowRemix, onRepo }: { /** Its owner's: says the repository it is built from. */ onRepo?: ((repo: string) => Promise<unknown>) | undefined; d: Details; /** The line it stands in, and the tap that opens it: shown once it has more than one step. */ line?: Line | null; onLine?: () => void; /** The one category the work is shown under. */ cat?: string | null; onLink?: (stop: boolean) => void; /** Its owner's: whether others may remix it. */ onAllowRemix?: (on: boolean) => void; /** Its owner's: where the page is taken out as it was sent (src/page/export.ts). */ exportFrom?: string; }): JSX.Element {
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   // Owner 12-21 ("숫자 자체가 sucks"): no row of figures. The counts are one line of words, and a count of nothing is left out.
-  const counts = countLine(d);
+  const counts = countLine(d), models = madeWith(d.by?.models ?? [], d.by?.thinking);
+  // A page its maker put up themself is "you" to them alone (views are told only to them); to anyone else it names no app.
+  const who = d.by && (d.by.source !== 'person' || d.views !== undefined) ? nameOf(d.by.source) : null;
   // Owner 12-21 ("너무 혼잡하고 세련되지 않아", iOS glass): the figures in one row, what is known of the page in one quiet
   // block, its changes, then what can be done with its link, and stopping it last and alone, as iOS keeps a destructive row.
   const stop = d.link && onLink ? (d.link.on
@@ -95,22 +118,61 @@ export function DetailsView({ d, onLink, exportFrom, changes, onRestore }: { d: 
     : <span className="row" data-done="">Link stopped</span>) : null;
   return <>
     <div className="about">
+      {d.subtitle && <p className="says">{d.subtitle}</p>}
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}
-      {d.remixedFrom && <small className="made-by">Remixed from {d.remixedFrom.title}</small>}
-      <small className="made-by">{d.by ? <span>Uploaded by {nameOf(d.by.source)}{d.by.models.length ? ` · ${d.by.models.join(' + ')}` : ''}</span> : null}{d.by ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
+      {d.provenance?.sponsor && <small className="made-by">Sponsored by <span>{d.provenance.sponsor}</span></small>}
+      {d.provenance?.disclosure && <small className="made-by">{d.provenance.disclosure}</small>}
+      {d.commerce && <small className="made-by">{d.commerce.product}{d.commerce.currency ? ` · ${priceOf(d.commerce.price!, d.commerce.currency)}` : ''}{d.commerce.url ? <> · <a href={d.commerce.url} target="_blank" rel="noopener noreferrer nofollow ugc">{new URL(d.commerce.url).hostname}</a></> : null}</small>}
+      {d.first && <small className="made-by"><span>{d.first.name}</span> · <span>{new Date(d.first.at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span></small>}
+      {d.remixedFrom && <small className="made-by">Spin-off of {d.remixedFrom.open ? <a href={`/?p=${d.remixedFrom.id}`}>{d.remixedFrom.title}</a> : d.remixedFrom.title}</small>}
+      {d.with && <small className="made-by">With {d.with.map((w, i) => <span key={w.id}>{i ? ', ' : ''}<a href={`/?p=${w.id}`}>{w.title}</a></span>)}</small>}
+      {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
+      {d.repo && <small className="made-by">GitHub · <a href={d.repo} target="_blank" rel="noopener noreferrer nofollow ugc">{repoName(d.repo)}</a></small>}
+      {d.openSource && <small className="made-by stands">Open source, as its maker lists it · {d.openSource.map((o, i) => <Fragment key={o.url}>{i ? ', ' : ''}<a href={o.url} target="_blank" rel="noopener noreferrer nofollow ugc">{o.name}</a>{o.license ? ` (${o.license})` : ''}</Fragment>)}</small>}
+      {cat && <small className="made-by">{cat}</small>}
+      {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
+      {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
+      <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>
-    {changes && changes.length > 0 && onRestore && <><b className="more-sec">Changes</b><Changes list={changes} onRestore={onRestore} /></>}
+    {line && line.nodes.length > 1 && onLine && <LineRow line={line} onOpen={onLine} />}
     {((d.link && onLink) || exportFrom) && <div className="rows">
       {d.link && onLink && <button className="row tap" type="button" onClick={() => onLink(false)}><span className="row-mark"><Copy /></span>New link</button>}
       {exportFrom && <a className="row tap" href={exportFrom} download><span className="row-mark"><Down /></span>Export as sent</a>}
+    </div>}
+    {((d.allowRemix !== undefined && onAllowRemix) || onRepo) && <div className="rows">
+      {d.allowRemix !== undefined && onAllowRemix && <button className="row tap" type="button" aria-pressed={d.allowRemix} onClick={() => onAllowRemix(!d.allowRemix)}><span className="row-mark"><Fork size={20} /></span>Allow spin-offs{d.allowRemix && <span className="row-tail"><Check /></span>}</button>}
+      {onRepo && <RepoRow repo={d.repo} onRepo={onRepo} />}
     </div>}
     {stop && <div className="rows">{stop}</div>}
   </>;
 }
 
-export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from }: {
-  /** From a card in the Lounge (a quick tap through the shield): the card's own rows first (Open, Like, Keep or Send to the Lounge, Share), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
+/** A person's own work, or one whose maker lets others make spin-offs of it: said to it where it plays (AskLine.tsx). */
+const AskRow = ({ onAsk }: { onAsk: () => void }): JSX.Element => <button className="row tap" type="button" onClick={onAsk}><span className="row-mark"><Fork size={20} /></span>Change it</button>;
+
+/** What the rail holds, as rows: the grid's `⋯` has no rail beside it, and nothing of the app's may stand over a work there. */
+export function CardRows({ page, liked, onLike, said, onFork, publish, onShare, onAsk }: { /** Opens the work with the line to say what to change. */ onAsk?: () => void; page: PageInfo; liked: boolean; onLike: () => void; said?: { count: number; onOpen: () => void }; onFork?: () => void; publish?: { on: boolean; waits?: boolean; goes?: number; asks?: boolean; onTap: () => void }; onShare?: () => void }): JSX.Element {
+  const likes = page.likes + (liked ? 1 : 0), count = (n: number): JSX.Element | null => (n > 0 ? <span className="row-tail">{n.toLocaleString('en-US')}</span> : null);
+  return <>
+    <small className="made-by">{page.title}</small>
+    {onAsk && <div className="rows"><AskRow onAsk={onAsk} /></div>}
+    <div className="rows">
+      <button className="row tap" type="button" aria-pressed={liked} onClick={onLike}><span className="row-mark"><Heart on={liked} size={20} /></span>{liked ? 'Liked' : 'Like'}{count(likes)}</button>
+      {said && <button className="row tap" type="button" onClick={said.onOpen}><span className="row-mark"><Bubble size={20} /></span>Comments{count(said.count)}</button>}
+      {onFork && <button className="row tap" type="button" onClick={onFork}><span className="row-mark"><Keep /></span>{forkLabel()}</button>}
+      {publish && <button className="row tap" type="button" aria-pressed={publish.on || publish.waits === true} onClick={publish.onTap}><span className="row-mark">{publish.goes ? <Going at={publish.goes} size={20} /> : publish.asks ? <Kept size={20} /> : <Publish on={publish.on} waits={publish.waits} size={20} />}</span>{publishSays(publish)}</button>}
+      {onShare && <button className="row tap" type="button" onClick={onShare}><span className="row-mark"><Share /></span>Share</button>}
+    </div>
+  </>;
+}
+
+export function More({ page, favorite, reported, onFavorite, onReport, onClose, onHide, onToMine, onShown, onDelete, viaKey = null, onKey, head, from, living, written, onAsk, onBring, onPast, onLine }: {
+  /** Plays it with its line laid under it. */ onLine: () => void;
+  /** In Focus: the line to say what to change in it. */ onAsk?: () => void; /** The same line, with the works that can be put with it. */ onBring?: (() => void) | undefined; /** To what they said to it and what came of it, where there is any. */ onPast?: (() => void) | undefined;
+  /** Living (living.ts), where the place has it: whether this page is kept there, and the tap that keeps it or lets it go. */ living?: { on: boolean; onTap: () => void };
+  /** A work played in this device's tongue, or any while they are played as written (tongue.ts): whether they are, and the tap that turns it over. */ written?: { on: boolean; onTap: () => void } | undefined;
+  /** From the Lounge's grid: the rail's own actions first (CardRows), and the menu stands at the foot, not at a rail. */ head?: ReactNode; from?: 'card';
   page: PageInfo; favorite: boolean; reported: boolean; onFavorite: () => void; /** Sent with the reason picked; the menu closes. */ onReport: (reason: ReportReason) => void; onClose: () => void;
   /** Its owner's alone, wherever it was opened: hide it out of Mine, move it from the Lounge to Mine (told whether it was hidden there), or delete it (each with ten seconds to undo). */ onHide?: () => void; onToMine?: (hidden: boolean) => void; onDelete?: () => void;
   /** A page its owner hid from Mine is back there (D3). */ onShown?: () => void;
@@ -121,12 +183,13 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
   // Details grow out of the menu (owner 12-21: "디테일은 더 자연스럽게"): the glass keeps its place and is uncovered upward from
   // the menu's height to its own, while its lines rise in (styles.css), as iOS grows a menu into what it opens.
   const panel = useRef<HTMLDivElement>(null), was = useRef(0);
-  // Its owner's changes are asked with it, so the panel grows once to its whole height, never twice.
+  // Its line is asked with it, so the panel grows once to its whole height, never twice.
+  const [line, setLine] = useState<Line | null>(null);
   const showDetails = (): void => {
-    void Promise.all([api.details(page.id, page.key ?? viaKey), own ? api.versions(page.id) : undefined]).then(([d, v]) => {
+    void Promise.all([api.details(page.id, page.key ?? viaKey), api.line(page.id, page.key ?? viaKey)]).then(([d, l]) => {
       if (!d) return;
+      setLine(l);
       was.current = panel.current?.offsetHeight ?? 0;
-      if (v) setChanges(v);
       setDetails(d);
     });
   };
@@ -137,26 +200,20 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
     const by = el.offsetHeight - from;
     if (by > 0) el.animate?.([{ clipPath: `inset(${by}px 0 0 0 round 24px)` }, { clipPath: 'inset(0 0 0 0 round 24px)' }], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }, [details]);
+  const allow = (on: boolean): void => { void api.allowRemix(page.id, on).then((r) => setDetails((d) => (d ? { ...d, allowRemix: r.on } : d)), () => undefined); };
+  const keepRepo = async (v: string): Promise<void> => { const r = await api.repo(page.id, v); setDetails((d) => { if (!d) return d; const { repo: _, ...rest } = d; return r.repo ? { ...rest, repo: r.repo } : rest; }); };
   const relink = (stop: boolean): void => { void api.link(page.id, stop).then((r) => { if (!r) return; onKey?.(r.key); setDetails((d) => (d ? { ...d, link: { on: r.key !== null, key: r.key } } : d)); }); };
   // Whose it is, as the server answers (its owner alone gets `made`; undefined while it is asked). The owner's rows, and the
   // report for anyone else's, wait for that answer, so neither shows and then goes. The server refuses hide and delete to anyone else.
   const [own, setOwn] = useState<{ made: MadeBy | null; hidden?: true } | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.ownPage(page.id).then((o) => { if (on) setOwn(o); }); return () => { on = false; }; }, [page.id]);
-  // Its owner's changes come with the Details; bringing one back plays it again in the frame it is open in.
-  const [changes, setChanges] = useState<PageVersion[] | undefined>(undefined);
-  useEffect(() => { if (!details || !own || changes) return; let on = true; void api.versions(page.id).then((v) => { if (on) setChanges(v); }); return () => { on = false; }; }, [details !== null, own, page.id]);
-  const restore = (version: number): void => { void api.restore(page.id, version).then((r) => {
-    // Refused or not, the list is asked again (a refusal lets the chosen row go back).
-    void api.versions(page.id).then(setChanges);
-    if (!r) return;
-    for (const f of document.querySelectorAll<HTMLIFrameElement>(`iframe[src^="/play/${page.id}?"]`)) f.src = f.src;
-  }); };
   // Report opens the reasons in the menu's place; a reason sends it (report.ts REASONS). The list itself sends nothing.
   const [reasons, setReasons] = useState(false);
   const report = (): void => setReasons(true);
   // Escape closes the menu before the app hears it, so the talk under it does not fold too (outside review 12-11).
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    // A field in it lets go of itself first.
+    const key = (e: KeyboardEvent): void => { if (e.target instanceof HTMLInputElement) return; if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
@@ -171,12 +228,16 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
       </> : details ? <>
         {/* Details as YouTube's description (owner 12-21): the page named once at the head, with its own ✕. */}
         <div className="more-head"><b>{page.title}</b><button className="tap" type="button" aria-label="Close details" onClick={onClose}><Close /></button></div>
-        <DetailsView d={details} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} changes={own ? changes : undefined} onRestore={own ? restore : undefined} /></> : <>
+        <DetailsView d={details} cat={categoryName(page.feat?.cat)} line={line} onLine={onLine} onAllowRemix={own ? allow : undefined} onRepo={own ? keepRepo : undefined} onLink={own ? relink : undefined} exportFrom={own ? `/api/pages/${page.id}/export` : undefined} /></> : <>
       {own?.made && <small className="made-by">{madeByLine(own.made).split(' · ').map((w, i) => <Fragment key={i}>{i ? ' · ' : ''}<span>{w}</span></Fragment>)}</small>}
       {head}
-      {/* From a card the menu is the card's four rows alone; Favorite, Details, Hide and Delete stay behind the rail's ⋯ in Focus. */}
-      {from !== 'card' && <><div className="rows">
+      {(onAsk || onPast) && <div className="rows">{onAsk && <AskRow onAsk={onAsk} />}
+        {onBring && <button className="row tap" type="button" onClick={onBring}><span className="row-mark"><Plus size={20} /></span>Put another work with it</button>}
+        {onPast && <button className="row tap" type="button" onClick={onPast}><span className="row-mark"><Bubble size={20} /></span>What you said</button>}</div>}
+      <div className="rows">
         <button className="row tap" type="button" aria-pressed={favorite} onClick={onFavorite}><span className="row-mark"><Star on={favorite} /></span>{favorite ? 'Favorited' : 'Favorite'}</button>
+        {living && <button className="row tap" type="button" aria-pressed={living.on} onClick={living.onTap}><span className="row-mark"><Keep on={living.on} /></span>{living.on ? 'Kept in Living' : 'Keep in Living'}</button>}
+        {written && <button className="row tap" type="button" aria-pressed={written.on} onClick={written.onTap}><span className="row-mark"><Letters /></span>Original language{written.on && <span className="row-tail"><Check /></span>}</button>}
         {page.id.startsWith('pg_') && <button className="row tap" type="button" onClick={showDetails}><span className="row-mark"><Info /></span>Details</button>}
       </div>
       {own === null && <div className="rows"><ReportRow armed={false} reported={reported} onTap={report} /></div>}
@@ -188,7 +249,6 @@ export function More({ page, favorite, reported, onFavorite, onReport, onClose, 
         {onToMine && <ToMineRow onToMine={() => onToMine(Boolean(own.hidden))} />}
         {onDelete && <DeleteRow onDelete={onDelete} />}
       </div>}
-      </>}
       </>}
     </div>
   </>;

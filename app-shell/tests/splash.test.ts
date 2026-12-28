@@ -48,6 +48,10 @@ describe('a link that names a page', () => {
     };
     expect(set('?p=pg_1f655k1g006y3h4v6e')).toBe('page');
     expect(set('?p=pg_1f655k1g006y3h4v6e&mine=1')).toBe('page');
+    // Its front lifts off only once the work has drawn, not on its load (owner 12-24).
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/const first = useCallback\(\(\) => \{ if \(!fronted\(\)\) lift\.current\?\.now\(\); \}, \[\]\);/);
+    expect(app).toMatch(/up !== sharedPage \|\| !fronted\(\)\) return; document\.getElementById\('opening'\)\?\.classList\.add\('lid'\)/);
     for (const s of ['', '?p=weather', '?p=t-yarn-a-com', '?auth=ok']) expect([s, set(s)]).toEqual([s, undefined]);
   });
 });

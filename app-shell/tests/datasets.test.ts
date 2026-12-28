@@ -6,7 +6,8 @@ import { copyIdOf, shareCopy } from '../src/page/copy.js';
 import { DATASET_CHARS, DATASET_ROWS } from '../src/page/datasets.js';
 import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-21: a person's datasets, written by their agents, read by several of their pages from
@@ -39,7 +40,7 @@ async function world(extra: object = {}) {
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN, DATASETS: 'on', VAULT_SECRET: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))), ...extra };
   let n = 0;
-  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   // What a page is handed as it plays, for this viewer: its datasets, or undefined where it names none.
   const sets = async (id: string, viewer: string | null): Promise<Record<string, unknown> | undefined> => {
     const html = (await playable(env, id, viewer, ''))!.html;
@@ -164,7 +165,10 @@ describe('a person\'s datasets', () => {
     const id = idOf(await page(w, 'one', 'Tides', ['tides']));
     await w.one('update_page', { id, change_description: 'New words', html: floorPage('<p>again</p>') });
     expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
-    await w.one('update_page', { id, change_description: 'Reads nothing now', html: floorPage('<p>alone</p>'), datasets: [] });
+    await w.one('update_page', { id, change_description: 'Reads nothing now', html: floorPage('<p>alone</p>'), datasets: [], hold: true });
+    // Held for the person's word: they still have it as it was until they keep it.
+    expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
+    await pressKeep(w.env, id);
     expect(await w.sets(id, 'p1')).toBeUndefined();
   });
 

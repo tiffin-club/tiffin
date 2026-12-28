@@ -3,6 +3,8 @@ import { account } from '../src/account/auth.js';
 import { forgetPages, pages, publishPage } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
 import { stores } from '../src/store/routes.js';
+import { keepViews, type ViewMsg } from '../src/page/views.js';
+import worker from '../src/worker.js';
 import { d1 } from './d1.js';
 
 /*
@@ -115,5 +117,86 @@ describe('Mine says when someone else played the person\'s page (owner 2026-12-1
     expect((await mineOf(w.owner.go)).find((p) => p.id === w.id)?.used).toEqual(expect.any(Number));
     expect(await mineOf(w.stranger.go)).toEqual([]);
     expect(await mineOf(w.nobody.go)).toEqual([]);
+  });
+});
+
+describe('views wait in a queue and are written together', () => {
+  const rows = (w: Awaited<ReturnType<typeof world>>) => w.raw.prepare('SELECT page_id, viewer, day, via FROM page_views ORDER BY viewer, day').all();
+  /** The same plays, sent through the queue or not. */
+  const played = async (queued: boolean) => {
+    const w = await world(), waits: ViewMsg[] = [], k = (await linkKey(w.env, w.id))!;
+    if (queued) Object.assign(w.env, { VIEWS: { send: async (m: ViewMsg) => { waits.push(m); } } });
+    for (const who of [w.nobody, w.stranger, w.owner, w.stranger, w.nobody]) await who.go(`/api/pages/${w.id}/view?k=${k}`, { method: 'POST', body: {} });
+    return { w, waits };
+  };
+  const batch = (views: ViewMsg[], attempts = 1) => {
+    const said = { acked: 0, retried: 0 };
+    return { said, messages: views.map((body) => ({ body, attempts })), ackAll: () => { said.acked++; }, retryAll: () => { said.retried++; } };
+  };
+
+  it('to the same numbers as written one by one, and no more when a message comes twice', async () => {
+    const now = await played(false), later = await played(true);
+    expect(rows(later.w)).toHaveLength(0);
+    expect(later.waits).toHaveLength(4); // the owner's own is never one
+    const b = batch(later.waits);
+    await worker.queue(b as never, later.w.env as never);
+    await worker.queue(batch(later.waits) as never, later.w.env as never);
+    expect(b.said).toEqual({ acked: 1, retried: 0 });
+    const shape = (w: typeof now.w) => rows(w).map((r) => [r.viewer === null ? null : String(r.viewer).slice(0, 2) === 'v:', r.day, r.via]);
+    expect(shape(later.w)).toEqual(shape(now.w));
+    expect(rows(later.w)).toHaveLength(2);
+  });
+  it('on the day they were played, however late they are written', async () => {
+    const { w, waits } = await played(true);
+    await keepViews(w.db, waits.map((m) => ({ ...m, at: 5 * 86_400_000 - 1 })));
+    expect(rows(w).map((r) => r.day)).toEqual([4, 4]);
+  });
+  it('at once where the queue takes nothing', async () => {
+    const w = await world(), k = (await linkKey(w.env, w.id))!;
+    Object.assign(w.env, { VIEWS: { send: async () => { throw new Error('full'); } } });
+    expect((await w.nobody.go(`/api/pages/${w.id}/view?k=${k}`, { method: 'POST', body: {} })).status).toBe(200);
+    expect(rows(w)).toHaveLength(1);
+  });
+  it('again later when the database does not answer, and nothing for a page or a person gone meanwhile', async () => {
+    const { w, waits } = await played(true), b = batch(waits), db = w.env.DB;
+    w.env.DB = { ...db, batch: async () => { throw new Error('busy'); } } as never;
+    await worker.queue(b as never, w.env as never);
+    expect(b.said).toEqual({ acked: 0, retried: 1 });
+    w.env.DB = db;
+    const person = waits.find((m) => !m.viewer.startsWith('v:'))!.viewer;
+    w.raw.exec('PRAGMA foreign_keys = OFF'); w.raw.prepare('DELETE FROM people WHERE id = ?').run(person);
+    await keepViews(w.db, waits);
+    expect(rows(w).map((r) => String(r.viewer).startsWith('v:'))).toEqual([true]);
+    w.raw.exec('DELETE FROM page_views; DELETE FROM pages');
+    await keepViews(w.db, waits);
+    expect(rows(w)).toHaveLength(0);
+  });
+});
+
+describe('a page and its Details are asked for in few rounds', () => {
+  /** `db`, counting how many times it was waited for one after another: what is asked together is one round. */
+  const counted = (db: D1Database) => {
+    let rounds = 0, open: Promise<void> | null = null;
+    const turn = (): Promise<void> => open ??= new Promise((r) => { setTimeout(() => { rounds++; open = null; r(); }, 8); });
+    const slow = (x: object): object => new Proxy(x, { get: (t, k) => {
+      const f = (t as Record<PropertyKey, unknown>)[k];
+      if (typeof f !== 'function') return f;
+      if (k === 'prepare' || k === 'bind') return (...a: unknown[]) => slow(f.apply(t, a) as object);
+      return async (...a: unknown[]) => { await turn(); return f.apply(t, a); };
+    } });
+    return { db: slow(db) as D1Database, of: async (work: () => Promise<Response>) => { rounds = 0; const r = await work(); expect(r.status).toBe(200); return rounds; } };
+  };
+  it('for its owner and for someone with its link, remixed or not', async () => {
+    const w = await world(), k = await linkKey(w.env, w.id, 1), [made] = await publishPage(w.env, (w.raw.prepare('SELECT made_by AS m FROM pages').get() as { m: string }).m, { subject: 'Banff', title: 'After it', html: HTML.replace('Banff', 'Later') });
+    const later = (made as { id: string }).id;
+    w.raw.prepare('UPDATE pages SET remixed_from = ? WHERE id = ?').run(w.id, later);
+    const c = counted(w.db);
+    Object.assign(w.env, { DB: c.db });
+    for (const id of [w.id, later]) {
+      expect(await c.of(() => w.owner.go(`/api/pages/${id}`))).toBeLessThanOrEqual(4);
+      expect(await c.of(() => w.owner.go(`/api/pages/${id}/details`))).toBeLessThanOrEqual(5);
+      expect(await c.of(() => w.owner.go(`/api/pages/${id}/versions`))).toBeLessThanOrEqual(5);
+    }
+    expect(await c.of(() => w.stranger.go(`/api/pages/${w.id}/details?k=${k}`))).toBeLessThanOrEqual(5);
   });
 });

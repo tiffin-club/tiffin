@@ -4,9 +4,7 @@ import { publishPage } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
 import { hygiene } from '../src/make/hygiene.js';
 import { cachedLook, keepLook, KEPT_MS, REFUSED_MS } from '../src/make/looks.js';
-import { metered } from '../src/make/meter.js';
 import { verdictOf } from '../src/make/verdict.js';
-import { DUE_TICK_MS, lookDue } from '../src/page/due.js';
 import { d1 } from './d1.js';
 
 /*
@@ -100,7 +98,7 @@ describe('the phone first, and never the same look twice', () => {
   it('the same html and files sent again reuse the look: no call, the same gates; a changed page is looked at once', async () => {
     const w = world(), b = box();
     const [first] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD), fetch, 'person');
-    const [again, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD, { title: 'Banff again' }), fetch, 'app:Claude');
+    const [again, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE }, 'g_1', up(GOOD, { title: 'Banff again' }), fetch, 'hermes');
     expect(status).toBe(200);
     expect(b.n.calls).toBe(2);
     expect((again as { gates: object }).gates).toMatchObject({ g1: (first as { gates: { g1: string } }).gates.g1, g2: 'pass', g3: 'pass' });
@@ -118,58 +116,16 @@ describe('the phone first, and never the same look twice', () => {
   });
 });
 
-describe('a day\'s budget: past it the page goes up unchecked, and is looked at as soon as the day has room', () => {
-  // The upload stamps its due day with Date.now(): the test's clock is the system's too, or the test turns on the calendar (it broke on 2026-12-20).
-  afterEach(() => { vi.restoreAllMocks(); });
-  it('puts the look off instead of trying it, refuses nothing for the budget, and plays it once there is room, oldest first', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    // A day of 100 box seconds: the eyes' share is under one hold, so no look fits today.
-    const env = (perDay: number) => metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: String(perDay) } as never, () => clock.t) as never;
-    const [m, status] = await publishPage(env(100), 'g_1', up(GOOD), fetch, 'person');
+describe('a page kept without being played says why, first, so "unchecked" is read neither as a pass nor as a fault', () => {
+  it('where tiffin\'s browser gave no answer, as six heavy works handed over on 12-23', async () => {
+    const w = world(), CSIDE = { fetch: async () => new Response('', { status: 504 }) } as unknown as Fetcher;
+    const [m, status] = await publishPage({ DB: w.db, R2: w.R2, CSIDE } as never, 'g_1', up(GOOD), fetch, 'person');
     expect(status).toBe(200);
-    const id = (m as { id: string }).id;
-    expect(b.n.calls).toBe(0);
-    expect(w.raw.prepare('SELECT unchecked, look_due FROM page_meta WHERE page_id = ?').get(id)).toEqual({ unchecked: 1, look_due: expect.any(Number) });
-    // The same day, still past the budget: nothing reaches the box, and it keeps its place.
-    expect(await lookDue(env(100), 4, clock.t)).toMatchObject({ looked: [], deferred: true });
-    expect(b.n.calls).toBe(0);
-    // The same day, once the day has room (owner 12-21: no waiting for the next UTC day): played once, its gates kept, no longer due or unchecked.
-    clock.t = Date.UTC(2026, 11, 19, 20, 30);
-    const d = await lookDue(env(100_000), 4, clock.t);
-    expect(d).toMatchObject({ looked: [id], left: 0, deferred: false });
-    expect(b.n.loads).toEqual([1, 5]);
-    const row = w.raw.prepare('SELECT unchecked, look_due, gate FROM page_meta WHERE page_id = ?').get(id) as { unchecked: number | null; look_due: number | null; gate: string };
-    expect(row).toMatchObject({ unchecked: null, look_due: null });
-    expect(JSON.parse(row.gate)).toMatchObject({ g2: 'pass', g3: 'pass' });
+    expect((m as { advice: string[] }).advice[0]).toMatch(/^kept without being played first: tiffin's own browser gave no answer for it.*change nothing for this.*open it on their phone/);
   });
-  it('starts no look past its time in a tick, so the next tick never plays the same pages beside it', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    const ids: string[] = [];
-    for (const n of [1, 2, 3]) {
-      const [m] = await publishPage(metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: '100' } as never, () => clock.t) as never, 'g_1', up(GOOD.replace('Front', `Front ${n}`)), fetch, 'person');
-      ids.push((m as { id: string }).id);
-      clock.t += 1000;
-    }
-    // A box that takes most of the tick's time for each call: the first look runs past it, the others wait.
-    const slow = { fetch: async (u: string, i: never) => { clock.t += DUE_TICK_MS / 2 + 1; return b.CSIDE.fetch(u, i); } } as unknown as Fetcher;
-    const env = metered({ DB: w.db, R2: w.R2, CSIDE: slow, CSIDE_DAY_SECONDS: '100000' } as never, () => clock.t) as never;
-    const d = await lookDue(env, 12, clock.t);
-    expect(d.looked).toEqual([ids[0]]);
-    expect(d.left).toBe(2);
-    expect(w.raw.prepare('SELECT count(*) AS n FROM page_meta WHERE look_due IS NOT NULL').get()).toEqual({ n: 2 });
-  });
-  it('a page still past the budget the next day keeps its place', async () => {
-    const w = world(), clock = { t: Date.UTC(2026, 11, 19, 20) }, b = box([], clock);
-    vi.spyOn(Date, 'now').mockImplementation(() => clock.t);
-    const env = metered({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, CSIDE_DAY_SECONDS: '100' } as never, () => clock.t) as never;
-    const [m] = await publishPage(env, 'g_1', up(GOOD), fetch, 'person');
-    const due = (w.raw.prepare('SELECT look_due FROM page_meta WHERE page_id = ?').get((m as { id: string }).id) as { look_due: number }).look_due;
-    clock.t = Date.UTC(2026, 11, 20, 1);
-    expect(await lookDue(env, 4, clock.t)).toMatchObject({ looked: [], deferred: true });
-    expect(w.raw.prepare('SELECT look_due FROM page_meta WHERE page_id = ?').get((m as { id: string }).id)).toEqual({ look_due: due });
-    expect(b.n.calls).toBe(0);
+  it('and says nothing of it where the page was played', async () => {
+    const w = world(), [m] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: box().CSIDE } as never, 'g_1', up(GOOD), fetch, 'person');
+    expect(((m as { advice?: string[] }).advice ?? []).join()).not.toContain('without being played');
   });
 });
 

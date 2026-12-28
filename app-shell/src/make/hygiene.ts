@@ -1,4 +1,5 @@
 import type { Fault } from '../track/character.js';
+import { DATA_FILES, fileFaults } from './private.js';
 
 /*
  * Stage S1 of the upload check (docs/UPLOAD_CHECK.md, least cost): what a page carries that anyone with its link would read,
@@ -20,6 +21,9 @@ const SECRETS: readonly { kind: string; re: RegExp }[] = [
   // A .env line: NAME=value at the start of a line, the name saying it holds a secret, the value long and unquoted or quoted.
   { kind: 'a secret set in an .env line', re: /^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:SECRET|TOKEN|API_?KEY|PASSWORD|PRIVATE_KEY)[A-Z0-9_]*=["']?[^\s"'<>]{12,}/m },
 ];
+
+/** The kind of secret a text holds, or null. */
+export const secretIn = (text: string): string | null => SECRETS.find((s) => s.re.test(text))?.kind ?? null;
 
 /** A machine's own path in the text: told, so the uploader can take it out; it refuses nothing. */
 const PATHS = /(?:file:\/\/\/[^\s"'<>)]+|\/Users\/[A-Za-z0-9._-]+\/|\/home\/(?!user\/)[A-Za-z0-9._-]+\/|[A-Z]:\\Users\\[A-Za-z0-9._-]+\\)/;
@@ -46,7 +50,11 @@ const BLOB = /^[A-Za-z0-9+/=\r\n]{4096}/;
 
 /** S1 over the html and every text file given: what refuses, and what is told. */
 export function hygiene(html: string, files: readonly { name: string; bytes?: Uint8Array; text?: string }[] = []): { refuse: Fault[]; tell: string[] } {
-  const all = [hygieneOf('the html', html), ...files.filter((f) => TEXT_KINDS.test(f.name)).map((f) => ({ name: f.name, text: f.text ?? new TextDecoder().decode(f.bytes ?? new Uint8Array()) }))
-    .filter((f) => !/\.(?:txt|csv)$/i.test(f.name) || !BLOB.test(f.text)).map((f) => hygieneOf(f.name, f.text))];
-  return { refuse: all.flatMap((a) => a.refuse).slice(0, 6), tell: all.flatMap((a) => a.tell).slice(0, 3) };
+  const read = files.filter((f) => TEXT_KINDS.test(f.name)).map((f) => ({ name: f.name, text: f.text ?? new TextDecoder().decode(f.bytes ?? new Uint8Array()) }))
+    .filter((f) => !/\.(?:txt|csv)$/i.test(f.name) || !BLOB.test(f.text));
+  const all = [hygieneOf('the html', html), ...read.map((f) => hygieneOf(f.name, f.text))];
+  // A data file is also read for the numbers no data may carry (private.ts); a secret already named there is not named twice.
+  const refuse = all.flatMap((a) => a.refuse);
+  const data = read.filter((f) => DATA_FILES.test(f.name)).flatMap((f) => fileFaults(f.name, f.text)).filter((d) => !refuse.some((r) => d.code === 'SECRET' && d.at.startsWith(r.at.split(':')[0]!)));
+  return { refuse: [...refuse, ...data].slice(0, 6), tell: all.flatMap((a) => a.tell).slice(0, 3) };
 }

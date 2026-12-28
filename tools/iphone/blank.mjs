@@ -1,4 +1,4 @@
-// Whether an iPhone capture shows nothing under its header: one colour from below the header to above the bottom bar.
+// Whether an iPhone capture shows nothing under its header: one colour, and nothing drawn on it, from below the header to above the bottom bar.
 // Usage: node tools/iphone/blank.mjs <dir>... (every *.png under them; exits 1 if any is blank).
 import { inflateSync } from 'node:zlib';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -30,15 +30,24 @@ function pixels(png) {
   return { w, h, bpp, out };
 }
 
-/** Blank: under 1% of the pixels between 15% and 80% of the height differ from the first one there. */
+/** The least hard steps that are something drawn: a short title has over two thousand on the smallest class, a small spinner a few hundred. */
+const DRAWN = 1000;
+
+/**
+ * Blank: between 15% and 80% of the height, under 1% of the pixels differ from the first one there, and nothing is drawn on
+ * them either. A work may open on a dark stage with one small title, under 1% of a wide screen (the Duo, 12-23): what is
+ * drawn has edges, a hard step from one pixel to the next, where an empty stage has none.
+ */
 export function blank(png) {
   const { w, h, bpp, out } = pixels(png);
   const top = Math.floor(h * 0.15), bottom = Math.floor(h * 0.8), first = top * w * bpp;
-  let off = 0;
+  const apart = (i, j) => Math.abs(out[i] - out[j]) + Math.abs(out[i + 1] - out[j + 1]) + Math.abs(out[i + 2] - out[j + 2]);
+  let off = 0, steps = 0;
   for (let i = first; i < bottom * w * bpp; i += bpp) {
-    if (Math.abs(out[i] - out[first]) + Math.abs(out[i + 1] - out[first + 1]) + Math.abs(out[i + 2] - out[first + 2]) > 12) off++;
+    if (apart(i, first) > 12) off++;
+    if (i % (w * bpp) && apart(i, i - bpp) > 60) steps++;
   }
-  return off < (bottom - top) * w * 0.01;
+  return off < (bottom - top) * w * 0.01 && steps < DRAWN;
 }
 
 const pngs = (dir) => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? pngs(p) : n.endsWith('.png') ? [p] : []; });

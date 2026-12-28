@@ -3,7 +3,8 @@
 // `window.visualViewport` reports, and reads where the curtain stands.
 //   node tools/iphone/keyboard.mjs <url> [--engine chromium|webkit] [--out <dir>]
 // The page is the real deployed bundle, signed in by a stand-in (`/api/me`, `/api/talk` answered here): a session cannot sign in on
-// staging. Say so in a report. Last line: KEYBOARD-CHECK: PASS|FAIL. Exit 0 pass, 1 a check failed, 2 usage.
+// staging. The Lounge works behind the curtain are a still page (STILL): the curtain is what is measured. Say so in a report.
+// Last line: KEYBOARD-CHECK: PASS|FAIL. Exit 0 pass, 1 a check failed, 2 usage.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,14 @@ export const MODES = [
 
 const TALK = 'Low tide at six, and the harbour wall is bare. Here is what I read this morning across your three sources: the first is a long note about the tide tables; the second keeps the ferry times; the third is a letter that says nothing yet. I would start from the tide tables and keep the ferry times beside them, because that is what you open most. Shall I make that page now, or look at the letter first?';
 const ME = { person: { name: 'Mina Kim', googleName: 'Mina Kim', email: 'mina@example.com', picture: '', topics: ['Sea'] }, joining: null, age: 'ok', google: false, test: true };
+
+/**
+ * What plays behind the curtain here. A Lounge work that draws 3D gives no frame for seconds where there is no GPU, and the press then never
+ * finds its button still (run 51071464203). The real works are played by the iPhone classes and by signed-out.mjs.
+ */
+export const STILL = '<!doctype html><meta name="viewport" content="width=device-width"><title>still</title><body style="margin:0;height:100vh;background:#345">';
+/** A played work's own document, not its files. */
+export const isPage = (url) => /^\/play\/pg_[a-z0-9]+\/?$/.test(url.pathname);
 
 /** What a curtain with the keys up must show; each string is one thing that is wrong. */
 export function judge(c, k) {
@@ -139,6 +148,7 @@ export async function run({ base, engine = 'chromium', out }) {
       if (look === 'light') await ctx.addInitScript(() => localStorage.setItem('tiffin.look', 'light'));
       await ctx.route('**/api/me', (r) => r.fulfill({ json: ME }));
       await ctx.route('**/api/talk', (r) => r.fulfill({ json: { text: TALK, rail: 'house', offers: ['Make that page', 'Look at the letter', 'Not now'] } }));
+      await ctx.route(isPage, (r) => r.fulfill({ contentType: 'text/html', body: STILL }));
       const page = await ctx.newPage();
       const label = `${c.name} · ${m.name} · ${look} · ${c.width}x${c.height} -> ${c.width}x${c.keys}`;
       try {

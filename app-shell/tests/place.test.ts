@@ -1,98 +1,94 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { account } from '../src/account/auth.js';
-import { pages, publishPage, unseenOf } from '../src/page/bundle.js';
-import { sharedShell } from '../src/page/share.js';
-import { stores } from '../src/store/routes.js';
-import { d1 } from './d1.js';
+import { barOf } from '../web/src/chaptercount.js';
+import { around, besideOf, entryOf } from '../web/src/mine-open.js';
 
 /*
- * Staging and Hermes are two Workers on one D1 and one R2 (wrangler.toml, the locked topology: Hermes is the owner's
- * space on staging's data). A page made on one played on the other by its id. Each page now keeps the place it was
- * made in (pages.place: '' for the D1's own host, 'hermes' for hermes.tiffin.club), and is found nowhere else.
+ * Owner 12-22: 38 nameless segments along the top of Focus said neither which work was playing nor where the next one was; a
+ * tiffin's end jumped to the last work of another with no word, and back was not where he had been.
  */
-const HTML = '<!doctype html><html><head><title>t</title></head><body><h1>Banff</h1></body></html>';
+const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+const app = read('App.tsx'), place = read('Place.tsx'), css = read('styles.css');
+const cs = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
 
-function r2() {
-  const kept = new Map<string, string>();
-  return { put: async (k: string, v: unknown) => { kept.set(k, typeof v === 'string' ? v : ''); return {}; }, get: async (k: string) => (kept.has(k) ? { text: async () => kept.get(k)!, body: kept.get(k), size: kept.get(k)!.length } : null), head: async () => null, list: async () => ({ objects: [], truncated: false }), delete: async () => undefined } as unknown as R2Bucket;
-}
-
-async function twins() {
-  // One person, signed in on both: one cookie jar.
-  const shared = d1(), bucket = r2(), jar = new Map<string, string>();
-  const at = (origin: string, extra: Record<string, string> = {}) => {
-    const env = { DB: shared.db, R2: bucket, APP_ORIGIN: origin, STAGING_PASS: 'phrase', ...extra };
-    const go = async (path: string, init: { method?: string; body?: unknown; dest?: string } = {}): Promise<Response> => {
-      const headers = new Headers({ cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') });
-      if (init.method && init.method !== 'GET') headers.set('x-tiffin', '1');
-      if (init.dest) headers.set('sec-fetch-dest', init.dest);
-      const req = new Request(origin + path, { method: init.method ?? 'GET', headers, ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
-      const r = (await account(req, env as never)) ?? (await pages(req, env)) ?? (await stores(req, env, []))!;
-      for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); else jar.delete(k!); }
-      return r;
-    };
-    return { env, go };
-  };
-  const staging = at('https://staging.tiffin.club'), hermes = at('https://hermes.tiffin.club', { PLACE: 'hermes' });
-  // One person, signed in on both (the same people table).
-  await staging.go('/api/me'); await staging.go('/auth/test', { method: 'POST' }); await staging.go('/api/age', { method: 'POST', body: { year: 1990 } }); await staging.go('/api/join', { method: 'POST', body: {} });
-  const person = (shared.raw.prepare('SELECT id FROM people').get() as { id: string }).id;
-  return { staging, hermes, person, raw: shared.raw, db: shared.db };
-}
-
-describe('a page plays only where it was made', () => {
-  it('a page made on staging is not found on hermes, and one made on hermes not on staging', async () => {
-    const w = await twins();
-    const [s] = await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
-    const [h] = await publishPage(w.hermes.env, w.person, { subject: 'Banff', title: 'On hermes', html: HTML });
-    const sid = (s as { id: string }).id, hid = (h as { id: string }).id;
-    expect(w.raw.prepare('SELECT place FROM pages ORDER BY rowid').all().map((r) => (r as { place: string }).place)).toEqual(['', 'hermes']);
-    for (const [here, mine, other] of [[w.staging, sid, hid], [w.hermes, hid, sid]] as const) {
-      expect((await here.go(`/play/${mine}`, { dest: 'iframe' })).status).toBe(200);
-      expect((await here.go(`/api/pages/${mine}`)).status).toBe(200);
-      expect((await here.go(`/play/${other}`, { dest: 'iframe' })).status).toBe(404);
-      expect((await here.go(`/play/${other}/assets/a.png`)).status).toBe(404);
-      expect((await here.go(`/api/pages/${other}`)).status).toBe(404);
-    }
+describe('a turn past a tiffin\'s end', () => {
+  it('lands on the chapter the next tiffin was left on, and its line begins there: straight back leads out again', () => {
+    expect(entryOf(cs, { id: 'b', seen: 2, count: 4 }, 1)).toEqual({ line: [{ id: 'b' }, { id: 'c' }, { id: 'd' }], id: 'b' });
+    expect(entryOf(cs, { id: 'b', seen: 2, count: 4 }, -1)).toEqual({ line: [{ id: 'a' }, { id: 'b' }], id: 'b' });
   });
-
-  it('Mine and the Lounge list only the pages of their own place', async () => {
-    const w = await twins();
-    const [s] = await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
-    const [h] = await publishPage(w.hermes.env, w.person, { subject: 'Banff', title: 'On hermes', html: HTML });
-    w.raw.prepare('UPDATE pages SET lounge_at = 1').run();
-    const ids = async (t: typeof w.staging, tab: string) => ((await (await t.go(`/api/feed?tab=${tab}`)).json()) as { pages: { id: string }[] }).pages.map((p) => p.id);
-    const sid = (s as { id: string }).id, hid = (h as { id: string }).id;
-    for (const tab of ['mine', 'lounge']) {
-      expect(await ids(w.staging, tab)).toContain(sid); expect(await ids(w.staging, tab)).not.toContain(hid);
-      expect(await ids(w.hermes, tab)).toContain(hid); expect(await ids(w.hermes, tab)).not.toContain(sid);
-    }
+  it('lands on the first of one seen to its end, never on its last going on; on the last going back', () => {
+    expect(entryOf(cs, { id: 'd', seen: 4, count: 4 }, 1)).toEqual({ line: cs, id: 'a' });
+    expect(entryOf(cs, { id: 'a', seen: 4, count: 4 }, -1)).toEqual({ line: cs, id: 'd' });
+    expect(entryOf(cs, { id: 'gone', seen: 1, count: 4 }, 1).id).toBe('a');
   });
-
-  it('a link names its page only where the page was made', async () => {
-    const w = await twins();
-    const [s] = await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
-    const shell = '<html><head></head><body></body></html>', id = (s as { id: string }).id;
-    expect(await sharedShell(shell, w.db, id, 'https://staging.tiffin.club', '', async () => true)).toContain('On staging');
-    expect(await sharedShell(shell, w.db, id, 'https://hermes.tiffin.club', 'hermes', async () => true)).toBeNull();
+  it('goes back to what was on stage as it was, and goes along the shelves as they stood when Focus opened', () => {
+    expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};/);
+    expect(app).toMatch(/const trail = useMemo\(\(\) => \{ const s = shelvesOf\(covers\);[^\n]*\}, \[focus\]\);/);
   });
-
-  it('the keeper, which ticks on staging alone, adds a page to a tiffin in the place of that tiffin\'s pages', () => {
-    const src = readFileSync(new URL('../src/keep/keeper.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/publishPage\(\{ \.\.\.env, PLACE: await placeOfTrack\(env\.DB, t\.id\) \}/);
+  it('is there by touch in a tiffin of one page too: the strips at the sides stand where there is a way on', () => {
+    expect(read('Pages.tsx')).toMatch(/\(focus \? pages\.length > 1 \|\| Boolean\(onBeyond\) : hard\)/);
   });
-
-  it('hermes says its place in wrangler.toml; staging and production say none', () => {
-    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    expect(toml.match(/PLACE = "hermes"/g)).toHaveLength(1);
-    expect(toml.split('[env.hermes]')[1]).toMatch(/PLACE = "hermes"/);
+  it('comes on at once at the chapter left, the others joining it; until they come it leads nowhere but straight back', () => {
+    expect(app).toMatch(/const now: Focused \| null = c\.count === 1 \|\| c\.seen < c\.count \? \{ line: \[p\], id: p\.id, mine: true, from, coming: c\.count > 1 \} : null;/);
+    expect(app).toMatch(/if \(focused\.from\?\.step === -step\) return \{ was: focused\.from\.was \};\n    if \(focused\.coming\) return null;/);
   });
-  it('the pages offered while another is made (unseen) are of this place only', async () => {
-    const w = await twins();
-    await publishPage(w.staging.env, w.person, { subject: 'Banff', title: 'On staging', html: HTML });
-    await publishPage(w.hermes.env, w.person, { subject: 'Banff', title: 'On hermes', html: HTML });
-    expect((await unseenOf(w.db, w.person)).map((p) => p.title)).toEqual(['On staging']);
-    expect((await unseenOf(w.db, w.person, 'hermes')).map((p) => p.title)).toEqual(['On hermes']);
+});
+
+describe('the place in Focus', () => {
+  it('finds the page on stage among its chapters', () => {
+    expect(barOf(cs, 'b')).toEqual({ at: 1, n: 4 });
+    expect(barOf(cs, 'z')).toEqual({ at: -1, n: 4 });
+  });
+  it('stands on no ground of its own: words under the work set back (owner 12-26: the grey panel "도움이 크게 안됨")', () => {
+    const rule = css.slice(css.indexOf('\n.place {'), css.indexOf('}', css.indexOf('\n.place {')));
+    expect(rule).toContain('display: flex'); expect(rule).not.toMatch(/background|backdrop|box-shadow/);
+  });
+  it('names the work, its tiffin and its place in it; a tap lays the tiffin out', () => {
+    expect(place).toMatch(/const where = line \|\| \(page\.tiffin === \(page\.written \?\? page\.title\) \? '' : page\.tiffin\), count = n > 1 && at >= 0 \? `\$\{at \+ 1\}\/\$\{n\}` : '';/);
+    expect(app).toMatch(/<Place page=\{[^\n]*?toldOf\(page\)\} named=\{selfNamed === page\.id\} \{\.\.\.ways\} onMaker=\{\(\) => setMaker\(page\.id\)\} onTurn=\{\(step\) => turner\.current\?\.key\(step\)\} lined=\{Boolean\(lined\)\} onAll=\{lined \? \(\) => lineUnder\(page\) : hasChapters\(many\) \|\| along\.length > 1 \? \(\) => setSheetOf\(true\)/);
+  });
+  it('has a button each way, 44 px, which says where it leads and shows no picture of it (owner 12-26)', () => {
+    expect(css).toMatch(/\.place-way \{[^}]*width: 44px; height: 44px;/);
+    expect(place).toMatch(/aria-label=\{label\} title=\{to \? label : undefined\}/);
+    expect(place).not.toMatch(/<img/);
+  });
+  it('comes and goes with the rail: a press of it does not hold it there alone, the keyboard does', () => {
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.place \{ opacity: 0; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-chrome='off'\] \.place:has\(:focus-visible\) \{ opacity: 1;/);
+    expect(css).not.toMatch(/chapter-bar/);
+  });
+  it('stays while the person goes from work to work, and shows on another tiffin', () => {
+    expect(app).toMatch(/\}, \[around, more, said, sheetOf, page\?\.id, up\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
+  });
+});
+
+describe('the tiffins beside', () => {
+  it('are, where they stand around it, as many as there is room for, itself left out, the next ones first to be kept', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => ({ tr: `t${i}` })), of = (tr: string, k: number) => besideOf(ten, tr, k).map((c) => c.tr).join(' ');
+    expect(of('t0', 3)).toBe('t1 t2 t3');
+    expect(of('t5', 4)).toBe('t3 t4 t6 t7');
+    expect(of('t9', 3)).toBe('t6 t7 t8');
+    expect(of('t2', 50)).toBe('t0 t1 t3 t4 t5 t6 t7 t8 t9');
+    expect(of('gone', 2)).toBe('t0 t1');
+  });
+  it('are those around the one playing, itself among them, in the order they stand in', () => {
+    const all = Array.from({ length: 40 }, (_, i) => ({ tr: `t${i}` }));
+    expect(around(all, 't20', 2).map((c) => c.tr)).toEqual(['t18', 't19', 't20', 't21', 't22']);
+    expect(around(all, 't0', 2).map((c) => c.tr)).toEqual(['t0', 't1', 't2']);
+    expect(around(all, 'zz')).toEqual([]);
+  });
+});
+
+// Owner 12-26: the line lay in a window of its own over the work ("디테일하고는 따로놀고"). It stands where the name does, under the work playing.
+describe('the line of the work, in the same place', () => {
+  it('scrolls in its own box, both ways, and its words keep one height so that the work over them does not jump', () => {
+    expect(css).toMatch(/\.vers-map \{[^}]*overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;/);
+    expect(css).toMatch(/\.vers-says > p \{ height: 40px;/); expect(css).toMatch(/\.vers-says > div \{ height: 32px;/);
+    expect(css).toMatch(/\.vers-says button \{[^}]*width: 44px; height: 44px;/);
+  });
+  it('is put away by the cards that brought it, by Escape and by the step back, and the work set back stays', () => {
+    expect(app).toMatch(/onSpread=\{\(\) => \(lineUp \? lineAway\(\) : lineUnder\(page\)\)\}/);
+    expect(app).toMatch(/backCloses\(\(\) => foldNow\.current\?\.\(\)\)/);
   });
 });

@@ -16,8 +16,7 @@ describe('a face with no picture', () => {
     expect(faceOf({ color: '#000000', cover: '/play/pg_1/assets/tiffin-front.jpg' }, 'Kinetic')).toEqual({ look: { backgroundImage: 'url("/play/pg_1/assets/tiffin-front.jpg")' } });
   });
   it('is the one face of Mine covers, Received, and the Chapters sheet, whose faces were black', () => {
-    for (const f of ['MineCovers.tsx', 'ChapterSheet.tsx']) expect(read(f)).toMatch(/faceOf\(/);
-    expect(read('ChapterSheet.tsx')).not.toMatch(/chapter-face" style=\{cardLook/);
+    for (const f of ['MineCovers.tsx', 'CoverGrid.tsx', 'ChapterSheet.tsx']) expect(read(f)).toMatch(/faceOf\(/);
     expect(read('styles.css')).toMatch(/\.face-title \{/);
   });
 });

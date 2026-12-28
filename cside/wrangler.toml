@@ -1,4 +1,5 @@
-# C-Side box (src/index.ts, box/): staging only, reached by tiffin-staging's service binding. Deployed by
+# C-Side box (src/index.ts, box/): staging's here, reached by the service bindings of tiffin-staging and tiffin-hermes, and
+# production's own below ([env.production]), so neither waits behind the other's pages. Both deployed by
 # .github/workflows/cside.yml when cside/ changes. The deploy token needs Containers edit as well as Workers Scripts edit.
 name = "tiffin-cside"
 main = "src/index.ts"
@@ -12,11 +13,9 @@ crons = ["*/10 * * * *"]
 [[containers]]
 class_name = "CSide"
 image = "./box/Dockerfile"
-# standard-3, 2 vCPU: at standard-1 (0.5 vCPU) the phone look of a 3D page took up to 92 s and ran past the app's
-# clock, so most 3D pages were kept unseen (2026-12-19). At 2 vCPU the same look took 35 s. The bill is still capped by
-# BOX_DAY_S (src/pool.ts): 3 boxes x 3,600 s a day at most.
+# 2 vCPU, so the phone look of a 3D page ends within the app's clock.
 instance_type = "standard-3"
-max_instances = 3
+max_instances = 60
 
 [[durable_objects.bindings]]
 name = "CSIDE"
@@ -25,3 +24,25 @@ class_name = "CSide"
 [[migrations]]
 tag = "cside-v1"
 new_sqlite_classes = ["CSide"]
+
+# Which box is free (src/index.ts Pool).
+[[durable_objects.bindings]]
+name = "POOL"
+class_name = "Pool"
+
+[[migrations]]
+tag = "cside-v2"
+new_sqlite_classes = ["Pool"]
+
+# Production's: the same box and pool, apart from staging's.
+[env.production]
+name = "tiffin-cside-production"
+
+[[env.production.containers]]
+class_name = "CSide"
+image = "./box/Dockerfile"
+instance_type = "standard-3"
+max_instances = 60
+
+[env.production.durable_objects]
+bindings = [{ name = "CSIDE", class_name = "CSide" }, { name = "POOL", class_name = "Pool" }]

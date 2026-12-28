@@ -11,7 +11,8 @@ describe('the curtain shows the dial of agents', () => {
   it('holds the dial, signed out and signed in, and no longer the list', () => {
     const app = read('App.tsx');
     expect(app).toMatch(/hello: \{ lines: \[\], choices: signIn, body: <Connect \/> \}/);
-    expect(app).toMatch(/home: \{ lines: \[\], body: <Connect \/> \}/);
+    // Signed in, the line to paste to any agent stands over it (paste-agent.test.ts); signed out there is only the dial.
+    expect(app).toMatch(/home: \{ lines: \[\], body: me\?\.person && !noLine \? <PasteAgent on=\{curtain === 'open' && !profile\}><Connect \/><\/PasteAgent> : <Connect \/> \}/);
     expect(app).not.toMatch(/<Agents \/>/);
   });
   it('turns on its own, and a finger spins it', () => {
@@ -19,5 +20,10 @@ describe('the curtain shows the dial of agents', () => {
     expect(c).toMatch(/className="mcp-row"/);
     expect(c).toMatch(/pos\.current \+= dt \* \.028/);
     expect(c).toMatch(/prefers-reduced-motion: reduce/);
+  });
+  it('keeps the dot of a connected app at its mark, whatever the size of the mark', () => {
+    const css = read('styles.css');
+    for (const s of ['on', 'stale']) expect(css).toMatch(new RegExp(`\\.mcp-icon\\[data-${s}='true'\\]::after \\{[^}]*right: calc\\(50% - var\\(--mark\\)[^}]*top: calc\\(50% - var\\(--mark\\)`));
+    expect(css).toMatch(/\.mcp-app > svg \{ width: var\(--mark\); height: var\(--mark\); \}/);
   });
 });

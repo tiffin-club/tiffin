@@ -32,13 +32,14 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { withStub, STUB, allowedHost, ownFile, filesOf } from './page.mjs';
+import { withStub, STUB, allowedHost, ownFile } from './page.mjs';
+import { maxOf, readBody } from './body.mjs';
 import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs';
-import { webSettled } from './settle.mjs';
+import { waitedOn, webSettled } from './settle.mjs';
 import { BARE_PLAYER } from './still.mjs';
 import { COMPARE, pathOf, touch } from './hand.mjs';
 
-const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_BODY = 24_000_000, MAX_LOADS = 8;
+const PORT = +(process.env.PORT || 8080), T0 = performance.now(), TICK = 100, MAX_LOADS = 8;
 const PRIVATE = /^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$|^\d+\.\d+\.\d+\.\d+$|^\[|:/i;
 const publicHttps = (u) => { try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'wss:') && !PRIVATE.test(x.hostname); } catch { return false; } };
 
@@ -70,6 +71,25 @@ const getBrowser = async () => {
 
 const frames = (page) => page.evaluate('new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(function(){r(true)})})})').catch(() => false);
 
+/**
+ * After a load's time ran out: what the page was doing then, raced against a short cap so it never holds the answer.
+ * One frame's length, from two requestAnimationFrame callbacks in a row, and the canvases' pixel sizes; `answered: false`
+ * where the page's main thread did not get to it (a script or one frame still running).
+ */
+async function afterCut(page, cap = 1500) {
+  const probe = page.evaluate(`new Promise(function(done){
+    var cs=[].slice.call(document.querySelectorAll('canvas')).slice(0,4).map(function(c){return [c.width,c.height]});
+    var at=0;
+    function tick(){ if(!at){ at=performance.now(); requestAnimationFrame(tick); return } done({ answered: true, frameMs: Math.round(performance.now()-at), canvas: cs }) }
+    requestAnimationFrame(tick);
+  })`).catch(() => null);
+  let timer;
+  const late = new Promise((r) => { timer = setTimeout(() => r(null), cap); });
+  const got = await Promise.race([probe, late]);
+  clearTimeout(timer);
+  return got ?? { answered: false, capMs: cap };
+}
+
 /** Waits until the page has settled, never longer than cap; says what settled it. */
 async function settle(page, kind, cap, inflight, words = false) {
   const t = performance.now(), end = t + cap;
@@ -81,9 +101,12 @@ async function settle(page, kind, cap, inflight, words = false) {
       if (s.d) return { by: 'drawn', ms: Math.round(performance.now() - t) };
       // A work that reports its clock and has run a few frames is playing; that is enough to measure it.
       if (s.c > 0 && s.c === calls) return { by: 'clock', ms: Math.round(performance.now() - t) };
-      calls = s.c; await frames(page); await new Promise((r) => setTimeout(r, 120));
+      calls = s.c;
+      // Its time for settling is over (a heavy page can take longer than the cap to answer once): no frame is waited for past it.
+      if (performance.now() >= end) break;
+      await frames(page); await new Promise((r) => setTimeout(r, 120));
     }
-    return { by: 'cap', ms: cap };
+    return { by: 'cap', ms: Math.round(performance.now() - t) };
   }
   // A web page settles when its network is idle and its words have stopped changing: scores, tables and rankings are
   // often filled in by scripts after the page itself has loaded, and a page read before that holds empty slots.
@@ -99,7 +122,7 @@ async function settle(page, kind, cap, inflight, words = false) {
     if (webSettled({ now, quietSince, sameSince, size, words })) return { by: 'idle', ms: Math.round(now - t) };
     await new Promise((r) => setTimeout(r, 50));
   }
-  return { by: 'cap', ms: cap };
+  return { by: 'cap', ms: Math.round(performance.now() - t) };
 }
 
 /**
@@ -140,7 +163,9 @@ async function one(b, l, page0, files = new Map()) {
   const context = await b.newContext({ viewport: { width, height }, deviceScaleFactor, isMobile, hasTouch, serviceWorkers: 'block', acceptDownloads: false, ...(l.ua ? { userAgent: l.ua } : {}) });
   // Every address the page reached for code or data, let through or not: a page that waits on a site is seen, not
   // silently aborted (G1). Fonts, pictures and styles are the page's look, not its bundle, and are not logged.
-  const inflight = { n: 0 }, errors = [], asked = new Set();
+  const inflight = { n: 0 }, pending = new Map(), errors = [], asked = new Set();
+  // Where the load was when it stopped: open (its load event), settle, steps (cutAt names the step), compare.
+  let stage = 'start';
   try {
     await context.route('**/*', (r) => {
       const q = r.request(), u = q.url(), type = q.resourceType();
@@ -164,25 +189,33 @@ async function one(b, l, page0, files = new Map()) {
     if ((l.steps ?? []).some((s) => s.pictures)) page.on('response', async (r) => {
       try { const t = (r.headers()['content-type'] ?? '').split(';')[0].trim(); if (r.request().resourceType() === 'image' && r.ok() && received.size < 80) received.set(r.url(), { type: t, bytes: await r.body() }); } catch { /* a redirect or a body that is gone */ }
     });
-    page.on('request', () => { inflight.n += 1; });
-    page.on('requestfinished', () => { inflight.n = Math.max(0, inflight.n - 1); });
-    page.on('requestfailed', () => { inflight.n = Math.max(0, inflight.n - 1); });
+    page.on('request', (q) => { inflight.n += 1; pending.set(q, { url: q.url(), t: performance.now() }); });
+    page.on('requestfinished', (q) => { pending.delete(q); inflight.n = Math.max(0, inflight.n - 1); });
+    page.on('requestfailed', (q) => { pending.delete(q); inflight.n = Math.max(0, inflight.n - 1); });
     page.on('pageerror', (e) => errors.push(String(e.message ?? e).slice(0, 160)));
     page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ERR_BLOCKED|ERR_FAILED|net::/i.test(m.text())) errors.push(m.text().slice(0, 160)); });
     const html = typeof l.html === 'string' ? l.html : typeof l.url === 'string' ? null : page0;
-    if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 });
+    stage = 'open';
+    if (typeof html === 'string') await page.setContent(l.stub ? withStub(html) : html, { waitUntil: 'load', timeout: 20_000 }).catch((e) => {
+      // Said with what it waited on: a request that hangs and a page that is busy need different cures.
+      if (e?.name !== 'TimeoutError') throw e;
+      throw new Error(`the page did not open in 20 s, ${waitedOn(pending.values(), performance.now())}`);
+    });
     else if (typeof l.url === 'string' && publicHttps(l.url)) await page.goto(l.url, { waitUntil: 'domcontentloaded', timeout: Math.min(15_000, Math.max(3000, +l.openMs || 15_000)) });
     else throw new Error('html or a public https url');
     const loadMs = Math.round(performance.now() - t0);
+    stage = 'settle';
     const settled = await settle(page, l.net === 'work' ? 'work' : 'web', Math.min(8000, Math.max(200, +l.settleMs || 3000)), inflight, l.settle === 'words');
+    stage = 'steps';
     const outputs = [], steps = l.steps ?? [], end = +l.maxMs > 0 ? t0 + +l.maxMs : Infinity;
     let cdp = null;
     const step = async (s) => {
       if (typeof s.eval === 'string') outputs.push(await page.evaluate(s.eval));
       else if (typeof s.seek === 'number') { await page.evaluate(`dispatchEvent(new CustomEvent('campsiteseek',{detail:{t:${+s.seek}}}))`); await frames(page); await new Promise((r) => setTimeout(r, 150)); await frames(page); outputs.push(true); }
       else if (s.shot) {
+        // With maxMs that is the shot's limit too, not Playwright's 30 s: a heavy page without a GPU can take longer over one.
         let got = null;
-        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
+        for (const q of s.shot.qualities ?? [72]) { const b64 = (await page.screenshot({ type: 'jpeg', quality: q, ...(s.shot.css ? { scale: 'css' } : {}), ...(end < Infinity ? { timeout: 0 } : {}) })).toString('base64'); if (b64.length < (s.shot.maxChars ?? 800_000)) { got = b64; break; } }
         outputs.push(got);
       } else if (s.frames) {
         outputs.push(await stills(page, s.frames));
@@ -202,7 +235,7 @@ async function one(b, l, page0, files = new Map()) {
       } else outputs.push(null);
     };
     // With maxMs a step that never answers (a page in an endless loop) is left behind, and what came before it still comes back.
-    let cut = false;
+    let cut = false, cutAt = -1, cutMs = 0;
     for (const [i, s] of steps.entries()) {
       if (end === Infinity) { await step(s); continue; }
       let timer;
@@ -211,20 +244,23 @@ async function one(b, l, page0, files = new Map()) {
       run.catch(() => undefined);
       cut = await Promise.race([run, late]);
       clearTimeout(timer);
-      if (cut) { outputs.length = Math.min(outputs.length, i); break; }
+      if (cut) { cutAt = i; cutMs = Math.round(performance.now() - t0); outputs.length = Math.min(outputs.length, i); break; }
     }
     const done = cut ? [...outputs, ...Array(steps.length - outputs.length).fill(null)] : outputs;
+    // What the page was doing at the cut, before anything else shares its browser: one frame's length and its canvases.
+    const after = cut ? await afterCut(page) : undefined;
+    stage = 'compare';
     const seen = l.compare ? await compared(b, steps.flatMap((s, i) => (s.shot ? [done[i]] : []))) : undefined;
-    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs: done, errors, asked: [...asked], ...(cut ? { cut } : {}), ...(seen ? { seen } : {}) };
+    return { ok: true, url: page.url(), loadMs, settledBy: settled.by, settleMs: settled.ms, outputs: done, errors, asked: [...asked], ms: Math.round(performance.now() - t0), ...(cut ? { cut, cutAt, cutMs } : {}), ...(after ? { after } : {}), ...(seen ? { seen } : {}) };
   } catch (e) {
-    return { ok: false, error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
+    return { ok: false, stage, ms: Math.round(performance.now() - t0), error: String(e?.message ?? e).slice(0, 300), errors, asked: [...asked] };
   } finally { await Promise.race([context.close().catch(() => undefined), new Promise((r) => setTimeout(r, 3000).unref())]); }
 }
 
-async function load(body) {
+async function load({ body, files }) {
   const loads = Array.isArray(body?.loads) ? body.loads.slice(0, MAX_LOADS) : [];
   const t0 = performance.now(), b = await getBrowser(), launchMs = Math.round(performance.now() - t0);
-  const page = typeof body?.page === 'string' ? body.page : null, files = filesOf(body?.files);
+  const page = typeof body?.page === 'string' ? body.page : null;
   const outs = await Promise.all(loads.map((l) => one(b, l, page, files)));
   return { outs, launchMs, ms: Math.round(performance.now() - t0) };
 }
@@ -242,11 +278,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (req.url === '/health' || req.url === '/')) { if (req.url === '/health') void getBrowser().catch(() => undefined); return send(200, { ok: true }); }
     if (req.method === 'GET' && req.url === '/stats') { const t = tree(); peakMb = Math.max(peakMb, t.rssMb); return send(200, { aliveMs: Math.round(performance.now() - T0), cpuMs: Math.round(t.cpuMs), peakMb: Math.round(peakMb) }); }
     if (req.method !== 'POST' || (req.url !== '/load' && req.url !== '/captions')) return send(404, { error: 'POST /load or /captions' });
-    let n = 0; const chunks = [];
-    for await (const c of req) { n += c.length; if (n > MAX_BODY) return send(413, { error: 'body too large', max: MAX_BODY }); chunks.push(c); }
-    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const type = req.headers['content-type'], max = maxOf(type), chunks = [];
+    let n = 0;
+    for await (const c of req) { n += c.length; if (n > max) return send(413, { error: 'body too large', max }); chunks.push(c); }
+    const sent = readBody(type, Buffer.concat(chunks)), { body } = sent;
     if (req.url === '/captions') return send(200, { clips: await Promise.all((Array.isArray(body?.ids) ? body.ids : []).filter((i) => /^[\w-]{11}$/.test(i)).slice(0, MAX_LOADS).map(captions)) });
-    send(200, await load(body));
+    send(200, await load(sent));
   } catch (e) { send(500, { error: String(e?.message ?? e).slice(0, 300) }); }
 });
 server.listen(PORT, () => console.log('cside listening on ' + PORT));

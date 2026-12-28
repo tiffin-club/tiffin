@@ -10,7 +10,7 @@ describe('Profile → Hermes while a Hermes is being connected', () => {
     expect(sheet).toContain('<Command text="hermes gateway restart" />');
     expect(sheet).toMatch(/phase\.at === 'lost' && [^\n]*<Command text=\{install\} \/>/);
     // The copy is a tap on the card itself.
-    expect(sheet).toMatch(/className="cmd-copy tap"[^\n]*navigator\.clipboard\?\.writeText\(text\)/);
+    expect(readFileSync(new URL('../web/src/Command.tsx', import.meta.url), 'utf8')).toMatch(/className="cmd-copy tap"[^\n]*navigator\.clipboard\?\.writeText\(text\)/);
   });
   it('keeps the camera and the four letters side by side, either one connects', () => {
     expect(sheet).toMatch(/<Scan onFound=\{scanned\} \/>/);

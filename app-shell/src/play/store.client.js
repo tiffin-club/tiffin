@@ -1,5 +1,61 @@
 // What a page keeps, where its sandbox denies it a place (src/play/store.ts says when it is added and why).
 // Plain ES2020 in one function, no imports: it runs first inside other people's pages, and changes nothing a browser allows.
+// But first, the one thing it takes away: WebRTC. A page reaches no server (src/play/serve.ts), and connect-src does not
+// govern a peer connection: one made here sent what the page knew to any address, in its STUN packets. No policy holds it
+// (Chromium 159 calls the CSP directive webrtc unrecognized, and logs an error for it), so the constructors go, for good.
+// A child document a page writes (an iframe's srcdoc) is a new window with its own: it is given this same script first.
+// Not reached: a frame inside a shadow tree the parser itself made closed (a template with shadowrootmode="closed").
+(function fence(window, document) {
+  ["RTCPeerConnection", "webkitRTCPeerConnection", "mozRTCPeerConnection", "RTCDataChannel", "RTCIceTransport", "RTCDtlsTransport", "RTCSctpTransport", "RTCRtpSender", "RTCRtpReceiver"].forEach(function(n) {
+    try {
+      Object.defineProperty(window, n, { configurable: false, enumerable: false, writable: false, value: void 0 });
+    } catch (_) {
+    }
+  });
+  if (typeof MutationObserver !== "function" || !document || !document.documentElement) return;
+  var mine = "<script>(" + String(fence).replace(/<\/script/gi, "<\\/script") + ")(window,document)<\/script>", set = new WeakMap(), seen = new WeakSet();
+  function child(f) {
+    try {
+      var d = f.getAttribute("srcdoc");
+      if (d === null || set.get(f) === d) return;
+      set.set(f, mine + d);
+      f.setAttribute("srcdoc", mine + d);
+    } catch (_) {
+    }
+  }
+  function sweep(el) {
+    if (!el || el.nodeType !== 1 && el.nodeType !== 11) return;
+    if (el.localName === "iframe") child(el);
+    if (el.shadowRoot) watch(el.shadowRoot);
+    var all = el.querySelectorAll ? el.querySelectorAll(document.readyState === "loading" ? "*" : "iframe") : [];
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].localName === "iframe") child(all[i]);
+      if (all[i].shadowRoot) watch(all[i].shadowRoot);
+    }
+  }
+  function watch(root) {
+    if (seen.has(root)) return;
+    seen.add(root);
+    new MutationObserver(function(list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].type === "attributes") child(list[i].target);
+        else for (var j = 0; j < list[i].addedNodes.length; j++) sweep(list[i].addedNodes[j]);
+      }
+    }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["srcdoc"] });
+    sweep(root.nodeType === 9 ? root.documentElement : root);
+  }
+  watch(document);
+  // A shadow tree is not under the document's eye: each one a page makes is watched as it is made, open or closed.
+  try {
+    var attach = Element.prototype.attachShadow;
+    Object.defineProperty(Element.prototype, "attachShadow", { configurable: false, writable: false, value: function() {
+      var r = attach.apply(this, arguments);
+      watch(r);
+      return r;
+    } });
+  } catch (_) {
+  }
+})(window, document);
 (function() {
   // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
   // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.

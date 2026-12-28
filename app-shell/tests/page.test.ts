@@ -86,8 +86,11 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     // Besides each version of its data, kept by its hash (tests/runs.test.ts).
     expect([...w.kept.keys()].filter((k) => !k.includes('/data/')).sort()).toEqual([`pages/${m.id}/assets/lake.jpg`, `pages/${m.id}/data.json`, `pages/${m.id}/index.html`]);
     // The card the feed shows; the gates it was judged by are said to the one who published it (tests/upload-gates.test.ts).
-    const { gates: _gates, advice: _advice, about: _about, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown };
-    expect((await (await go(`/api/pages/${m.id}`)).json())).toMatchObject(card);
+    // Where it has problems by screen (devices) is said to the one who published it alone: the card others read has none.
+    const { gates: _gates, advice: _advice, about: _about, devices: _devices, ...card } = m as Manifest & { gates?: unknown; advice?: unknown; about?: unknown; devices?: unknown };
+    const shown = await (await go(`/api/pages/${m.id}`)).json();
+    expect(shown).toMatchObject(card);
+    expect(shown).not.toHaveProperty('devices');
   });
 
   it('brings the pictures home when it is made, so playing it never reaches another site', async () => {
@@ -141,7 +144,7 @@ describe('a page is a bundle: its own html, its own files, its own data', () => 
     expect(r.status).toBe(200);
     const html = await r.text();
     expect(html).toContain('window.__INITIAL_DATA__={"n":7}');
-    expect(html).toContain(`<base href="/play/${m.id}/">`);
+    expect(html).toMatch(new RegExp(`<base href="/play/${m.id}/~v[0-9a-f]{10}/">`)); // stamped by its files (link.ts filesAt)
     expect(html.indexOf('__INITIAL_DATA__')).toBeLessThan(html.indexOf('<title>'));
     const csp = r.headers.get('content-security-policy')!;
     expect(csp).toContain('sandbox allow-scripts');
@@ -461,7 +464,7 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const m = await published(w, go);
     expect((await feedOf(other, 'lounge')).map((p) => p.id)).not.toContain(m.id);
     expect((await other(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).status).toBe(403);
-    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: true });
+    expect(await (await go(`/api/pages/${m.id}/lounge`, { method: 'POST', body: { on: true } })).json()).toEqual({ ok: true, lounge: 'in', spins: true });
     expect((await feedOf(other, 'lounge'))[0]!.id).toBe(m.id);
     expect((await feedOf(go, 'mine')).find((p) => p.id === m.id)?.lounge).toBe(true);
     // Hidden from Mine (D3), it leaves Mine alone: the Lounge keeps it, and its owner is told it is hidden.
@@ -481,8 +484,8 @@ describe('the owner sends a page from Mine to the Lounge', () => {
     const { readFileSync } = await import('node:fs');
     const src = (f: string) => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
     expect(src('App.tsx')).toMatch(/const own = page && on === 'mine' && page\.id\.startsWith\('pg_'\) && !page\.kept;/);
-    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? \{ on: inLounge, onTap: \(\) => send\(page\) \} : undefined\}/);
-    expect(src('Rail.tsx')).toMatch(/\{publish\.on \? 'In the Lounge' : 'Send to the Lounge'\}/);
+    expect(src('App.tsx')).toMatch(/publish=\{own && !page.journal \? placeOf\(page\) : undefined\}/);
+    expect(src('Rail.tsx')).toMatch(/p\.on \? 'In the Lounge' : p\.goes \? 'Going to the Lounge. Tap to stop' : p\.waits \? 'Going to the Lounge' : p\.asks \? 'Kept in Mine\. Tap to send' : 'Send to the Lounge'/);
     expect(src('Rail.tsx')).toMatch(/aria-label="Share" title="Share" onClick=\{onShare\}>\{shared \? <Check \/> : <Share size=\{26\} \/>\}<\/button>/);
   });
 });
@@ -526,7 +529,7 @@ describe('the owner hides or deletes a page, and sees how it was made', () => {
     const at = Date.UTC(2026, 11, 13, 9, 5);
     expect(madeByLine({ source: 'app', models: ['claude-opus-5-5'], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).not.toMatch(/claude|opus|gpt|gemini/i);
     expect(madeByLine({ source: 'app', models: [], costUsd: 0.0123, listUsd: 0.0123, ms: 42000, reported: false, at })).toMatch(/^Made by tiffin · .* · 42 s · \$0\.012 measured$/);
-    expect(madeByLine({ source: 'chatgpt', models: ['gpt-5'], costUsd: null, listUsd: 0.42, ms: 63000, reported: true, at })).toMatch(/^Made by ChatGPT · gpt-5 · .* · 63 s · \$0\.42 as ChatGPT reported$/);
+    expect(madeByLine({ source: 'chatgpt', models: ['gpt-5'], costUsd: null, listUsd: 0.42, ms: 63000, reported: true, at })).toMatch(/^Made by ChatGPT · GPT-5 · .* · 63 s · \$0\.42 as ChatGPT reported$/);
     expect(madeByLine({ source: 'hermes', models: [], costUsd: null, listUsd: null, ms: null, reported: true, at })).toMatch(/^Made by Hermes · [^·]+$/);
   });
 });

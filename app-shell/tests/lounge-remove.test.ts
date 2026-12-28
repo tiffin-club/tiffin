@@ -18,7 +18,7 @@ describe('one\'s own page, taken away from the Lounge', () => {
     expect(more).toMatch(/export function ToMineRow[\s\S]*?reportTap\(armed\) === 'arm'/);
   });
   it('offers it where the page is in the Lounge, and Delete wherever the page was opened: whose it is, the server says', () => {
-    expect(app).toMatch(/onToMine=\{tab === 'lounge' && inLounge && page\.id\.startsWith\('pg_'\) \?/);
+    expect(app).toMatch(/onToMine=\{\(tab === 'lounge' \|\| shows\) && inLounge && page\.id\.startsWith\('pg_'\) \?/);
     expect(app).toMatch(/onDelete=\{page\.id\.startsWith\('pg_'\) \?/);
   });
   it('says it is done only once the server has done it, and a refusal puts the page back', () => {

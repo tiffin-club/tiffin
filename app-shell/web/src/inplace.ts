@@ -1,35 +1,74 @@
 /*
  * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
- * next tiffin down is loaded and held, so it is ready when the turn comes; every other card stays a poster. A page drawn
- * crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
+ * next two down are loaded and held (owner 12-23), and on a wide stage the one before too, so it is there, drawn, as the turn begins;
+ * every other card stays a poster. A page drawn crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
  */
 
-/** How far a card is from the screen: 0 on it, 1 next down (loaded, held), 2 and more poster only. */
+/** The work two down: loaded and held after the next, so a second turn right behind the first plays at once too (owner 12-23). */
+export const AFTER = 1.25;
+
+/** The work just above the one on screen: held as the next two are, after them, where the stage has room for it (liveOf's `reach`). */
+export const BEHIND = 1.5;
+
+/** How far a card is from the screen: 0 on it, 1 next down and AFTER the one under it (loaded, held), BEHIND the one before it, 2 and more poster only. */
 export function stagedOf(parent: number, rel: number, way: 'down' | 'across'): number {
   if (rel === 0) return parent;
-  return parent + (rel === 1 && way === 'down' ? 1 : 2);
+  return parent + (way === 'across' ? 2 : rel === 1 ? 1 : rel === 2 ? AFTER : BEHIND);
 }
+
+/** How far pages are held: a phone keeps the next two, a tablet or a computer the one before too, so a way back loads nothing (owner 12-23). */
+export const reachOf = (wide: boolean): number => (wide ? BEHIND : AFTER);
+
+/**
+ * How long a page held and never played yet runs after it says it drew, before it is paused: 'ready' comes two frames in
+ * (bridge.client.js), when a 3D page may have drawn nothing, and paused there it would stand empty as it comes in. A cover is shot at 1.5 s.
+ */
+export const WARM_MS = 1200;
 
 /**
  * What a card runs: its page playing, its page loaded and held, or its poster alone (far, or reduced motion). Covered (Focus,
  * a sheet, the curtain, Mine) the card on screen and the next are held where they are, never sent back to the poster: the
  * scene stays as it stood and goes on when uncovered (owner 12-21: a sheet over the Lounge made it jump to the poster).
  */
-export function liveOf(staged: number, quiet: boolean, still: boolean): 'live' | 'held' | null {
-  if (still || staged > 1) return null;
+export function liveOf(staged: number, quiet: boolean, still: boolean, reach = 1): 'live' | 'held' | null {
+  if (still || staged > reach) return null;
   return staged === 0 && !quiet ? 'live' : 'held';
 }
+
+/** A page heavier than this is fetched only once it is on screen: until then its card stands as its picture. */
+export const HEAVY = 5_000_000;
+
+/** A page has loaded and still does not say it stands: after this long it holds nothing back any more. */
+export const GIVES_WAY_MS = 4000;
+
+/**
+ * How far from the screen a page may begin to load: as far as the nearest work that does not stand yet, and no farther. So
+ * the work on screen loads alone, at every turn, then the next, then the one after it. `cards`: how far each is (staged),
+ * and whether it stands or has nothing to load. None on screen yet, only what is on screen may.
+ */
+export const mayLoad = (cards: Iterable<{ staged: number; stands: boolean }>): number => {
+  let far = 2, on = false;
+  for (const c of cards) { if (c.staged === 0) on = true; if (!c.stands) far = Math.min(far, c.staged); }
+  return on ? far : 0;
+};
 
 /** Which version of a page an address names: when it last changed (the Lounge's `changed`, else Mine's `day`). */
 export const versionOf = (p: { changed?: number; day?: number }): number | undefined => p.changed ?? p.day;
 
+let tongue: string | null = null;
+const readers = new Set<() => void>();
+/** The tongue works are asked for in (tongue.ts tongueNow), named in the address of every page from now on; none until it is told. */
+export const readIn = (to: string | null): void => { tongue = to; for (const f of readers) f(); };
+export const tongueAsked = (): string | null => tongue;
+/** Hears each change of it (for useSyncExternalStore). */
+export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
  * (owner 12-21: Focus showed an iPhone the old page).
  */
-export const playSrc = (id: string, key?: string, safe?: string, v?: number): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : [])];
+export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 
@@ -61,5 +100,16 @@ export const pressedNow = (): unknown => lastCard;
 export const takenNow = (): string | null => taken?.id ?? null;
 /** The frame Focus holds now. */
 export const takenFrame = (): unknown => taken?.frame ?? null;
-/** Hears each take and give back (for useSyncExternalStore). */
+let coming = false;
+/** A new version of the work on stage is on its way in over it (Pages.tsx freshen), or stands or has been left: it has the line to itself, and the cards behind it are asked for anew after it. */
+export function comes(on: boolean): void { if (coming === on) return; coming = on; for (const f of heard) f(); }
+export const isComing = (): boolean => coming;
+/** Hears each take and give back, and `comes` (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
+
+/**
+ * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
+ * a signed-in holder of the link does on it is kept as its owner's is (load, action, seen and asks ask playsFor / canSee,
+ * src/page/link.ts; asks keeps the link's key for who may ask a spin-off of it, src/ask/asks.ts).
+ */
+export const askPath = (id: string, op: string, key?: string | null): string => `/api/pages/${id}/${op}${key && (op === 'load' || op === 'action' || op === 'seen' || op === 'asks') ? '?k=' + encodeURIComponent(key) : ''}`;

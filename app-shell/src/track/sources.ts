@@ -29,7 +29,9 @@ export interface Source { kind: Kind; url: string; gives: string[]; pick?: strin
 /** What the keeper marked of a source the last time it read it. */
 export interface Mark { etag?: string; modified?: string; hash?: string; items?: string[]; robots?: { ok: boolean; at: number } }
 export type Seen = Record<string, Mark>;
-export interface Read { source: Source; text: string | null; same: boolean; mark: Mark }
+export interface Read { source: Source; text: string | null; same: boolean; mark: Mark; /** Where nothing could be read, why. */ why?: Why }
+/** Why a source gave nothing: `timeout` is no answer at all within READ_MS, `blocked` an address tiffin does not read. */
+export type Why = 'timeout' | 'redirect' | `http_${number}` | 'robots' | 'empty' | 'not_json' | 'blocked';
 
 export const MAX_SOURCES = 5, MAX_PAGES = 2, READ_MS = 8000, MAX_BODY = 400_000, TEXT_CHARS = 12_000;
 export const USER_AGENT = 'tiffin-keeper/1 (+https://tiffin.club)';
@@ -98,14 +100,14 @@ export function sourceOf(raw: unknown): Source | null {
   return s;
 }
 
-const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
+export const PATH = /^[\w-]+(\.[\w-]+){0,7}$/;
 /**
  * What a source picks: a dot path, or a value inside text (owner 12-21: an ephemeris service answers its table as text within
  * JSON, and nothing could be kept from it): `path~marker~n`, the n-th word after the first place the text says marker.
  * Words are parted by spaces, commas, semicolons, tabs, bars and quotes. Never an expression of the agent's own to run.
  * Where the whole answer is text, not JSON, its path is `body`.
  */
-const PICK = /^[\w-]+(\.[\w-]+){0,7}(~[^~\u0000-\u001f]{1,60}~[1-9]\d{0,3})?$/;
+export const PICK = /^[\w-]+(\.[\w-]+){0,7}(~[^~\u0000-\u001f]{1,60}~[1-9]\d{0,3})?$/;
 /** The day in an address, in UTC: {today}, {today+1}, {today-30}, for an API that is asked by date. */
 const DAY = /(?:\{|%7B)today([+-]\d{1,3})?(?:\}|%7D)/gi;
 export const dated = (url: string, now: number): string => url.replace(DAY, (_, d?: string) => new Date(now + Number(d ?? 0) * 86_400_000).toISOString().slice(0, 10));
@@ -115,7 +117,10 @@ export const LIVE_FLOOR = 30, LIVE_MOST = 3600;
 /**
  * A pipe's next data for its page: the page's data as it is, with each mapped field set to what the source picked. Null when
  * nothing moved or what was read is not the picked JSON; a value the source did not give (null) leaves the field as it was.
+ * A number stays in the kind the page holds it in, in quotes or not: in the other one it is refused as another shape (shapeFaults).
  */
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const inKind = (was: unknown, v: unknown): unknown => (typeof was === 'string' && typeof v === 'number' && NUMBER.test(was) ? String(v) : typeof was === 'number' && typeof v === 'string' && NUMBER.test(v) ? Number(v) : v);
 export function pipeInto(data: unknown, text: string, into: Record<string, string>): unknown | null {
   let picked: Record<string, unknown>;
   try { picked = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
@@ -123,14 +128,21 @@ export function pipeInto(data: unknown, text: string, into: Record<string, strin
   const next = JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
   let moved = false;
   for (const [to, from] of Object.entries(into)) {
-    const v = picked[from];
-    if (v === null || v === undefined) continue;
+    const got = picked[from];
+    if (got === null || got === undefined) continue;
     const keys = to.split('.'), last = keys.pop()!;
     let o: Record<string, unknown> = next;
     for (const k of keys) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k] as Record<string, unknown>; }
+    const v = inKind(o[last], got);
     if (JSON.stringify(o[last]) !== JSON.stringify(v)) { o[last] = v; moved = true; }
   }
   return moved ? next : null;
+}
+
+/** Data made before a pipe last moved the page it is for, with what that pipe has brought there since; null where nothing differs. */
+export function pipedInto(data: unknown, live: unknown, into: Record<string, string>): unknown | null {
+  const paths = Object.keys(into), at = (path: string): unknown => path.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), live);
+  return pipeInto(data, JSON.stringify(Object.fromEntries(paths.map((p) => [p, at(p)]))), Object.fromEntries(paths.map((p) => [p, p])));
 }
 
 /** A tiffin's sources as agreed, cheapest kind first, or why they break the rules. */
@@ -165,7 +177,9 @@ const refuseRedirect = (r: Response | null): Response | null => {
 };
 
 const ask = async (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
-  refuseRedirect(await get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.timeout(READ_MS) }).catch(() => null));
+  refuseRedirect(await asked(url, get, headers));
+const asked = (url: string, get: Fetch, headers: Record<string, string>): Promise<Response | null> =>
+  get(url, { headers: { 'user-agent': USER_AGENT, ...headers }, redirect: 'manual', signal: AbortSignal.timeout(READ_MS) }).catch(() => null);
 
 const body = async (r: Response): Promise<string> => (await r.text().catch(() => '')).slice(0, MAX_BODY);
 
@@ -205,7 +219,7 @@ function at(v: unknown, pick: string): unknown {
   const i = typeof found === 'string' ? found.indexOf(marker) : -1;
   if (i < 0) return undefined;
   const word = (found as string).slice(i + marker.length).split(/[\s,;|"]+/, Number(n) + 1).filter(Boolean)[Number(n) - 1];
-  return word !== undefined && /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(word) ? Number(word) : word;
+  return word !== undefined && NUMBER.test(word) ? Number(word) : word;
 }
 
 const decode = (s: string): string => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
@@ -249,16 +263,16 @@ const words = (html: string): string => decode(html.replace(/<(script|style|nosc
  * read); `same` says nothing changed since the mark.
  */
 export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = Date.now()): Promise<Read> {
-  const none = (m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m });
+  const none = (why: Why, m: Mark = mark): Read => ({ source: s, text: null, same: false, mark: m, why });
   const url = addressOf(dated(s.url, now));
-  if (!url) return none();
+  if (!url) return none('blocked');
   let next: Mark = { ...mark };
   if (s.kind === 'page') {
     if (!next.robots || now - next.robots.at > ROBOTS_MS) {
       const u = new URL(url), r = await ask(`${u.origin}/robots.txt`, get, { accept: 'text/plain' });
       next.robots = { ok: r?.ok ? robotsAllow(await body(r), u.pathname + u.search) : true, at: now };
     }
-    if (!next.robots.ok) return none(next);
+    if (!next.robots.ok) return none('robots', next);
   }
   if (s.kind === 'mcp') return readTool(s, next, get);
   const cond: Record<string, string> = {};
@@ -267,9 +281,9 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
   if (still && mark.etag) cond['if-none-match'] = mark.etag;
   if (still && mark.modified) cond['if-modified-since'] = mark.modified;
   const accept = s.kind === 'api' ? 'application/json' : s.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/feed+json,application/xml;q=0.9' : 'text/html';
-  const r = await ask(url, get, { accept, ...cond });
+  const came = await asked(url, get, { accept, ...cond }), r = refuseRedirect(came);
   if (r?.status === 304) return { source: s, text: null, same: true, mark: next };
-  if (!r?.ok) return none(next);
+  if (!r?.ok) return none(r ? `http_${r.status}` : came ? 'redirect' : 'timeout', next);
   const etag = r.headers.get('etag'), modified = r.headers.get('last-modified');
   next = { ...next, ...(etag ? { etag } : {}), ...(modified ? { modified } : {}) };
   const raw = await body(r);
@@ -284,7 +298,7 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
   } else if (s.kind === 'api') {
     let v: unknown;
     try { v = JSON.parse(raw); } catch {
-      if (!s.pick?.every((p) => p.startsWith('body~'))) return none(next);
+      if (!s.pick?.every((p) => p.startsWith('body~'))) return none(raw.trim() ? 'not_json' : 'empty', next);
       v = { body: raw };
     }
     text = JSON.stringify(s.pick ? Object.fromEntries(s.pick.map((p) => [p, at(v, p) ?? null])) : v);
@@ -292,7 +306,7 @@ export async function readSource(s: Source, mark: Mark = {}, get: Fetch, now = D
     text = words(raw);
   }
   text = plain(text).slice(0, TEXT_CHARS).trim();
-  if (!text) return none(next);
+  if (!text) return none('empty', next);
   if (s.kind !== 'feed') {
     const hash = await hashOf(text);
     next.hash = hash;
@@ -319,7 +333,7 @@ const MCP_VERSION = '2025-06-18';
 
 /** Calls an mcp source's tool once: what it answers, picked, as text; nothing from a tool that failed. */
 async function readTool(s: Source, mark: Mark, get: Fetch): Promise<Read> {
-  const none: Read = { source: s, text: null, same: false, mark };
+  const none: Read = { source: s, text: null, same: false, mark, why: 'empty' };
   const hello = await rpc(s.url, get, { id: 1, method: 'initialize', params: { protocolVersion: MCP_VERSION, capabilities: {}, clientInfo: { name: 'tiffin-keeper', version: '1' } } });
   if (!hello) return none;
   await rpc(s.url, get, { method: 'notifications/initialized' }, hello.session);
@@ -342,13 +356,14 @@ export function storedSeen(json: string | null): Seen {
   try { const v = JSON.parse(json) as unknown; return v && typeof v === 'object' && !Array.isArray(v) ? (v as Seen) : {}; } catch { return {}; }
 }
 
+export const KEEP_BLOCK = /<script\s+type=["']application\/json["']\s+id=["']tiffin-keep["']\s*>([\s\S]*?)<\/script>/i;
 /**
  * A pipe declared in the page itself, for an agent whose app lists no keep: a JSON block in its head,
  * <script type="application/json" id="tiffin-keep">{"url", "gives", "pick", "into"}</script>, which nothing runs. The same
  * shape as publish_page's keep, checked the same way when it is agreed (sourceOf). Null where there is none or it is not JSON.
  */
 export function keepOfHtml(html: string): Record<string, unknown> | null {
-  const block = html.match(/<script\s+type=["']application\/json["']\s+id=["']tiffin-keep["']\s*>([\s\S]*?)<\/script>/i)?.[1];
+  const block = html.match(KEEP_BLOCK)?.[1];
   if (!block) return null;
   try { const k = JSON.parse(block) as unknown; return k && typeof k === 'object' && !Array.isArray(k) ? k as Record<string, unknown> : null; } catch { return null; }
 }

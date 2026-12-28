@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
 import { loungePages } from '../src/page/bundle.js';
-import { answerAppeal, answerUploadAppeal, appealDecision, decide, queueOf, reports, REPORTS_A_DAY, statusOf, uploadAppealsOf } from '../src/page/report.js';
+import { childHeld, answerAppeal, answerUploadAppeal, appealDecision, decide, queueOf, reports, REPORTS_A_DAY, statusOf, uploadAppealsOf } from '../src/page/report.js';
 import { d1 } from './d1.js';
 
 /*
@@ -57,15 +57,19 @@ describe('a report, with a reason, by whoever the page plays for', () => {
     let last = 200;
     for (let i = 0; i < 40 && last === 200; i++) last = (await send(db, { page: 'weather', reason: 'other' }, `tf_v=${String(i).padStart(16, 'b')}`, '192.0.2.1'))!.status;
     expect(last).toBe(429);
+    // The network's day is spent; a signed-in person on it still reports, and a child's safety still stops the page.
+    expect((await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, (await signedIn(db)).cookie, '192.0.2.1'))!.status).toBe(200);
+    expect(await childHeld(db, 'pg_aaaaaaaaaaaa1')).toBe(true);
   });
 });
 
 describe('the review queue', () => {
-  it('a child\'s safety first, then the most reported; three open reports or one about a child hold a page out of the Lounge', async () => {
+  it('a child\'s safety first, then the most reported; three people\'s open reports or one person\'s about a child hold a page out of the Lounge', async () => {
     const { db } = world();
-    for (const v of ['aaaaaaaaaaaaaaa1', 'aaaaaaaaaaaaaaa2', 'aaaaaaaaaaaaaaa3']) await send(db, { page: 'pg_aaaaaaaaaaaa2', reason: 'phishing' }, `tf_v=${v}`, v);
+    // Signed-in people: a report by nobody signed in waits in the queue and holds nothing (tests/report-anon.test.ts).
+    for (const ip of ['a', 'b', 'c']) await send(db, { page: 'pg_aaaaaaaaaaaa2', reason: 'phishing' }, (await signedIn(db)).cookie, ip);
     expect((await loungePages(db)).map((p) => p.id)).toEqual(['pg_aaaaaaaaaaaa1']);
-    await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, 'tf_v=bbbbbbbbbbbbbbb1', 'x');
+    await send(db, { page: 'pg_aaaaaaaaaaaa1', reason: 'child' }, (await signedIn(db)).cookie, 'x');
     expect(await loungePages(db)).toEqual([]);
     const q = await queueOf(db);
     expect(q.map((x) => [x.page, x.reports, x.held])).toEqual([['pg_aaaaaaaaaaaa1', 1, true], ['pg_aaaaaaaaaaaa2', 3, true]]);
@@ -96,7 +100,7 @@ describe('a take-down and its one appeal', () => {
     expect(await answerAppeal(db, 'pg_aaaaaaaaaaaa1', 'restore', 'b@x.example', 2)).toEqual({ ok: true });
     expect(await statusOf(db, 'g_own', 'pg_aaaaaaaaaaaa1')).toEqual({ up: true });
   });
-  it('with one person in /admin, that person reads the appeal; uphold is final and the page stays down', async () => {
+  it('with one reviewer, that person reads the appeal; uphold is final and the page stays down', async () => {
     const { db } = world();
     await decide(db, 'pg_aaaaaaaaaaaa2', 'disable', 'harm', 'a@x.example');
     await appealDecision(db, 'g_own', 'pg_aaaaaaaaaaaa2', 'why');

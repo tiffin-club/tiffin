@@ -1,16 +1,17 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { forgetPages, patchData } from '../src/page/bundle.js';
 import { shareCopy, copyIdOf } from '../src/page/copy.js';
-import { purgeVersions } from '../src/page/versions.js';
+import worker from '../src/worker.js';
 import { d1 } from './d1.js';
-import { floorPage } from './floor.js';
+import { floorPage, stated } from './floor.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * Owner 2026-12-21: every change to a page is a version that its owner, or an agent of theirs, can
  * read and bring back. Bringing one back is a new version; none is lost by it. A file is kept apart (vers/) only when it
- * is about to be overwritten, so a page that never changes costs nothing more; the clock keeps ten, none past 30 days.
+ * is about to be overwritten, so a page that never changes costs nothing more. Owner 2026-12-27: the clock takes none out.
  */
 const ORIGIN = 'https://staging.tiffin.club', T1 = 'a'.repeat(32), T2 = 'b'.repeat(32);
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -39,7 +40,7 @@ async function world() {
   for (const [t, p] of [[T1, 'p1'], [T2, 'p2']] as const) raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', ?, 'c_1', ?)").run(await sha(t), p, Date.now() + 3_600_000);
   const env = { DB: db, R2: r2, APP_ORIGIN: ORIGIN };
   let n = 0;
-  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as Out).result;
+  const as = (token: string) => async (name: string, args: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: stated(name, args) } }) }), env as never)).json()) as Out).result;
   const one = as(T1);
   const html = (id: string): string => dec(kept.get(`pages/${id}/index.html`));
   const blobs = (id: string): string[] => [...kept.keys()].filter((k) => k.startsWith(`vers/${id}/`));
@@ -51,8 +52,8 @@ const idOf = (r: Out['result']): string => said(r).match(/id: (pg_[a-z0-9]+)/)![
 async function threeVersions(w: Awaited<ReturnType<typeof world>>) {
   const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Low tide', html: floorPage('<p>first</p>'), assets: [{ name: 'a.png', base64: png(1) }], data: { tide: 1 } }));
   expect(w.blobs(id)).toEqual([]);
-  expect((await w.one('update_page', { id, html: floorPage('<p>second</p>'), change_description: 'Second wording' })).isError).toBeFalsy();
-  expect((await w.one('update_page', { id, html: floorPage('<p>third</p>'), assets: [{ name: 'a.png', base64: png(3) }, { name: 'b.png', base64: png(4) }], title: 'Tide now', change_description: 'New chart' })).isError).toBeFalsy();
+  expect((await w.one('update_page', { id, html: floorPage('<p>second</p>'), change_description: 'Second wording' })).isError).toBeFalsy(); await pressKeep(w.env, id);
+  expect((await w.one('update_page', { id, html: floorPage('<p>third</p>'), assets: [{ name: 'a.png', base64: png(3) }, { name: 'b.png', base64: png(4) }], title: 'Tide now', change_description: 'New chart' })).isError).toBeFalsy(); await pressKeep(w.env, id);
   return id;
 }
 
@@ -112,7 +113,9 @@ describe('a page\'s versions', () => {
     const w = await world();
     const id = await threeVersions(w);
     for (let i = 0; i < 20; i++) expect('error' in (await patchData({ ...w.env }, 'p1', id, { tide: i }, i % 2 ? 'pipe' : 'worker'))[0]).toBe(false);
-    expect(said(await w.one('list_page_versions', { id })).split('\n')).toHaveLength(3);
+    const [versions, refills] = said(await w.one('list_page_versions', { id })).split('\nIts data alone, refilled since');
+    expect(versions!.split('\n')).toHaveLength(3);
+    expect(refills!.split('\n')).toHaveLength(11);
     await w.one('revert_page', { id, version: 2 });
     expect(w.html(id)).toContain('second');
   });
@@ -123,7 +126,7 @@ describe('a page\'s versions', () => {
     w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, origin, place) VALUES ('pg_old', 'tr_1', 'p1', 'Old page', '#000000', 0, 5, 'app', '')").run();
     await w.env.R2.put('pages/pg_old/index.html', floorPage('<p>old</p>'));
     await w.env.R2.put('pages/pg_old/assets/x.png', Buffer.from(png(9), 'base64'));
-    await w.one('update_page', { id: 'pg_old', html: floorPage('<p>new</p>'), assets: [{ name: 'x.png', base64: png(8) }], change_description: 'Newer' });
+    await w.one('update_page', { id: 'pg_old', html: floorPage('<p>new</p>'), assets: [{ name: 'x.png', base64: png(8) }], change_description: 'Newer' }); await pressKeep(w.env, 'pg_old');
     expect(w.html('pg_old')).toContain('new');
     await w.one('revert_page', { id: 'pg_old', version: 1 });
     expect(w.html('pg_old')).toContain('old');
@@ -138,20 +141,19 @@ describe('a page\'s versions', () => {
     expect(w.html(id)).toContain('third');
   });
 
-  it('keeps ten, none past 30 days but the current one, and the bytes only a kept version names', async () => {
+  it('keeps every version, however many and however old, with the bytes each names', async () => {
     const w = await world();
-    const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'T', html: floorPage('<p>v1</p>') }));
-    for (let i = 2; i <= 12; i++) await w.one('update_page', { id, html: floorPage(`<p>v${i}</p>`), change_description: 'v' + i });
-    expect(w.blobs(id)).toHaveLength(11);
-    await purgeVersions(w.env as never);
-    expect(w.raw.prepare('SELECT MIN(version) AS lo, COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id)).toEqual({ lo: 3, n: 10 });
-    // v3..v11 are kept apart; v1, v2 are gone; v12 is the page itself.
-    expect(w.blobs(id)).toHaveLength(9);
-    const old = Date.now() + 40 * 86_400_000;
-    await purgeVersions(w.env as never, old);
-    expect(w.raw.prepare('SELECT version FROM page_versions WHERE page_id = ?').all(id)).toEqual([{ version: 12 }]);
-    expect(w.blobs(id)).toHaveLength(0);
-    expect(w.html(id)).toContain('v12');
+    const id = idOf(await w.one('publish_page', { subject: 'Tides', title: 'T', html: floorPage('<p>v1.</p>') }));
+    for (let i = 2; i <= 12; i++) { await w.one('update_page', { id, html: floorPage(`<p>v${i}.</p>`), change_description: 'v' + i }); await pressKeep(w.env, id); }
+    const tick = async (): Promise<void> => { const waits: Promise<unknown>[] = []; await worker.scheduled({} as ScheduledController, { ...w.env, ASSETS: {} } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p.catch(() => undefined)) } as never); await Promise.all(waits); };
+    const kept = (): unknown => [w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id), w.blobs(id).length];
+    await tick();
+    expect(kept()).toEqual([{ n: 12 }, 11]);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 40 * 86_400_000 });
+    try { await tick(); } finally { vi.useRealTimers(); }
+    expect(kept()).toEqual([{ n: 12 }, 11]);
+    expect((await w.one('revert_page', { id, version: 2 })).isError).toBeFalsy();
+    expect(w.html(id)).toContain('v2.');
   });
 
   it('stays out of the Lounge copy, and goes with the page', async () => {

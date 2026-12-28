@@ -5,7 +5,7 @@ import { GUIDE } from '../src/hermes/gateway.js';
 import { MAKE } from '../src/make/maker.js';
 import { PLAYBOOK } from '../src/page/make.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
-import { HEAD, boxOf, safeQuery } from '../web/src/safe.js';
+import { HEAD, boxOf, litDown, safeQuery } from '../web/src/safe.js';
 
 /*
  * The safe box: games and simulators put sliders, HUDs and steering under the rail. The app now tells each page
@@ -34,11 +34,12 @@ describe('the box the app tells a page', () => {
   it('keeps a corner mark clear on both edges it touches', () => {
     expect(boxOf([{ x: 334, y: 12, w: 44, h: 44, corner: true }], 390, 844, NONE)).toEqual({ top: 56, right: 56, bottom: 0, left: 0 });
   });
-  it('measures what the app draws in the mode it is in: all its marks, in focus the button back and the rail', () => {
+  // Owner 12-25: a game in Focus kept an empty strip at its right for a rail that was away. The rail comes over the page and goes, so it takes no width.
+  it('measures what the app draws in the mode it is in: all its marks, in focus the button back alone, never the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) \{ add\(app\.querySelector\('\.focus-exit'\), 'bottom'\); add\(app\.querySelector\('\.rail'\)\); \}/);
+    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);\n/);
     expect(pages).not.toMatch(/calmRef/);
-    expect(pages).toMatch(/return boxOf\(marks, at\.width, at\.height, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
+    expect(pages).toMatch(/return boxOf\(marks, at\.w, at\.h, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.
   it('shows the page\'s own colour round the box, not black', () => {
@@ -50,11 +51,27 @@ describe('the box the app tells a page', () => {
   });
   it('is told to each page as it loads, in the mode it lands in, and again whenever it changes, never by a new address', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/srcs\.current\[p\.id\] \?\?= withAt\(playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
+    // The address a frame was loaded with stays its own for as long as that frame stands; loaded anew, it takes the page as it is now.
+    expect(pages).toMatch(/\(frames\.current\[p\.id\] && srcs\.current\[p\.id\]\) \|\| \(srcs\.current\[p\.id\] = withAt\(playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
     // No frame is made before the box is measured: the first frame never starts from 0,0,0,0 on a page laid over.
     expect(pages).toMatch(/\{safe && pages\.map\(/);
     expect(pages).toMatch(/tellSafe\(e\.currentTarget\.contentWindow\)/);
     expect(pages).toMatch(/useEffect\(\(\) => \{ for \(const f of Object\.values\(frames\.current\)\) tellSafe\(f\?\.contentWindow\); \}, \[now\]\)/);
+  });
+});
+
+// The page has the whole width in Focus (owner 12-25), so its own words may stand in the corner a lit mark keeps (PhoneAsk.tsx).
+describe('a lit mark stands clear of the page\'s words', () => {
+  const lit = { x: 332, y: 12, w: 44, h: 44 };
+  it('keeps its corner while nothing is there', () => {
+    expect(litDown(lit, [{ x: 20, y: 18, w: 120, h: 14 }])).toBe(0);
+  });
+  it('sits under a score in that corner, with room between, and past what follows it', () => {
+    expect(litDown(lit, [{ x: 300, y: 18, w: 70, h: 14 }])).toBe(28);
+    expect(litDown(lit, [{ x: 300, y: 18, w: 70, h: 14 }, { x: 300, y: 50, w: 70, h: 20 }])).toBe(66);
+  });
+  it('keeps its corner where the page is words all the way down', () => {
+    expect(litDown(lit, Array.from({ length: 20 }, (_, i) => ({ x: 20, y: 10 + i * 20, w: 350, h: 18 })))).toBe(0);
   });
 });
 

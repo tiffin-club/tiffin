@@ -1,7 +1,8 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { account } from '../src/account/auth.js';
-import { kindOf, pages } from '../src/page/bundle.js';
+import { kindOf, pages, updatePage } from '../src/page/bundle.js';
+import { COMPRESS } from '../src/page/limits.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { d1 } from './d1.js';
 
@@ -47,7 +48,7 @@ async function world() {
     return r;
   };
   await go('/api/me'); await go('/auth/test', { method: 'POST' }); await go('/api/age', { method: 'POST', json: { year: 1990 } }); await go('/api/join', { method: 'POST', json: {} });
-  return { go, kept };
+  return { go, kept, env };
 }
 
 const scene = (bytes: number): string => `<!doctype html><html><head><title>Knot</title></head><body><canvas></canvas><script>window.FIELD="${'7'.repeat(bytes)}";</script></body></html>`;
@@ -93,5 +94,43 @@ describe('a file put to a page after it went up', () => {
     const body = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
     const r = await w.go(`/api/pages/${id}/assets/cover.png`, { method: 'PUT', body, headers: { 'content-length': String(body.length) } });
     expect(r.status).toBe(200);
+  });
+});
+
+describe('what a page weighs, by every way a file reaches it', () => {
+  const M = 1_000_000;
+  const weighing = async (files: Record<string, number>) => {
+    const w = await world(), id = await published(w);
+    for (const [n, size] of Object.entries(files)) w.kept.set(`pages/${id}/assets/${n}`, { bytes: new Uint8Array(size), type: 'video/mp4' });
+    const film = (name: string, size: number) => w.go(`/api/pages/${id}/assets/${name}`, { method: 'PUT', body: new Uint8Array(size), headers: { 'content-length': String(size) } });
+    const row = async () => (await w.env.DB.prepare('SELECT made_by FROM pages WHERE id = ?').bind(id).first<{ made_by: string }>())!.made_by;
+    const change = async (b: Record<string, unknown>) => updatePage(w.env as never, await row(), id, b, undefined, 'person');
+    return { w, id, film, change, size: (n: string) => w.kept.get(`pages/${id}/assets/${n}`)?.bytes.length };
+  };
+
+  it('a file put on its own past 30 MB with the others is refused, says how to fit, and is not kept', async () => {
+    const p = await weighing({ 'a.mp4': 25 * M });
+    const r = await p.film('b.mp4', 6 * M);
+    expect(r.status).toBe(413);
+    expect(await r.json()).toEqual({ error: 'ASSET_TOO_BIG', fix: COMPRESS });
+    expect(p.size('b.mp4')).toBeUndefined();
+    expect((await p.film('b.mp4', 4 * M)).status).toBe(200);
+  });
+  it('a file put again takes the place of the one it had, and is not counted twice', async () => {
+    const p = await weighing({ 'a.mp4': 25 * M });
+    expect((await p.film('a.mp4', 26 * M)).status).toBe(200);
+  });
+  it('an update counts the files the page keeps, and leaves the page as it was', async () => {
+    const p = await weighing({ 'a.mp4': 25 * M });
+    const [out, status] = await p.change({ html: PAGE, assets: [{ name: 'b.mp4', base64: b64(6 * M) }] });
+    expect([status, out]).toEqual([400, { error: 'ASSET_TOO_BIG' }]);
+    expect(p.size('b.mp4')).toBeUndefined();
+    expect((await p.change({ html: PAGE, assets: [{ name: 'b.mp4', base64: b64(4 * M) }] }))[1]).toBe(200);
+  });
+  it('a page already over it is still changed while its files do not grow', async () => {
+    const p = await weighing({ 'a.mp4': 42 * M });
+    expect((await p.change({ html: PAGE.replace('<canvas>', '<h1>A longer line than before</h1><canvas>') }))[1]).toBe(200);
+    expect((await p.film('a.mp4', 41 * M)).status).toBe(200);
+    expect((await p.film('b.mp4', 1 * M)).status).toBe(413);
   });
 });

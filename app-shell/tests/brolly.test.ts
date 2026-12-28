@@ -32,7 +32,7 @@ describe('the umbrella that waits', () => {
   });
 
   it('is a 3D scene: a perspective, ribs that keep their depth, and a turn about its own shaft', () => {
-    expect(block('.brolly')).toMatch(/perspective: \d+px/);
+    expect(block('.brolly')).toMatch(/perspective: calc\(\d+ \* var\(--u\)\)/);
     expect(block('.brolly .turn')).toMatch(/transform-style: preserve-3d/);
     expect(block('.brolly .turn')).toMatch(/animation: [^;]*\bturn\b[^;]*infinite/);
     expect(block('.brolly b')).toMatch(/transform-style: preserve-3d/);

@@ -70,9 +70,9 @@ export async function linesAfter(db: D1Database, personId: string, after: number
  * The room a talk stands in: the page open under the curtain, as a thread of its tiffin, read by the page's id and only
  * if the person made it; anything else is Home. Nothing the app says names a tiffin.
  */
-export async function roomOf(db: D1Database, personId: string, open: unknown): Promise<Room> {
+export async function roomOf(db: D1Database, personId: string, open: unknown, place: string): Promise<Room> {
   if (typeof open !== 'string' || !/^pg_[a-z0-9]{12,32}$/.test(open)) return HOME;
-  const track = (await db.prepare('SELECT track_id FROM pages WHERE id = ? AND made_by = ?').bind(open, personId).first<{ track_id: string }>().catch(() => null))?.track_id ?? null;
+  const track = (await db.prepare('SELECT track_id FROM pages WHERE id = ? AND made_by = ? AND place = ?').bind(open, personId, place).first<{ track_id: string }>().catch(() => null))?.track_id ?? null;
   return track ? { track, page: open } : HOME;
 }
 

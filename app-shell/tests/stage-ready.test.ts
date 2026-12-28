@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { readFileSync } from 'node:fs';
-import { NUDGE_MS, drawn, waitStyle } from '../web/src/ready.js';
+import { NUDGE_MS, STAND_MAX_MS, drawn, waitStyle } from '../web/src/ready.js';
 
 /*
  * #513 (QA #7): a page just made, opened from its card, stood as an empty black stage for about 48 s until it was
@@ -61,12 +61,21 @@ describe('what stands on the stage until the page has drawn', () => {
   it('keeps the colour until the page itself is there: no clock lifts it before the frame has its document (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(pages).not.toMatch(/WAIT_MAX_MS/);
-    expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\)/);
+    expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\); standsBy\(\(\) => waits\.current\.has\(el\), \(\) => stoodIn\(p\.id, el\)\)/);
+  });
+  it('takes its picture off only once the page stands, not on its first frame: a page draws its own loader first (owner 12-24)', () => {
+    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8'), card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+    expect(pages).toMatch(/className="wait"[^\n]*drawn\(stood, current\.id/);
+    expect(pages).toMatch(/const up = Boolean\(current && drawn\(stood,/);
+    expect(card).toMatch(/data-drawn=\{stood &&/);
+    expect(STAND_MAX_MS).toBeGreaterThan(10_000);
   });
   it('knows a drawn page by its frame element, never by the frame\'s window, which WebKit hands out anew (12-15)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(pages).toMatch(/useState<ReadonlyMap<string, HTMLIFrameElement>>/);
     expect(pages).not.toMatch(/drawn\([^)]*contentWindow/);
     expect(pages).not.toMatch(/drewIn\([^)]*(contentWindow|e\.source)/);
+    // The clock of a frame already gone does not speak for the version in its place (12-26: cards of a line pressed one after another).
+    for (const f of ['drewIn', 'stoodIn']) expect(pages).toMatch(new RegExp(`const ${f} = [^\\n]*if \\(el && frames\\.current\\[id\\] === el\\)`));
   });
 });

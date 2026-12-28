@@ -25,7 +25,7 @@ describe('light or dark', () => {
   it('keeps no inline script in the shell page: the CSP is script-src \'self\', so the look script is a served file', () => {
     expect(read('index.html')).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
     expect(read('index.html')).toMatch(/<script src="\/look\.js"><\/script>/);
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toContain("'/look.js'");
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toContain("'/look.js'");
   });
   it('has its switch in the profile', () => {
     expect(read('src/Profile.tsx')).toContain('chooseLook(id)');

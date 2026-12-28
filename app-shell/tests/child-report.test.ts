@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { account } from '../src/account/auth.js';
 import { pages } from '../src/page/bundle.js';
 import { childHeld, decide, reports } from '../src/page/report.js';
 import { d1 } from './d1.js';
@@ -18,7 +19,16 @@ function world() {
   return { db, raw };
 }
 const play = async (db: D1Database, path: string) => (await pages(new Request(ORIGIN + path), { DB: db, R2: r2, APP_ORIGIN: ORIGIN }))!;
-const report = (db: D1Database, reason: string) => reports(new Request(ORIGIN + '/api/report', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ page: 'pg_childchild01', reason }) }), { DB: db });
+/** A new person, signed in: only a signed-in person's report stops a page before someone decides (tests/report-anon.test.ts). */
+async function signedIn(db: D1Database): Promise<string> {
+  const env = { DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' }, jar = new Map<string, string>();
+  for (const [path, body] of [['/api/me'], ['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]] as const) {
+    const r = (await account(new Request(ORIGIN + path, { method: body ? 'POST' : 'GET', headers: { 'x-tiffin': '1', cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, ...(body ? { body: JSON.stringify(body) } : {}) }), env))!;
+    for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv!.split('='); if (v) jar.set(k!, v); }
+  }
+  return [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+}
+const report = async (db: D1Database, reason: string) => reports(new Request(ORIGIN + '/api/report', { method: 'POST', headers: { 'x-tiffin': '1', cookie: await signedIn(db) }, body: JSON.stringify({ page: 'pg_childchild01', reason }) }), { DB: db });
 
 describe('a report that a child is endangered', () => {
   it('stops the page at once: its html says it is under review, its files are not there', async () => {
@@ -40,6 +50,7 @@ describe('a report that a child is endangered', () => {
   it('a person\'s decision to keep it plays it again; nothing of it was deleted', async () => {
     const { db, raw } = world();
     await report(db, 'child');
+    expect(await childHeld(db, 'pg_childchild01')).toBe(true);
     expect(await decide(db, 'pg_childchild01', 'keep', undefined, 'mod@x.example', Date.now() + 1)).toEqual({ ok: true });
     expect(await childHeld(db, 'pg_childchild01')).toBe(false);
     expect(raw.prepare('SELECT deleted_at, disabled_at FROM pages').get()).toEqual({ deleted_at: null, disabled_at: null });

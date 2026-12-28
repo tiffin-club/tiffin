@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { liveOf, playSrc, stagedOf, versionOf } from '../web/src/inplace.js';
+import { BEHIND, liveOf, playSrc, reachOf, stagedOf, versionOf, WARM_MS } from '../web/src/inplace.js';
 
 // M1 (review 12-21, D6): the Lounge plays the card on screen in place; the next tiffin down waits loaded; the rest are posters.
 describe('the Lounge plays in place', () => {
   it('counts how far a card is from the screen', () => {
     expect(stagedOf(0, 0, 'down')).toBe(0);
     expect(stagedOf(0, 1, 'down')).toBe(1);
-    expect(stagedOf(0, -1, 'down')).toBe(2);
+    expect(stagedOf(0, -1, 'down')).toBe(BEHIND);
+    expect(stagedOf(0, -1, 'across')).toBe(2);
+    expect(stagedOf(BEHIND, 1, 'across')).toBeGreaterThan(2);
     expect(stagedOf(0, 1, 'across')).toBe(2);
     expect(stagedOf(1, 0, 'across')).toBe(1); // the next tiffin's chapter on its own stage
     expect(stagedOf(1, 1, 'across')).toBe(3);
@@ -21,6 +23,13 @@ describe('the Lounge plays in place', () => {
     expect(liveOf(1, true, false)).toBe('held');
     expect(liveOf(2, true, false)).toBeNull();
     expect(liveOf(0, false, true)).toBeNull();
+  });
+  // Owner 12-23, a tablet on its side: every way back loaded the work again, its phone picture standing for over a second.
+  it('holds the work just before the one on screen too, where the stage is wide, so a way back loads nothing', () => {
+    expect(liveOf(BEHIND, false, false, reachOf(true))).toBe('held');
+    expect(liveOf(BEHIND, false, false, reachOf(false))).toBeNull();
+    expect(liveOf(2, false, false, reachOf(true))).toBeNull();
+    expect(liveOf(BEHIND, false, true, reachOf(true))).toBeNull();
   });
   it('opens the same play route Focus opens', () => {
     expect(playSrc('pg_a')).toBe('/play/pg_a');
@@ -38,20 +47,20 @@ describe('the Lounge plays in place', () => {
     expect(versionOf({ day: 3 })).toBe(3);
     expect(versionOf({})).toBeUndefined();
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
     expect(pages).toMatch(/playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
     expect(pages).toMatch(/rel="prefetch" href=\{playSrc\(p\.id, undefined, now, versionOf\(p\)\)\}/);
     expect(pages).not.toMatch(/`\/play\/\$\{p\.id\}\?tfsafe=/);
   });
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('measures the name, the maker and the header into the page\'s safe box (M6)', () => {
-    expect(strip).toMatch(/add\(slot\.querySelector\('\.card-name'\), 'bottom'\); add\(slot\.querySelector\('\.card-maker'\), 'bottom'\);/);
-    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\)\)\}/);
+  it('tells the page the device\'s own edges alone: nothing of the app\'s lies over it (M6)', () => {
+    expect(strip).toMatch(/useState\(\(\) => safeQuery\(deviceInsets\(\)\)\)/);
+    expect(strip).toMatch(/src=\{playSrc\(p\.id, p\.key, box, versionOf\(p\), undefined, hl\.current\)\}/);
   });
   it('leaves every press to the card, mutes it, and shows it once drawn', () => {
     // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts); still no autoplay.
-    expect(strip).toMatch(/<iframe ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
+    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
     expect(strip).not.toMatch(/className="card-live"[^>]*allow="[^"]*autoplay/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
@@ -61,8 +70,20 @@ describe('the Lounge plays in place', () => {
 describe('a card covered by a sheet', () => {
   const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   it('pauses on the frame it was at and stays shown, so the scene does not jump to its poster', () => {
-    expect(src).toMatch(/postMessage\(\{ tiffin: 'pause', on: run !== 'live' \}, '\*'\)/);
-    expect(src).toMatch(/data-drawn=\{drawn && \(run === 'live' \|\| shown\) \? '' : undefined\}/);
-    expect(src).toMatch(/else if \(drawn && run === 'live'\) setShown\(true\);/);
+    expect(src).toMatch(/const stands = run === 'held' && \(quiet \|\| shown \|\| warm\);[\s\S]*postMessage\(\{ tiffin: 'pause', on: stands \}, '\*'\)/);
+    expect(src).toMatch(/data-drawn=\{stood && \(run === 'live' \|\| shown \|\| mine\) \? '' : undefined\}/);
+    expect(src).toMatch(/else if \(stood && run === 'live'\) setShown\(true\);/);
+  });
+});
+
+describe('a neighbour of the work on screen', () => {
+  const src = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+  // Owner 12-23: "꼭 모바일 화면이 먼저 보인 다음에 전환이 되고". It was loaded, and stood as its phone picture until it had arrived.
+  it('runs unseen until it has really drawn, then waits as its own page, so it comes in as it stands', () => {
+    expect(WARM_MS).toBeGreaterThanOrEqual(1000);
+    expect(src).toMatch(/if \(!run \|\| !stood \|\| warm \|\| quiet\) return; const t = window\.setTimeout\(\(\) => setWarm\(true\), WARM_MS\)/);
+  });
+  it('is offered to Focus only once it has played, as before', () => {
+    expect(src).toMatch(/const f = run && \(shown \|\| \(drawn && run === 'live'\) \|\| mine\) \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\)/);
   });
 });

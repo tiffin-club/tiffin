@@ -26,7 +26,7 @@ describe('Focus turns to the next work as a cube', () => {
   it('takes the sweep only from the screen\'s two edges in Focus, and gives the rest of the page every drag', () => {
     const pages = read('Pages.tsx');
     expect(pages).toMatch(/const gesture = \(said: Said, edge = false\): void => \{\n    if \(focusRef\.current && !edge\) return;/);
-    expect(pages).toMatch(/\{\(focus \? pages\.length > 1 : hard\) && !covered && \(\['left', 'right'\] as const\)\.map\(\(side\) => <Edge key=\{side\} side=\{side\} onHand=\{\(m\) => gestureRef\.current\(m, true\)\} \/>\)\}/);
+    expect(pages).toMatch(/\{\(focus \? pages\.length > 1 \|\| Boolean\(onBeyond\) : hard\) && !covered && \(\['left', 'right'\] as const\)\.map\(\(side\) => <Edge key=\{side\} side=\{side\} onHand=\{\(m\) => gestureRef\.current\(m, true\)\} \/>\)\}/);
     // Owner 2026-12-20: the cube is the pill's alone; Focus turns by the person's turn, paper by default (turning.ts), the cube only for one kept from before.
     expect(pages).toMatch(/const cube = axis === 'x' && focus && played === 'cube';/);
     expect(pages).toMatch(/paper = played === 'paper' && \(axis === 'y' \|\| focus\)/);
@@ -36,7 +36,11 @@ describe('Focus turns to the next work as a cube', () => {
   // Owner 2026-12-20: Previous and Next left the menu (the sweep and the keys turn); the key stays (INTERACTION_SPEC §5: a button or a key).
   it('has a key for the same turn', () => {
     const app = read('App.tsx');
-    expect(app).toMatch(/if \(\(across\(e\) \|\| !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey\) && !writing\(e\.target\)\) \{ const s = e\.key === 'ArrowRight' \? 1 : e\.key === 'ArrowLeft' \? -1 : 0; if \(s\) \{ e\.preventDefault\(\); turner\.current\?\.key\(s\); \} \}/);
+    expect(app).toMatch(/if \(across\(e\) && !writing\(e\.target\)\) \{ const s = e\.key === 'ArrowRight' \? 1 : e\.key === 'ArrowLeft' \? -1 : 0; if \(s\) \{ e\.preventDefault\(\); turner\.current\?\.key\(s\); \} \}/);
+    // Owner 12-23: a plain ← → is the page's alone, which holds the keys from the first (Pages.tsx giveKeys; focus.e2e.mjs plays it).
+    const pages = read('Pages.tsx');
+    expect(pages).toMatch(/useEffect\(\(\) => \{ giveKeys\(\); \}, \[focus, current\?\.id, up, covered, paused\]\);/);
+    expect(pages).toMatch(/if \(m\.tiffin === 'touch'\) \{ lives\.current\?\.touch\(\); giveRef\.current\(true\);/);
     expect(app).toMatch(/hand=\{turner\}/);
     expect(app).not.toMatch(/>Previous<\/button>|>Next<\/button>/);
     // The bridge hands Ctrl or Cmd with ← → up in Focus too, before it keeps every other key for the page.

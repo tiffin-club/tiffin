@@ -18,8 +18,7 @@ type Me = Record<string, unknown>;
 const props = (me: Me): Record<string, unknown> => ({
   me: { person: null, joining: null, age: null, google: true, test: false, ...me },
   marks: { like: [], favorite: [], report: [] }, hermes: null, onHermesOff: later, onHermesOn: none,
-  autoNext: false, onAutoNext: none,
-  onBack: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onNewTiffin: none, onChanged: later, onPlan: later,
+  onBack: none, onMine: none, onOpen: none, covers: [], onCover: none, onMineChanged: none, onConnect: none, onChanged: later, onPlan: later,
   onLogout: none, onDelete: none, onSay: none, onTest: none,
 });
 const html = (me: Me): string => renderToStaticMarkup(createElement(Profile as never, props(me) as never));
@@ -33,17 +32,17 @@ describe('You, signed out', () => {
     const out = html({});
     expect(out).toContain('Continue with Google');
     expect(out).not.toContain('test person');
-    expect(out.indexOf('Continue with Google')).toBeLessThan(out.indexOf('Play the next one'));
+    expect(out.indexOf('Continue with Google')).toBeLessThan(out.indexOf('Look &amp; Tone'));
     expect(html({ google: false, test: true })).toContain('Continue as a test person');
   });
   it('leaves out what is a person\'s own, and keeps what needs no one', () => {
     const out = html({});
-    for (const own of ['Favorites', 'Liked', 'New tiffin', 'AI apps', 'About you', 'Log out', 'Delete my data']) expect(out).not.toContain(own);
-    for (const open of ['Play the next one', 'Privacy', 'Terms']) expect(out).toContain(open);
+    for (const own of ['Favorites', 'Liked', 'aria-label="Mine"', 'aria-label="Settings"', 'AI apps', 'About you', 'Log out', 'Delete my data']) expect(out).not.toContain(own);
+    for (const open of ['Page turn', 'Privacy', 'Terms']) expect(out).toContain(open);
   });
-  it('signed in, the page is the whole profile with no way in', () => {
+  it('signed in, the page is the person and their works, with no way in', () => {
     const out = html({ person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
-    for (const own of ['Favorites', 'Mine', 'AI apps', 'Log out']) expect(out).toContain(own);
+    for (const own of ['Mina', 'aria-label="Mine"', 'aria-label="Settings"']) expect(out).toContain(own);
     expect(out).not.toContain('Continue with Google');
   });
 });

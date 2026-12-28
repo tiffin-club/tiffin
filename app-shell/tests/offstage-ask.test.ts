@@ -19,7 +19,7 @@ describe('an ask from a page off the stage', () => {
   });
   it('is answered for the frame that asked, never for the page on stage', () => {
     expect(pages).not.toMatch(/answer\(current\.id, m/);
-    expect(pages).toMatch(/if \(e\.source === win\(\)\) void answer\(id, m, e\.source as Window\);/);
+    expect(pages).toMatch(/if \(e\.source === win\(\)\) void answer\(id, m, e\.source as Window, keys\.current\[id\]\);/);
     // The ask is handled before the gate that drops what pages off the stage say.
     expect(pages.indexOf("if (m.tiffin === 'ask' && typeof m.n === 'number')")).toBeLessThan(pages.indexOf("if (e.source !== win()) return;\n      if (m.tiffin === 'touch')"));
   });
@@ -40,10 +40,10 @@ describe('the bridge', () => {
     expect(bridge).toMatch(/window\.tiffinOnStage = e\.data\.on === true;\s*dispatchEvent\(new CustomEvent\("tiffinstage"/);
     expect(pages).toMatch(/postMessage\(\{ tiffin: 'stage', on: id === current\?\.id, turns: axis \}/);
   });
-  it('holds a drawn page\'s own frames and animations while the app holds it, never in focus', () => {
-    expect(bridge).toMatch(/return drewOnce && typeof L === "object" && L\.paused && !inside\(\);/);
-    expect(bridge).toMatch(/window\.requestAnimationFrame = function\(f\) \{\s*if \(!gate\(\)\) return RAF\(f\);/);
-    expect(bridge).toMatch(/if \(!L\.paused\) ungate\(\);/);
+  it('holds a drawn page\'s own frames and animations while the app holds it, in focus only under the pause menu', () => {
+    expect(bridge).toMatch(/return still \|\| \(drewOnce && typeof L === "object" && L\.paused && !inside\(\)\);/);
+    expect(bridge).toMatch(/if \(gate\(\)\) gated\.push\(\[id = -\(\+\+gid\), f\]\);/);
+    expect(bridge).toMatch(/if \(!gate\(\)\) ungate\(\);/);
     expect(bridge).toMatch(/animation-play-state:paused!important/);
   });
 });

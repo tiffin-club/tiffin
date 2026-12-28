@@ -23,8 +23,15 @@ describe('a link that does not open', () => {
     expect(css).not.toMatch(/\.shut-behind \{[^}]*filter: blur\(/);
   });
 
+  it('where no answer came, is the page\'s place with a turning arrow: a press asks again, and it is no way to the Lounge', () => {
+    expect(shut).toMatch(/<button type="button" className="shut-card" aria-label="Try again" aria-busy=\{again\.going\}/);
+    expect(shut).toMatch(/unanswered: 'This page did not answer'/);
+    expect(css).toMatch(/button\.shut-card \{[^}]*pointer-events: auto;/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.shut-card \{ animation: none; \} \.shut-card\[aria-busy="true"\] svg \{ animation: none;/);
+  });
+
   it('says what it is to a screen reader, and lets a tap on the card fall through to the Lounge', () => {
-    expect(shut).toMatch(/role="status" aria-label=\{why === 'private' \?/);
+    expect(shut).toMatch(/role="status" aria-label=\{SAYS\[why\]\}/);
     expect(css).toMatch(/\.shut-card \{[^}]*pointer-events: none;/);
   });
 });

@@ -51,7 +51,7 @@ describe('reading the articles a make opens', () => {
     const answers: Record<string, () => Response> = {
       'https://a.example/pdf': () => new Response('%PDF', { headers: { 'content-type': 'application/pdf' } }),
       'https://a.example/gone': () => new Response('no', { status: 404 }),
-      'https://a.example/inside': () => { const r = new Response(article(LONG), { headers: { 'content-type': 'text/html' } }); Object.defineProperty(r, 'url', { value: 'https://10.0.0.1/x' }); return r; },
+      'https://a.example/inside': () => new Response(null, { status: 302, headers: { location: 'https://10.0.0.1/x' } }),
       'https://a.example/silent': () => { throw new DOMException('timed out', 'TimeoutError'); },
     };
     const get = async (u: string): Promise<Response> => answers[u]!();

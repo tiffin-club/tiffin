@@ -1,17 +1,18 @@
 /**
- * The two faces of one cube (owner 2026-12-20, final): the Lounge on the front, the person's Profile ('mine') on the face to
+ * The faces of one cube (owner 2026-12-20, final): the Lounge on the front, the person's Profile ('mine') on the face to
  * its right, as the pill reads left to right. Switching turns the cube a quarter about its vertical axis. Restored from
- * before #723 with the two faces swapped.
+ * before #723 with the two faces swapped. On hermes.tiffin.club alone the face to its left is Living (living.ts): the Lounge and
+ * Mine stay where they are.
  */
-export type Slot = 'lounge' | 'mine';
+export type Slot = 'living' | 'lounge' | 'mine';
 
-export const slotOf = (tab: string): Slot => (tab === 'lounge' ? 'lounge' : 'mine');
+export const slotOf = (tab: string): Slot => (tab === 'lounge' || tab === 'living' ? tab : 'mine');
 
 /** Where a face sits on the cube, in degrees about the vertical axis. */
-export const faceAngle = (slot: Slot): 0 | 90 => (slot === 'mine' ? 90 : 0);
+export const faceAngle = (slot: Slot): -90 | 0 | 90 => (slot === 'mine' ? 90 : slot === 'living' ? -90 : 0);
 
 /** How far the cube has turned to show the tab's face: the opposite of that face's place. */
-export const cubeAngle = (tab: string): 0 | -90 => (slotOf(tab) === 'mine' ? -90 : 0);
+export const cubeAngle = (tab: string): -90 | 0 | 90 => (slotOf(tab) === 'mine' ? -90 : slotOf(tab) === 'living' ? 90 : 0);
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 

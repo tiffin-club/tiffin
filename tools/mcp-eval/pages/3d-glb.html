@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Turning cube</title>
+<style>html,body{margin:0;height:100%;background:#0d0f14;overflow:hidden}#v{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+h1{position:fixed;left:6vw;bottom:9vh;margin:0;color:#f2efe9;font:600 clamp(28px,7vw,64px)/1.05 Newsreader,serif;pointer-events:none}</style></head>
+<body><div id="v"></div><h1>Turning cube</h1>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const box = document.getElementById('v'), r = new THREE.WebGLRenderer({ antialias: true });
+r.setPixelRatio(Math.min(devicePixelRatio, 2)); box.appendChild(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, 0.1, 100); cam.position.set(0, 0.6, 5);
+scene.add(new THREE.HemisphereLight(0xffeedd, 0x202838, 1.4)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 4, 2); scene.add(sun);
+const orbit = new OrbitControls(cam, r.domElement); orbit.enableDamping = true;
+let mixer = null, model = null;
+new GLTFLoader().load('model.glb', (g) => { model = g.scene; scene.add(model); const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).length(); orbit.target.copy(c); cam.position.copy(c).add(new THREE.Vector3(s * 0.6, s * 0.5, s * 1.6)); mixer = new THREE.AnimationMixer(model); g.animations.forEach((a) => mixer.clipAction(a).play()); });
+const clock = new THREE.Clock();
+const fit = () => { const w = box.clientWidth, h = box.clientHeight; cam.aspect = w / h; cam.updateProjectionMatrix(); r.setSize(w, h, false); };
+new ResizeObserver(fit).observe(box); fit();
+r.setAnimationLoop(() => { mixer?.update(clock.getDelta()); orbit.update(); r.render(scene, cam); });
+</script></body></html>

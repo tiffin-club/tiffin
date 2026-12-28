@@ -164,12 +164,16 @@ describe('briefPage runs the code only in a worker, and falls back', () => {
   });
 });
 
-describe('the mark covers the whole screen, status bar band included', () => {
+describe('the mark covers the whole screen but the status bar band, which is the app\u2019s own from the first frame', () => {
   const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('sits above the band, so the first frames are one colour from the top edge', () => {
+  // The mark may stand on the colour of the work it opens on (data-ground, a link's front): the bar took it (owner 12-26).
+  it('sits just under the band, and on its own ground the two are one colour from the top edge', () => {
     const band = Number(/\.status-strip \{[^}]*z-index: (\d+)/.exec(css)![1]);
     const mark = Number(/#opening \{[^}]*z-index: (\d+)/.exec(html)![1]);
-    expect(mark).toBeGreaterThan(band);
+    expect(mark).toBe(band - 1);
+    const deep = (sel: string): string => css.slice(css.indexOf(`\n${sel}`)).match(/--deep: (#[0-9a-f]{6})/)![1]!;
+    expect(/#opening \{[^}]*background: (#[0-9a-f]{6})/.exec(html)![1]).toBe(deep(':root, .header'));
+    expect(/html\[data-look='light'\] #opening \{ background: (#[0-9a-f]{6})/.exec(html)![1]).toBe(deep(":root[data-look='light']"));
   });
 });

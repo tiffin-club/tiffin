@@ -35,7 +35,7 @@ describe('the app opens on the first work, already coming to life', () => {
   });
   it('holds the first work through the feed\'s first answer, and keeps the Lounge where the feed fails', () => {
     const app = src('src/App.tsx');
-    expect(app).toMatch(/held\.current = answered\.current \? null : featuredNow\.current \?\? null;/);
+    expect(app).toMatch(/held\.current = stay\.current \?\? \(answered\.current \? null : featuredNow\.current \?\? null\);/);
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
     expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture
@@ -55,9 +55,20 @@ describe('the app opens on the first work, already coming to life', () => {
     expect(src('index.html')).not.toMatch(/#opening \{[^}]*url\(/);
     expect(src('public/look.js')).not.toMatch(/tiffin\.poster/);
   });
+  it('asks for that work\'s picture before the app is there, and for nothing but a page\'s own file', () => {
+    const asked = (front: string): string[] => {
+      const out: string[] = [], doc = { documentElement: { dataset: {} as Record<string, string>, style: { setProperty: () => undefined } }, querySelector: () => ({ setAttribute: () => undefined }) };
+      const kept: Record<string, string> = { 'tiffin.ground': '#e9e4da', 'tiffin.lounge': '[]', 'tiffin.front': front };
+      new Function('document', 'location', 'localStorage', 'Image', src('public/look.js'))(doc, { search: '' }, { getItem: (k: string) => kept[k] ?? null }, class { set src(v: string) { out.push(v); } });
+      return out;
+    };
+    expect(asked('/play/pg_1f655k1g006y3h4v6e/assets/cover.jpg')).toEqual(['/play/pg_1f655k1g006y3h4v6e/assets/cover.jpg']);
+    for (const f of ['https://x.example/a.jpg', '/api/me', '/play/pg_1f655k1g006y3h4v6e/assets/../../../api/me']) expect(asked(f)).toEqual([]);
+    expect(src('src/App.tsx')).toMatch(/\[FRONT, first\?\.cover && shotFor\(first\.cover\)\]/);
+  });
   it('the next work loads once the one on screen has drawn, and a picture stands in only for a page that does not draw', () => {
-    expect(src('src/InPlace.tsx')).toMatch(/const run = wait && staged > 0 \? null : liveOf\(/);
-    expect(src('src/Strip.tsx')).toMatch(/wait=\{opening && !firstUp\}/);
-    expect(src('src/styles.css')).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.strip\[data-opening\][^}]*animation: card-late 360ms var\(--ease\) 4s both; \} \}/);
+    expect(src('src/InPlace.tsx')).toMatch(/const run = may && \(waits \? stood : begun\.current \|\| staged <= upTo\) \? may : null;/);
+    expect(src('src/InPlace.tsx')).toMatch(/\[upTo, setUpTo\] = useState\(0\)/);
+    expect(src('src/styles.css')).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.strip\[data-opening\][^}]*animation: card-late 360ms var\(--ease\) both; \} \}/);
   });
 });

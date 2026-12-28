@@ -9,7 +9,7 @@ import { reachOf, shiftAt } from '../web/src/wave.js';
  * canvas sink and thud with the card; a finger's press ends only by its move or its lift.
  */
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
-const css = read('styles.css'), m = read('membrane.ts'), strip = read('Strip.tsx');
+const css = read('styles.css'), m = read('membrane.ts'), reel = read('Reel.tsx');
 /** membrane.ts's LIT, read from its text: the file draws with WebGL and is not imported where the worker's types run. */
 const LIT = Number(/export const LIT = ([\d.]+);/.exec(m)?.[1]);
 
@@ -33,16 +33,16 @@ describe('the membrane over a page that plays in place', () => {
     expect(m).toMatch(/pic = over \? null : prime\(el\)/);
     expect(css).toMatch(/\.slot > \.membrane \{ z-index: 2; \}/);
   });
-  it('sinks and thuds with the card: the page and the canvas over it', () => {
-    expect(strip).toMatch(/el\.parentElement\?\.style\.setProperty\('--p', String\(p\)\)/);
-    expect(css).toMatch(/\.slot:has\(> \.card\[data-held\]\) > :is\(\.card-live, \.membrane\) \{ transform: scale\(calc\(\.97 - \.025 \* var\(--p, 0\)\)\);/);
-    expect(css).toMatch(/\.slot:has\(> \.card\[data-thud\]\) > :is\(\.card-live, \.membrane\) \{ animation: card-thud/);
+  it('sinks and thuds with the card: the page and the canvas over it, as one slot', () => {
+    expect(reel).toMatch(/el\.parentElement\?\.style\.setProperty\('--p', String\(p\)\)/);
+    expect(css).toMatch(/\.reel \.slot:has\(> \.card\[data-held\]\) \{ transform: scale\(calc\(1 - \.055 \* var\(--p, 0\)\)\);/);
+    expect(css).toMatch(/\.reel \.slot:has\(> \.card\[data-thud\]\) \{ animation: card-thud/);
   });
 });
 
 describe('a finger held on the card', () => {
   it('keeps its press while it stays: only the pressing mouse\'s own leave ends a press', () => {
-    expect(strip).toMatch(/onPointerLeave=\{\(e\) => \{ if \(!drag\.current && e\.pointerId === press\.current\?\.pid && e\.pointerType !== 'touch'\) end\(\); \}\}/);
-    expect(strip).toMatch(/const q = \{ el, pid: e\.pointerId,/);
+    expect(reel).toMatch(/onPointerLeave=\{\(e\) => \{ if \(e\.pointerId === press\.current\?\.pid && e\.pointerType !== 'touch'\) end\(\); \}\}/);
+    expect(reel).toMatch(/const q = \{ el, pid: e\.pointerId,/);
   });
 });

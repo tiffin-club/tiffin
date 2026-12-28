@@ -36,7 +36,7 @@ async function world() {
   const CSIDE = { fetch: async (_u: string, init: { body: string }) => { const loads = (JSON.parse(init.body) as { loads: { url: string; steps: unknown[] }[] }).loads; eyes.steps.push(...loads.map((l) => l.steps)); eyes.opened.push(...loads.map((l) => l.url)); return Response.json({ outs: loads.map((l) => ({ ok: true, url: l.url, outputs: [eyes.pictures] })) }); } };
   const env = { DB: db, R2, CSIDE, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase', PLACE: 'hermes' };
   const jar = new Map<string, string>();
-  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string } = {}): Promise<Response> => {
+  const send = async (path: string, init: { method?: string; body?: unknown; bearer?: string; app?: boolean; html?: string; title?: string; win?: string; tiffin?: string; /** false: an older plugin, which says no model. */ said?: boolean } = {}): Promise<Response> => {
     const headers = new Headers();
     if (init.tiffin !== undefined) headers.set('x-tiffin', init.tiffin);
     if (init.win) headers.set('x-tiffin-window', init.win);
@@ -46,6 +46,7 @@ async function world() {
     if (init.html !== undefined) headers.set('content-type', 'text/html; charset=utf-8');
     else if (init.body !== undefined) headers.set('content-type', 'application/json');
     if (init.title) headers.set('x-title', init.title);
+    if (init.html !== undefined && init.said !== false) { headers.set('x-model', 'claude-opus-5-6'); headers.set('x-thinking', 'high'); }
     const req = new Request(ORIGIN + path, { method: init.method ?? 'GET', headers, ...(init.html !== undefined ? { body: init.html } : init.body !== undefined ? { body: JSON.stringify(init.body) } : {}) });
     const r = (await account(req, env as never)) ?? (await gateway(req, env as never)) ?? (await profile(req, env as never));
     if (!r) return new Response('unhandled', { status: 599 });
@@ -75,6 +76,28 @@ async function paired(w: Awaited<ReturnType<typeof world>>, host = 'studio-mac')
  * Owner 12-09: "큐알을 찍을 수가 없네 모델연결 자연스럽게 인터뷰가 되어야하는데". The phone the talk is on cannot scan a
  * QR, so the four letters the terminal shows are said in the talk, and that is the approval.
  */
+const madeHtml = (head: string, body = '<p>x</p>') => `<!doctype html><html><head><title>One</title><meta name="tiffin" content="F1 2026">${ARRIVES}${head}</head><body>${FACES}${body}</body></html>`;
+const madeBlock = (model: string, thinking: string) => `<script type="application/json" id="tiffin-made-with">{"model":"${model}","thinking":"${thinking}"}</script>`;
+
+describe('the model behind a page Hermes sends (owner 2026-12-24)', () => {
+  const madeOf = (w: Awaited<ReturnType<typeof world>>, page: string) => w.raw.prepare('SELECT source, models, thinking FROM page_meta WHERE page_id = ?').get(page);
+
+  it('is what the plugin says Hermes ran, else what the page\'s head says', async () => {
+    const w = await world(), { token } = await paired(w);
+    const a = await json(w.send('/api/channel', { method: 'POST', bearer: token, html: madeHtml(madeBlock('a-guess', 'low')) }));
+    expect(madeOf(w, a.page)).toEqual({ source: 'hermes', models: '["claude-opus-5-6"]', thinking: '["high"]' });
+    const b = await json(w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(madeBlock('gpt-6.2', 'auto'), '<p>y</p>') }));
+    expect(madeOf(w, b.page)).toEqual({ source: 'hermes', models: '["gpt-6.2"]', thinking: '["auto"]' });
+  });
+  it('holds back no page that says neither, "unknown" or Hermes: it goes up naming no model', async () => {
+    const w = await world(), { token } = await paired(w);
+    for (const [i, head] of ['', madeBlock('unknown', 'unknown'), madeBlock('Hermes', 'high')].entries()) {
+      const r = await json(w.send('/api/channel', { method: 'POST', bearer: token, said: false, html: madeHtml(head, `<p>${i}</p>`) }));
+      expect(madeOf(w, r.page)).toEqual({ source: 'hermes', models: '[]', thinking: null });
+    }
+  });
+});
+
 describe('connecting a Hermes by saying its four letters in the talk', () => {
   it('the letters approve the link, and the machine collects its token as after a scan', async () => {
     const w = await world();
@@ -94,6 +117,34 @@ describe('connecting a Hermes by saying its four letters in the talk', () => {
     expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } })).status).toBe(404);
     for (let i = 0; i < 10; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } });
     expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } })).status).toBe(429);
+  });
+  /*
+   * Pentest 12-24: four letters are 390,625, and ten tries a day were counted for each account alone, so many accounts
+   * guessed without end at a link waiting on someone's terminal. Wrong tries are counted across the place: a waiting link
+   * lives through three of them, whoever made them, and then its letters approve nothing. Its QR and its address still do.
+   */
+  it('a waiting link whose letters were guessed at is no longer approved by letters, only by its own address', async () => {
+    const w = await world();
+    const start = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const wrong = start.code === 'AAAA' ? 'CCCC' : 'AAAA';
+    for (let i = 0; i < 4; i++) expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } })).status).toBe(404);
+    // The right letters now answer as wrong ones do, so a guesser learns nothing from the answer.
+    const said = await w.send('/api/hermes/code', { method: 'POST', body: { code: start.code } });
+    expect(said.status).toBe(404);
+    expect(await json(said)).toEqual({ error: 'NO_SUCH_CODE' });
+    expect((await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).status).toBe('pending');
+    expect((await w.send(`/api/hermes/link/${start.link}`, { method: 'POST', body: { approve: true } })).status).toBe(200);
+    expect((await json(w.send('/api/channel/link/poll', { method: 'POST', body: { device: start.device }, app: false }))).status).toBe('approved');
+  });
+  it('three wrong tries leave the letters good, and a link started after the guessing takes its letters', async () => {
+    const w = await world();
+    const first = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    const wrong = first.code === 'AAAA' ? 'CCCC' : 'AAAA';
+    for (let i = 0; i < 3; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong } });
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: first.code } })).status).toBe(200);
+    for (let i = 0; i < 2; i++) await w.send('/api/hermes/code', { method: 'POST', body: { code: wrong === 'AAAA' ? 'DDDD' : 'EEEE' } });
+    const next = await json(w.send('/api/channel/link', { method: 'POST', body: { host: 'studio-mac' }, app: false }));
+    expect((await w.send('/api/hermes/code', { method: 'POST', body: { code: next.code } })).status).toBe(200);
   });
   it('the letters work once', async () => {
     const w = await world();
@@ -215,8 +266,8 @@ describe('the thread between the person and their Hermes', () => {
   it('keeps the person\'s words in the tiffin of the page open under the curtain, else at Home (each tiffin keeps its own talk)', async () => {
     const w = await world();
     await paired(w);
-    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea', 'Sea', 1, 1)").run(w.person);
-    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at, place) VALUES ('tr_seaaaaaaaaaa', ?, 'hermes:sea', 'Sea', 1, 1, 'hermes')").run(w.person);
+    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at, place) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1, 'hermes')").run(w.person);
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'When is low tide?', open: 'pg_seaaaaaaaaaa' } });
     await w.send('/api/hermes/say', { method: 'POST', body: { text: 'Anything new?' } });
     expect(w.raw.prepare("SELECT text, track_id, thread_page FROM hermes_lines WHERE who = 'me' ORDER BY n").all()).toEqual([{ text: 'When is low tide?', track_id: 'tr_seaaaaaaaaaa', thread_page: 'pg_seaaaaaaaaaa' }, { text: 'Anything new?', track_id: null, thread_page: null }]);
@@ -520,8 +571,8 @@ describe('Hermes speaks in the curator’s voice', () => {
  */
 describe('Hermes in the person\'s tiffins', () => {
   const sea = (w: Awaited<ReturnType<typeof world>>) => {
-    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_seaaaaaaaaaa', ?, 'sea tides', 'Sea tides', 1, 1)").run(w.person);
-    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1)").run(w.person);
+    w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at, place) VALUES ('tr_seaaaaaaaaaa', ?, 'hermes:sea tides', 'Sea tides', 1, 1, 'hermes')").run(w.person);
+    w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at, place) VALUES ('pg_seaaaaaaaaaa', 'tr_seaaaaaaaaaa', ?, 'Tides', 1, 1, 'hermes')").run(w.person);
   };
   it('each message Hermes reads names the tiffin it was said in, Home where none', async () => {
     const w = await world();
@@ -732,13 +783,13 @@ ${tool}
     const out = JSON.parse(r.stdout);
     expect(out.platforms).toEqual(['tiffin']);
     const one = ['check_fn', 'description', 'emoji', 'handler', 'name', 'schema', 'toolset'];
-    expect(out.tools).toEqual([one, one]);
+    expect(out.tools).toEqual([one, one, one]);
     expect(r.stderr).toContain('does not take default_platforms');
   });
-  it('registers the guide and the look, the two things a page is made with', async () => {
+  it('registers the guide, the look and the page, what a page is made and changed with', async () => {
     const r = await load(PLAIN_ENTRY);
     const names = JSON.parse(r.stdout).tools.length;
-    expect(names).toBe(2);
+    expect(names).toBe(3);
     const adapter = (await import('node:fs')).readFileSync(new URL('../../plugins/hermes/tiffin/adapter.py', import.meta.url), 'utf8');
     expect(adapter).toContain('"name": "tiffin_look"');
   });

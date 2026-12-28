@@ -88,6 +88,8 @@ describe('a screen that sends the person elsewhere is never kept, and the agent 
     expect(ON_IPHONE).toMatch(/detect each feature/i);
     expect(ON_IPHONE).toMatch(/390 by 844.*touch/);
     expect(line).toContain('Open this on a computer');
+    // A work made for HTML-in-Canvas plays with tiffin's stand-in once its own device check lets the phone in (four works, 12-23).
+    expect(line).toMatch(/computerOnly: false.*stand-in for HTML-in-Canvas.*change that alone/);
   });
   it('comes first, before what it hid: the canvas of the work under the card never drew (staging 12-21: the line was CANVAS_SCALE)', () => {
     const under: Defect = { kind: 'CANVAS_SCALE', selector: 'canvas#gl', px: 'main canvas: 300×150 of buffer for 980×2121 at dpr 2', css: '', at };

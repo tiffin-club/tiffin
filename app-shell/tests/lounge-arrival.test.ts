@@ -32,6 +32,13 @@ describe('the prepared arrival', () => {
     const s: Sigs = { light: { ...left('light', 0), h: 23, left_at: null } };
     expect(orderLounge([...two, { id: 'light2', feat: dark(false) }], s, { light: NOW }, 23, NOW)[0]!.id).toBe('light2');
   });
+  // Owner 12-23: what was uploaded today comes first.
+  it('prefers today\'s latest unread upload to the best fit, and still resumes first', () => {
+    const days = [{ id: 'a' }, { id: 'b', made: NOW - 2 * MIN }, { id: 'c', made: NOW - MIN }];
+    expect(arrivalOf(days, {}, {}, NOW)!.page.id).toBe('c');
+    expect(arrivalOf(days, {}, { c: NOW }, NOW)!.page.id).toBe('b');
+    expect(arrivalOf(days, { a: left('a', 5 * MIN) }, {}, NOW)!.page.id).toBe('a');
+  });
   it('is chosen once a load, from the signals as they stood then', () => {
     expect(read('../web/src/App.tsx')).toMatch(/const featured = useMemo\(\(\) => lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(lounge, sigsThen\.current, readThen\.current, Date\.now\(\)\)\?\.page \?\? featuredOf\(lounge, readThen\.current\), \[lounge\]\)/);
   });

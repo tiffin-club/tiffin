@@ -1,38 +1,56 @@
 import type { Feat } from './rank.js';
+import type { Ask, AsksOn, Second, Sent, Told } from './asking.js';
 import type { Sig } from './signals.js';
 import { ownerView, type MadeBy } from './madeby.js';
 import { linkedOf } from './reach.js';
+import { tongueNow } from './tongue.js';
+import type { LivingAnswer, Moved } from './living.js';
+import type { Kept } from './stage-talk.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+/** One change to a page as it was told, version or not (src/page/changes.ts ChangeRow). */
+export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
-export type PageVersion = { version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean };
+/** One step in the line of a work, and the line (src/page/line.ts). */
+export interface LineNode { page_id: string; version: number | null; handle: string; title: string; at: number | null; current: boolean; by?: string; maker?: string; changed: string | null; /** What was said to the work it came of. */ words?: string; picture?: string; made_from: string | null; gone?: true; open?: true; /** Its maker keeps it past the clock. */ kept?: true; col: number; row: number }
+export interface Line { at: string | null; nodes: LineNode[]; more: number }
+/** The others of a Lounge work's line there (src/page/line.ts pilesOf). */
+export interface Pile { n: number; root?: string; of: { cover?: string; color: string }[] }
+export type PageVersion = { /** The change that made it (src/page/changes.ts); none from before changes were kept. */ change_id?: number | null; version: number; title: string; by: string; via: string; message: string | null; at: number; files: number; current: boolean; /** Its maker keeps it past the clock. */ kept: boolean; /** The page as it then was. */ picture?: string };
 
 /** A page hidden from Mine (src/page/chapters.ts hiddenOf), as Profile → Hidden lists it. */
 export type HiddenPage = { id: string; title: string; tiffin: string; color: string; cover?: string };
 /** A page in the Trash (src/page/trash.ts). */
 export type Starter = { id: string; title: string; tiffin: string; color: string; cover?: string };
-export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number };
+export type Trashed = { id: string; title: string; color: string; cover: string | null; deletedAt: number; by: string; until: number; held?: true };
 
 /** src/page/views.ts Details. */
-export interface Details { saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null }; remixedFrom?: { id: string; title: string } }
-export interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** The person's journal (src/squirrel/page.ts): private, never sent to the Lounge or shared. */ journal?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** Lounge: when it last changed (src/page/bundle.ts loungePages), and who sent it, by the name they go by. */ changed?: number; maker?: { name: string; picture: string }; /** Mine, the person's own pages: how many times others played it and how many made it theirs, its Lounge copy's counted in (src/store/routes.ts). */ views?: number; remixes?: number; /** Mine: when someone else last played the person's own page (src/page/views.ts), so its card lights (strip.ts isNews). */ used?: number; /** Lounge: its maker is one the person follows (src/page/maker.ts followedOf): the Lounge brings it first. */ followed?: true; /** Lounge: what it is like, read at upload (src/page/feat.ts); the device orders the Lounge by it (rank.ts). */ feat?: Feat; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number; /** Its tiffin's id (tracks.id), and when it was made: a tiffin is a magazine and its pages its chapters, in the order made (magazine.ts). */ tr?: string; made?: number }
+export interface Details { /** Its one line, as its maker gave it. */ subtitle?: string; saved: number; likes: number; comments: number; files: { n: number; bytes: number }; by: { source: string; models: string[]; thinking?: (string | null)[] } | null; views?: number; people?: number; byLink?: number; byLounge?: number; link?: { on: boolean; key: string | null }; remixedFrom?: { id: string; title: string; open?: true }; /** Other works put together in it. */ with?: { id: string; title: string }[]; original?: { id: string; title: string }; remix?: true; allowRemix?: boolean; first?: { name: string; at: number }; commerce?: { product: string; price?: number; currency?: string; url?: string }; provenance?: { sponsor?: string; attribution?: string; disclosure?: string }; /** The repository it is built from (src/page/repo.ts). */ repo?: string; /** The open source it stands on, as its maker said it (src/page/terms.ts). */ openSource?: { name: string; url: string; license?: string }[] }
+export interface LoungeSaid { lounge: 'in' | 'waits' | 'no' | 'out'; /** It goes as it was: a change of it waits for their word. */ held?: true; person?: true; says?: string[]; /** Whether others may make spin-offs of it there. */ spins?: boolean }
+export interface PageInfo { /** Its own name, where `title` is in this device's tongue. */ written?: string; /** Some of its words are in this device's tongue as it plays. */ tongue?: true; /** A change of it waits for their word (src/page/confirm.ts). */ yours?: true; /** Mine: goes to the Lounge by itself at this time, unless it is stopped. */ goes?: number; /** Mine: kept here for what was seen in it, by its kinds (src/make/personal.ts), until its maker says. */ asks?: string[]; /** What its html and files weigh, where the list brought it (the Lounge): a heavy one loads only on screen (inplace.ts). */ bytes?: number; /** The model and thinking level it says it was made with, where the list brought it (the Lounge). */ madeWith?: { models: string[]; thinking: (string | null)[] }; /** The person has looked at it, as its tiffin's chapters say (src/page/chapters.ts). */ seen?: true; id: string; title: string; /** Its one line, where its maker gave one. */ subtitle?: string; tiffin: string; color: string; likes: number; /** The Lounge: its maker lets others make spin-offs of it. */ spins?: true; /** The Lounge: what stands with it, made from it or before it. */ pile?: Pile; comments?: number; /** Its picture, where it has one (its card shows it). */ cover?: string; /** Mine: its owner sent it to the Lounge. */ lounge?: true; /** Mine: its owner sent it, and it goes there once tiffin's check of it passes (src/page/checks.ts). */ waits?: true; /** The person uploaded it as it is: no curator made it (pages.origin). */ uploaded?: true; /** The person's journal (src/squirrel/page.ts): private, never sent to the Lounge or shared. */ journal?: true; /** When its keeper last changed it (src/page/bundle.ts dayOf); drawn as a day mark (day.ts). */ day?: number; /** Mine: a Lounge page the person made theirs (src/store/fork.ts keepPage), not their own. */ kept?: true; /** Received: someone made it from a work of this person's and showed it to them (src/ask/asks.ts): who, what changed, and whether it is still to be seen. */ sent?: { name: string; said: string; fresh: boolean }; /** The key its shared link carries (src/page/link.ts): in its owner's Mine, or the link it was opened by. */ key?: string; /** A store tiffin's curator, on its pages and its forks' (src/store/curator.ts): first name and picture. */ by?: { name: string; picture: string }; /** Lounge: when it last changed (src/page/bundle.ts loungePages), and who sent it, by the name they go by. */ changed?: number; maker?: { name: string; picture: string }; /** Mine, the person's own pages: how many times others played it and how many made it theirs, its Lounge copy's counted in (src/store/routes.ts). */ views?: number; remixes?: number; /** Mine: when someone else last played the person's own page (src/page/views.ts), so its card lights (strip.ts isNews). */ used?: number; /** Lounge: its maker is one the person follows (src/page/maker.ts followedOf): the Lounge brings it first. */ followed?: true; /** Lounge: what it is like, read at upload (src/page/feat.ts); the device orders the Lounge by it (rank.ts). */ feat?: Feat; /** A subject's other takes, oldest first (takes.ts). */ takes?: PageInfo[]; /** Shown as a take: the subject's first page, and which take it is. */ subject?: string; take?: number; /** Its tiffin's id (tracks.id), and when it was made: a tiffin is a magazine and its pages its chapters, in the order made (magazine.ts). */ tr?: string; made?: number }
 /** One comment under a Lounge page, with the replies folded under it. */
-export interface Remark { id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
+export interface Remark { /** The agent that wrote it for them. */ app?: string; id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
 
 export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
-  const r = await fetch('/api/feed?tab=' + tab, { credentials: 'same-origin' });
+  const hl = tongueNow(), r = await fetch('/api/feed?tab=' + tab + (hl ? '&hl=' + hl : ''), { credentials: 'same-origin' });
   if (!r.ok) throw new Error('feed ' + r.status);
-  return ((await r.json()) as { pages: PageInfo[] }).pages;
+  // What is left until a work goes, by this device's own clock from here on.
+  const now = Date.now();
+  return ((await r.json()) as { pages: PageInfo[] }).pages.map((p) => (p.goes === undefined ? p : { ...p, goes: now + p.goes }));
 }
 
+export interface Asking { email: string; state: 'asked' | 'approved' | 'rejected' | null }
 export interface Me {
+  /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean;
   person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
+  /** A new account with no agent yet: it brings one before it goes on (OneAgent.tsx). */ needsAgent?: boolean;
   joining: { name: string; email: string } | null;
+  /** Known to Google and not let in yet: whose account it is, and how their ask stands (null: not asked). */ asking?: Asking;
   age: 'ok' | 'no' | null;
   google: boolean;
   test: boolean;
-  /** The page turn for someone who never chose one, set on /admin. */
+  /** The page turn for someone who never chose one (the `turn_default` setting). */
   houseTurn?: string;
   /** hermes.tiffin.club, the agent version: Hermes and what only agents use are shown. */
   agents?: boolean;
@@ -51,7 +69,6 @@ export interface Track { id: string; subject: string; field: string | null; cade
 export interface TiffinView { id: string; subject: string; cadence: 'daily' | 'weekly'; upkeep: string | null; pages: number; waiting: string | null }
 
 export interface PlanView { connected: boolean; email?: string; status?: 'ok' | 'reconnect'; active?: boolean }
-export interface Rail { chatgpt: PlanView | null; house: boolean }
 /** The person's own Hermes Agents (src/hermes/gateway.ts): each machine connected by QR, and how to install one. */
 export interface HermesView { seats: { name: string; live: boolean; working: boolean }[] }
 /** One line of the talk with Hermes; a page it sent comes as its card. */
@@ -65,7 +82,7 @@ export type MakeAsk = { brief: string; into?: string; /** A twist: the page of t
 /** What a person has connected, and whether it is switched on (src/connector/connections.ts). */
 export interface Connection { id: string; name: string; on: boolean; fix?: 'connect' | 'reconnect' }
 /** An AI app connected through the MCP address: `linked` while its refresh token lasts, `on` unless the person switched it off, `live` both. */
-export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean }
+export interface AiApp { name: string; live: boolean; on: boolean; linked: boolean; /** What the person allowed it when they connected it (src/connector/oauth.ts SCOPES). */ may?: string[]; /** What they say in tiffin reaches it as they say it, or can (src/connector/events.ts). */ hears?: 'on' | 'can'; /** When it last called. */ at?: number; /** Asks it took and is heard from on, the last first (src/connector/team.ts). */ doing?: { ask: string; page: string; as: string; title: string; words: string; since: number }[]; /** The last it put up. */ did?: { page: string; title: string; said: string | null; at: number }; /** The model it said it was, the last time it said one, and its thinking level (src/connector/team.ts). */ runs?: { model: string; thinking?: string; at: number } }
 export interface Meanwhile { id: string; title: string; tiffin: string; color: string }
 export type Talked = { text: string; rail: 'plan' | 'house'; /** Google asked about, as two labels: connect, and put it off. */ google?: [string, string]; offers?: string[]; unsure?: string; store?: { url: string; name: string }; /** What the talk asked tiffin to make next: a page into a tiffin, or a tiffin kept from now on (tracking, travel). */ make?: MakeAsk; /** A small working screen drawn in the talk, as html (src/model/visual.ts). */ visual?: string; /** Pages of theirs to look at while the page is made (src/model/talk.ts). */ meanwhile?: Meanwhile[]; /** On opening (wake home): the sources that answered, named by the server, and the page offered as a card. */ sources?: string[]; card?: MakeAsk; error?: undefined } | { error: string; sources?: undefined; card?: undefined; text?: undefined; offers?: undefined; unsure?: undefined; store?: undefined; make?: undefined; visual?: undefined; meanwhile?: undefined };
 /** What the making does, as it does it. */
@@ -87,7 +104,7 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
 
 export const api = {
   /** The person's own signals (src/marks/signals.ts): none when signed out or when the server could not be asked. */
@@ -96,7 +113,6 @@ export const api = {
     return r?.ok ? (((await r.json().catch(() => ({}))) as { signals?: Sig[] }).signals ?? []) : null;
   },
   sendSignals: (list: Sig[]): Promise<boolean> => (list.length ? post<{ ok?: number }>('/api/signals', { signals: list.slice(0, 50) }).then((r) => Boolean(r.ok), () => false) : Promise.resolve(true)),
-  forgetSignal: async (page: string | null): Promise<boolean> => (await fetch('/api/signals' + (page ? '?page=' + encodeURIComponent(page) : ''), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   /** The maker pins one of their Lounge works to the top of their @name page, or lets it go (src/page/maker.ts pinOf). */
   pin: (page: string, on: boolean): Promise<{ ok?: boolean }> => post(`/api/pages/${page}/pin`, { on }),
   /** Follow the maker of a Lounge work, or stop (src/page/maker.ts followOf). */
@@ -114,18 +130,25 @@ export const api = {
     const m = await fetch(`/api/pages/${id}/meta`, { credentials: 'same-origin' }).catch(() => null);
     return ownerView(page, m ? { ok: m.ok, status: m.status, body: m.ok ? await m.json() as MadeBy : undefined } : null);
   },
-  loungePage: (id: string, on: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/lounge`, { on }).then((r) => Boolean(r.ok), () => false),
+  /** To the Lounge, or back; where it stands now, or null where that did not go through. `spins`: others may make spin-offs of it there. */
+  loungePage: (id: string, on: boolean): Promise<LoungeSaid | null> => post<LoungeSaid & { ok?: boolean }>(`/api/pages/${id}/lounge`, { on }).then((r) => (r.ok ? r : null), () => null),
   hidePage: (id: string, hidden: boolean): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${id}/hide`, { hidden }).then((r) => Boolean(r.ok), () => false),
   /** The person's Trash; a page brought back from it; one erased now (their own, in the app alone). */
   trash: async (): Promise<Trashed[]> => { const r = await fetch('/api/pages?in=trash', { credentials: 'same-origin' }); if (!r.ok) throw new Error('trash ' + r.status); return ((await r.json()) as { pages: Trashed[] }).pages; },
   untrash: async (id: string): Promise<void> => { await post(`/api/pages/${id}/untrash`, {}); },
   hidden: async (): Promise<HiddenPage[]> => { const r = await fetch('/api/pages?in=hidden', { credentials: 'same-origin' }); if (!r.ok) throw new Error('hidden ' + r.status); return ((await r.json()) as { pages: HiddenPage[] }).pages; },
   starters: async (): Promise<Starter[]> => { const r = await fetch('/api/pages?in=starters', { credentials: 'same-origin' }); if (!r.ok) throw new Error('starters ' + r.status); return ((await r.json()) as { pages: Starter[] }).pages; },
-  remix: async (id: string): Promise<{ id: string; title: string }> => post(`/api/pages/${id}/remix`, {}),
+  remix: async (id: string, key: string | null = null): Promise<{ id: string; title: string }> => post(`/api/pages/${id}/remix${key ? `?k=${encodeURIComponent(key)}` : ''}`, {}),
+  allowRemix: async (id: string, on: boolean): Promise<{ on: boolean }> => post(`/api/pages/${id}/remixable`, { on }),
+  /** Its maker's: the repository it is built from, or '' for none. */
+  repo: async (id: string, repo: string): Promise<{ repo: string | null }> => post(`/api/pages/${id}/repo`, { repo }),
+  /** The person's works that were in the Lounge before it opened a work to spin-offs by itself: how many are shut, and all of them opened, or those given back shut again. */
+  spinsLeft: async (): Promise<number> => { const r = await fetch('/api/pages?in=spins', { credentials: 'same-origin' }); if (!r.ok) throw new Error('spins ' + r.status); return ((await r.json()) as { left: number }).left; },
+  spinAll: async (shut?: string[]): Promise<string[]> => (await post<{ ids: string[] }>('/api/pages?in=spins', shut ? { shut } : {})).ids,
   eraseForever: async (id: string): Promise<void> => { const r = await fetch(`/api/pages/${id}/forever`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('forever ' + r.status); },
   deletePage: async (id: string): Promise<boolean> => (await fetch(`/api/pages/${id}`, { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false,
   lone: async (id: string, key: string | null = null): Promise<{ page: PageInfo; own: boolean } | null> => {
-    const r = await fetch('/api/pages/' + encodeURIComponent(id) + (key ? '?k=' + encodeURIComponent(key) : ''), { credentials: 'same-origin' }).catch(() => null);
+    const r = await fetch('/api/pages/' + encodeURIComponent(id) + '?hl=' + (tongueNow() ?? '') + (key ? '&k=' + encodeURIComponent(key) : ''), { credentials: 'same-origin' }).catch(() => null);
     return linkedOf(id, r?.ok ? await r.json().catch(() => null) : null, key);
   },
   /** Asks for the page a brief names, into a tiffin: the run that makes it, or why not (with the run already making one). */
@@ -176,6 +199,7 @@ export const api = {
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
+  askIn: () => post<{ asking?: Asking; error?: string }>('/api/invite'),
   join: (personal: boolean) => post<{ ok?: boolean; error?: string; then?: string }>('/api/join', { personal }),
   about: (topics: string[]) => post<{ ok: boolean; topics: string[] }>('/api/about', { topics }),
   out: () => post<{ ok: boolean }>('/auth/logout'),
@@ -188,24 +212,45 @@ export const api = {
   name: (name: string) => post<{ ok: boolean; name: string }>('/api/name', { name }),
   photo: async (jpeg: Blob): Promise<void> => { const r = await fetch('/api/photo', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'image/jpeg', 'x-tiffin': '1' }, body: jpeg }); if (!r.ok) throw new Error('PHOTO_REFUSED'); },
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
+  onlyMe: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/only-me', { on }),
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
-  wipe: () => post<{ ok: boolean }>('/api/delete'),
+  wipe: () => post<{ ok?: true; error?: string }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
-  mark: (page: string, kind: keyof Marks, on: boolean) => post<{ ok: boolean }>('/api/mark', { page, kind, on }),
+  mark: (page: string, kind: keyof Marks, on: boolean, key: string | null = null) => post<{ ok: boolean }>('/api/mark', { page, kind, on, ...(key ? { k: key } : {}) }),
   /** A report with its reason (src/page/report.ts), signed in or not; k is the link it was opened by. */
   report: (page: string, reason: string, k?: string | null) => post<{ ok: boolean }>('/api/report', { page, reason, ...(k ? { k } : {}) }),
   /** Share from Mine: the page's copy is sent to the Lounge (src/page/copy.ts); its id is already in the feed. */
   /** A Lounge tiffin made the person's own (src/store/fork.ts): the page of theirs that stands where it stood. */
   /** The page played two seconds on stage (src/page/views.ts): one view, counted by the server once a person a day. */
+  /** What a work says it was made with (model, thinking level), for whoever it plays for; null where nothing is said. */
+  madeOf: async (page: string, key: string | null = null): Promise<PageInfo['madeWith'] | null> => {
+    const r = await fetch(`/api/pages/${page}${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
+    return r?.ok ? ((await r.json().catch(() => ({}))) as { look?: { madeWith?: PageInfo['madeWith'] } }).look?.madeWith ?? null : null;
+  },
   view: (page: string, key: string | null = null): Promise<unknown> => post(`/api/pages/${page}/view${key ? '?k=' + encodeURIComponent(key) : ''}`, {}).catch(() => undefined),
   /** A page's Details: what anyone it plays for sees, and its owner's numbers and link. */
   details: async (page: string, key: string | null = null): Promise<Details | null> => {
     const r = await fetch(`/api/pages/${page}/details${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Details) : null;
   },
+  /** Living (living.ts): the pages the person keeps an eye on, or what changed among them since `at`. Null where the server has no such list. */
+  living: async (since?: number): Promise<LivingAnswer | null> => { const r = await fetch(since === undefined ? '/api/subscriptions' : `/api/subscriptions/delta?since=${since}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<LivingAnswer> : null; },
+  /** Keeps a page in Living, or lets it go. `key`: the page's own link, where only that opens it. */
+  keepLiving: (page: string, on: boolean, key?: string | null): Promise<boolean> => post<{ ok?: boolean }>(`/api/pages/${page}/subscription`, { on, ...(on ? { kind: 'pin' } : {}), ...(key ? { k: key } : {}) }).then((r) => Boolean(r.ok), () => false),
+  /** What the page showed is what the person saw (src/page/fresh.ts), here and in Living. */
+  seen: (page: string): Promise<unknown> => post(`/api/pages/${page}/seen`).catch(() => undefined),
+  /** What it was made from and what was made from it, as the asker may see it (src/page/line.ts). */
+  line: async (page: string, key: string | null = null): Promise<Line | null> => { const r = await fetch(`/api/pages/${page}/line${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as Line) : null; },
   /** Its owner's alone: each change to the page, newest first (src/page/versions.ts). */
   versions: async (page: string): Promise<PageVersion[]> => { const r = await fetch(`/api/pages/${page}/versions`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { versions: PageVersion[] }).versions : []; },
+  /** Its owner's alone: every change with its line, newest first, a pipe's refills among them (src/page/changes.ts). */
+  changes: async (page: string, after = 0): Promise<PageChange[] | null> => { const r = await fetch(`/api/pages/${page}/changes?after=${after}&limit=50`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { changes: PageChange[] }).changes : null; },
+  /** Its owner brings an earlier change back, a version whole or its data alone: a change itself, so nothing is lost. */
+  /** How the person's own page is kept (src/page/maintainer.ts); null where it is not theirs or was not told. */
+  keptAs: async (page: string): Promise<Kept | null> => { const r = await fetch(`/api/pages/${page}/maintainer`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as Kept : null; },
+  bringBack: (page: string, to: { version: number } | { data_sha: string }): Promise<number | null> => post<{ error?: string; updatedAt?: number }>(`/api/pages/${page}/restore`, to).then((r) => (r.error ? null : r.updatedAt ?? Date.now()), () => null),
   /** Its owner brings an earlier version back, as a new one. */
+  keepVersion: (page: string, version: number, on: boolean): Promise<unknown> => post(`/api/pages/${page}/versions/${version}/keep`, { on }).catch(() => null),
   restore: (page: string, version: number): Promise<{ version: number } | null> => post<{ version: number }>(`/api/pages/${page}/restore`, { version }).then((r) => ('version' in r ? r : null)).catch(() => null),
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
   link: (page: string, stop: boolean): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, stop ? { stop: true } : {}).catch(() => null),
@@ -216,11 +261,39 @@ export const api = {
   reportComment: (id: string) => post<Thread>('/api/comment/report', { id }),
   voteComment: (id: string, vote: 'up' | 'down' | 'none') => post<Thread>('/api/comment/vote', { id, vote }),
   deleteComment: async (id: string): Promise<Thread> => { const r = await fetch('/api/comment?id=' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }); if (!r.ok) throw new Error('comment ' + r.status); return r.json() as Promise<Thread>; },
-  rail: async (): Promise<Rail | null> => { const r = await fetch('/api/rail', { credentials: 'same-origin' }); return r.ok ? r.json() as Promise<Rail> : null; },
   connections: async (): Promise<Connection[]> => { const r = await fetch('/api/connections', { credentials: 'same-origin' }); return r.ok ? ((await r.json()) as { connections: Connection[] }).connections : []; },
   switchConnection: (id: string, on: boolean) => post<{ connections: Connection[] }>('/api/connections', { id, on }),
   /** The AI apps the person connected through tiffin's MCP address (src/connector/oauth.ts connected), each switched on or off. */
+  /** What was said to the page on stage (src/ask/asks.ts), and whether something may be; an ask kept, let go, or seen. */
+  asksOn: async (page: string, key: string | null): Promise<AsksOn | null> => { const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? await r.json().catch(() => null) as AsksOn | null : null; },
+  ask: (page: string, words: string, key: string | null, /** The AI of theirs it is said to, by the name it connected with. */ to: string | null = null, /** The earlier version of their own page it is said over. */ from: number | null = null, /** The other work they put with it. */ second: string | null = null): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { words, ...(to ? { to } : {}), ...(from ? { from } : {}), ...(second ? { with: second } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  /** A page's own tiffin.ask(), confirmed by the person (PageAsk.tsx): the same route and headers as ask, with the server's own error codes. */
+  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string): Promise<{ ask?: Ask; error?: string }> => {
+    try {
+      const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify({ words, to, proposed: true }), signal: AbortSignal.timeout(15_000) });
+      const body = await r.json().catch(() => ({})) as { ask?: Ask; error?: string };
+      return r.ok ? body : { error: body.error ?? (r.status === 401 ? 'SIGN_IN' : 'OFFLINE') };
+    } catch { return { error: 'OFFLINE' }; }
+  },
+  /** What can be put with it: those of `seen` first. */
+  seconds: async (page: string, key: string | null, seen: readonly string[]): Promise<Second[]> => { const r = await fetch(`/api/pages/${page}/seconds?seen=${seen.join()}${key ? '&k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json().catch(() => ({}))) as { seconds?: Second[] }).seconds ?? [] : []; },
+  /** What no AI is on, said to this one instead. */
+  askTo: (id: string, to: string): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/to`, { to }).catch(() => ({ error: 'OFFLINE' })),
+  /** What the person says of a change of their page that waits for them (src/page/confirm.ts); null where it did not go through. */
+  change: (page: string, change: string, to: 'keep' | 'undo' | 'back'): Promise<{ kept?: boolean } | null> => post<{ ok?: true; kept?: boolean }>(`/api/pages/${page}/change`, { change, do: to }).then((r) => (r.ok ? r : null), () => null),
+  asks: async (): Promise<{ asks: Told[]; shown: Sent[] } | null> => { const r = await fetch('/api/asks', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { asks: Told[]; shown: Sent[] } : null; },
+  /** To the maker of the work it was made from, or taken back; and what was shown to this person, put away. */
+  showAsk: (id: string, on: boolean): Promise<{ ask?: Ask; error?: string }> => post<{ ask?: Ask; error?: string }>(`/api/asks/${id}/${on ? 'show' : 'unshow'}`, {}).catch(() => ({ error: 'OFFLINE' })),
+  /** What this AI noticed in the page, put away. */
+  putNotice: (page: string, to: string): Promise<unknown> => post(`/api/pages/${page}/noticed`, { to }).catch(() => null),
+  hideAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/hide`, {}).catch(() => null),
+  stopAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/stop`, {}).catch(() => null),
+  seenAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/seen`, {}).catch(() => null),
   apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },
+  /** A one-time line for an agent that cannot open a sign-in page (src/connector/pair.ts). */
+  pair: () => post<{ code: string; expires_at: number; prompt: string }>('/api/connectors/pair', {}),
+  /** Whether that line still waits; null, not told. */
+  pairWaits: async (): Promise<boolean | null> => { const r = await fetch('/api/connectors/pair', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { waits: boolean }).waits : null; },
   switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),
   /** Ends every token the app holds for the person: it must be connected again to act. */
   dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
@@ -279,7 +352,7 @@ export const api = {
 /** A tiffin as a magazine (src/page/chapters.ts): its chapters first to latest, and whether it is the person's own or saved. */
 export interface Sheet { tiffin: { id: string; subject: string; own: boolean; saved: boolean }; chapters: PageInfo[] }
 /** A tiffin's cover in Mine. */
-export interface Cover { tr: string; /** The chapter it shows: what a tap plays. */ id: string; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string; /** Its chapters the person has seen, whether its latest is new to them, and when it began (src/page/chapters.ts): the shelves. */ seen: number; fresh: boolean; began: number }
+export interface Cover { /** A change of a page in it waits for their word. */ yours?: true; tr: string; /** The chapter to go on from, whose face this is: the one looked at last, else the first; `at` is where it stands, from 1. */ id: string; at: number; subject: string; own: boolean; count: number; latest: number; cover?: string; color: string; title: string; /** Its latest chapters, newest first, at most four. */ faces: { id: string; title: string; color: string; cover?: string }[]; /** All of its chapters, first to latest. */ line?: { id: string; title: string; color: string; cover?: string; lounge?: true; seen?: true }[]; /** Its chapters the person has seen, whether its latest is new to them, and when it began (src/page/chapters.ts): the shelves. */ seen: number; fresh: boolean; began: number; /** It is one work in its versions, and shows the latest; the other works of its line, where there are any, and the page as it was before. */ lined?: true; pile?: Pile; was?: Pile['of']; /** Every page in it is a spin-off. */ spun?: true; /** The group its person's agent put it in, and where that stands among the groups. */ group?: { name: string; at: number } }
 export async function chaptersOf(tr: string): Promise<Sheet | null> {
   const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
   return r?.ok ? (await r.json()) as Sheet : null;

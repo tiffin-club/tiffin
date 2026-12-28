@@ -1,4 +1,5 @@
 import type { CSideEnv } from './capture.js';
+import { boxBody, type LookFile } from './box.js';
 import { GEOMETRY, type Defect } from './geometry.js';
 import { withKitInline } from '../play/microkit.js';
 import { located, namedScripts } from './scripts.js';
@@ -25,6 +26,10 @@ export const CRITIC_ROUNDS = 2;
  * heaviest 3D look took 65 s on the box's size (2 vCPU), and a box may wait 30 s to start (2026-12-19: at 75 s the
  * look of a 3D page still ran over on staging). */
 export const CSIDE_MS = 120_000;
+/** What a box asleep may take to wake and to be sent the page (cside/src/index.ts: 30 s for the box, 30 for its port), left out of the time a page is given. */
+export const WAKES_MS = 60_000;
+/** How long a page still one colour is left to draw before its last shot (frontOf). */
+export const LATE_MS = 30_000;
 /** How long the whole loop may run once the page is built: past it, the page it has is kept. Two looks and a fix. */
 export const LOOK_BUDGET_MS = 300_000;
 /** What a fix may run past the budget it started inside. */
@@ -50,6 +55,8 @@ export const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) 
 export const ON_IPHONE = 'It plays where most people open tiffin: on an iPhone, in Safari\'s engine (every iPhone browser is), at a phone\'s size and by touch. A work made for a desktop browser (a feature only Chrome or Edge has, hover, a keyboard, a wide window) is made to play there before it goes up; a screen that asks the person to open it on a computer, or plays a recording instead, is not the work. Never choose what to show by device, browser name or user agent: detect each feature the work uses, and where one is missing keep a path that plays the work at 390 by 844 by touch.';
 /** The wide screen the front is also played on (a phone column on a desktop left the rest of it dark). */
 export const WIDE = { width: 1440, height: 900 } as const;
+/** The wide screen as a defect names where it was seen. */
+export const WIDE_NAME = 'Wide 1440';
 /** Under this share of the wide screen's width, the front keeps to one side. */
 export const WIDE_SPAN_MIN = 0.5;
 /**
@@ -66,18 +73,20 @@ export const VIEWPORTS = [
 ] as const;
 export interface Floor { code: string; at: string }
 /** still: the front was the same at 1.5 s and at 6 s; dead: a drag left the screen as it was; voids: where nothing shows that should (VOIDS); wide: the front's spread on a wide screen (SPREAD), null when not measured; defects: GEOMETRY on every screen; ms: how long the browser took. */
-export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
+export interface Look { /** Every address the page reached for as it played, let through or not (C-Side's log): G1. Absent where the box keeps no log. */ asked?: string[]; /** Only the smoke played it (smokeAt): what it says is what is never kept, nothing else was measured. */ smoke?: boolean; /** The front at 6 s as the phone shot it (JPEG, base64): the page's picture where it has none. */ front?: string; /** The back as the phone shot it once turned (p4): the other half of the before and after. */ back?: string; /** The card's picture this look shot (coverOf): the page's cover where it has none, so no box is woken again for it. */ card?: string; frameMs: number | null; errors: string[]; still?: boolean; dead?: boolean; /** What the phone did compare, for the quality read (reads.ts): null where it could not, so it is never counted as passed. */ compared?: Compared; voids?: string[]; floor?: Floor[]; wide?: Spread | null; defects?: Defect[]; /** The wide screen's own layout (GEOMETRY on WIDE): advice for the web, never what decides keeping. */ web?: Defect[]; ms?: number; /** 1 when only the phone was played (an upload whose phone failed, LookAsk.rest); absent when every screen was. */ screens?: 1 }
+/** The phone's layout was read; the screens at 1.5 s and 6 s were the same; a finger's drag changed the screen. */
+export interface Compared { layout: boolean; still: boolean | null; answers: boolean | null }
 /** How much of the wide screen's width what the front shows spans, and from where to where (px). */
 export interface Spread { span: number; from: number; to: number }
 
 /*
  * Put in the page for the look only. It times the page's own work in each frame, lets a synthetic touch be captured
- * (a real browser refuses to capture a pointer it did not see pressed), and makes a WebGL canvas keep what it drew so
+ * and let go (a real browser refuses either for a pointer it did not see pressed), and makes a WebGL canvas keep what it drew so
  * the geometry can read it back (GEOMETRY CANVAS_BLANK).
  */
 const METER = `<script>(function(){var raf=window.requestAnimationFrame.bind(window),by={};window.__tiffinFrames=by;
 window.requestAnimationFrame=function(f){return raf(function(ts){var a=performance.now();try{f(ts)}finally{by[ts]=(by[ts]||0)+performance.now()-a}})};
-var cap=Element.prototype.setPointerCapture;Element.prototype.setPointerCapture=function(id){try{cap.call(this,id)}catch(e){}};
+['setPointerCapture','releasePointerCapture'].forEach(function(k){var f=Element.prototype[k];Element.prototype[k]=function(id){try{f.call(this,id)}catch(e){}}});
 var gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/^(experimental-)?webgl2?$/.test(t))o=Object.assign({},o,{preserveDrawingBuffer:true});var c=gc.call(this,t,o),el=this;if(c&&/webgl/.test(t))el.__tiffinGL=1;
 if(c&&!c.__tiffinCounted){c.__tiffinCounted=1;el.__tiffinDraws=el.__tiffinDraws||0;['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','clearRect','fillRect','drawImage','fill','stroke','putImageData'].forEach(function(k){var f=c[k];if(typeof f==='function')c[k]=function(){el.__tiffinDraws++;return f.apply(this,arguments)}})}return c};
 var es=window.__tiffinErrs=[];function err(m,s){if(es.length<8)es.push([String(m).slice(0,240),String(s||'').slice(0,800)])}
@@ -121,13 +130,17 @@ export const SPREAD = `(function(){var W=innerWidth,H=innerHeight,lo=W,hi=0;
  * and nothing painted inside it (a band drawn of painted parts is a drawing, not a void), and not see-through (a
  * translucent slab is a shade laid over something, as a carousel dims its far cards; so is a fill seen through by its own
  * alpha or its blend mode, as the colour grade the stage's rules lay over every front, staging 12-17), and not inside a box
- * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). A picture that did not load and a
+ * no one sees (opacity 0: the HTML-in-Canvas polyfill lays a canvas's children there, unseen, to be hit, 12-21). Nor is a
+ * round shape in what the page marks as decoration (aria-hidden, its corners taking nine tenths of each side: Sticker
+ * Pack's soft shapes behind the work, 12-23). A picture that did not load and a
  * canvas that never drew are GEOMETRY's (src/make/geometry.ts).
  * Each is named as the builder can find it: tag, id or first class, size and place. At most six.
  */
 export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
   function name(e){return e.tagName.toLowerCase()+(e.id?'#'+e.id:e.classList[0]?'.'+e.classList[0]:'')}
   function at(e){var b=e.getBoundingClientRect();return ' ('+name(e)+', '+e.offsetWidth+'\u00d7'+e.offsetHeight+' at '+Math.round(b.left)+','+Math.round(b.top)+')'}
+  function round(s,w,h){var c=['TopLeft','TopRight','BottomRight','BottomLeft'].map(function(k){var v=s['border'+k+'Radius'].split(' ');return [w,h].map(function(z,i){var x=v[i]||v[0];return /%/.test(x)?parseFloat(x)/100:parseFloat(x)/z})});
+    return [c[0][0]+c[1][0],c[3][0]+c[2][0],c[0][1]+c[3][1],c[1][1]+c[2][1]].every(function(x){return x>=.9})}
   var FULL='img,svg,canvas,video,picture,iframe,object,embed',boxes=[];
   document.querySelectorAll('body *').forEach(function(e){if(out.length>5||!(e instanceof HTMLElement)||e.matches(FULL+',script,style,html,body'))return;
     var w=e.offsetWidth,h=e.offsetHeight;if(w<120||h<80||w*h>W*H*.9)return;
@@ -135,6 +148,7 @@ export const VOIDS = `(function(){var out=[],W=innerWidth,H=innerHeight;
     function painted(x){var t=getComputedStyle(x);return !/rgba\\(0, 0, 0, 0\\)|transparent/.test(t.backgroundColor)||parseFloat(t.borderTopWidth)>0||parseFloat(t.borderLeftWidth)>0||t.backgroundImage!=='none'}
     if(!painted(e)||s.backgroundImage!=='none'||(e.textContent||'').trim()||e.querySelector(FULL))return;
     for(var up=e.parentElement;up;up=up.parentElement){if(parseFloat(getComputedStyle(up).opacity)===0)return}
+    if(e.closest('[aria-hidden="true"]')&&round(s,w,h))return;
     var inner=e.querySelectorAll('*');for(var i=0;i<inner.length;i++){if(painted(inner[i]))return}
     if(boxes.some(function(b){return b.contains(e)||e.contains(b)}))return;boxes.push(e);out.push('an empty box'+at(e))});
   return out.slice(0,6)})()`;
@@ -197,9 +211,6 @@ export const FRONT_IDLE = `(async function(){var f=document.querySelector('.face
 // The phone plays at PHONE_DPR, so its picture has four times the pixels: a lower last quality keeps it under the cap.
 const SHOOT = { shot: { qualities: [70, 50, 35], maxChars: 500_000 } };
 
-/** The most a look's page may be, in characters: C-Side's box refuses a body over 24 MB (cside/box/server.mjs MAX_BODY). */
-export const LOOK_MAX = 23_000_000;
-
 /**
  * Where the look's page finds its own files: C-Side answers every request under it from the files sent beside the page
  * (cside/box/page.mjs OWN), at every path the page plays them at when served (/play/<id>/<path>, src/page/paths.ts), so a
@@ -207,11 +218,6 @@ export const LOOK_MAX = 23_000_000;
  * host never resolves: nothing under it leaves the box.
  */
 export const LOOK_BASE = 'https://look.tiffin.invalid/play/look/';
-
-type LookFile = { name: string; base64: string; type?: string };
-/** The files as the box takes them, beside the page: each by its path and type. */
-const sent = (files: readonly LookFile[]): { name: string; type: string; base64: string }[] =>
-  files.map((f) => ({ name: f.name, base64: f.base64, type: f.type ?? (/\.png$/i.test(f.name) ? 'image/png' : /\.webp$/i.test(f.name) ? 'image/webp' : 'image/jpeg') }));
 
 /** The page as the look plays it: under LOOK_BASE, where its own files are (sent beside it), and the meter first. */
 /**
@@ -224,6 +230,14 @@ const KEPT_LINK = new RegExp(`<link\\b[^>]*\\bhref\\s*=\\s*["']?${DIR}[^>]*>`, '
 const KEPT_IMPORT = new RegExp(`@import\\s+url\\(\\s*["']?${DIR}[^)]*\\)\\s*;?`, 'gi');
 export const withoutKeptFonts = (html: string): string => html.replace(KEPT_LINK, '').replace(KEPT_IMPORT, '');
 
+/**
+ * window.tiffin as the look has it (the bridge gives it to a played page, src/play/bridge.client.js): every name of it, on a
+ * phone with nothing to give and an app that has not answered yet. So a page that asks from its first line is not heard
+ * throwing here alone, and what is seen is the way it plays without.
+ */
+export const ALONE = `<script>window.tiffin=(function(){var no=function(){},wait=function(){return new Promise(no)};
+return{live:no,sound:no,ambience:no,listen:no,supports:function(){return false},hear:function(f){if(typeof f==='function')setTimeout(function(){f(null)});return no},load:wait,action:wait,feedback:wait,ask:wait,command:wait}})()</script>`;
+
 export function forLook(html: string): string {
   // Each script named for its page line first, so what the look hears thrown says where (src/make/scripts.ts), the
   // same three.js the page is served with, from jsdelivr (it has no address of its own), and the floor it is served with.
@@ -232,7 +246,7 @@ export function forLook(html: string): string {
   // And the HTML-in-Canvas polyfill where the page names the API, where /play puts it (src/play/canvas.ts withCanvas): the
   // look plays as an iPhone in a box with none of it, so without it a page an iPhone plays was refused for a blank canvas.
   const h = withWorkers(withStore(withCanvas(withFloor(pinnedThree(withKitInline(namedScripts(withoutKeptFonts(html))), LOOKED)))));
-  const first = `<base href="${LOOK_BASE}">` + METER, head = h.match(/<head[^>]*>/i);
+  const first = `<base href="${LOOK_BASE}">` + METER + ALONE, head = h.match(/<head[^>]*>/i);
   return head?.index !== undefined ? h.slice(0, head.index + head[0].length) + first + h.slice(head.index + head[0].length) : first + h;
 }
 
@@ -256,12 +270,13 @@ const phoneLoad = (): Record<string, unknown> => ({ net: 'work', ua: PHONE_UA, s
 const otherLoads = (): Record<string, unknown>[] => [
   ...VIEWPORTS.slice(1).map((v) => ({ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { width: v.width, height: v.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: DUO })),
   // The same front on a wide screen, beside the phones' look (C-Side plays the loads at once).
-  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }] },
+  // Its layout too, said to the agent as the web's advice (src/make/devices.ts); it never decides keeping.
+  { net: 'work', settleMs: 4000, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [{ eval: seek(6) }, { eval: SPREAD }, { eval: GEOMETRY('front') }] },
 ];
 type Out = { ok?: boolean; outputs?: unknown[]; errors?: unknown[]; asked?: unknown };
 
 /** How a look is asked for. `rest`: the phone is played first, alone, and the other screens only when it says yes. */
-export interface LookAsk { rest?: (phone: Look) => boolean }
+export interface LookAsk { rest?: (phone: Look) => boolean; /** Told what the phone saw as soon as `rest` passes it, while the other screens are played. */ phone?: (phone: Look) => void }
 
 /**
  * Plays the page in C-Side on the screens of VIEWPORTS and measures it, with no model: the first screen gets the whole look
@@ -273,16 +288,17 @@ export interface LookAsk { rest?: (phone: Look) => boolean }
  * screens only when `rest` passes what the phone saw, so a page that never plays costs one screen (docs/UPLOAD_CHECK.md,
  * least cost). Such a look says `screens: 1` when the others were not played.
  */
-export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ask: LookAsk = {}): Promise<Look | null> {
+export async function lookAt(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ask: LookAsk = {}): Promise<Look | null> {
   if (!env.CSIDE) return null;
-  const t0 = Date.now(), page = forLook(html), own = sent(files);
+  const t0 = Date.now(), page = forLook(html);
   const call = async (loads: Record<string, unknown>[]): Promise<Out[] | null | 'down'> => {
+    const sent = boxBody({ page, loads }, files);
     const r = await env.CSIDE!.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
       // The page and its files go once and the box plays it on every screen: five copies of a page with a few
       // photos passed the box's body limit, and the look was refused unseen (C-Side 413, 2026-12-17).
-      body: JSON.stringify({ page, files: own, loads }),
+      body: sent.body,
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return 'down'; }
@@ -296,6 +312,7 @@ export async function lookAt(env: CSideEnv, box: string, html: string, files: re
     let others = ask.rest ? null : first!.slice(1);
     if (ask.rest) {
       if (!ask.rest(look)) return { ...look, screens: 1, ms: Date.now() - t0 };
+      ask.phone?.({ ...look, screens: 1, ms: Date.now() - t0 });
       // A box that does not answer for the other screens leaves the phone's look as it is: measured, on one screen.
       const second = await call(otherLoads()).catch((e: unknown) => down('page.look.down', box, e));
       if (!Array.isArray(second)) return { ...look, screens: 1, ms: Date.now() - t0 };
@@ -318,7 +335,9 @@ function phoneOf(html: string, o: Out | undefined): Look | null {
   readDefects(defects, `${VIEWPORTS[0].name} front`, out('front')); readDefects(defects, `${VIEWPORTS[0].name} back`, out('geoback'));
   const jpeg = (n: string): string | undefined => (typeof out(n) === 'string' && (out(n) as string).startsWith('/9j/') ? out(n) as string : undefined);
   const front = jpeg('p2'), back = jpeg('p4'), card = coverOf(out('p1'), out('p2'));
-  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...(card ? { card } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
+  const shot = (n: string): boolean => typeof out(n) === 'string' && out(n) !== '';
+  const compared: Compared = { layout: Array.isArray(out('front')), still: shot('p1') && shot('p2') ? same(out('p1'), out('p2')) : null, answers: out('drag') === true && shot('p2') && shot('p3') ? !same(out('p2'), out('p3')) : null };
+  return { ...(front ? { front } : {}), ...(back ? { back } : {}), ...(card ? { card } : {}), ...askedOf(o.asked), frameMs: typeof ms === 'number' && Number.isFinite(ms) ? Math.round(ms * 10) / 10 : null, errors: heard(html, out('errs'), o.errors), still: same(out('p1'), out('p2')), dead: out('drag') === true && same(out('p2'), out('p3')), compared, voids: Array.isArray(out('voids')) ? (out('voids') as unknown[]).filter((v): v is string => typeof v === 'string').slice(0, 6) : [], floor: floorOf(out('mback'), out('mfront'), out('use'), out('idle')), wide: null, defects: [...defects.values()].slice(0, 12) };
 }
 
 /** The phone's look with what the other screens said: the Duo's and the iPad's geometry, the wide screen's spread. */
@@ -326,8 +345,9 @@ function withOthers(look: Look, outs: readonly (Out | undefined)[]): Look {
   // What each screen's geometry said, where it answered: the same defect on two screens is told once, with the screens.
   const seen = new Map<string, Defect>((look.defects ?? []).map((d) => [`${d.kind}|${d.selector}`, { ...d }]));
   VIEWPORTS.slice(1).forEach((v, i) => { const d = outs[i]; if (d?.ok && Array.isArray(d.outputs)) { readDefects(seen, `${v.name} front`, d.outputs[1]); readDefects(seen, `${v.name} back`, d.outputs[3]); } });
-  const wo = outs[VIEWPORTS.length - 1];
-  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12) };
+  const wo = outs[VIEWPORTS.length - 1], web = new Map<string, Defect>();
+  if (wo?.ok && Array.isArray(wo.outputs)) readDefects(web, `${WIDE_NAME} front`, wo.outputs[2]);
+  return { ...look, wide: spreadOf(wo?.ok ? wo.outputs?.[1] : null), defects: [...seen.values()].slice(0, 12), ...(web.size ? { web: [...web.values()].slice(0, 12) } : {}) };
 }
 
 function readDefects(seen: Map<string, Defect>, at: string, answer: unknown): void {
@@ -360,13 +380,14 @@ export const SMOKE_MS = 30_000;
  * where, and a canvas that drew nothing (staging 2026-12-16: two 3D pages the look never saw were kept blank). Null
  * when it did not answer either.
  */
-export async function smokeAt(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<Look | null> {
+export async function smokeAt(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = []): Promise<Look | null> {
   if (!env.CSIDE) return null;
   try {
+    const sent = boxBody({ page: forLook(html), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }, files);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 1500, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps: [{ eval: THREE_FRAMES }, { eval: ERRS }, { eval: GEOMETRY('front') }] }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(SMOKE_MS),
     });
     if (!r.ok) return await down('page.smoke.down', box, r);
@@ -395,19 +416,37 @@ export const coverOf = (...shots: unknown[]): string | null =>
  * (src/page/covers.ts). The first screen at 1.5 s, as sightOf sees the front: at 6 s a page that tells its story in time can
  * already show its back (KINETIC ZERO, 12-21). Where the 1.5 s screen is one colour (still starting), the 6 s one. Base64
  * JPEG, or null when the box took no picture or only pictures of one colour; a box that did not answer throws, saying why.
+ * The page is given all but the box's waking of `ms`: a heavy one that only got as far as its first screen gives that one.
+ * With `late`, a page that played and was one colour both times is loaded once more and left LATE_MS to draw: a room of 3D
+ * may take half a minute over its first frame without a GPU.
  */
-export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = [], ms = CSIDE_MS): Promise<string | null> {
+export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS, late = false): Promise<string | null> {
+  const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT], maxMs: ms - WAKES_MS }, ms);
+  const front = o ? coverOf(o[1], o[3]) : null;
+  if (front || !late || typeof o?.[3] !== 'string') return front;
+  const l = await playFor(env, box, { html, files, steps: [{ eval: `new Promise(function(r){setTimeout(r,${LATE_MS})})` }, SHOOT], maxMs: ms - WAKES_MS }, ms);
+  return l ? coverOf(l[1]) : null;
+}
+
+/**
+ * One load on a phone's screen at one pixel a point, and what each step answered (null where the page did not play): the
+ * page as the look plays it, or a blank page for work of tiffin's own. maxMs stops the steps there, the rest null. A box
+ * that did not answer throws, saying why.
+ */
+export async function playFor(env: CSideEnv, box: string, play: ({ html: string; files: readonly LookFile[] } | { blank: true }) & { steps: unknown[]; maxMs?: number }, ms: number): Promise<unknown[] | null> {
   if (!env.CSIDE) return null;
   try {
+    const sent = boxBody({ loads: [{ html: 'html' in play ? forLook(play.html) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }, 'html' in play ? play.files : []);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ files: sent(files), loads: [{ html: forLook(html), net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT] }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(ms),
     });
     if (!r.ok) throw new Error(`C-Side ${r.status}: ${(await r.text()).slice(0, 120)}`);
-    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[] }[] }).outs?.[0];
-    return o?.ok ? coverOf(o.outputs?.[1], o.outputs?.[3]) : null;
+    const o = ((await r.json()) as { outs?: { ok?: boolean; outputs?: unknown[]; error?: string }[] }).outs?.[0];
+    if (!o?.ok) console.log(JSON.stringify({ event: 'cside_not_played', box, error: String(o?.error ?? 'no answer').slice(0, 200) }));
+    return o?.ok && Array.isArray(o.outputs) ? o.outputs : null;
   } catch (e) { throw e instanceof Error && e.message.startsWith('C-Side') ? e : new Error(`C-Side: ${e instanceof Error ? e.message.slice(0, 120) : 'no answer'}`); }
 }
 
@@ -416,14 +455,15 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
  * the front at 1.5 s and at 6 s and the back once turned, as JPEG (base64). The few that came back; none where the box
  * did not answer. Nothing is measured here: the pictures are for a model to look at.
  */
-export async function sightOf(env: CSideEnv, box: string, html: string, files: readonly { name: string; base64: string; type?: string }[] = []): Promise<string[]> {
+export async function sightOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = []): Promise<string[]> {
   if (!env.CSIDE) return [];
   const back = `(${seek(999)}).then(function(){return new Promise(function(r){setTimeout(r,700)})})`;
   try {
+    const sent = boxBody({ page: forLook(html), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }, files);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
-      body: JSON.stringify({ page: forLook(html), files: sent(files), loads: [{ net: 'work', ua: PHONE_UA, settleMs: 4000, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT, { eval: back }, SHOOT] }] }),
+      headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },
+      body: sent.body,
       signal: AbortSignal.timeout(CSIDE_MS),
     });
     if (!r.ok) { await down('page.look.down', box, r); return []; }
@@ -506,11 +546,12 @@ export const onPhone = (d: Pick<Defect, 'at'>): boolean => d.at.split(', ').some
 export const screenFault = (d: Defect): boolean => onPhone(d) && (SCREEN.includes(d.kind) || (d.kind === 'TEXT_OVERLAP' && d.px.startsWith('a heading crossed: ')));
 
 /** What each defect that is never kept asks of the builder, as the one line of its repair. */
-const FIX_SAYS: Record<string, string> = {
+export const FIX_SAYS: Record<string, string> = {
   CANVAS_SCALE: 'set the canvas\'s width and height to its box times min(devicePixelRatio, 2), and again when the box changes (with three.js: renderer.setPixelRatio(Math.min(devicePixelRatio, 2)) and renderer.setSize(w, h, false))',
   CANVAS_FLAT: 'the scene is not drawn: light it, put the camera where the subject is, and draw it in the first frame',
   CANVAS_BLANK: 'nothing reaches the canvas: start the loop that draws it, and check the first frame does not throw',
-  ELSEWHERE: ON_IPHONE + ' On an iPhone this page showed a screen that sends the person elsewhere in place of the work',
+  // What opened four finished works made for Chrome's HTML-in-Canvas (Droste, Swarm, Event Horizon, Jelly, 12-23) was one word.
+  ELSEWHERE: ON_IPHONE + ' On an iPhone this page showed a screen that sends the person elsewhere in place of the work. A finished work made for Chrome\'s HTML-in-Canvas may need no more than its own check of the device let go (in Unsupported.gate, computerOnly: false): tiffin gives an iPhone a stand-in for HTML-in-Canvas, so change that alone, send it again and have it seen on a phone',
   GLASS: 'take it out: a small blurred glass control is the app\'s own material, and a page that wears it passes for tiffin; give the control the page\'s own look',
   CHROME: 'take it out: the app alone draws its header, its ✕, the page dots, the arrows that turn pages and its blurred glass controls; the page draws only its subject, its own controls in its own look',
   IMG_BROKEN: 'the picture does not load: use one of the files given, by its name, or draw it',

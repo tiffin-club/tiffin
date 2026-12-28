@@ -25,3 +25,8 @@ app-shell/web/dist/
 __pycache__/
 *.pyc
 coverage/
+# the TV's local bundle and unsigned widget, built by app-shell `npm run build:tv-wgt`
+app-shell/dist-tvwgt/
+tv/tizen/tv.html
+tv/tizen/assets/
+tv/*.wgt

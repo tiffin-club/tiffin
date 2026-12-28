@@ -1,9 +1,9 @@
-import { linkKey, linkOpens, type LinkEnv } from '../page/link.js';
+import type { LinkEnv } from '../page/link.js';
+import { keepPage, PAGE, saving } from '../page/saved.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { goOf } from './go.js';
 import { curatorOf, type By } from './curator.js';
 import { personOf } from '../account/auth.js';
-import { dayOf } from '../page/bundle.js';
 import { withBridge } from '../play/bridge.js';
 import { playHeaders } from '../play/serve.js';
 import { coverPage, pictureSites } from './pages.js';
@@ -22,7 +22,6 @@ export interface ForkEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE
 interface PageInfo { id: string; title: string; tiffin: string; color: string; likes: number; cover?: string; kept?: true; key?: string; day?: number; by?: By }
 
 const DAY = 24 * 3600_000, PER_TICK = 3;
-const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const LOUNGE = /^t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/;
 const PLAY = /^\/play\/f-([a-z0-9]{12})(?:\.([1-9]\d?))?$/;
 const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -79,34 +78,6 @@ export async function forkTiffin(env: ForkEnv, personId: string, page: unknown, 
   return [{ fork: { id, name: read.s.mark }, page: pageIn(id, read.pieces, name) }, 200];
 }
 
-/*
- * Save (owner 12-18 "Make it mine"; the upload pivot: from any shared link, D5): the page stands in the person's Mine,
- * under Received, as the page itself, not a copy, so a page kept up every day stays alive there. A page in the Lounge
- * of this place, or one whose link the person holds (src/page/link.ts): saved by a link, it stays while that link lives.
- */
-async function keepPage(env: ForkEnv, personId: string, id: string, key: string | null): Promise<[unknown, number]> {
-  const r = await env.DB!.prepare('SELECT p.id, p.made_by, p.lounge_at, p.link_gen, t.subject FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.hidden_at IS NULL')
-    .bind(id, env.PLACE ?? '').first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number; subject: string }>();
-  const linked = r && r.lounge_at === null && r.made_by !== personId ? await linkOpens(env, r, key) : false;
-  if (!r || (r.lounge_at === null && !linked && r.made_by !== personId)) return [{ error: 'NOT_FOUND' }, 404];
-  if (r.made_by !== personId) await env.DB!.prepare('INSERT INTO kept_pages (person_id, page_id, at, gen) VALUES (?, ?, ?, ?) ON CONFLICT (person_id, page_id) DO UPDATE SET gen = COALESCE(excluded.gen, kept_pages.gen)')
-    .bind(personId, id, Date.now(), linked ? r.link_gen : null).run();
-  return [{ fork: { id, name: r.subject }, page: id }, 200];
-}
-
-/** What Mine names the pages a person saved: one place beside their own subjects (the upload pivot: Mine is Shared and Received). */
-export const RECEIVED = 'Received';
-
-/** The pages the person saved, newest first, while each is in the Lounge or the link it was saved by lives; that link's key goes with it, so it plays. */
-export async function keptPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
-  const rows = (await env.DB!.prepare('SELECT p.id, p.title, p.color, p.cover, p.updated_at, p.lounge_at, p.link_gen, k.gen, t.upkeep FROM kept_pages k JOIN pages p ON p.id = k.page_id JOIN tracks t ON t.id = p.track_id WHERE k.person_id = ? AND p.place = ? AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.hidden_at IS NULL AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0)) ORDER BY k.at DESC LIMIT 24')
-    .bind(personId, env.PLACE ?? '').all<{ id: string; title: string; color: string; cover: string | null; updated_at: number; lounge_at: number | null; link_gen: number; gen: number | null; upkeep: string | null }>()).results;
-  return Promise.all(rows.map(async (r) => {
-    const key = r.gen !== null && r.gen === r.link_gen ? await linkKey(env, r.id, r.gen) : null;
-    return { id: r.id, title: r.title, tiffin: RECEIVED, color: r.color, likes: 0, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), kept: true as const, ...(key ? { key } : {}), ...dayOf(r) };
-  }));
-}
-
 /** The person's copies as Mine lists them: each one's cover, then its pages, the newest copy first. */
 export async function forkPagesOf(env: ForkEnv, personId: string): Promise<PageInfo[]> {
   // Each fork carries the mark of the curator who published the store tiffin it was made from (curator.ts).
@@ -147,15 +118,8 @@ export async function keepForks(env: ForkEnv, get: Fetch = fetch, now = Date.now
 /** The fork routes; null for anything else. */
 export async function forks(request: Request, env: ForkEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname;
-  if (path === '/api/fork' && request.method === 'POST') {
-    if (!env.DB) return json({ error: 'NOT_HERE' }, 404);
-    if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
-    const p = await personOf(request, env.DB);
-    if (!p) return json({ error: 'SIGN_IN' }, 401);
-    const asked = (await request.json().catch(() => ({}))) as { id?: unknown; k?: unknown };
-    const [body, status] = await forkTiffin(env, p.id, asked.id, asked.k);
-    return json(body, status);
-  }
+  const saved = await saving(request, env, forkTiffin);
+  if (saved) return saved;
   const play = path.match(PLAY);
   if (!play) return null;
   // A page plays inside the app only; the answer depends on how it was asked for.

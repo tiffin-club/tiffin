@@ -3,6 +3,106 @@
 // Ported from Campsite's bridge, keeping what playback, the page turn, the one way out (links) and offers need.
 // Left out until a feature here needs them: soundtrack, data and store, touch keys, pointing, blocks.
 (function() {
+  // Credentials: a field for a password, a one-time code or a card takes nothing a person types while the page plays, whatever
+  // the page's text said when it was uploaded (src/make/purpose.ts reads the text; a page writes 'pass' + 'word' past it).
+  // It is one by its type, by what it asks the browser to fill, or by hiding what is typed; once one, always one. It runs
+  // first, on the window, so the page hears none of the keys. The app is told once that someone typed, never what.
+  // A frame the page writes plays without the bridge, so this one function is written into it too.
+  function guard() {
+    var FILLS = /(?:^|\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\s|$)/i, was = new WeakSet(), roots = new WeakMap(), told = false;
+    function masked(el) {
+      try {
+        var s = getComputedStyle(el), v = s.webkitTextSecurity || s.getPropertyValue("-webkit-text-security");
+        return !!v && v !== "none";
+      } catch (_) {
+        return false;
+      }
+    }
+    function credential(el) {
+      if (!el || el.nodeType !== 1) return false;
+      if (was.has(el)) return true;
+      var field = el.tagName === "INPUT" || el.tagName === "TEXTAREA";
+      if (!field && !el.isContentEditable) return false;
+      var is = (el.tagName === "INPUT" && /^password$/i.test(el.getAttribute("type") || el.type || "")) || (field && FILLS.test(el.getAttribute("autocomplete") || "")) || masked(el);
+      if (is) was.add(el);
+      return is;
+    }
+    function hold(el) {
+      if (credential(el) && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && !el.readOnly) el.readOnly = true;
+    }
+    // The field the person is in, through the shadow roots the page made, open or closed.
+    function active() {
+      for (var a = document.activeElement, r; a && (r = a.shadowRoot || roots.get(a)) && r.activeElement; ) a = r.activeElement;
+      return a;
+    }
+    function fieldOf(e) {
+      var t = e.composedPath ? e.composedPath()[0] : e.target, a;
+      return credential(t) ? t : credential(a = active()) ? a : null;
+    }
+    function stop(e) {
+      var f = fieldOf(e);
+      if (!f || ((e.type === "keydown" || e.type === "keyup") && (e.key === "Tab" || e.key === "Escape"))) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hold(f);
+      if (!told) {
+        told = true;
+        try {
+          parent.postMessage({ tiffin: "credential" }, "*");
+        } catch (_) {
+        }
+      }
+    }
+    ["keydown", "keypress", "keyup", "beforeinput", "paste", "drop", "compositionstart"].forEach(function(k) { addEventListener(k, stop, true); });
+    // What reached it another way (the browser filling it, an input method): gone before the page reads it.
+    ["input", "change"].forEach(function(k) {
+      addEventListener(k, function(e) {
+        var f = fieldOf(e);
+        if (!f) return;
+        e.stopImmediatePropagation();
+        if (f.tagName === "INPUT" || f.tagName === "TEXTAREA") f.value = "";
+        else f.textContent = "";
+        hold(f);
+      }, true);
+    });
+    var CLOSE = "<\/script>", WRITTEN = "<script>(" + guard + ")()" + CLOSE;
+    function frame(el) {
+      var d = el.getAttribute("srcdoc");
+      if (d != null && d.indexOf(WRITTEN) !== 0) el.srcdoc = WRITTEN + d;
+    }
+    function seen(el) {
+      if (!el || el.nodeType !== 1) return;
+      if (el.tagName === "IFRAME") frame(el);
+      else hold(el);
+    }
+    function sweep(root) {
+      try {
+        Array.prototype.forEach.call(root.querySelectorAll("input,textarea,iframe"), seen);
+      } catch (_) {
+      }
+    }
+    function watch(root) {
+      try {
+        new MutationObserver(function(ms) {
+          for (var i = 0; i < ms.length; i++) {
+            if (ms[i].type === "attributes") seen(ms[i].target);
+            else Array.prototype.forEach.call(ms[i].addedNodes, function(n) { seen(n); if (n.nodeType === 1) sweep(n); });
+          }
+        }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["type", "autocomplete", "readonly", "srcdoc"] });
+      } catch (_) {
+      }
+    }
+    watch(document);
+    var attach = Element.prototype.attachShadow;
+    if (attach) Element.prototype.attachShadow = function(o) {
+      var r = attach.call(this, o);
+      roots.set(this, r);
+      watch(r);
+      return r;
+    };
+  }
+  guard();
+
   // Where the app's own marks lie over the page, in pixels (?tfsafe=top,right,bottom,left from the app, and later
   // {tiffin:'safe', top, right, bottom, left}): the safe box a page keeps its controls in, as var(--tf-safe-top|right|bottom|left).
   // --tf-top stays, equal to the top: pages made before the box read it. A page reads them with its own fallbacks; with none given, nothing is set.
@@ -24,28 +124,179 @@
   addEventListener("message", function(e) {
     if (e.source === parent && e.data && e.data.tiffin === "safe") safe(e.data);
   });
+  // Where the page's words and controls stand ({tiffin:'words', at: [[x, y, w, h]], named}), so that what the app draws over it
+  // stands clear of them (web/src/safe.ts): Focus's foot and rail, and the name on its card in the Lounge. `named`: the page
+  // says its own name in large type, told it by the app ({tiffin:'named', title}), whatever
+  // tongue it is put into (tongue.client.js). Their places only, never what they say.
+  var WORDS_MOST = 240, WORDS_TALL = 300, HEADING = 18, wordsAt = 0, called = null;
+  function plain(t) { return String(t).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ""); }
+  // What stands under a sheet of the page's own is not seen: what is on top there, or what holds it, is a solid ground, and no
+  // smaller than what it hides (the knob of a stick lies on its ring).
+  function under(el, b) {
+    var top = document.elementFromPoint(b[0] + b[2] / 2, b[1] + b[3] / 2);
+    for (; top && top !== document.body && !top.contains(el) && !el.contains(top); top = top.parentElement) {
+      var c = getComputedStyle(top).backgroundColor, a = /rgba\(.*,\s*([\d.]+)\)/.exec(c);
+      if (c !== "transparent" && (!a || +a[1] > 0.9) && covers(top, b)) return true;
+    }
+    return false;
+  }
+  function covers(el, b) { var r = el.getBoundingClientRect(); return r.width * r.height >= b[2] * b[3]; }
+  function words() {
+    if ((!focused && called === null) || !document.body) return;
+    wordsAt = Date.now();
+    var at = [], h = innerHeight, range = document.createRange(), walk = document.createTreeWalker(document.body, 4), n, left = 3000, large = "";
+    function add(el, boxes) {
+      var near = [], b;
+      for (var i = 0; i < boxes.length; i++) {
+        b = boxes[i];
+        if (b.width > 0 && b.height > 0 && b.height < WORDS_TALL && b.bottom > 0 && b.top < h && b.right > 0 && b.left < innerWidth) near.push([Math.round(b.left), Math.round(b.top), Math.ceil(b.width), Math.ceil(b.height)]);
+      }
+      if (!near.length || (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true }))) return false;
+      near = near.filter(function(b) { return !under(el, b); });
+      if (!near.length) return false;
+      at = at.concat(near);
+      return true;
+    }
+    while (left-- > 0 && at.length < WORDS_MOST && (n = walk.nextNode())) {
+      if (!/\S/.test(n.nodeValue) || !n.parentElement || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE)$/.test(n.parentElement.tagName)) continue;
+      range.selectNodeContents(n);
+      if (add(n.parentElement, range.getClientRects()) && called && parseFloat(getComputedStyle(n.parentElement).fontSize) >= HEADING) large += plain(typeof __tiffinWritten === "function" ? __tiffinWritten(n) : n.nodeValue);
+    }
+    document.querySelectorAll("button,a[href],input,select,summary,[role=button]").forEach(function(el) { if (at.length < WORDS_MOST + 40) add(el, [el.getBoundingClientRect()]); });
+    // And what the page listens to a finger on, words or none (a stick, a pad, a dial): all but what is as large as the page itself.
+    pads = pads.filter(function(p) { return p.deref(); });
+    pads.forEach(function(p) {
+      var el = p.deref(), r = el.isConnected && el.getBoundingClientRect();
+      if (r && r.width * r.height <= innerWidth * h * 0.4 && at.length < WORDS_MOST + 80) add(el, [r]);
+    });
+    say({ tiffin: "words", at: at, named: !!called && large.indexOf(called) >= 0 });
+  }
+  // Once the page stands in Focus, often while the app's marks are up as it opens (a page puts another screen in the first
+  // one's place, and they stood where that one had room), and before a touch brings them back.
+  function wordsSoon() {
+    [60, 500, 900, 1500, 2100, 2700, 3300, 3900, 4500, 6000, 8000, 12000].forEach(function(ms) { setTimeout(function() { if (Date.now() - wordsAt > 250) words(); }, ms); });
+  }
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data) return;
+    if (e.data.tiffin === "named" && typeof e.data.title === "string") { called = plain(e.data.title); wordsAt = 0; wordsSoon(); }
+    else if (/^(safe|shown|inside)$/.test(e.data.tiffin)) wordsSoon();
+  });
+  ["pointerdown", "pointermove"].forEach(function(k) {
+    addEventListener(k, function() { if (Date.now() - wordsAt > 700) words(); }, { passive: true, capture: true });
+  });
+  addEventListener("resize", wordsSoon);
 
   // The app's hold stops the page's own loop too (#570 ③): while held (off the stage, or covered) and once its first frame is
   // drawn, the frames a page asks for wait, and run when it goes on. Not in focus. A page keeping time with tiffinTime keeps its hold and resume.
+  // The pause menu ({tiffin:'still', on}, App.tsx; owner 12-23: Escape opens a menu, as in a game) holds the work in Focus too, whole:
+  // its frames, its clock (performance.now and the time a frame is given; Date stays the day's), its timers, what sounds and what
+  // moves by CSS. It goes on from the very moment it stood at.
   var RAF = window.requestAnimationFrame.bind(window), CAF = window.cancelAnimationFrame.bind(window), drewOnce = false, gated = [], gid = 0;
+  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0;
+  performance.now = function() { return (still ? stillAt : NOW()) - lost; };
   function gate() {
-    return drewOnce && typeof L === "object" && L.paused && !inside();
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside());
   }
-  window.requestAnimationFrame = function(f) {
-    if (!gate()) return RAF(f);
-    var id = -(++gid);
-    gated.push([id, f]);
+  function frame(f) {
+    var id;
+    if (gate()) gated.push([id = -(++gid), f]);
+    // One already on its way as the work was held waits with the others.
+    else id = RAF(function(t) { if (still) gated.push([id, f]); else f(t - lost); });
     return id;
-  };
+  }
+  window.requestAnimationFrame = frame;
   window.cancelAnimationFrame = function(id) {
-    if (id < 0) gated = gated.filter(function(g) { return g[0] !== id; });
-    else CAF(id);
+    gated = gated.filter(function(g) { return g[0] !== id; });
+    if (id > 0) CAF(id);
   };
   function ungate() {
     var q = gated;
     gated = [];
-    for (var i = 0; i < q.length; i++) RAF(q[i][1]);
+    for (var i = 0; i < q.length; i++) frame(q[i][1]);
   }
+  // A timer that runs out while held is run as the work goes on; a beat (setInterval) is skipped.
+  var due = [];
+  [["setTimeout", true], ["setInterval", false]].forEach(function(k) {
+    var set = window[k[0]].bind(window);
+    window[k[0]] = function(f, ms) {
+      if (typeof f !== "function") return set(f, ms);
+      var a = Array.prototype.slice.call(arguments, 2), id = set(function() {
+        if (!still) f.apply(window, a);
+        else if (k[1]) due.push([id, f, a]);
+      }, ms);
+      return id;
+    };
+  });
+  ["clearTimeout", "clearInterval"].forEach(function(k) {
+    var clear = window[k].bind(window);
+    window[k] = function(id) {
+      due = due.filter(function(d) { return d[0] !== id; });
+      clear(id);
+    };
+  });
+  // What sounds: the page's audio contexts, and its films and songs, those it never put in the document too.
+  var contexts = [], players = new Set(), stood = [];
+  ["AudioContext", "webkitAudioContext"].forEach(function(k) {
+    if (window[k]) window[k] = new Proxy(window[k], { construct: function(A, a, as) { var c = Reflect.construct(A, a, as); contexts.push(c); return c; } });
+  });
+  var PLAY = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function() { players.add(this); return PLAY.call(this); };
+  // The keys down as it stopped: their lift is the menu's to hear, so the page is told it now, or it would run on by itself after.
+  var down = new Map();
+  addEventListener("keydown", function(e) { down.set(e.code, e); }, true);
+  addEventListener("keyup", function(e) { down.delete(e.code); }, true);
+  function stand(on) {
+    if (on === still) return;
+    if (on) {
+      down.forEach(function(e) { (document.activeElement || document).dispatchEvent(new KeyboardEvent("keyup", { key: e.key, code: e.code, keyCode: e.keyCode, bubbles: true })); });
+      down.clear();
+      stillAt = NOW();
+      still = true;
+      document.documentElement.setAttribute("data-tf-still", "");
+      document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
+      players.forEach(function(m) { if (!m.paused) { m.pause(); stood.push(function() { m.play().catch(function() {}); }); } });
+      contexts.forEach(function(c) { if (c.state === "running") { c.suspend(); stood.push(function() { c.resume().catch(function() {}); }); } });
+      // What the page animates from its script; its CSS animations stand by data-tf-still.
+      (document.getAnimations ? document.getAnimations() : []).forEach(function(a) {
+        if (a.playState === "running" && !(window.CSSAnimation && a instanceof CSSAnimation)) { a.pause(); stood.push(function() { a.play(); }); }
+      });
+      return;
+    }
+    still = false;
+    lost += NOW() - stillAt;
+    document.documentElement.removeAttribute("data-tf-still");
+    var go = stood, q = due;
+    stood = [];
+    due = [];
+    go.forEach(function(f) { f(); });
+    if (!gate()) ungate();
+    q.forEach(function(d) { d[1].apply(window, d[2]); });
+  }
+  addEventListener("message", function(e) {
+    if (e.source !== parent || !e.data) return;
+    if (e.data.tiffin === "still") stand(e.data.on === true);
+    // Out of Focus it is a card's page again, held or not as the card is.
+    else if (e.data.tiffin === "inside" && e.data.on !== true) stand(false);
+    // From its start again, in the frame it has.
+    else if (e.data.tiffin === "again") location.reload();
+  });
+  // The screen turned while it stands: a canvas made anew is empty, so one frame is drawn, a moment on.
+  // The camera (src/play/lens.client.js) asks the same as it moves: 'tiffindraw'.
+  var drawing = false;
+  function drawOnce() {
+    if (drawing) return;
+    drawing = true;
+    RAF(function() {
+      drawing = false;
+      var q = still ? gated : [];
+      // A tenth of a millisecond on: next to nothing moves, and nothing divides by none.
+      if (still) { gated = []; stillAt += 0.1; }
+      q.forEach(function(g) { g[1](stillAt - lost); });
+      dispatchEvent(new CustomEvent("tiffindrew"));
+    });
+  }
+  addEventListener("resize", function() { if (still) drawOnce(); });
+  addEventListener("tiffindraw", drawOnce);
   // Held, the page's CSS animations stand too, and it hears 'tiffincalm' {on}.
   function calm(on) {
     if (on && !inside()) document.documentElement.setAttribute("data-tf-calm", "");
@@ -86,10 +337,13 @@
   }
   // A scroller that moved a moment ago (the hand just ran it to its end, or it is still gliding) keeps the next touch: a flick
   // that reaches the end must not turn the page on the same breath. Only a scroller under the finger counts.
-  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false;
+  var scrolled = /* @__PURE__ */ new WeakMap(), settling = false, asOpened = true, footAt = 0;
   addEventListener("scroll", function(e) {
     var t = e.target;
+    if (asOpened) { asOpened = false; say({ tiffin: "scrolled" }); }
     scrolled.set(t === document ? document.documentElement : t, e.timeStamp);
+    clearTimeout(footAt);
+    footAt = setTimeout(function() { sayFoot(); }, 160);
   }, { passive: true, capture: true });
   function glides(t, now) {
     for (var e = t; e && e.nodeType === 1; e = e.parentElement) {
@@ -110,14 +364,20 @@
   }
   // Focus (the app's {tiffin:'inside', on}): the person plays the page with their hands and the app lets it keep every
   // drag, key, wheel and tap, as for a work that has entered itself (window.tiffinInside, which the page sets and the app never overwrites).
-  var focused = false;
+  // `game`: the app knows it for a game (its category says so), whether or not the page does.
+  var focused = false, game = false;
   // How far down the page a pull out of Focus may begin, and how long after Focus begins a tap is still the way in (a double tap).
   var TOP = 48, SECOND = 450;
   function inside() {
     return focused || !!window.tiffinInside;
   }
   addEventListener("message", function(e) {
-    if (e.source === parent && e.data && e.data.tiffin === "inside") focused = e.data.on === true;
+    if (e.source !== parent || !e.data || e.data.tiffin !== "inside") return;
+    var was = focused;
+    focused = e.data.on === true;
+    game = e.data.game === true;
+    // A page grown from its card said it is a game before Focus was there to hear it.
+    if (focused && !was && document.readyState !== "loading") declare();
   });
   // A page played with the hands (a game, a simulator) says so with <meta name="tiffin-mode" content="play">, or posts {tiffin:'play'}
   // itself: the app then offers it full screen. It only changes how that offer looks; the app never enters for the person.
@@ -139,8 +399,66 @@
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", ready);
   else ready();
   addEventListener("message", function(e) {
-    if (e.source === parent && e.data && e.data.tiffin === "shown") ready();
+    if (e.source === parent && e.data && e.data.tiffin === "shown") {
+      ready();
+      if (stoodUp) say({ tiffin: "settled" });
+    }
   });
+  // The work itself stands ({tiffin:'settled'}), not only its first frame: its document and the files it asks for are in, and
+  // no loader of its own is up. Until then the app keeps the work's picture over it, so a wait is
+  // never a page's name on a flat colour. A press in the page ends the wait whatever it says, and so does 10 s of it running,
+  // unless its loader is up and still at work (its files coming, its bar moving, its thread busy: a game of 26 MB, 12-24): that waits
+  // up to a minute, and says so ('waiting').
+  var stoodUp = false, saidWaits = false, bar = "", busyAt = NOW(), onWay = new Map(), stirredAt = NOW(), ranFor = 0, tickAt = NOW(), LOADER = /(^|[-_\s])(ld|load|loader|loading|preload|preloader|boot|splash)([-_\s]|$)/i;
+  function fileAsked(u) { try { u = new URL(u, document.baseURI).href; } catch (_) { return; } if (/^http/.test(u)) { onWay.set(u, (onWay.get(u) || 0) + 1); stirredAt = NOW(); } return u; }
+  function fileCame(u) { var n = onWay.get(u); if (n > 1) onWay.set(u, n - 1); else onWay.delete(u); stirredAt = NOW(); }
+  if (window.fetch) {
+    var FETCH = window.fetch;
+    window.fetch = function(r) {
+      var u = stoodUp ? null : fileAsked(r && r.url || r), p = FETCH.apply(window, arguments);
+      if (u) p.catch(function() { fileCame(u); });
+      return p;
+    };
+  }
+  var XOPEN = XMLHttpRequest.prototype.open, XSEND = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(m, u) { this.__tfu = u; return XOPEN.apply(this, arguments); };
+  XMLHttpRequest.prototype.send = function() {
+    var u = stoodUp ? null : fileAsked(this.__tfu);
+    if (u) this.addEventListener("loadend", function() { fileCame(u); });
+    return XSEND.apply(this, arguments);
+  };
+  // A file is in once its body is (its timing entry), not once its headers are.
+  try { new PerformanceObserver(function(l) { if (!stoodUp) l.getEntries().forEach(function(e) { fileCame(e.name); }); }).observe({ type: "resource", buffered: true }); } catch (_) {
+  }
+  function shownArea(e) {
+    var r = e.getBoundingClientRect(), o = 1;
+    if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden") return 0;
+    for (var n = e; n && n.nodeType === 1; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+    return o > .1 ? r.width * r.height / (innerWidth * innerHeight) : 0;
+  }
+  // The page's own loader: what says it is one (a progress bar), or is named one and covers the screen with nothing on it to press.
+  function loaderUp() {
+    return [].find.call(document.querySelectorAll("progress,[role=progressbar],[aria-busy=true],[id],[class]"), function(e) {
+      if (e.matches("progress:not([value]),[role=progressbar][aria-label*=oad i],[aria-busy=true]")) return shownArea(e) > 0;
+      return LOADER.test(e.id + " " + (e.getAttribute("class") || "")) && !e.querySelector("button,a[href],input,select,textarea,[role=button]") && shownArea(e) > .5;
+    });
+  }
+  function standUp() { if (!stoodUp) { stoodUp = true; onWay.clear(); say({ tiffin: "settled" }); } }
+  (function lookAgain() {
+    if (stoodUp) return;
+    var now = NOW(), gap = now - tickAt;
+    tickAt = now;
+    // Held (a neighbour, or covered), its loader cannot finish either: that time is not counted.
+    if (drewOnce && !gate()) ranFor += gap;
+    var ld = ranFor > 3000 && loaderUp(), at = ld ? ld.outerHTML : "";
+    if (at !== bar || gap > 700 || onWay.size) busyAt = now;
+    bar = at;
+    var waits = ld && now - busyAt < 5000;
+    if (waits && !saidWaits) { saidWaits = true; say({ tiffin: "waiting" }); }
+    if (ranFor > (waits ? 60000 : 10000) || (drewOnce && document.readyState === "complete" && (!onWay.size || now - stirredAt > 4000) && now - stirredAt > 400 && !loaderUp())) return standUp();
+    setTimeout(lookAgain, 120);
+  })();
+  ["pointerdown", "keydown"].forEach(function(k) { addEventListener(k, function(e) { if (e.isTrusted) standUp(); }, true); });
   function y(t) {
     return t.screenY || t.clientY;
   }
@@ -270,7 +588,7 @@
   // A page's words are never picked up by a press, on the stage or in focus: no selection, no handles, no Copy / Translate
   // callout (#570; owner 2026-12-16, a long press on a game and a drag over its own log both selected). Fields and what the
   // page made editable keep theirs. data-tf-stage still marks the page on the stage (not in focus).
-  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after{animation-play-state:paused!important}:not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+  var STAGE = "html[data-tf-calm] *,html[data-tf-calm] *::before,html[data-tf-calm] *::after,html[data-tf-still] *,html[data-tf-still] *::before,html[data-tf-still] *::after{animation-play-state:paused!important}:not(input):not(textarea):not([contenteditable]):not([contenteditable] *){-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
   function editable(t) {
     return !!t && t.nodeType === 1 && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   }
@@ -300,13 +618,110 @@
     if (e.data.on !== true) try { getSelection().removeAllRanges(); } catch (_) {}
   });
 
+  // A game being played (it says so, `declare`) has the screen alone (owner 12-23: "작품설명때문에 게임에 몰입안됨"): a press or a key
+  // on it sends the app's marks away at once, and neither a tap nor a mouse brings them, but at its top edge, where a pull out
+  // of Focus begins too. The device's own inset lies over that edge, so it is counted from under it.
+  function played() {
+    var m = document.querySelector('meta[name="tiffin-mode"]');
+    return focused && (game || (!!m && m.getAttribute("content") === "play"));
+  }
+  function atTop(y) {
+    return y < TOP + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tf-safe-top")) || 0);
+  }
+  addEventListener("pointerdown", function(e) {
+    if (played() && !atTop(e.clientY)) say({ tiffin: "away" });
+  }, true);
+  addEventListener("keydown", function(e) {
+    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) say({ tiffin: "away" });
+  }, true);
+  // While a finger, a button of the mouse or a key is down on it the whole screen is the game's, and the app's marks take no press; the last
+  // one lifted, it says so, and where its words and controls stand by then, just before the marks come back. One the system lost is let go by the next finger.
+  var held = new Set();
+  function holds(id) { held.add(id); say({ tiffin: "hand", on: true }); }
+  function lets(id) { if (held.delete(id) && !held.size) { say({ tiffin: "hand", on: false }); setTimeout(words, 1400); } }
+  addEventListener("pointerdown", function(e) {
+    if (!played()) return;
+    if (e.isPrimary) held.clear();
+    holds(e.pointerId);
+  }, true);
+  ["pointerup", "pointercancel"].forEach(function(k) { addEventListener(k, function(e) { lets(e.pointerId); }, true); });
+  addEventListener("pointermove", function(e) { if (e.pointerType === "mouse" && !e.buttons) lets(e.pointerId); }, true);
+  addEventListener("keydown", function(e) { if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(Tab|Escape|Shift)$/.test(e.key) && played()) holds(e.code); }, true);
+  addEventListener("keyup", function(e) { lets(e.code); }, true);
+  addEventListener("blur", function() { held.forEach(lets); });
+  // A page that holds the mouse (pointer lock): the browser takes Escape to let it go, and the page never hears the key. It is the
+  // menu's all the same, as in a game; the page letting the mouse go itself is not.
+  var locked = false, freed = false;
+  if (document.exitPointerLock) {
+    var FREE = document.exitPointerLock;
+    document.exitPointerLock = function() { freed = true; return FREE.call(document); };
+    document.addEventListener("pointerlockchange", function() {
+      var on = !!document.pointerLockElement;
+      if (locked && !on && !freed && focused && document.hasFocus()) say({ tiffin: "key", key: "Escape" });
+      locked = on;
+      freed = false;
+    });
+  }
+  // Escape a game keeps for itself (its own pause) still brings the app's marks, ✕ among them: the key is never a dead end (owner 12-23).
+  var escaped = false;
+  addEventListener("keydown", function(e) {
+    if (e.key !== "Escape" || !played()) return;
+    escaped = false;
+    setTimeout(function() { if (!escaped) say({ tiffin: "tap" }); });
+  }, true);
   // Touch and a moving mouse: the app only hears that they happened.
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
   }, true);
+  // The app's player curtain is down over the page ({tiffin:'under', on}, web/src/Player.tsx; owner 12-26): a still press on the page
+  // closes it and presses nothing here. The page has had the finger come down, so it is told that press was called off; a drag, a
+  // scroll and a long press are the page's as ever. Heard before the page's own listeners, and before the tap below.
+  var below = false, lifts = false, ux = 0, uy = 0, ut = -1;
+  addEventListener("message", function(e) {
+    if (e.source === parent && e.data && e.data.tiffin === "under") below = e.data.on === true;
+  });
+  addEventListener("pointerdown", function(e) {
+    lifts = false;
+    ut = below && focused && e.isPrimary ? e.timeStamp : -1;
+    ux = e.clientX;
+    uy = e.clientY;
+  }, true);
+  addEventListener("pointercancel", function() { ut = -1; }, true);
+  addEventListener("pointerup", function(e) {
+    if (ut < 0 || !e.isPrimary || e.isTrusted === false) return;
+    lifts = e.timeStamp - ut < 500 && Math.abs(e.clientX - ux) <= 10 && Math.abs(e.clientY - uy) <= 10;
+    ut = -1;
+    if (!lifts) return;
+    e.stopImmediatePropagation();
+    say({ tiffin: "under" });
+    e.target.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true }));
+  }, true);
+  addEventListener("touchend", function(e) {
+    if (!lifts || e.isTrusted === false) return;
+    e.stopImmediatePropagation();
+    if (e.cancelable) { e.preventDefault(); lifts = false; }
+    e.target.dispatchEvent(new TouchEvent("touchcancel", { bubbles: true, changedTouches: Array.prototype.slice.call(e.changedTouches) }));
+  }, { passive: false, capture: true });
+  addEventListener("click", function(e) {
+    if (!lifts || e.isTrusted === false) return;
+    lifts = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
   // A short still press (under 300 ms, within 10 px), finger or mouse: in Focus the app brings its rail and ✕ for it (owner
   // 12-21: hidden in Focus until a short tap). A drag, a stroke or a long press is not one. The page has had it too.
   var tx = 0, ty = 0, tt = -1;
+  // A tap on a control of the page's is the page's alone: the app's marks came up over the very buttons being used (review
+  // 12-23). Known by its tag, its role or its pointer; one as large as the page itself is no control, so there is always a way out.
+  var CONTROL = "button,a[href],input,select,textarea,label,summary,[role=button],[role=link],[role=slider],[role=switch],[role=checkbox],[role=radio],[role=tab],[role=option],[onclick]";
+  function takes(t) {
+    for (var el = t && t.nodeType === 1 ? t : null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      var b = el.getBoundingClientRect();
+      if (b.width * b.height > innerWidth * innerHeight * 0.4) return false;
+      if (el.matches(CONTROL) || el.isContentEditable || getComputedStyle(el).cursor === "pointer") return true;
+    }
+    return false;
+  }
   addEventListener("pointerdown", function(e) {
     if (e.isPrimary) { tx = e.clientX; ty = e.clientY; tt = e.timeStamp; }
   }, true);
@@ -314,29 +729,74 @@
     if (!e.isPrimary || tt < 0) return;
     var quick = e.timeStamp - tt < 300 && Math.abs(e.clientX - tx) <= 10 && Math.abs(e.clientY - ty) <= 10;
     tt = -1;
-    if (quick) say({ tiffin: "tap" });
+    if (!quick || takes(e.target) || (played() && !atTop(e.clientY))) return;
+    say({ tiffin: "tap", touch: e.pointerType === "touch" });
+    // The page may answer the tap itself (a sheet put away, a view settling): the marks it brings stand by what is there then.
+    setTimeout(words, 320);
   }, true);
   addEventListener("pointercancel", function() { tt = -1; }, true);
   // Esc the work did not use (it calls preventDefault when it closes something of its own): the app's to leave full screen.
   addEventListener("keydown", function(e) {
     if (e.key === "Escape") setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "escape" }); });
   });
-  var eg = 0;
+  var eg = 0, quietly = true;
   addEventListener("pointermove", function(e) {
     if (e.pointerType !== "mouse") return;
-    var n = Date.now();
-    if (n - eg < 500) return;
+    // `quiet`: it is held down, as a drag is, or it plays the game: the person is there, and asks for nothing of the app's.
+    var n = Date.now(), quiet = focused && (e.buttons > 0 || (played() && !atTop(e.clientY)));
+    if (n - eg < 500 && (quiet || !quietly)) return;
     eg = n;
-    say({ tiffin: "mouse" });
+    quietly = quiet;
+    say(quiet ? { tiffin: "mouse", quiet: true } : { tiffin: "mouse" });
   }, { passive: true, capture: true });
+
+  // Forms: in this sandbox Chromium drops a form before the page hears its submit, so a Go button, Enter in a field,
+  // requestSubmit and a dialog's Close did nothing there (12-23, measured; WebKit tells the page). The page is told here,
+  // once in either, and nothing is ever sent.
+  function submitted(f, by) {
+    if (!f.noValidate && !(by && by.formNoValidate) && !f.reportValidity()) return;
+    var go = f.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: by || null }));
+    var box = go && f.getAttribute("method") && f.method === "dialog" && f.closest("dialog");
+    if (box) box.close(by ? by.value : undefined);
+  }
+  function sends(b) {
+    return b && b.form && !b.disabled && (b.type === "submit" || b.type === "image");
+  }
+  HTMLFormElement.prototype.requestSubmit = function(by) {
+    submitted(this, by);
+  };
+  addEventListener("click", function(e) {
+    var b = !e.defaultPrevented && !e.button && e.target && e.target.closest && e.target.closest("button,input");
+    if (!sends(b)) return;
+    e.preventDefault();
+    submitted(b.form, b);
+  });
+  // Enter in a field clicks the form's button, heard above; a form with none is sent by the field itself.
+  addEventListener("keydown", function(e) {
+    var t = e.target;
+    if (e.key !== "Enter" || e.isComposing || e.defaultPrevented || !t || t.tagName !== "INPUT" || !t.form || /^(button|reset|submit|image|checkbox|radio|file|color|range)$/.test(t.type)) return;
+    if (Array.prototype.some.call(t.form.elements, function(b) { return b.type === "submit" || b.type === "image"; })) return;
+    e.preventDefault();
+    submitted(t.form, null);
+  });
 
   // Links: an https link leaves through the app, never from the sandboxed frame.
   addEventListener("click", function(e) {
     if (e.defaultPrevented || e.button) return;
     var a = e.target && e.target.closest && e.target.closest("a[href]");
     if (!a) return;
-    var h = a.href;
-    if (!/^https:/.test(h) || (a.getAttribute("href") || "").charAt(0) === "#") return;
+    var h = a.href, to = a.getAttribute("href") || "";
+    // A #link is a place in this page. Under the <base> of a page with files it named their folder instead, and the tap
+    // left the work for a 404 (12-22, measured): it is followed in the page itself.
+    if (to.charAt(0) === "#") {
+      var here = location.href.split("#")[0];
+      if (String(h).split("#")[0] !== here) {
+        e.preventDefault();
+        location.href = here + to;
+      }
+      return;
+    }
+    if (!/^https:/.test(h)) return;
     e.preventDefault();
     say({ tiffin: "open", url: h });
   });
@@ -398,6 +858,8 @@
     // Ctrl (Cmd on a Mac) with left or right goes along the line, in Focus too, to the next or previous work (owner 12-19):
     // the app's, whatever the page scrolls. Every other key in Focus is the page's, but Escape.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) { say({ tiffin: "key", key: k, across: true }); return; }
+    // The page holds the keys in Focus: a slash it did not use still opens the curtain over it, where the app has one (hermes).
+    if (inside() && k === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) setTimeout(function() { if (!e.defaultPrevented) say({ tiffin: "key", key: k }); });
     if (inside() && k !== "Escape") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A page that can still scroll keeps the key, as it keeps the finger: only at its end, once its scroll has stood a
@@ -405,7 +867,7 @@
     var dy = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 }[k], dx = { ArrowRight: 1, ArrowLeft: -1 }[k];
     var at = document.activeElement && document.activeElement !== document.body ? document.activeElement : t;
     if ((dy && canScroll(at, dy)) || (dx && canScrollX(at, dx)) || ((dy || dx) && glides(at, e.timeStamp))) return;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) say({ tiffin: "key", key: k });
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Escape"].indexOf(k) > -1) { escaped = k === "Escape"; say({ tiffin: "key", key: k }); }
   });
   addEventListener("wheel", function(e) {
     if (e.defaultPrevented || inside() || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || canScroll(e.target, e.deltaY)) return;
@@ -501,7 +963,7 @@
     var was = L.paused;
     L.paused = e.data.on === true;
     if (L.paused !== !!was) calm(L.paused);
-    if (!L.paused) ungate();
+    if (!gate()) ungate();
     if (!L.paused && !was) return;
     if (T.api) {
       if (L.paused) hold();
@@ -705,12 +1167,13 @@
   // Taps on what does nothing in the work: the bridge notes every tap listener the work adds, so it knows.
   var keyed = [], faking = false;
   var TAPS = { click: 1, pointerdown: 1, pointerup: 1, mousedown: 1, mouseup: 1, touchstart: 1, touchend: 1 }, heard = /* @__PURE__ */ new WeakSet(), ADD = EventTarget.prototype.addEventListener;
-  // And every element that listens for a moving finger: a drag on it is the page's (owns).
-  var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet();
+  // And every element that listens for a moving finger: a drag on it is the page's (owns). `pads`: both, for where they stand (words).
+  var MOVES = { pointermove: 1, touchmove: 1, mousemove: 1 }, moving = /* @__PURE__ */ new WeakSet(), pads = [];
   (function() {
     var add = ADD;
     EventTarget.prototype.addEventListener = function(t, f, o) {
       if (t === "keydown" || t === "keyup") keyed.push(this);
+      if ((MOVES[t] || TAPS[t]) && this.nodeType === 1 && window.WeakRef && !heard.has(this) && !moving.has(this)) pads.push(new WeakRef(this));
       if (MOVES[t] && this !== window && this !== document) try {
         moving.add(this);
       } catch (_) {
@@ -738,6 +1201,8 @@
   ["pointerdown", "pointerup", "pointermove", "mousedown", "mouseup", "mousemove", "touchstart", "touchmove", "touchend", "click", "dblclick", "auxclick"].forEach(function(k) {
     var press = /click$/.test(k), move = /move$/.test(k);
     ADD.call(window, k, function(e) {
+      // The page's own (el.click() as it starts, an event it dispatches) is no person's press: it is the page's to have.
+      if (e.isTrusted === false) return;
       if (k === "pointerdown") { px = e.clientX; py = e.clientY; }
       if (!looked(move)) return;
       e.stopImmediatePropagation();
@@ -753,17 +1218,20 @@
   //   tiffin.load()                 -> {data, mine}: its data as it is now, and what this person kept on it
   //   tiffin.action({key: value})   -> {mine}: keeps those keys for this person, between visits
   //   tiffin.feedback(note, state)  -> {ok}: hands the curator what the person said, and where the page stood
+  //   tiffin.ask(words, {label})    -> {ask}: asks the person to send the words to their own connected AI (PageAsk.tsx). The page only
+  //                                    proposes: the app shows the exact words, and the person's one tap (Send) posts them; never by
+  //                                    itself, never to the page's maker's agent. Asked in a tap (a gesture) while the person plays it.
   //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
   //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
   var asked = {}, n = 0;
   function ask(op, body) {
     return new Promise(function(done, fail) {
       var k = ++n;
-      asked[k] = [done, fail];
-      say({ tiffin: "ask", n: k, op: op, body: body });
-      setTimeout(function() {
+      var late = setTimeout(function() {
         if (asked[k]) { delete asked[k]; fail(failed("TIMEOUT", "tiffin did not answer")); }
       }, 8e3);
+      asked[k] = [done, fail, late];
+      say({ tiffin: "ask", n: k, op: op, body: body });
     });
   }
   // Why an ask failed, as Error#code: OFF_STAGE (asked while not on the stage: ask again when 'tiffinstage' says it is),
@@ -773,6 +1241,300 @@
     x.code = code;
     return x;
   }
+  // tiffin.ask(words, {label}): said in a tap by the person, as 1 to 300 characters, and only while they play the page. The app
+  // decides (web/src/pageask.ts, PageAsk.tsx): one prompt at a time, a cooldown, a rate per minute, and only the person's tap sends.
+  var ASK_MOST = 300, LABEL_MOST = 60, gestureAt = -1e9;
+  ["pointerdown", "mousedown", "touchstart", "keydown", "click"].forEach(function(k) {
+    ADD.call(window, k, function(e) { if (e.isTrusted !== false) gestureAt = performance.now(); }, { capture: true, passive: true });
+  });
+  function pageAsk(words, opts) {
+    if (typeof words !== "string") return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes words"));
+    var text = words.replace(/\s+/g, " ").trim();
+    if (!text || Array.from(text).length > ASK_MOST) return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes 1 to " + ASK_MOST + " characters"));
+    if (!focused) return Promise.reject(failed("OFF_STAGE", "tiffin.ask() is asked while the person plays the page"));
+    var ua = navigator.userActivation, now = performance.now();
+    if (!(ua && ua.isActive === true) && now - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
+    var o = opts && typeof opts === "object" ? opts : {}, label = typeof o.label === "string" ? o.label.replace(/\s+/g, " ").trim().slice(0, LABEL_MOST) : "";
+    return ask("ask", label ? { words: text, label: label } : { words: text });
+  }
+  // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
+  // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
+  // document wants held on, again as Focus begins; {tiffin:'device', of, off:true} says the phone let it go or would not.
+  // tiffin.supports(name) says whether this phone and browser have it at all, from the page's first line; never whether the person said yes.
+  var DOC = Math.random().toString(36).slice(2), has = {
+    sensors: typeof DeviceOrientationEvent === "function" && navigator.maxTouchPoints > 0,
+    wakeLock: !!navigator.wakeLock,
+    share: typeof navigator.share === "function",
+    vibrate: typeof navigator.vibrate === "function",
+    geolocation: !!navigator.geolocation,
+    camera: !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function" && typeof HTMLCanvasElement.prototype.captureStream === "function",
+    microphone: !!navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function",
+    clipboard: !!navigator.clipboard && typeof navigator.clipboard.writeText === "function"
+  };
+  function supports(name) { return Object.prototype.hasOwnProperty.call(has, name) && has[name]; }
+  // A document says that it began, and that it goes: what the one before it had held on is not this one's.
+  say({ tiffin: "device", doc: DOC });
+  ADD.call(window, "pagehide", function(e) { if (!e.persisted) say({ tiffin: "device", doc: DOC, of: "gone" }); });
+  // What is done once, in a tap, is asked with a number and answered with it: {tiffin:'device', doc, of, n, ...} and {n, ok, error}.
+  // There is no time limit: the phone's share sheet stands for as long as the person looks at it.
+  var acts = {}, act = 0;
+  function once(of, what) {
+    return new Promise(function(done, fail) {
+      acts[++act] = [done, fail];
+      say(Object.assign({}, what, { tiffin: "device", doc: DOC, of: of, n: act }));
+    });
+  }
+  function refused(name) { return name === "TypeError" ? new TypeError("This cannot be shared") : new DOMException("The request is not allowed", name || "NotAllowedError"); }
+  ADD.call(window, "message", function(e) {
+    var d = e.data, a = e.source === parent && d && d.tiffin === "device" && acts[d.n];
+    if (!a) return;
+    delete acts[d.n];
+    if (d.ok) a[0](); else a[1](refused(d.error));
+  });
+  // Sharing and copying, by the app's window, which has the leave to. Out of Focus the browser's own answers, as it would without tiffin.
+  // The pictures go as their bytes: the app reads what they are before the tap is spent (web/src/share.ts has the same limits).
+  (function() {
+    var PICTURE = /^image\/(png|jpeg|webp)$/, MANY = 4, BYTES = 10485760;
+    function whole(u) { try { return new URL(u, document.baseURI).href; } catch (_) { return ""; } }
+    function fits(o) {
+      if (!o || typeof o !== "object") return false;
+      var f = Array.from(o.files || []), n = 0;
+      f.forEach(function(x) { n += x.size; });
+      if (f.length > MANY || n > BYTES || !f.every(function(x) { return x instanceof Blob && PICTURE.test(x.type); })) return false;
+      // Its own address is always one it may give: the app sends the page's link in its place.
+      if (o.url !== undefined && !/^https:/.test(whole(o.url)) && whole(o.url).indexOf(location.origin + "/play/") !== 0) return false;
+      return f.length > 0 || [o.title, o.text, o.url].some(function(x) { return x !== undefined; });
+    }
+    if (has.share) {
+      var share = navigator.share, can = typeof navigator.canShare === "function";
+      if (can) Object.defineProperty(navigator, "canShare", { configurable: true, enumerable: true, value: function(o) { return fits(o); } });
+      Object.defineProperty(navigator, "share", { configurable: true, enumerable: true, value: function(o) {
+        if (!focused) return share.call(navigator, o);
+        if (!fits(o) || (!can && o.files && o.files.length)) return Promise.reject(refused("TypeError"));
+        var what = { files: [] };
+        ["title", "text"].forEach(function(k) { if (o[k] !== undefined) what[k] = String(o[k]); });
+        if (o.url !== undefined) what.url = whole(o.url);
+        // With no picture it is said in the tap itself.
+        if (!o.files || !o.files.length) return once("share", what);
+        return Promise.all(Array.from(o.files).map(function(f) {
+          return f.arrayBuffer().then(function(b) { return { name: String(f.name || ""), bytes: b }; });
+        })).then(function(files) { what.files = files; return once("share", what); });
+      } });
+    }
+    if (has.clipboard) {
+      var clip = navigator.clipboard, write = clip.writeText;
+      Object.defineProperty(clip, "writeText", { configurable: true, writable: true, value: function(t) {
+        return focused ? once("copy", { text: String(t) }) : write.call(clip, t);
+      } });
+    }
+  })();
+  // The buzz in the hand: the app plays it, shorter than asked where it must be (web/src/buzz.ts), and stops it as the page is covered.
+  // Where the phone has none (every iPhone) there is no navigator.vibrate here either.
+  if (has.vibrate) Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, enumerable: true, writable: true, value: function(p) {
+    var list = Array.isArray(p) ? p : [p];
+    if (!focused || !list.every(function(x) { return x >= 0; })) return false;
+    say({ tiffin: "device", doc: DOC, of: "buzz", pattern: list.map(Number) });
+    return true;
+  } });
+  // The screen kept on: a sentinel is the page's at once, wherever it plays, and is made real in Focus. As in a browser one from
+  // before the app was put away gives way to the next the page asks for; one it does not ask for again goes on by itself.
+  (function() {
+    var kept = [], old = false;
+    function tell() { if (focused) say({ tiffin: "device", doc: DOC, of: "awake", on: kept.length > 0 }); }
+    function letGo(list) {
+      kept = kept.filter(function(s) { return list.indexOf(s) < 0; });
+      list.forEach(function(s) {
+        Object.defineProperty(s, "released", { configurable: true, enumerable: true, value: true });
+        s.dispatchEvent(new Event("release"));
+      });
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) tell();
+      else if (d.tiffin === "device" && d.of === "awake" && d.off === true) letGo(kept);
+    });
+    if (!has.wakeLock) return;
+    document.addEventListener("visibilitychange", function() { if (document.hidden) old = true; });
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, enumerable: true, value: { request: function(type) {
+      if (type !== undefined && type !== "screen") return Promise.reject(new TypeError("The wake lock type is not 'screen'"));
+      if (old) letGo(kept);
+      old = false;
+      var s = new EventTarget(), f = null;
+      Object.defineProperties(s, {
+        type: { enumerable: true, value: "screen" },
+        released: { configurable: true, enumerable: true, value: false },
+        onrelease: { configurable: true, enumerable: true, get: function() { return f; }, set: function(v) { f = typeof v === "function" ? v : null; } },
+        release: { value: function() { if (kept.indexOf(s) >= 0) { letGo([s]); if (!kept.length) tell(); } return Promise.resolve(); } }
+      });
+      s.addEventListener("release", function(e) { if (f) f.call(s, e); });
+      if (kept.push(s) === 1) tell();
+      return Promise.resolve(s);
+    } } });
+  })();
+  // The camera, by the browser's own name: getUserMedia({video}) gives a MediaStream drawn here from the pictures the app hands over one by
+  // one ({of:'camera', frame}, answered {got:true}); it stands still under a menu and goes on after. The last to ask says which way it
+  // looks. The sound is never given: tiffin.hear(fn) tells fn how loud it is and how that is spread, {level, bands}, or null for a no.
+  var hears = null;
+  (function() {
+    if (!has.camera && !has.microphone) return;
+    var eyes = [], ears = [], facing = "user", own = navigator.mediaDevices.getUserMedia;
+    function tellEye() { if (focused) say({ tiffin: "device", doc: DOC, of: "camera", on: eyes.length > 0, facing: facing }); }
+    function tellEar() { if (focused) say({ tiffin: "device", doc: DOC, of: "mic", on: ears.length > 0 }); }
+    function drop(y) { var i = eyes.indexOf(y); if (i >= 0) { eyes.splice(i, 1); if (!eyes.length) tellEye(); } }
+    function look(f) {
+      eyes.slice().forEach(function(y) {
+        if (y.c.width !== f.width || y.c.height !== f.height) { y.c.width = f.width; y.c.height = f.height; }
+        y.x.drawImage(f, 0, 0);
+        if (!y.done) return;
+        var s = y.c.captureStream(), t = s.getVideoTracks()[0], stop = t.stop.bind(t), done = y.done;
+        y.done = null;
+        y.end = function() { stop(); t.dispatchEvent(new Event("ended")); };
+        t.stop = function() { stop(); drop(y); };
+        done(s);
+      });
+      f.close();
+      say({ tiffin: "device", doc: DOC, of: "camera", got: true });
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data, was;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) { if (eyes.length) tellEye(); if (ears.length) tellEar(); }
+      if (d.tiffin !== "device") return;
+      if (d.of === "camera" && d.frame) look(d.frame);
+      else if (d.of === "camera" && d.off === true) { was = eyes; eyes = []; was.forEach(function(y) { if (y.done) y.no(refused()); else y.end(); }); }
+      else if (d.of === "mic" && d.heard) ears.slice().forEach(function(f) { f(d.heard); });
+      else if (d.of === "mic" && d.off === true) { was = ears; ears = []; was.forEach(function(f) { f(null); }); }
+    });
+    hears = function(f) {
+      var one = function(h) { f(h); };
+      if (ears.push(one) === 1) tellEar();
+      return function() { var i = ears.indexOf(one); if (i >= 0) { ears.splice(i, 1); if (!ears.length) tellEar(); } };
+    };
+    if (has.camera) navigator.mediaDevices.getUserMedia = function(o) {
+      if (!o || (!o.video && !o.audio)) return own.call(navigator.mediaDevices, o);
+      if (o.audio) return Promise.reject(new DOMException("A page is not given the sound: tiffin.hear(fn) tells how loud it is", "NotSupportedError"));
+      return new Promise(function(done, no) {
+        var m = o.video.facingMode, c = document.createElement("canvas");
+        m = m && typeof m === "object" && !Array.isArray(m) ? m.exact || m.ideal : m;
+        facing = [].concat(m)[0] === "environment" ? "environment" : "user";
+        eyes.push({ c: c, x: c.getContext("2d"), done: done, no: no });
+        tellEye();
+      });
+    };
+  })();
+  // Where the person is, by the browser's own names: 'near' as it comes, 'exact' where the page asks for high accuracy. The app asks the
+  // person once for this page (web/src/PhoneAsk.tsx), and hears the phone while anyone here still waits or watches. A time limit runs from their yes.
+  if (has.geolocation) (function() {
+    var asks = [], ids = 0, live = {}, last = {};
+    function some(k) { return asks.some(function(a) { return a.of === k; }); }
+    function tell(k) { if (!some(k)) live[k] = last[k] = null; if (focused) say({ tiffin: "device", doc: DOC, of: k, on: some(k) }); }
+    function drop(a) { var i = asks.indexOf(a); if (i < 0) return; clearTimeout(a.timer); asks.splice(i, 1); if (!some(a.of)) tell(a.of); }
+    function fixed(a, p) { if (asks.indexOf(a) < 0) return; if (a.once) drop(a); a.yes(p); }
+    function failed(a, code) {
+      if (a.once) drop(a);
+      if (a.no) a.no({ code: code, message: ["", "User denied Geolocation", "Position unavailable", "Timeout expired"][code], PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+    }
+    function arm(a) { clearTimeout(a.timer); if (a.once && a.ms >= 0 && a.ms < Infinity) a.timer = setTimeout(function() { if (asks.indexOf(a) >= 0) failed(a, 3); }, a.ms); }
+    function ask(yes, no, o, once) {
+      if (typeof yes !== "function") throw new TypeError("The callback provided as parameter 1 is not a function");
+      var k = o && o.enableHighAccuracy === true ? "exact" : "near", first = !some(k);
+      var a = { id: ++ids, of: k, yes: yes, no: typeof no === "function" ? no : null, once: once, ms: o && o.timeout !== undefined ? Number(o.timeout) : Infinity };
+      asks.push(a);
+      if (first) tell(k);
+      // Somewhere they still are is not told again by itself.
+      else if (last[k]) setTimeout(function() { if (last[k]) fixed(a, last[k]); });
+      else if (live[k]) arm(a);
+      return a.id;
+    }
+    ADD.call(window, "message", function(e) {
+      var d = e.data, k = e.source === parent && d && (d.of === "near" || d.of === "exact") && d.tiffin === "device" && d.of;
+      if (e.source === parent && d && d.tiffin === "inside" && d.on === true) ["near", "exact"].forEach(function(x) { if (some(x)) tell(x); });
+      if (!k) return;
+      var mine = asks.filter(function(a) { return a.of === k; });
+      if (d.on === true) { live[k] = true; mine.forEach(arm); }
+      else if (d.off === true) { mine.forEach(function(a) { clearTimeout(a.timer); }); asks = asks.filter(function(a) { return a.of !== k; }); live[k] = last[k] = null; mine.forEach(function(a) { failed(a, 1); }); }
+      else if (d.fix) { last[k] = d.fix; mine.forEach(function(a) { fixed(a, d.fix); }); }
+      else if (d.error) mine.forEach(function(a) { failed(a, d.error); });
+    });
+    Object.defineProperty(navigator, "geolocation", { configurable: true, enumerable: true, value: {
+      getCurrentPosition: function(yes, no, o) { ask(yes, no, o, true); },
+      watchPosition: function(yes, no, o) { return ask(yes, no, o, false); },
+      clearWatch: function(id) { asks.slice().forEach(function(a) { if (a.id === id && !a.once) drop(a); }); }
+    } });
+  })();
+  // Sensors: a frame with no origin is given none, so the app hears them and sends them here (web/src/sensors.ts), in Focus and
+  // while the page listens: {tiffin:'sensors', want, ask} says which it listens for, {tiffin:'sensor', kind, v} is one reading. The
+  // page gets the standard events, by a listener or by on<event>, and where the browser asks the person first (an iPhone), its
+  // own requestPermission is answered by the app. A page that listens and never asks is asked for on a tap in it.
+  (function() {
+    var MAKES = { deviceorientation: "DeviceOrientationEvent", devicemotion: "DeviceMotionEvent" }, TYPES = Object.keys(MAKES);
+    var lists = { deviceorientation: [], devicemotion: [] }, asking = [], state = "ask", asks = false, add = EventTarget.prototype.addEventListener, remove = EventTarget.prototype.removeEventListener;
+    function want() { return TYPES.filter(function(t) { return lists[t].length; }).map(function(t) { return t.slice(6); }); }
+    function tell(ask) { if (focused) say({ tiffin: "sensors", want: want(), ask: ask === true }); }
+    function ours(el, t, f) { return typeof t === "string" && Object.prototype.hasOwnProperty.call(lists, t) && f && (el == null || el === window); }
+    function caught(o) { return o === true || !!(o && o.capture); }
+    function drop(t, f, c) {
+      var n = lists[t].length;
+      lists[t] = lists[t].filter(function(l) { return l.f !== f || l.c !== c; });
+      if (n && !lists[t].length) tell();
+    }
+    EventTarget.prototype.addEventListener = function(t, f, o) {
+      add.call(this, t, f, o);
+      if (!ours(this, t, f)) return;
+      var c = caught(o), sig = o && o.signal;
+      if ((sig && sig.aborted) || lists[t].some(function(l) { return l.f === f && l.c === c; })) return;
+      if (sig) ADD.call(sig, "abort", function() { drop(t, f, c); });
+      if (lists[t].push({ f: f, c: c, once: !!(o && o.once) }) === 1) tell();
+    };
+    EventTarget.prototype.removeEventListener = function(t, f, o) {
+      remove.call(this, t, f, o);
+      if (ours(this, t, f)) drop(t, f, caught(o));
+    };
+    TYPES.forEach(function(t) {
+      var on = "on" + t, C = window[MAKES[t]], f = null;
+      function run(e) { return f.call(window, e); }
+      if (on in window) Object.defineProperty(window, on, { configurable: true, enumerable: true, get: function() { return f; }, set: function(v) {
+        var was = f;
+        f = typeof v === "function" ? v : null;
+        if (f && !was) window.addEventListener(t, run);
+        else if (was && !f) window.removeEventListener(t, run);
+      } });
+      if (!C || typeof C.requestPermission !== "function") return;
+      asks = true;
+      Object.defineProperty(C, "requestPermission", { configurable: true, writable: true, value: function() {
+        return new Promise(function(ok, no) {
+          if (state !== "ask") return ok(state);
+          asking.push([ok, no]);
+          if (focused) tell(true);
+          else answer("ask");
+        });
+      } });
+    });
+    function answer(s) {
+      var q = asking;
+      state = s;
+      asking = [];
+      q.forEach(function(a) { if (s === "ask") a[1](new DOMException("Requesting device access requires a user gesture to prompt", "NotAllowedError")); else a[0](s); });
+    }
+    if (asks) ["touchend", "click"].forEach(function(k) {
+      ADD.call(window, k, function(e) { if (e.isTrusted && focused && state === "ask" && want().length) tell(true); }, true);
+    });
+    ADD.call(window, "message", function(e) {
+      var d = e.data;
+      if (e.source !== parent || !d) return;
+      if (d.tiffin === "inside" && d.on === true) tell();
+      else if (d.tiffin === "sensors" && /^(ask|granted|denied)$/.test(d.state)) answer(d.state);
+      else if (d.tiffin === "sensor" && focused && d.v && ours(null, "device" + d.kind, true)) {
+        // Not every browser lets a script make one of these: an event of the name, with its values on it, is one to the page.
+        var t = "device" + d.kind, ev = new Event(t), C = window[MAKES[t]];
+        if (C) Object.setPrototypeOf(ev, C.prototype);
+        Object.keys(d.v).forEach(function(k) { Object.defineProperty(ev, k, { value: d.v[k], enumerable: true }); });
+        dispatchEvent(ev);
+        lists[t].filter(function(l) { return l.once; }).forEach(function(l) { drop(t, l.f, l.c); });
+      }
+    });
+  })();
   // Whether the page is on the stage now ({tiffin:'stage', on} from the app): window.tiffinOnStage, and 'tiffinstage' {on}.
   // A page keeps what it would save until it is. The bridge answers nothing itself: the app does.
   ADD.call(window, "message", function(e) {
@@ -784,6 +1546,8 @@
     var d = e.data;
     if (e.source !== parent || !d || d.tiffin !== "answer" || !asked[d.n]) return;
     var a = asked[d.n];
+    // {held:true}: it stands before the person (tiffin.ask), who takes the time they take. Send, Cancel or the page's going answers it.
+    if (d.held) { clearTimeout(a[2]); return; }
     delete asked[d.n];
     if (d.ok) a[0](d.body); else a[1](failed(d.body && d.body.error || "refused"));
   });
@@ -805,8 +1569,8 @@
   }
   // gradientTop:start
   // The colour a background-image paints along its top edge. Not its first colour: a radial gradient's first stop is its
-  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom.
-  function gradientTop(img) {
+  // centre (lighter than the edge the status bar sits on), and a linear one pointing up starts at the bottom. `foot`: its bottom edge.
+  function gradientTop(img, foot) {
     var at = /(linear|radial|conic)-gradient\(/.exec(img || "");
     if (!at) return "";
     var i = at.index + at[0].length, depth = 1, j = i;
@@ -823,7 +1587,7 @@
         if (t && t[1] in dirs) a = dirs[t[1]];
       }
       a = ((a % 360) + 360) % 360;
-      first = a > 90 && a < 270 || a === 90 || a === 270;
+      first = a > 90 && a < 270 ? !foot : a === 90 || a === 270 || !!foot;
     }
     if (!first) cols = cols.slice().reverse();
     for (var k = 0; k < cols.length; k++) if (!/^rgba\(.*,\s*0\)$/.test(cols[k])) return cols[k];
@@ -848,25 +1612,25 @@
   // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
   // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
   // as one screen instead of ending at a light bar (a knitted page in the light look).
-  function average(src) {
+  function average(src, row) {
     try {
       var d = document.createElement("canvas");
       d.width = d.height = 8;
       var g = d.getContext("2d");
       g.drawImage(src, 0, 0, 8, 8);
       var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
-      for (var i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
+      for (var i = row ? row * 32 : 0; i < (row ? row * 32 + 32 : p.length); i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
       return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
     } catch (_) { return ""; }
   }
-  function pictureAverage(e) {
+  function pictureAverage(e, row) {
     return new Promise(function(done) {
       var tag = e.tagName;
-      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e)); return; }
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IMG" && e.complete && e.naturalWidth) { done(average(e, row)); return; }
       var m = /url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage || "");
       if (!m) { done(""); return; }
       var im = new Image();
-      im.addEventListener("load", function() { done(im.naturalWidth ? average(im) : ""); });
+      im.addEventListener("load", function() { done(im.naturalWidth ? average(im, row) : ""); });
       im.addEventListener("error", function() { done(""); });
       im.src = m[1];
     });
@@ -877,13 +1641,52 @@
     return seen.reduce(function(chain, e) { return chain.then(function(c) { return c || pictureAverage(e); }); }, Promise.resolve(""));
   }
   // pixelTone:end
+  // footTone:start
+  // The colour under the app's marks at the foot: a page light above and dark below is not one colour. The first thing painted there
+  // that says or shows one: a shape's fill, a box's colour or gradient, a picture's own at that height. One that cannot be read says nothing.
+  // Last the body, whose ground fills the screen where the body itself is shorter. `mark`: where one of them stands.
+  function footTone(mark) {
+    var y = mark[1], all = document.elementsFromPoint ? document.elementsFromPoint(mark[0], y) : [];
+    function there(e) { var r = e.getBoundingClientRect(); return pictureAverage(e, Math.max(1, Math.min(7, Math.floor((y - r.top) / r.height * 8)))); }
+    if (all.indexOf(document.body) < 0) all = [].slice.call(all).concat(document.body || []);
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], tag = e.tagName.toLowerCase();
+      if (!shown(e) || !settled(e)) continue;
+      if (/^(canvas|video|img)$/.test(tag)) return there(e);
+      if (/^(image|use|iframe)$/.test(tag)) return "";
+      var st = getComputedStyle(e);
+      if (/^(path|rect|circle|ellipse|polygon|polyline)$/.test(tag)) {
+        if (st.fill === "none" || +st.fillOpacity < 0.9 || /rgba\(.*,\s*0\)$/.test(st.fill)) continue;
+        return /^rgb\(/.test(st.fill) ? st.fill : "";
+      }
+      if (/^rgb\(/.test(st.backgroundColor) && st.backgroundImage === "none") return st.backgroundColor;
+      if (/gradient\(/.test(st.backgroundImage)) return gradientTop(st.backgroundImage, true);
+      if (/url\(/.test(st.backgroundImage)) return there(e);
+    }
+    return "";
+  }
+  // footTone:end
   var told = "";
   function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
+  // Under the ✕ and under the ⋯: they stand at two heights where the page's words send one of them up. At their usual place till the app says.
+  var footed = "", marks = null;
+  function sayFoot(again) {
+    Promise.all((marks || [[34, innerHeight - 44], [innerWidth - 34, innerHeight - 44]]).map(footTone)).then(function(c) {
+      if (!again && c.join() === footed) return;
+      footed = c.join();
+      say({ tiffin: "foot", c: c[0], more: c[1] });
+    }, function() {});
+  }
   function sayTone(again) {
+    sayFoot(again);
     var c = tone();
     if (c) { say2(c, again); return; }
     pixelTone().then(function(p) { say2(p, again); }, function() {});
   }
+  ADD.call(window, "message", function(e) {
+    var d = e.data;
+    if (e.source === parent && d && d.tiffin === "foot" && Array.isArray(d.at) && d.at.length === 2) { marks = d.at; sayFoot(); }
+  });
   addEventListener("load", function() {
     sayTone(true);
     setTimeout(function() { sayTone(true); }, 600);
@@ -936,9 +1739,16 @@
       mood = m.slice(0, 16);
       say({ tiffin: "ambience", mood: mood });
     },
+    supports: supports,
+    hear: function(fn) {
+      if (typeof fn !== "function") return function() {};
+      if (!has.microphone) { setTimeout(function() { fn(null); }); return function() {}; }
+      return hears(fn);
+    },
     load: function() { return ask("load"); },
     action: function(set) { return ask("action", { set: set }); },
     feedback: function(note, state) { return ask("feedback", { note: note, state: state }); },
+    ask: pageAsk,
     // The journal's page (src/squirrel/): a command on its issue, checked by tiffin as the person's own (src/squirrel/commands.ts),
     // and the app's player for its voice, which plays in the app and not in the page; the app tells the page where it is
     // as {tiffin:'listen', op:'state', t, d, playing, rate}.

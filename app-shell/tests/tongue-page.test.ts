@@ -1,0 +1,185 @@
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { afterAll, describe, expect, it } from 'vitest';
+import { tongueModule } from '../scripts/build-bridge.mjs';
+import { withBridge } from '../src/play/bridge.js';
+import { playHeaders } from '../src/play/serve.js';
+import { withTongue, type Given } from '../src/play/tongue.js';
+
+/*
+ * A work's words put into its viewer's tongue as it plays (src/play/tongue.client.js), in a real browser and in the frame it
+ * plays in: no origin, and the policy it is served with.
+ */
+type Frame = { url(): string; evaluate(s: string): Promise<unknown> };
+type Page = { route(u: string, f: (r: { request(): { url(): string }; fulfill(o: unknown): Promise<void> }) => Promise<void>): Promise<void>; goto(u: string): Promise<unknown>; evaluate(s: string): Promise<unknown>; frames(): Frame[]; close(): Promise<void> };
+const chromium = (() => { try { return (createRequire(import.meta.url)('playwright') as { chromium: { launch(o?: unknown): Promise<unknown> } }).chromium; } catch { return null; } })();
+const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;
+afterAll(async () => { await browser?.close(); });
+
+const AT = 'https://play.test', EN: Record<string, string> = { '해녀의 한 숨': "The haenyeo's breath", '남은 숨': 'Breath left', '{0}초 남음': '{0} seconds left', '둥글게': 'Round', '열둘': 'twelve', '의 이야기': 'stories', '다시 시작': 'Start again', '점수': 'Score' };
+/** The page played with these words, and what `ask` answers in it once it has stood a moment. */
+async function played(body: string, ask: string, given: Partial<Given> = {}, { head = '', app = '', ms = 250 } = {}): Promise<unknown> {
+  const page = await browser!.newPage();
+  try {
+    await page.route(AT + '/**', async (r) => (r.request().url() === AT + '/'
+      ? r.fulfill({ contentType: 'text/html; charset=utf-8', body: `<script>addEventListener('message',e=>{${app}})</script><iframe sandbox="allow-scripts allow-pointer-lock" src="/play/pg_1" width="390" height="700"></iframe>` })
+      : r.fulfill({ body: withTongue(withBridge(`<!doctype html><html lang="ko"><head>${head}</head><body>${body}</body></html>`), { to: 'en', words: EN, wait: false, ...given }), headers: Object.fromEntries(playHeaders(AT, { own: AT + '/play/pg_1/' })) })));
+    await page.goto(AT + '/');
+    await new Promise((ok) => setTimeout(ok, ms));
+    return await page.frames().find((f) => f.url().includes('/play/pg_1'))!.evaluate(ask);
+  } finally { await page.close(); }
+}
+const TEXT = 'document.body.innerText.trim()';
+
+it('is the source as it stands (npm run bridge)', () => { expect(readFileSync(new URL('../src/play/tongue.gen.ts', import.meta.url), 'utf8')).toBe(tongueModule()); });
+
+it('goes in as data that nothing in it can end', () => {
+  const html = withTongue('<!doctype html><html><head></head><body></body></html>', { to: 'en', words: { a: '</script><img src=x onerror=alert(1)><!--' }, wait: false });
+  expect(html.match(/<\/script>/g)).toHaveLength(2);
+  expect(html).not.toContain('<img');
+  expect(html).toMatch(/^<!doctype html><html><head><script type="application\/json">/);
+});
+
+describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 }, () => {
+  it('has its texts, each number its own, and what is in no translation as it was', async () => {
+    expect(await played('<h1>해녀의 한 숨</h1><p>12초 남음</p><p>30초 남음</p><p>모르는 말</p>', TEXT)).toBe("The haenyeo's breath\n\n12 seconds left\n\n30 seconds left\n\n모르는 말");
+    expect(await played('<p>a</p>', 'document.documentElement.lang')).toBe('en');
+  });
+  it('has them before it is painted, and before its own script reads them', async () => {
+    expect(await played('<h1 id="h">해녀의 한 숨</h1><script>window.at=document.getElementById("h").textContent;requestAnimationFrame(()=>{window.first=document.getElementById("h").textContent})</script>', '[window.at,window.first].join("|")')).toBe("The haenyeo's breath|The haenyeo's breath");
+  });
+  it('has what its script writes later, and puts nothing of its own in the page', async () => {
+    expect(await played('<b id="s"></b><p id="k"></p><script>setTimeout(()=>{s.textContent="다시 시작";k.innerHTML="<i>남은 숨</i>"},50)</script>', '[document.body.innerText.trim(), document.scripts[0].textContent.includes("__tiffinWritten"), document.querySelectorAll("script[type=\\"application/json\\"]").length, document.querySelector("i").outerHTML].join("|")')).toBe('Start again\n\nBreath left|false|0|<i>Breath left</i>');
+  });
+  const ENDS = 'JSON.stringify([...document.querySelectorAll("[data-t]")].map((e)=>{const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(parseFloat(getComputedStyle(e).fontSize)*10)/10]}))';
+  const lines = async (words: Record<string, string>, body: string, { app = '', ms = 700 } = {}): Promise<number[][]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style>${body}`, ENDS, { words }, { ms, app }) as string);
+  it('is set smaller where it would leave the screen and the page\'s own would not, with the line it is in', async () => {
+    const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view', 라이트: 'Headlights', '주행 시작': 'Start the drive', 도장: 'Paintwork', 엔진음: 'Engine sound', 흐름: 'A line that goes by and goes by and goes by and goes by' };
+    const at = (body: string, app = ''): Promise<number[][]> => lines(words, body, { app });
+    const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>', [title] = await at(TITLE);
+    expect(title![0]).toBe(20); expect(title![1]).toBeLessThanOrEqual(391); expect(title![2]).toBeLessThan(40); expect(title![2]).toBeGreaterThanOrEqual(24);
+    expect(title![1]).toBeLessThan(388);
+    // A row of them is one size.
+    const row = await at(`<div style="display:flex;justify-content:center;gap:16px;white-space:nowrap">${['시점', '라이트', '주행 시작', '도장', '엔진음'].map((t) => `<span data-t style="font-size:15px;flex:none">${t}</span>`).join('')}</div>`);
+    expect(Math.min(...row.map((r) => r[0]!))).toBeGreaterThanOrEqual(-1); expect(Math.max(...row.map((r) => r[1]!))).toBeLessThanOrEqual(391);
+    expect(new Set(row.map((r) => r[2])).size).toBe(1);
+    // One that fits, one that goes off as the page wrote it, and one that is swept sideways stand as they are.
+    expect((await at('<p data-t style="font-size:20px">시점</p><p data-t style="font-size:20px;white-space:nowrap;margin-left:360px">흐름</p><div style="overflow-x:auto;width:200px"><p data-t style="font-size:20px;white-space:nowrap">흐름</p></div>')).map((r) => r[2])).toEqual([20, 20, 20]);
+    // The screen turned, it has its own size again.
+    expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
+  });
+  it('is set smaller where its own box would cut it and the page\'s own would not', async () => {
+    const words = { '다시 시작': 'Start it again', 시점: 'Point of view', 흐름: 'A line that goes by and goes by and goes by and goes by' }, box = 'overflow:hidden;white-space:nowrap;font-size:16px;padding:0;border:0';
+    const at = (body: string): Promise<number[][]> => lines(words, body);
+    const [button] = await at(`<button data-t style="${box};width:84px;height:44px;position:absolute;left:40px;top:40px">다시 시작</button>`);
+    expect(button![0]).toBeGreaterThanOrEqual(39); expect(button![1]).toBeLessThanOrEqual(125); expect(button![2]).toBeLessThan(16); expect(button![2]).toBeGreaterThanOrEqual(9.6);
+    // A box around it that cuts, and one that has the room.
+    const [inner, roomy] = await at(`<div style="${box};width:70px;margin:40px"><span data-t>시점</span></div><div style="${box};width:200px;margin:40px"><span data-t>시점</span></div>`);
+    expect(inner![1]).toBeLessThanOrEqual(111); expect(inner![2]).toBeLessThan(16); expect(roomy![2]).toBe(16);
+    // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
+    expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
+  });
+  it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
+    const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
+    const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>';
+    // Laid out by a script that comes later.
+    expect((await at('<style>:root{--u:4px}h1{font-size:calc(10*var(--u));white-space:nowrap;margin:20px}</style><h1 data-t>검은 수확</h1><script>setTimeout(()=>document.documentElement.style.setProperty("--u","1.5px"),500)</script>'))[0]![2]).toBe(15);
+    // One that comes in large and lands on the screen.
+    expect((await at('<style>@keyframes in{from{transform:scale(4)}}</style><main><h1 data-t style="font-size:24px;white-space:nowrap;text-align:center;animation:in .8s">시점</h1></main>'))[0]![2]).toBe(24);
+    // What stands elsewhere on the page keeps its size.
+    const [title, below] = await at(`<main>${TITLE}<p data-t style="font-size:20px">시점</p></main>`);
+    expect(title![2]).toBeLessThan(40); expect(below![2]).toBe(20);
+    // A page that eases every change is measured where the change ends.
+    expect((await at(TITLE.replace('style="', 'style="transition:all 1s;')))[0]![2]).toBe(title![2]);
+  });
+  it('keeps the letters of a line it does not know, each set by itself; a word of one letter is still a word', async () => {
+    const cells = (s: string): string => `<div>${[...s].map((c) => `<span>${c}</span>`).join('')}</div>`, words = { 뚜: 'Deckel', 껑: 'Deckel,', 월: 'Mo', 화: 'Di', 원: 'Won' };
+    expect(await played(cells('뚜껑고분오름신호') + cells('월화'), TEXT, { words })).toBe('뚜껑고분오름신호\nMo Di');
+    expect(await played('<p><b>3,000</b><i>원</i></p>', TEXT, { words })).toBe('3,000 Won');
+  });
+  it('finds the lines in letters that all stand in one place, each set where the page put it, small enough for its place', async () => {
+    const LINES = ['뚜껑', '빗방울이 앉았다', '오름', '안개가 먼저 넘어가는', '고분', '풀을 덮고 누운'], words = { '빗방울이 앉았다': 'A raindrop', 오름: 'Oreum', '안개가 먼저 넘어가는': 'Fog crosses first', 고분: 'The burial mound of a king', '풀을 덮고 누운': 'Under the grass' };
+    const BUILD = `<div id="w"></div><script>${JSON.stringify(LINES)}.forEach((s,i)=>[...s].forEach((ch,j)=>{const e=document.createElement('span');e.textContent=ch;e.dataset.l=i;e.style.cssText='position:absolute;white-space:pre;font-size:20px;top:'+i*30+'px;left:'+j*20+'px';w.append(e)}))</script>`;
+    const [texts, small] = JSON.parse(await played(BUILD, 'JSON.stringify([[0,1,2,3,4,5].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].map((e)=>e.textContent).join("").replace(/\\s+/g,"")),[0,1,5].map((i)=>getComputedStyle(document.querySelector(`[data-l="${i}"]`)).fontSizeAdjust)])', { words }) as string);
+    // One not known, and one too long for its letters' places, stay as the page wrote them.
+    expect(texts).toEqual(['뚜껑', 'Araindrop', 'Oreum', 'Fogcrossesfirst', '고분', 'Underthegrass']);
+    expect(small[0]).toBe('none'); expect(Number(small[2])).toBeGreaterThan(0.2); expect(Number(small[2])).toBeLessThan(0.55);
+    // Letters that are no lines are not read as if they were.
+    expect(await played(`<div>${[...'가나오름다라마바사아자차카타'].map((c) => `<b>${c}</b>`).join('')}</div>`, TEXT, { words })).toBe('가나오름다라마바사아자차카타');
+  });
+  it('is text and never markup', async () => {
+    expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
+  });
+  it('goes on from what the page wrote where it adds to its own text', async () => {
+    expect(await played('<p id="p">다시</p><script>setTimeout(()=>{p.textContent+=" 시작"},30)</script>', TEXT, { words: { '다시': 'Again', '다시 시작': 'Start again' } })).toBe('Start again');
+    // Typed out a letter at a time, it is its translation that is typed.
+    expect(await played('<p id="p"></p><script>window.seen=[];const t="해녀의 한 숨";let i=0;const go=()=>{p.textContent=t.slice(0,++i);queueMicrotask(()=>setTimeout(()=>window.seen.push(p.textContent)));if(i<t.length)setTimeout(go,10)};go()</script>', 'window.seen.slice(1).join("|")', {}, { ms: 500 }))
+      .toBe("The ha|The haeny|The haeny|The haenyeo's b|The haenyeo's b|The haenyeo's breath");
+  });
+  it('is shared out over a line set one letter to an element', async () => {
+    const split = (cls = ''): string => `<h1>${[...'해녀의 한 숨'].map((c) => `<span class="${cls}" style="display:inline-block">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>`;
+    expect(await played(split(), '[...document.querySelectorAll("span")].map(s=>s.textContent).join("|")')).toBe("The\u00a0|haenyeo's\u00a0|breath||||");
+    expect(await played(split('a'), 'document.querySelectorAll("span").length + "|" + [...document.querySelectorAll("span")].map(s=>s.textContent).join("").replace(/\\u00a0+/g," ")', {}, { head: '<style>.a{position:absolute}</style>' })).toBe("7|The haenyeo's breath");
+  });
+  it('keeps the words of a cut sentence apart', async () => {
+    expect(await played('<p>둥글게 <b>열둘</b>의 이야기</p>', TEXT)).toBe('Round twelve stories');
+  });
+  it('leaves what is the person\'s own, a name the page marks, and its code', async () => {
+    expect(await played('<p contenteditable>점수</p><p translate="no">점수</p><style>.점수{}</style><textarea>점수</textarea>', '[...document.body.querySelectorAll("p,style,textarea")].slice(0,4).map(e=>e.textContent).join("|")')).toBe('점수|점수|.점수{}|점수');
+  });
+  it('counts as its viewer\'s tongue counts, a number that runs too', async () => {
+    const words = { '{0} 명': '{0} people' };
+    expect(await played('<p>100만 명</p><p>45만</p><p id="n">0만 명</p><script>setTimeout(()=>{n.textContent="4천 명"},40)</script>', '[...document.querySelectorAll("p")].map(e=>e.textContent).join("|")', { words })).toBe('1 million people|450,000|4,000 people');
+  });
+  it('is on a canvas as it is in the page: drawn, stroked and measured, each number its own', async () => {
+    // What is drawn is told by its picture: the page's words and their translation leave the same one.
+    const same = (draw: string, as: string, set = ''): string => `(()=>{const pic=(t,go)=>{const c=document.createElement('canvas');c.width=390;c.height=80;const x=c.getContext('2d');x.font='20px sans-serif';${set}go(x,t);return c.toDataURL()};const go=(x,t)=>{x.fillText(t,20,30);x.strokeText(t,20,60)};return pic(${JSON.stringify(draw)},go)===pic(${JSON.stringify(as)},go)})()`;
+    expect(await played('', same('해녀의 한 숨', "The haenyeo's breath"))).toBe(true);
+    expect(await played('', same('12초 남음', '12 seconds left'))).toBe(true);
+    expect(await played('', same('모르는 말', '모르는 말'))).toBe(true);
+    expect(await played('', "(()=>{const x=document.createElement('canvas').getContext('2d');return x.measureText('다시 시작').width===x.measureText('Start again').width})()")).toBe(true);
+    // Turned off in a page with no translation, and never for a letter drawn alone: it is a picture of itself.
+    expect(await played('', same('점', 'Dot'), { words: { '점': 'Dot' } })).toBe(false);
+  });
+  it('leaves a canvas its maker keeps as it is', async () => {
+    const wide = (id: string): string => `document.getElementById('${id}').getContext('2d').measureText('다시 시작').width`;
+    expect(await played('<canvas id="a"></canvas><canvas id="b" translate="no"></canvas><p class="notranslate"><canvas id="c"></canvas></p>', `[${wide('a')}===${wide('b')},${wide('b')}===${wide('c')}]`)).toEqual([false, true]);
+  });
+  it('stays inside its canvas where the page\'s own words did', async () => {
+    const right = (align: string, x: number): string => `(()=>{const c=document.createElement('canvas');c.width=300;c.height=60;const x=c.getContext('2d');x.scale(2,2);x.font='20px sans-serif';x.textAlign='${align}';x.fillText('점수',${x},22);const d=x.getImageData(0,0,300,60).data;const ink=(from,to)=>{for(let i=from;i<to;i++)for(let y=0;y<60;y++)if(d[(y*300+i)*4+3]>40)return true;return false};return [ink(0,2),ink(298,300),ink(20,280)].join()})()`;
+    const words = { '점수': 'A score that is far too long for this small canvas' };
+    expect(await played('', right('left', 4), { words })).toBe('false,false,true');
+    expect(await played('', right('center', 75), { words })).toBe('false,false,true');
+    expect(await played('', right('right', 146), { words })).toBe('false,false,true');
+  });
+  it('has the labels a screen shows and a reader says, those set later too, and none a page keeps to itself', async () => {
+    const ask = '[...document.querySelectorAll("[data-t]")].map(e=>["placeholder","aria-label","title","alt"].map(a=>e.getAttribute(a)).filter(Boolean).join("+")).join("|")';
+    expect(await played('<input data-t placeholder="남은 숨"><button data-t aria-label="다시 시작" title="점수">x</button><img data-t alt="해녀의 한 숨"><p data-t translate="no" title="점수"></p><i data-t id="late"></i><script>setTimeout(()=>{late.setAttribute("aria-label","점수");late.setAttribute("title","모르는 말")},40)</script>', ask))
+      .toBe("Breath left|Start again+Score|The haenyeo's breath|점수|Score+모르는 말");
+    expect(await played('<button data-t aria-label="점수"></button>', '[document.querySelector("button").getAttribute("aria-label"),document.querySelectorAll("img").length].join("|")', { words: { '점수': '"><img src=x>' } })).toBe('"><img src=x>|0');
+  });
+  it('says its own name to the bridge as it was written', async () => {
+    expect(await played('<h1>해녀의 한 숨</h1>', 'window.__tiffinWritten(document.querySelector("h1").firstChild)')).toBe('해녀의 한 숨');
+  });
+  it('plays as it was sent until its words come, and is told them by the app', async () => {
+    const app = "if(e.data.tiffin==='tongue')setTimeout(()=>e.source.postMessage({tiffin:'tongue',words:{'점수':'Score'}},'*'),100)";
+    expect(await played('<p>점수</p>', TEXT, { words: {}, wait: true }, { app, ms: 40 })).toBe('점수');
+    expect(await played('<p>점수</p><p id="late"></p><script>setTimeout(()=>{late.textContent="점수"},200)</script>', TEXT, { words: {}, wait: true }, { app, ms: 500 })).toBe('Score\n\nScore');
+  });
+  it('has no origin still', async () => {
+    expect(await played('<p>점수</p>', '(()=>{try{return parent.document.title}catch(e){return e.name+"|"+self.origin}})()')).toBe('SecurityError|null');
+  });
+  it('breaks a line of Korean between its words, and inside one only where it has no room', async () => {
+    const ko = { to: 'ko', words: { 'Walk slowly by the sea': '바닷가를 천천히 걸어 봅니다', 'A very long word': '아주긴낱말하나가여기있습니다' } } as const;
+    const lines = `(()=>{const n=document.querySelector("p").firstChild,r=document.createRange(),out=[];let y=null;for(let i=0;i<n.data.length;i++){r.setStart(n,i);r.setEnd(n,i+1);const t=r.getClientRects()[0].top;if(y===null||t-y>8)out.push('');out[out.length-1]+=n.data[i];y=t}return out.map((s)=>s.trim())})()`;
+    expect(await played('<p style="width:112px;font:20px sans-serif">Walk slowly by the sea</p>', lines, ko)).toEqual(['바닷가를', '천천히 걸어', '봅니다']);
+    expect(await played('<p style="width:112px;font:20px sans-serif">A very long word</p>', 'document.querySelector("p").scrollWidth<=112', ko)).toBe(true);
+    // No line of Japanese begins with a long mark or a small letter.
+    expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '海のアート' } })).toEqual(['海の', 'アート']);
+    // How the page itself breaks a line stays.
+    expect(await played('<p style="word-break:break-all">Walk slowly by the sea</p>', 'getComputedStyle(document.querySelector("p")).wordBreak', ko)).toBe('break-all');
+  });
+  it('breaks a line of Japanese that its page kept to its spaces', async () => {
+    expect(await played('<p style="width:100px;word-break:keep-all">해녀의 한 숨</p>', 'document.querySelector("p").scrollWidth<=100', { to: 'ja', words: { '해녀의 한 숨': '海女のひと息が海の底から戻ってくるまで' } })).toBe(true);
+  });
+});

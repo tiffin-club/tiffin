@@ -171,6 +171,7 @@ describe('a module that imports from a site it cannot reach is held before the l
     const bad = gateFaults(mod("import gsap from 'https://cdn.skypack.dev/gsap'"));
     expect(bad).toEqual([expect.objectContaining({ code: 'NOT_GRANTED', at: 'import https://cdn.skypack.dev/gsap', says: expect.stringMatching(/a site a page cannot reach when it plays; load it from cdnjs/) })]);
     expect(gateFaults(mod("import gsap from 'https://esm.sh/gsap'"))).toEqual([]);
-    expect(gateFaults(mod("import * as THREE from 'https://esm.sh/three@0.170.0'; import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js'"))).toEqual([]);
+    // Never refused: three on a CDN plays as tiffin's own build, and the agent is told so (THREE_PINNED, tests/three-advice.test.ts).
+    expect(gateFaults(mod("import * as THREE from 'https://esm.sh/three@0.170.0'; import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js'")).map((f) => f.code)).toEqual(['THREE_PINNED', 'THREE_PINNED']);
   });
 });

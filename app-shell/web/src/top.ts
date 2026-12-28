@@ -1,7 +1,6 @@
 /*
- * The browser's own bar (theme-color) takes the colour the page shows at its top, the same colour as the band under the
- * status bar (styles.css, .status-strip): the page's tone, the talk's card under a curtain, black under the player.
- * From Campsite tone.ts (owner 11-29..12-01): a bar left in the app's black over a light page reads as grey fog.
+ * The browser's own bar (theme-color) takes body's colour, the same as the band under the status bar (styles.css,
+ * .status-strip): the look's own ground, or the talk's card under a curtain, whatever plays (owner 12-26).
  * Typed without the DOM so the worker's tests can hold it; App.tsx repaints it whenever body's colour can change.
  */
 type Doc<B> = { body: B; querySelector: (s: string) => { setAttribute: (n: string, v: string) => void } | null };
@@ -25,10 +24,7 @@ export function isLight(c: string): boolean {
  */
 export const tintsTop = (curtain: string): boolean => curtain === 'open';
 
-/**
- * Whether a colour is solid enough to stand under the status bar. A page's colour that is transparent (rgba(…, 0), or
- * "transparent") painted html and body clear, and the phone's own home screen showed through behind the bar.
- */
+/** Whether a page's colour is solid enough to stand behind it: a transparent one (rgba(…, 0), or "transparent") leaves its stage clear. */
 export function isSolid(c: string): boolean {
   const t = c.trim().toLowerCase();
   if (!t || t === 'transparent') return false;

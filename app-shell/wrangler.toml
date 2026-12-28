@@ -1,6 +1,7 @@
 name = "tiffin-app"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
-main = "src/worker.ts"
+# The core: uploading, checking, keeping, playing and passing on. Hermes alone runs the whole.
+main = "src/core.ts"
 compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
@@ -12,9 +13,10 @@ directory = "./dist"
 binding = "ASSETS"
 run_worker_first = true
 
-# Production: app.tiffin.club on tiffin's own data (never Campsite's). Secrets as staging's, less STAGING_PASS: the test
-# sign-in is off. Released only by promoting what staging runs (release.yml).
-# The keeper's tick: tiffin's own agent keeps the tiffins due (src/keep/keeper.ts).
+# Production: app.tiffin.club on tiffin's own data (never Campsite's), kept in the eastern United States. Secrets as staging's, less
+# STAGING_PASS: the test sign-in is off. Released only by promoting a commit that passed on staging (release.yml), and only where
+# all it stands on is there (scripts/ready.mjs).
+# The clock's tick: covers, looks, versions, prints and the Trash (src/app.ts scheduled).
 [triggers]
 crons = ["*/30 * * * *"]
 
@@ -24,10 +26,6 @@ custom_domain = true
 
 [vars]
 APP_ORIGIN = "https://app.tiffin.club"
-# Hearing in the talk (src/hear/hear.ts): without a day set here /api/hear answers 404 and the microphone is never on,
-# whatever the key. The owner's own numbers, the same as staging's: one hundred minutes a day, one minute a hold (12-13).
-HEAR_DAY_SECONDS = "6000"
-HEAR_HOLD_SECONDS = "60"
 # No MAKES_PER_DAY, PAGES_PER_DAY, UPLOADS_PER_DAY or TIFFINS_PER_DAY here, ever: production's day is the code's own 12 makes, 40 pages
 # and 20 of a person's own uploads (#597). The three are read on a twin only (src/gate.ts isTwin), so staging's numbers
 # open testing and never someone making tiffins for real.
@@ -45,15 +43,44 @@ name = "DATASET_LIMIT"
 namespace_id = "7311"
 simple = { limit = 30, period = 60 }
 
+# A person's upload (src/connector/uploads.ts): one put_url takes its file at most 10 times a minute, as each may publish
+# and play a page; and one address registers at most 30 apps a minute (src/connector/oauth.ts), many people's apps
+# coming from the same servers. Free; counted per Cloudflare location.
+[[ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7321"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7331"
+simple = { limit = 30, period = 60 }
+
 [[d1_databases]]
 binding = "DB"
-database_name = "tiffin"
-database_id = "5ac0f5d7-b4aa-4dbd-bf36-70eb75eb8e23"
+database_name = "tiffin-us"
+database_id = "7ae4fcde-7232-4390-b3bf-ad03cfc22d46"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
 binding = "R2"
-bucket_name = "tiffin"
+bucket_name = "tiffin-us"
+
+# The browser that looks at what is uploaded (cside/), production's own.
+[[services]]
+binding = "CSIDE"
+service = "tiffin-cside-production"
+
+# The bell rung for a person's app that waits (bell/, src/connector/bell.ts), production's own.
+[[durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell-production"
+
+# Cloudflare Images draws the picture a shared link carries (src/page/card.ts): once a cover, then kept in R2. Without it a
+# link carries its cover as it is.
+[images]
+binding = "IMAGES"
 
 # Runs (src/run/runs.ts): a request writes the run and hands it here; this worker makes it, one run a message, with
 # its own fifteen minutes. A run whose work throws is tried again up to max_retries times, later each time (src/run/retry.ts);
@@ -69,17 +96,56 @@ max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-dlq"
 
-# staging.tiffin.club runs this same app as the staging twin, on its own data. Secrets set by the owner: STAGING_PASS
-# (marks a twin; opens nothing, src/gate.ts), ANTHROPIC_API_KEY (the house rail, src/model/rails/house.ts), GOOGLE_CLIENT_ID and
-# GOOGLE_CLIENT_SECRET (sign-in), GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET (Workspace, docs/GOOGLE-OAUTH.md), ELEVENLABS_API_KEY (speech in the talk, src/hear/hear.ts; HEAR_DAY_SECONDS and HEAR_HOLD_SECONDS are the owner's 100 minutes a day and one minute a hold), and for a person's own ChatGPT plan OPENAI_SIWC_CLIENT_ID (+ _SECRET if confidential)
-# and VAULT_SECRET (32+ random bytes, base64: openssl rand -base64 32). Deploy: wrangler deploy --env staging
+# The looks kept pages wait for (src/page/checks.ts), apart from the runs, so neither waits behind the other.
+[[queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks"
+
+[[queues.consumers]]
+queue = "tiffin-looks"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-dlq"
+
+# Views (src/page/views.ts), written many at a time.
+[[queues.producers]]
+binding = "VIEWS"
+queue = "tiffin-views"
+
+[[queues.consumers]]
+queue = "tiffin-views"
+max_batch_size = 100
+max_batch_timeout = 5
+max_retries = 3
+dead_letter_queue = "tiffin-views-dlq"
+
+# A work's words, put into other tongues (src/tongue/keep.ts), apart from the looks: a few at a time, each minutes long.
+[[queues.producers]]
+binding = "WORDS"
+queue = "tiffin-words"
+
+[[queues.consumers]]
+queue = "tiffin-words"
+max_batch_size = 1
+max_batch_timeout = 0
+max_concurrency = 3
+max_retries = 3
+dead_letter_queue = "tiffin-words-dlq"
+
+# staging.tiffin.club runs this same app as the staging twin, on its own data. What each secret is for: STAGING_PASS marks a
+# twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts) and the translations (src/tongue/translate.ts); OPENROUTER_API_KEY, the translations by OpenRouter instead, set by hand; GOOGLE_CLIENT_ID and
+# GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
+# ELEVENLABS_API_KEY, speech in the talk (src/hear/hear.ts); OPENAI_SIWC_CLIENT_ID (and _SECRET), a person's own ChatGPT plan;
+# VAULT_SECRET, the vault and the links of private pages (src/page/link.ts); TWIN_PEOPLE, who may sign in to a twin
+# (src/account/auth.ts twinLets). None is ever written here.
 [env.staging]
 name = "tiffin-staging"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "staging.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://staging.tiffin.club", LOUNGE_SINCE = "1797744000000", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
+vars = { APP_ORIGIN = "https://staging.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", LOUNGE_SINCE = "1797744000000", LOUNGE_BY_ITSELF = "on", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
 triggers = { crons = ["*/30 * * * *"] }
 
 [[env.staging.ratelimits]]
@@ -92,6 +158,9 @@ name = "DATASET_LIMIT"
 namespace_id = "7312"
 simple = { limit = 30, period = 60 }
 
+# No UPLOAD_LIMIT or REGISTER_LIMIT on staging: nothing there holds back an upload or an app while it is being built
+# (owner, 12-21: those barriers are for production). A Worker without the binding has no limit (src/connector/uploads.ts).
+
 [[env.staging.d1_databases]]
 binding = "DB"
 database_name = "tiffin-staging"
@@ -102,10 +171,18 @@ migrations_dir = "migrations"
 binding = "R2"
 bucket_name = "tiffin-staging"
 
+[env.staging.images]
+binding = "IMAGES"
+
 # C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
 [[env.staging.services]]
 binding = "CSIDE"
 service = "tiffin-cside"
+
+[[env.staging.durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell"
 
 [[env.staging.queues.producers]]
 binding = "RUNS"
@@ -118,19 +195,54 @@ max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-staging-dlq"
 
-# hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same
-# commit and on staging's data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs
-# queue makes the runs asked for here; the keeper's tick stays with staging, which keeps the same tiffins. The host is
-# meant to sit behind Cloudflare Access. Secrets as staging's. Deploy: wrangler deploy --env hermes
+[[env.staging.queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-looks-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-staging-dlq"
+
+[[env.staging.queues.producers]]
+binding = "VIEWS"
+queue = "tiffin-views-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-views-staging"
+max_batch_size = 100
+max_batch_timeout = 5
+max_retries = 3
+dead_letter_queue = "tiffin-views-staging-dlq"
+
+[[env.staging.queues.producers]]
+binding = "WORDS"
+queue = "tiffin-words-staging"
+
+[[env.staging.queues.consumers]]
+queue = "tiffin-words-staging"
+max_batch_size = 1
+max_batch_timeout = 0
+max_concurrency = 3
+max_retries = 3
+dead_letter_queue = "tiffin-words-staging-dlq"
+
+# hermes.tiffin.club: the owner's own space on the staging twin, released with staging from the same commit and on staging's
+# data, where the agent runs on the person's own Hermes (src/model/agent.ts). Its own runs queue makes the runs asked for
+# here. Each place moves its own pages' pipes (src/page/pipes.ts). Secrets as staging's.
 [env.hermes]
+main = "src/worker.ts"
 name = "tiffin-hermes"
 account_id = "694f1b84cf94081d209cff8c612d51fc"
 workers_dev = false
 preview_urls = false
 routes = [{ pattern = "hermes.tiffin.club", custom_domain = true }]
-vars = { APP_ORIGIN = "https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", CSIDE_DAY_SECONDS = "18000", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
-# No clock of its own: staging's ticks already keep this data, and a second tick ran every job twice on it (two covers jobs on one C-Side box).
-triggers = { crons = [] }
+vars = { APP_ORIGIN = "https://hermes.tiffin.club", TWIN_SIBLINGS = "https://staging.tiffin.club,https://hermes.tiffin.club", PLACE = "hermes", HOUSE_UNLIMITED = "*", HEAR_DAY_SECONDS = "6000", HEAR_HOLD_SECONDS = "60", MAKES_PER_DAY = "100", PAGES_PER_DAY = "off", UPLOADS_PER_DAY = "off", TIFFINS_PER_DAY = "off" }
+# Its clock does its own work alone (src/worker.ts clock): staging's keeps the data the two share. A quarter past, so the two do
+# not ask for the browser at once.
+triggers = { crons = ["15,45 * * * *"] }
 
 [[env.hermes.ratelimits]]
 name = "LIVE_LIMIT"
@@ -142,20 +254,39 @@ name = "DATASET_LIMIT"
 namespace_id = "7313"
 simple = { limit = 30, period = 60 }
 
+[[env.hermes.ratelimits]]
+name = "UPLOAD_LIMIT"
+namespace_id = "7323"
+simple = { limit = 10, period = 60 }
+
+[[env.hermes.ratelimits]]
+name = "REGISTER_LIMIT"
+namespace_id = "7333"
+simple = { limit = 30, period = 60 }
+
 [[env.hermes.d1_databases]]
 binding = "DB"
 database_name = "tiffin-staging"
 database_id = "c5b1876d-64ad-4d3a-a615-5308e183a6a4"
-migrations_dir = "migrations"
+# This database is migrated by the staging release alone (release.yml, --env staging). Hermes declares no migrations and
+# none is ever applied with --env hermes: the same file would run from two places on one database.
 
 [[env.hermes.r2_buckets]]
 binding = "R2"
 bucket_name = "tiffin-staging"
 
+[env.hermes.images]
+binding = "IMAGES"
+
 # C-Side, tiffin's browser (cside/): captures the pictures of the pages found for a page being made.
 [[env.hermes.services]]
 binding = "CSIDE"
 service = "tiffin-cside"
+
+[[env.hermes.durable_objects.bindings]]
+name = "BELL"
+class_name = "Bell"
+script_name = "tiffin-bell"
 
 [[env.hermes.queues.producers]]
 binding = "RUNS"
@@ -167,3 +298,37 @@ max_batch_size = 1
 max_batch_timeout = 0
 max_retries = 3
 dead_letter_queue = "tiffin-runs-hermes-dlq"
+
+[[env.hermes.queues.producers]]
+binding = "LOOKS"
+queue = "tiffin-looks-hermes"
+
+[[env.hermes.queues.consumers]]
+queue = "tiffin-looks-hermes"
+max_batch_size = 1
+max_batch_timeout = 0
+max_retries = 3
+dead_letter_queue = "tiffin-looks-hermes-dlq"
+
+[[env.hermes.queues.producers]]
+binding = "VIEWS"
+queue = "tiffin-views-hermes"
+
+[[env.hermes.queues.consumers]]
+queue = "tiffin-views-hermes"
+max_batch_size = 100
+max_batch_timeout = 5
+max_retries = 3
+dead_letter_queue = "tiffin-views-hermes-dlq"
+
+[[env.hermes.queues.producers]]
+binding = "WORDS"
+queue = "tiffin-words-hermes"
+
+[[env.hermes.queues.consumers]]
+queue = "tiffin-words-hermes"
+max_batch_size = 1
+max_batch_timeout = 0
+max_concurrency = 3
+max_retries = 3
+dead_letter_queue = "tiffin-words-hermes-dlq"

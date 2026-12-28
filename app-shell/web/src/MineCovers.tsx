@@ -1,100 +1,168 @@
-import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Cover, PageInfo } from './api.js';
-import { dotsOf, gridOf, lastVisit, shelvesOf } from './shelves.js';
+import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Cover, PageInfo, Pile } from './api.js';
+import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
+import { type Ask, type Hears, isOpen, standOf } from './asking.js';
+import { nameOf } from './madeby.js';
+import { type BoardCards, Boards } from './Boards.js';
+import { copySoon } from './copy-soon.js';
+import { dayName } from './dates.js';
+import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
 import { faceOf } from './badge.js';
-import { Back } from './icons.js';
+import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
+import { laidOn, RECEIVED } from './leave.js';
+import { everyWork, found } from './find.js';
+import { Find } from './icons.js';
+import { usePlaying } from './Preview.js';
 
 /*
  * Mine as the tiffins the person keeps (owner 2026-12-20, plan item 5: "마인 현재 너무 중구난방임 너무 계속 스크롤"), on one
- * screen that never scrolls down: three shelves one above the other (the Mine redesign, C2), each going sideways. New, what
- * came since their last visit; Continue, a tiffin begun and not finished; All, every other tiffin, in an order that never moves.
- * The shelves are worked out once a visit (shelves.ts). A tap plays the page the cover shows (no sheet first). What others
- * sent by a link stands as one cover of its own, Received, first in All, and plays the latest of them.
- * A shelf shows twelve (P1-8, audit 12-21: All was one row 11,571 px wide, its end out of a mouse's reach); a shelf with
- * more opens, by its name, as a grid of pages in Mine's place, turned by a button a page or the arrow keys.
+ * screen that never scrolls down. Their own agent groups them (group_tiffins, owner 12-25): then Mine is those groups, each a
+ * board of its covers, what came last on the first (Boards.tsx). Nothing here is sorted by hand. Until it is grouped it is one
+ * wall of cards of one size, what moved last first, each with what belongs to it lying behind it (shelves.ts laidWall, owner 12-26), and the line
+ * to ask an agent with is one tap away. The AI that is on one, or that one waits for, stands by its name.
+ * What a tap does is what the card shows (owner 12-22: "안 보이는 것들이 너무 많아 … 구분이 좀 이상해"; 40 works stood behind
+ * one picture that played one of them): one picture plays it; several pictures are a tiffin of several, and a tap lays all of
+ * its chapters out in Mine's place. Of a tiffin begun the picture is the one chapter left off, so it plays; the name under it lays
+ * the rest out. A tiffin that is one work in its versions is one picture, the latest, on the others of its line where there are any;
+ * its name opens the line, and nothing else stands on that screen. What others sent by a link stands as one cover of its own, Received, after those begun, or a board of its own.
+ * All opens every one as a grid of pages in Mine's place, turned by a button a page or the arrow keys (P1-8, audit 12-21); a
+ * board's name opens that board in the same grid, and a tiffin's chapters are laid out in it too (CoverGrid.tsx).
+ * A card plays its page while a mouse rests on it, one at a time (Preview.tsx); nothing plays by itself.
+ * The glass at the top looks through every work in hand, the Lounge's too (find.ts, review 12-23), in that grid again.
  */
-type Card = { key: string; name: string; n: number; seen: number; face: { look: CSSProperties; title?: string }; go: () => void };
+const ASK = 'Group my tiffins on tiffin for me: read them all with my_tiffins, decide yourself which belong together, and put every one in a group with group_tiffins.';
+const COPIED_MS = 2400;
+/** The most that lie behind one picture on the wall: each keeps a finger's width. */
+const BEHIND = 3;
 
-const SEGS = 12;
-const SHELF = 12;
-/** The last visit, read once as the app starts (shelves.ts). */
-const SINCE = lastVisit(localStorage);
-
-const Face = ({ c }: { c: Card }): JSX.Element => <button className="cover tap" type="button" aria-label={`${c.name}, ${c.n} ${c.n === 1 ? 'chapter' : 'chapters'}`} onClick={c.go}>
-  <i className="cover-face" style={c.face.look}>{c.face.title && <b className="face-title" aria-hidden="true">{c.face.title}</b>}</i>
-  <span className="cover-tag"><span className="cover-name">{c.name}</span></span>
-  {/* How far in, as one mark a chapter; the line stands under every card, empty for one chapter, so the pictures line up. */}
-  <span className="cover-segs" aria-hidden="true">{c.n > 1 && Array.from({ length: Math.min(c.n, SEGS) }, (_, i) => <i key={i} data-on={i < Math.round((c.seen / c.n) * Math.min(c.n, SEGS)) ? '' : undefined} />)}</span>
-</button>;
-
-export function MineCovers({ covers, received, onCover, onOpen, empty }: {
-  covers: Cover[]; received: PageInfo[];
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, empty, upload }: {
+  covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
+  /** The pages on stage this visit, seen before the server says so. */
+  looked: ReadonlySet<string>;
+  /** The tiffin playing from Mine: what lies laid out follows it, so closing it leads to where the person is. */
+  stage?: string;
+  /** The work in Focus, from wherever it was opened; `shows`, opened from no shelf, Mine shows it once Focus is left (leave.ts), and says so: once as it
+   * does, for the covers to be asked again, and once it is `done`. */
+  playing?: PageInfo; shows: boolean; onShown: (done: boolean) => void;
+  /** Mine is the face shown (`here`), and nothing plays over it (`awake`): only then are the keys Mine's. */
+  awake: boolean; here: boolean;
+  /** Nothing of the app's lies over it (the curtain, a sheet, the profile): a card may play. */
+  clear: boolean;
+  /** Goes on with a tiffin where it was left. */
   onCover: (cover: Cover) => void;
-  onOpen: (chapters: PageInfo[], id: string) => void;
+  /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
+  onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
+  /** Opens the line of a work, out of where its picture stands. */
+  onLine: (page: PageInfo, from: DOMRect) => void;
   empty?: ReactNode;
+  /** Puts a file of theirs in Mine; none signed out. */
+  upload?: ReactNode;
 }): JSX.Element {
-  const shelves = useMemo(() => shelvesOf(covers, SINCE), [covers]);
+  const shelves = useMemo(() => shelvesOf(covers), [covers]), groups = useMemo(() => boardsIn(covers), [covers]);
+  /** What is laid out as a grid of cards: every one of them, or one board, by its key. */
   const [open, setOpen] = useState<string | null>(null);
-  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, n: c.count, seen: c.seen, face: faceOf(c, c.subject), go: () => onCover(c) });
-  const given: Card[] = received[0] ? [{ key: 'received', name: 'Received', n: received.length, seen: 0, face: faceOf(received[0], 'Received'), go: () => onOpen(received, received[0]!.id) }] : [];
-  const rows = ([['New', shelves.fresh.map(card)], ['Continue', shelves.going.map(card)], ['All', [...given, ...shelves.all.map(card)]]] as [string, Card[]][])
-    .filter(([, list]) => list.length);
-  const grid = rows.find(([name, list]) => name === open && list.length > SHELF);
-  return <div className="covers">
-    {grid ? <Grid name={grid[0]} list={grid[1]} onBack={() => setOpen(null)} /> : covers.length || given.length ? <div className="mshelves">
-      {rows.map(([name, list]) => <section key={name} className="mshelf" aria-label={name}>
-        <h2 className="mshelf-name">{list.length > SHELF
-          ? <button className="mshelf-more tap" type="button" aria-label={`${name}, every one`} onClick={() => setOpen(name)}>{name}<Chevron /></button>
-          : name}</h2>
-        <div className="mshelf-row">
-          {list.slice(0, SHELF).map((c) => <Face key={c.key} c={c} />)}
-        </div>
-      </section>)}
-    </div> : empty}
-  </div>;
-}
-
-const Chevron = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>;
-
-/** Every tiffin on one shelf, as pages of a grid that fits the screen (shelves.ts gridOf), one page across at a time. */
-function Grid({ name, list, onBack }: { name: string; list: Card[]; onBack: () => void }): JSX.Element {
-  const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  const [at, setAt] = useState(0);
+  const [laid, setLaid] = useState<string | null>(null);
+  /** What is looked for; null while nothing is. */
+  const [asked, setAsked] = useState<string | null>(null);
+  const works = useMemo(() => everyWork([...[...covers].sort((a, b) => b.latest - a.latest).flatMap((c) => [...(lineOfCover(c) ?? [pageOfCover(c)])].reverse()) as PageInfo[], ...received], lounge, new Set(covers.filter((c) => c.own).map((c) => c.tr))), [covers, received, lounge]);
+  const hits = useMemo(() => (asked === null ? [] : found(works, asked)), [works, asked]);
+  useEffect(() => { if (stage) setLaid((l) => (l && l !== RECEIVED ? stage : l)); }, [stage]);
+  /** The AI at a tiffin of theirs, or the one it waits for. */
+  const aiOn = (c: Cover): Pick<Card, 'ai'> => {
+    const ids = new Set([c.id, ...(c.line ?? []).map((p) => p.id)]), a = asks.find((x) => isOpen(x) && (ids.has(x.page) || ids.has(x.as))), name = a && (a.app ?? a.told?.app ?? a.for);
+    return name ? { ai: { name: nameOf(name), has: standOf(a, ais) } } : {};
+  };
+  /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
+  const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);
+  const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.yours ? 'Not kept yet' : c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
+    ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
+    : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => onLine(pageOfCover(c), from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
+  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: c.yours ? 'Not kept yet' : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
+  /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
+  const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
+  const sentCard = (p: PageInfo): Card => ({ key: p.id, name: whose(p), label: whose(p), faces: [faceOf(p, p.title)], unseen: p.sent?.fresh ?? false, go: () => onOpen(received, p.id, false) });
+  const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
+    unseen: received.some((p) => p.sent?.fresh), ...(received[0].sent ? { day: received[0].sent.name } : {}), ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
+  const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const el = box.current!;
-    const read = (): void => setSize({ w: el.clientWidth, h: el.clientHeight });
+    if (!floor) return;
+    // Its padding keeps clear of the header, the line All and the glass stand on, and the home bar; what is inside it is the wall's.
+    const read = (): void => { const s = getComputedStyle(floor); setRoom({ w: floor.clientWidth, h: floor.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) }); };
     read();
     const ro = new ResizeObserver(read);
-    ro.observe(el); return () => ro.disconnect();
-  }, []);
-  // The page keeps 12 px at each side, as the shelves do.
-  const { cols, rows } = gridOf(size.w - 24, size.h);
-  const per = cols * rows;
-  const pages = Array.from({ length: Math.ceil(list.length / per) }, (_, i) => list.slice(i * per, (i + 1) * per));
-  const go = (i: number): void => {
-    const el = box.current; if (!el) return;
-    const to = Math.max(0, Math.min(pages.length - 1, i));
-    el.scrollTo({ left: to * el.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  };
-  const turn = useRef(go); turn.current = go;
-  const now = useRef(at); now.current = at;
-  useEffect(() => {
-    const key = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') { e.stopImmediatePropagation(); onBack(); }
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); turn.current(now.current + (e.key === 'ArrowRight' ? 1 : -1)); }
+    ro.observe(floor); return () => ro.disconnect();
+  }, [floor]);
+  const deep = (c: Cover | null): boolean => c !== null && behindOf(c).length > 0;
+  const wall = room.w ? wallOf(room.w - 24, room.h, covers.reduce((n, c) => n + (deep(c) ? 2 : 1), given.length)) : null;
+  /** Mine's tiffins as the wall has them, Received (null) behind the last of those begun and on the wall whatever it holds: how many works that is comes of which they are. */
+  const { put, rest } = useMemo(() => {
+    const lay = (seats: number): ReturnType<typeof laidWall<Cover | null>> => {
+      const line: (Cover | null)[] = inOrder(shelves, seats); if (given[0]) line.splice(Math.min(shelves.recent.length + shelves.going.length, Math.max(0, seats - 1)), 0, null);
+      return laidWall(line, deep, wall?.cols ?? 1, wall?.rows ?? 0);
     };
-    addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
-  }, []);
-  return <section className="mgrid" aria-label={name}>
-    <h2 className="mgrid-head"><button className="mgrid-back tap" type="button" aria-label="Back to the shelves" onClick={onBack}><Back /></button>{name}</h2>
-    <div className="mgrid-pages" ref={box} onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
-      {size.w > 0 && pages.map((page, i) => <div key={i} className="mgrid-page" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-        {page.map((c) => <Face key={c.key} c={c} />)}
-      </div>)}
-    </div>
-    {pages.length > 1 && <nav className="mgrid-dots" aria-label="Pages">
-      {pages.map((_, i) => i).slice(...dotsOf(pages.length, at, Math.floor(size.w / 44))).map((i) => <button key={i} className="tap" type="button" aria-label={`Page ${i + 1}`} aria-current={i === at ? 'true' : undefined} onClick={() => go(i)}><i /></button>)}
-    </nav>}
-  </section>;
+    return lay(lay(wall?.holds ?? 0).put.length);
+  }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
+  const begun = (c: Cover): boolean => c.seen > 0 && c.seen < c.count;
+  const show = (c: Cover): Card => ({ ...(begun(c) ? going(c) : card(c)), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
+  /** The same with what lies behind it beside it: its picture plays, and those behind it and its name open all of it. */
+  const wide = (c: Cover): Card => ({ ...show(c), wide: true, behind: behindOf(c), faces: [faceOf(c, c.lined ? c.subject : c.title)], page: pageOfCover(c), go: () => onCover(c), all: c.lined ? (from) => onLine(pageOfCover(c), from) : () => setLaid(c.tr) });
+  const more = list.length > holds || groups.length > 0;
+  // A group's pictures are those the first board does not show already, where enough are left; all of them stand in it opened.
+  const fresh = new Set(groups[0]?.covers), front = (g: (typeof groups)[number]): Cover[] => { const rest = g === groups[0] ? [] : g.covers.filter((c) => !fresh.has(c)); return rest.length > 2 ? rest : g.covers; };
+  const boards: BoardCards[] = groups.map((g) => ({ key: g.key, name: g.name, n: g.covers.length, cards: front(g).map(show), go: () => setOpen(g.key) }));
+  if (boards.length && given[0]) boards.splice(1, 0, { key: RECEIVED, name: 'Received', n: received.length, go: () => setLaid(RECEIVED), cards: received.map((p) => ({ ...sentCard(p), page: p })) });
+  // Asked of the agent they work with, in its own chat: tiffin sorts nothing by itself. Gone once every one stands in a group.
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => { if (copied === null) return; const t = window.setTimeout(() => setCopied(null), COPIED_MS); return () => clearTimeout(t); }, [copied]);
+  const loose = more && covers.some((c) => c.own && !c.group);
+  const box = useRef<HTMLDivElement>(null), played = useRef<PageInfo | undefined>(undefined);
+  if (playing) played.current = playing;
+  /** The card ringed in the grid laid out for the work just left: its key. */
+  const [mark, setMark] = useState<string | null>(null);
+  // Shown at once, and again as the covers come back: having been seen, it may stand on another shelf. Not once the person has gone on.
+  const told = useRef(false), done = useRef(onShown); done.current = onShown;
+  useEffect(() => {
+    if (!shows || !awake) return;
+    const on = (): void => done.current(true), ways = ['pointerdown', 'keydown', 'wheel'];
+    ways.forEach((w) => addEventListener(w, on, true));
+    return () => ways.forEach((w) => removeEventListener(w, on, true));
+  }, [shows, awake]);
+  useEffect(() => {
+    if (!shows) { told.current = false; return; }
+    if (!awake || !played.current) return;
+    // Asked for before anything else, with none here too: the work just left may be their first.
+    onShown(told.current); told.current = true;
+    // Left before the covers came: it waits for them.
+    if (!(covers.length || received.length)) return;
+    const to = laidOn(played.current, covers, received.map((p) => p.id), boards.length ? groups.map((g) => [g.key, g.covers.map((c) => c.tr)] as const) : [['all', list.map((c) => c.key)]], (row) => (!boards.length ? holds : row === 'new' ? 1 : 0));
+    if (!to) return;
+    const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
+    el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
+    if (to.laid) { setMark(played.current.id); setLaid(to.cover); } else if (to.open) { setMark(to.cover); setOpen(to.open); }
+  }, [shows, awake, covers, received.length]);
+  /** Where a list opens at, and its card ringed: the work just left. */
+  const marked = (list: Card[]): { list: Card[]; start?: number } => { const i = list.findIndex((c) => c.key === mark); return i < 0 ? { list } : { list: list.map((c, j) => (j === i ? { ...c, on: true } : c)), start: i }; };
+  const cover = laid ? covers.find((c) => c.tr === laid && !c.lined) : undefined;
+  const board = groups.find((g) => g.key === open), grid = board ? { name: board.name, list: board.covers.map(show) } : open === 'all' && more ? { name: 'All', list } : null, sent = laid === RECEIVED && received.length > 0;
+  const over = Boolean(grid || cover || sent || asked !== null);
+  /** What stands around the one laid out: its group's others. */
+  const kin = kinOf(all, cover?.tr);
+  const plays = usePlaying(awake && !over && clear);
+  // What a grid covers stays as it was left, out of reach: the way back is to the same place.
+  const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
+  return <div className="covers" ref={box}>
+    {covers.length || given.length ? <div className="mshelves" ref={setFloor} inert={over}>
+      {find}{upload}
+      {more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
+      {loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
+      {boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
+        : wall && <section className="mshelf" aria-label="Mine" style={{ gridTemplateColumns: `repeat(${wall.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${wall.rows}, minmax(0, ${cardOf(room.w - 24, wall.cols, WALL_UNDER)}px))` }}>
+          {put.map(({ c, wide: w }) => (c ? w ? wide(c) : show(c) : given[0]!)).map((c) => <Face key={c.key} c={c} rests={{ plays: plays.of(c.key), over: plays.over, out: plays.out }} />)}
+        </section>}
+    </div> : <>{asked === null && empty}{find}{!over && upload}</>}
+    {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
+    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
+    {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
+    {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
+  </div>;
 }

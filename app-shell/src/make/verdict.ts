@@ -48,7 +48,7 @@ export const keepable = (g: Gates, look: Look | null): boolean => g.g1 !== 'fail
  * What plays all the same (12-21, Deep Time refused for it): a main canvas drawn under its box's resolution is soft, not
  * broken. It fails G3 and is said as advice, on every page alike.
  */
-const OWN_PLAYS = ['CANVAS_SCALE'];
+export const OWN_PLAYS = ['CANVAS_SCALE'];
 /** The gates that failed, for the card and the log: [] when none did. */
 export const failed = (g: Gates): Gate[] => GATES.filter((k) => g[k] === 'fail');
 

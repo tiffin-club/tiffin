@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The runs queues as Cloudflare has them (src/run/retry.ts, wrangler.toml): each consumer retries as wrangler.toml says
+// The runs and looks queues as Cloudflare has them (src/run/retry.ts, wrangler.toml): each consumer retries as wrangler.toml says
 // and hands what still fails to its dead-letter queue. Reads only.
 //   node scripts/queues.mjs tiffin-runs-staging tiffin-runs-hermes
 // Needs CLOUDFLARE_API_TOKEN (Queues read) and CLOUDFLARE_ACCOUNT_ID, as the release has.

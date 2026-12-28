@@ -1,7 +1,11 @@
+import { plain } from '../safety/outside.js';
+import { MADE_BLOCK } from './meta.js';
 import { childHeld } from './report.js';
-import { filesAt, type LinkEnv } from './link.js';
+import { filesAt, sourceKey, type LinkEnv } from './link.js';
+import { nextFile, nextFiles, nextOf } from './next.js';
 import { fileOf } from './paths.js';
 import { kindOf, liftInline, rooted, type Row } from './bundle.js';
+import { bytesOf, type Version } from './versions.js';
 
 /*
  * A page read back by its owner's agent, to change it (owner 2026-12-21: an agent could change a page another model made,
@@ -12,53 +16,103 @@ import { kindOf, liftInline, rooted, type Row } from './bundle.js';
 
 /** The characters one answer carries: about what one tool call of claude.ai can. */
 export const PIECE = 40_000;
-/** The files an answer names; a page may have a thousand. */
-const NAMED = 200;
 /** The name `file` takes for the page's data: no file of a page can have it, as a file has an extension. */
 export const DATA = 'data';
+/**
+ * The name `file` takes for the page's shared link, which no list carries (owner 12-22: a chat that saw every page's key
+ * in a list gave up checking for a page it had already sent). No file of a page can have it either.
+ */
+export const LINK = 'link';
 
 type Env = LinkEnv & { DB: D1Database; R2: R2Bucket };
 export interface Source {
-  title: string; url: string;
-  files: { path: string; bytes: number; url: string }[]; more: number; dataChars: number;
+  title: string; /** Its html whole, by a key of its own; null without the secret that signs one. */ url: string | null;
+  /** Every file it has (a page may have a thousand), each at `filesUrl` and its path. */
+  filesUrl: string; files: { path: string; bytes: number }[]; dataChars: number;
   what: string; text: string; from: number; to: number; of: number;
 }
 
+// Who made it is said anew by whoever changes it: the block is not handed on (meta.ts MADE_BLOCK).
+const handed = (html: string): string => liftInline(rooted(html)).html.replace(MADE_BLOCK, '');
+
 /** The page's html as update_page takes it back. */
-export async function sourceHtml(r2: R2Bucket, id: string): Promise<string | null> {
-  const o = (await r2.get(`pages/${id}/sent.html`)) ?? (await r2.get(`pages/${id}/index.html`));
-  return o ? liftInline(rooted(await o.text())).html : null;
+export async function sourceHtml(r2: R2Bucket, id: string, next: string | null = null): Promise<string | null> {
+  const o = (await nextFile(r2, id, next, 'sent.html')) ?? (await nextFile(r2, id, next, 'index.html'));
+  return o ? handed(await o.text()) : null;
 }
 
-const readable = (type: string | null): boolean => !!type && (/^text\//.test(type) || /(?:json|xml|javascript)$/.test(type));
+export const readable = (type: string | null): boolean => !!type && (/^text\//.test(type) || /(?:json|xml|javascript)$/.test(type));
+
+/** All of it as one piece, for a part to be looked for in. */
+export const wholeOf = (whole: string): { text: string; from: number; to: number; of: number } => ({ text: whole, from: 0, to: whole.length, of: whole.length });
+
+/** From `offset`, what one answer carries, never cut between the two halves of one character; null past the end. */
+function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
+  if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return null;
+  let to = Math.min(whole.length, offset + PIECE);
+  if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
+  return { text: whole.slice(offset, to), from: offset, to, of: whole.length };
+}
+
+/**
+ * Another maker's page, as it plays: its html or one of its text files, with the paths of the rest. Never its data, its
+ * brief, a change of it that waits, or an address of its files. The caller has checked that its maker allows it (remix.ts).
+ */
+export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
+  const path = file ? fileOf(file) : null, o = path ? await nextFile(r2, id, null, `assets/${path}`) : null;
+  if (file && !o) return { error: 'NO_FILE' };
+  if (file && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
+  const whole = o ? await o.text() : await sourceHtml(r2, id);
+  if (whole === null) return { error: 'NOT_FOUND' };
+  const piece = pieceOf(plain(whole), offset);
+  return piece ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
+}
 
 /** One piece of a page's html, of one of its text files, or of its data. The caller has checked whose page it is. */
-export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin: string, file?: string, offset = 0): Promise<Source | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET'; url?: string }> {
+export async function sourceOf(env: Env, row: Row & { link_gen: number }, origin: string, file?: string, offset = 0, /** The piece an answer carries; all of it where a part is looked for. */ piece: typeof pieceOf = pieceOf): Promise<Source | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET'; url?: string }> {
   if (await childHeld(env.DB, row.id)) return { error: 'NOT_FOUND' };
-  const at = origin + (await filesAt(env, row)), own = `pages/${row.id}/`;
-  const data = (await (await env.R2.get(own + 'data.json'))?.text()) ?? 'null';
+  // A change that waits for its look, or did not pass, is what the next change is made upon (src/page/next.ts).
+  const next = (await nextOf(env.DB, row.id))?.name ?? null;
+  const at = origin + (await filesAt(env, row)) + (next ? `~n${next}/` : '');
+  const data = (await (await nextFile(env.R2, row.id, next, 'data.json'))?.text()) ?? 'null';
   let whole: string | null;
-  if (!file) whole = await sourceHtml(env.R2, row.id);
+  if (!file) whole = await sourceHtml(env.R2, row.id, next);
   else if (file === DATA) whole = data;
   else {
-    const path = fileOf(file), o = path ? await env.R2.get(`${own}assets/${path}`) : null;
+    const path = fileOf(file), o = path ? await nextFile(env.R2, row.id, next, `assets/${path}`) : null;
     if (!o) return { error: 'NO_FILE' };
     if (!readable(kindOf(path))) return { error: 'NOT_TEXT', url: `${at}assets/${path}` };
     whole = await o.text();
   }
   if (whole === null) return { error: 'NOT_FOUND' };
-  if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return { error: 'BAD_OFFSET' };
-  let to = Math.min(whole.length, offset + PIECE);
-  // Never between the two halves of one character.
-  if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
-  const files: { path: string; bytes: number; url: string }[] = [];
-  for (let cursor: string | undefined, more = true; more;) {
-    const l = await env.R2.list({ prefix: own + 'assets/', ...(cursor ? { cursor } : {}) });
-    for (const o of l.objects) { const path = o.key.slice((own + 'assets/').length); files.push({ path, bytes: o.size, url: `${at}assets/${path}` }); }
-    more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
-  }
-  return { title: row.title, url: at + SOURCE_FILE, files: files.slice(0, NAMED), more: Math.max(0, files.length - NAMED), dataChars: data.length, what: file ?? 'html', text: whole.slice(offset, to), from: offset, to, of: whole.length };
+  const part = piece(whole, offset);
+  if (!part) return { error: 'BAD_OFFSET' };
+  const [files, k] = await Promise.all([nextFiles(env.R2, row.id, next), sourceKey(env, row)]);
+  return { title: row.title, url: k && `${at}${SOURCE_FILE}?s=${k}`, filesUrl: `${at}assets/`, files, dataChars: data.length, what: file ?? 'html', ...part };
 }
 
-/** Where the html is served whole, as text, under the page's own files address (bundle.ts). No file of a page is .html. */
+/**
+ * The same of one version (node.ts), from what its history keeps: its html, a text file or its data as they then were, and
+ * which of its files are the page's still. No address serves it: only the page as it is now has one.
+ */
+export async function versionSource(env: Env, id: string, v: Version, now: Version, file?: string, offset = 0, piece: typeof pieceOf = pieceOf): Promise<Pick<Source, 'what' | 'text' | 'from' | 'to' | 'of'> & { files: { path: string; same: boolean }[] } | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' | 'VERSION_GONE' }> {
+  if (await childHeld(env.DB, id)) return { error: 'NOT_FOUND' };
+  const path = file && file !== DATA ? fileOf(file) : null, named = path ? v.files[path] : undefined;
+  if (file && file !== DATA && !named) return { error: 'NO_FILE' };
+  if (named && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
+  const o = named ? await bytesOf(env.R2, id, `assets/${path}`, named, now)
+    : file ? v.data && await env.R2.get(`pages/${id}/data/${v.data}.json`)
+    : await bytesOf(env.R2, id, v.sent ? 'sent.html' : 'index.html', v.sent ?? v.html, now);
+  if (!o && !(file === DATA && !v.data)) return { error: 'VERSION_GONE' };
+  const read = o ? new TextDecoder().decode(await o.arrayBuffer()) : 'null', part = piece(file ? read : handed(read), offset);
+  return part ? { files: Object.entries(v.files).map(([p, f]) => ({ path: p, same: now.files[p] === f })), what: file ?? 'html', ...part } : { error: 'BAD_OFFSET' };
+}
+
+/** The html or a text file of one version, whole; null where it is no longer kept. */
+export async function versionText(r2: R2Bucket, id: string, v: Version, now: Version, file?: string): Promise<string | null> {
+  const named = file ? v.files[file] : v.sent ?? v.html, o = named ? await bytesOf(r2, id, file ? `assets/${file}` : v.sent ? 'sent.html' : 'index.html', named, now) : null;
+  return o && ((t) => (file ? t : handed(t)))(new TextDecoder().decode(await o.arrayBuffer()));
+}
+
+/** Where the html is served whole, as text, under the page's own files address, with its key (link.ts sourceKey, bundle.ts). No file of a page is .html. */
 export const SOURCE_FILE = 'source.html';

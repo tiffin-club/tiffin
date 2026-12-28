@@ -1,11 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { judgeCalls, judgeLounge, judgePrivate, SIZES } from './signed-out.mjs';
+import { judgeCalls, judgeLounge, judgePrivate, judgeSignIn, openEach, SIZES } from './signed-out.mjs';
 
 test('the Lounge signed out: plays, Lounge lit, nothing locked', () => {
   assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: true, signIns: 0 }), []);
   assert.equal(judgeLounge({ shut: 'private', lit: 'Lounge', playing: false, signIns: 1 }).length, 3);
+  // A Lounge with no work yet has none to play.
+  assert.deepEqual(judgeLounge({ shut: null, lit: 'Lounge', playing: false, signIns: 0 }, 0), []);
+});
+
+test('the sign-in, first: one way in, one press past it, the app under it out of reach', () => {
+  assert.deepEqual(judgeSignIn({ ways: 1, closes: true, under: true, over: 0 }), []);
+  assert.equal(judgeSignIn({ ways: 0, closes: false, under: false, over: 12 }).length, 4);
 });
 
 test("a private page's link signed out: its own card, no tab lit, nothing behind, one sign-in", () => {
@@ -32,5 +39,14 @@ test('P0-3: a Lounge page\'s calls signed out answer no 4xx, at the audit\'s two
 
 test('the Lounge pages count only their own calls, not the private link\'s deliberate 403', () => {
   const src = readFileSync(new URL('./signed-out.mjs', import.meta.url), 'utf8');
-  assert.match(src, /bad\.length = 0;\n\s*const feed = await/);
+  assert.match(src, /bad\.length = 0;\n\s*\}\n[^\n]*\n\s*await page\.close\(\);\n[^\n]*openEach\(ctx, base, ids/);
+});
+
+test('each Lounge page opens in a tab of its own; one that does not open is named, fails, and the rest are still opened', async () => {
+  const log = [];
+  const ctx = { newPage: async () => { const n = log.push([]) - 1; return {
+    goto: async (u) => { log[n].push(u); if (u.endsWith('pg_b')) throw new Error('page.goto: Timeout 30000ms exceeded.\nCall log:'); },
+    waitForTimeout: async () => {}, close: async () => { log[n].push('closed'); } }; } };
+  assert.deepEqual(await openEach(ctx, 'https://x', ['pg_a', 'pg_b', 'pg_c']), ['pg_b did not open: page.goto: Timeout 30000ms exceeded.']);
+  assert.deepEqual(log, [['https://x/?p=pg_a', 'closed'], ['https://x/?p=pg_b', 'closed'], ['https://x/?p=pg_c', 'closed']]);
 });

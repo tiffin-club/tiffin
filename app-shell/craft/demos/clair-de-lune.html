@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="tiffin-mode" content="play">
+<title>Clair de lune</title>
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden;background:#101a22;color:#efe8d6;font:400 15px/20px "Avenir Next",Avenir,"Nunito Sans",system-ui,sans-serif}
+main{position:relative;height:100%;touch-action:none;cursor:pointer;outline:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.foot{position:absolute;left:24px;right:24px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:16px;pointer-events:none}
+h1{font:400 28px/32px "Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif}
+.foot p{color:#a9b3b3;padding-top:4px}
+.go{pointer-events:auto;position:relative;width:64px;height:64px;flex:none;border:0;border-radius:50%;background:rgba(16,26,34,.72);color:inherit;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;transition:transform .14s cubic-bezier(.22,1,.36,1)}
+.go:active{transform:scale(.97)}
+.go:focus-visible,main:focus-visible .go{outline:2px solid #efe8d6;outline-offset:3px}
+.go svg{grid-area:1/1}.ring{width:64px;height:64px;transform:rotate(-90deg);fill:none;stroke-width:1.5}
+.ring .all{stroke:rgba(239,232,214,.22)}.ring .gone{stroke:#efe8d6}
+.sign{width:20px;height:20px;fill:currentColor}
+.go .stop,.go[aria-pressed=true] .start{display:none}.go[aria-pressed=true] .stop{display:block}
+</style>
+</head>
+<body>
+<main tabindex="0" aria-label="Moonlight on water: each touch plays the next note of the melody">
+<canvas id="water"></canvas>
+<div class="foot"><div><h1>Clair de lune</h1><p>Claude Debussy, 1905</p></div>
+<button class="go" aria-label="Play" aria-pressed="false"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="all" cx="32" cy="32" r="31"/><circle class="gone" cx="32" cy="32" r="31" pathLength="1" stroke-dasharray="0 1"/></svg><svg class="sign" viewBox="0 0 20 20" aria-hidden="true"><path class="start" d="M6 3v14l11-7z"/><path class="stop" d="M4.5 3.5h4v13h-4zM11.5 3.5h4v13h-4z"/></svg></button></div>
+</main>
+<script>
+/* craft: eco-stage */
+/* craft: sound-instrument */
+/* craft: sound-phrasing */
+/* craft: sound-transport */
+// The whole piece, as Keith OHara set it for Mutopia from the first edition: six signs a note, in base 36 (time since the last, pitch, length).
+const SCORE = '0c1t2o001w2o0c251c00281c1c211c00251c101u30001x300c200c00230c0c210c00250c0c202c00232c201t30001w300c1y0c00210c0c200c00230c0c1y2c00210i0i251010210u0i1r30001u300c1w0c00200c0c1y0c00210c0c1w2000202c201p20001r20001u200c1y0c0c200c0c1y0c0c230c0c1y0c0c1o10001r10001u10001w0c0c1y0c0c1w0o0c1m20001p20001r200c1u0c0c1w0c0c1u10101l10001o10001r10001t1c101k20001m30001p300c1t0c0c1u0c0c1t0c0c1y0c0c1t0c0c1i10001r0c0c1t0c0c1r0o0c1h20001k20001m200c1p0c0c1r0c0c1p10101f0i001i10001k10001o100i180u0i110c0c1h0o001k0o0c1t2c001w2c0c251000281010211c00251c101620001d300c1i2o001m2o001p2o001u2o001y2o00230c0c250c0c232c201520001d200c1h0o001k0o001p0c001w0o00210c0c1r0c00230c0c1p10001t10001w10002110002810101k10001p10001t1000211000251c101620001d300c1i2o001m2o001p2o001u2o001y2o00230c0c250c0c231010211c1018300c1h0o001n0o001p0c001w0o00210c0c1r0c00230c0c1n1c001p1c001t1c001y0i002520002a0i0i1w10002810101t0i0i1a2000250c0c1h2o001m2o001r16001t2o001y2o00230c0c250c0c230i0i1p1i0021101i0r200013200i1t0u001u0u001y0u00250u002a0u002h0u0u1r0c001u0c001y0c00230c002a0c002f0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1o0c001u0c001y0c00200c00260c002a0c002c0c0c1o0c001u0c001y0c00200c00260c002a0c002c0c0c1o0i001u0i001y0i00200i00260i002a0i002c0i0i1p0i001u0i001y0i00210i002a0i002d0i0i1m10001p10001u10001y10002610002a10100r20001320001a200i1t0u001u0u001y0u00250u002a0u002h0u0u1u0c001y0c00230c00260c002a0c002i0c0c1t0c001u0c001y0c00250c002a0c002h0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1t0c001u0c001y0c00250c002a0c002h0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1o0i001u0i001y0i002a0e002c0e0e2f04041p0i001u0i001y0i00210i002a0i002d0i0i1m10001r10001u10001y1i00261i002a1i100w200018200i1i0i001u0i00260i0i1k0i001o10001r10001w0i00230i00280i0i200i002c0i0i1m0i001r10001u10001y0i00260i002a0i0i1i0i001u0i00260i0i0x200019200c1i0c001o0c001r0c001u0c00200c00230c00260c0c1i0c001o0c001r0c001u0c00200c00230c00260c0c1i0c001o0c001r0c001u0c00200c00230c00260c0c1i0c001o0c001r0c001u0c00200c00230c00260c0c1k0c001o0c001r0c001w0c00200c00230c00280c0c1i10001o10001r10001u10002010002310002610100y20001a200i1i0i001m10001p10001u0i00211000260i0i1k0i001w0i00280i0i1p0i00210i002d0i0i1m0i001p10001u10001y0i002610002a0i0i1i0i001u0i0i0w200018200c1i0c001m0c001r0c001u0c001y0c00230c00260c0c1i0c001m0c001r0c001u0c001y0c00230c00260c0c1i0c001m0c001r0c001u0c001y0c00230c00260c0c1i0c001m0c001r0c001u0c001y0c00230c00260c0c1k0c001o0c001t0c001w0c00200c00250c00280c0c1i10001m10001r10001u10001y10002310002610101120001d200i1i0i001m1i001p1i001u0i001y1i00211i00260i0i1k0i001w0i00280i0i1r0i00230i002f0i0i1p0i001u10001y1000210i002610002a10002d0i0i1m0i001y0i0i1320001f200c1m0c001p0c001u0c001y0c00260c002a0c0c1m0c001p0c001u0c001y0c00260c002a0c0c1m0c001p0c001u0c001y0c00260c002a0c0c1m0c001p0c001u0c001y0c00260c002a0c0c1o0c001r0c001w0c00200c00280c002c0c0c1m0c001p0c001u0c001y0c00260c002a0c0c1p0c001u0c001y0c00210c002a0c002d0c0c1r0c001u0c001y0c00230c002a0c002f0c0c1t20001w20002120002520002820002d20002k20201s10001w10001y10002110002410002810002d10002k10101r20001u20001w20002120002320002820002d20002k20201k10001r10001u10001w10002010002310002810101110001t20001w20061806061d06061h06061k06061p06061510061c06061h06061k06061o060c1810001w0o001z0o061g06061k06061n06061s0600210c061w06061110001t20001w20061806061d06061h06061k06061p06061510061c06061h06061k06061o060c1810001w0o001z0o061g06061k06061n06061w0c061s06061106001t0o00210o061806061d06061h06061k06001w0c00230c061p06061t06002110002510061w06061t06061p06061k06061h06061k06001t0o00210o061h06061d06061806061d0600210c00250c06180606130600230c00270c061a06061f0600210c00250c061j06061m06001y0c00210c061r06061v0c001y10002110061r06061m06001t0c061j06061f06001p0c061a06061306001p0i061a06061f06061j06001m0i061f06061a06061810001y20061f06061i06061m06061o06061u06061610061d06061i06061m06061p06061u0606151000200o061c06061h06061k06061o0c001w0600250c061t06061810001y20061f06061i06061m06061o06061u06061610061d06061i06061m06061p06061u0606151000200o061c06061h06061k06061o0c001w0600250c061t0606131000261i061a06061f06061i06061m06061r06061u0i061u06061y06061t0i00250i061u06061y06061q0i00220i061u06061y06061r0i00230i061u06061y06061q10002a20061u06061y06061y060626060c1r10061u06061y06061y060626060c1k10001o06002810061s06061w060620060624060c1d10002520002820061k06061p06061t06061w06062106061h10001k06061o06061t06061w060620060c1k10001n0600280o002b0o061s06061w06061z06062406002d0c062806061d10002520002820061k06061p06061t06061w06062106061h10001k06061o06061t06061w060620060c1k10001n0600280o002b0o061s06061w06061z0606280c062406061n10001p06002d0o061s06061w06061z0i00210606280c062406061p10001s06002g0o061w06061z0606210i002406062d0c062806061s10001w06002k0o061z0606210606240i002806062g0c062b06061w10002k10061x06062106062806062d06062906061u10002i20061x06062106062606062d06062906061t10001u06061x06062106062606062d06062906061s10001u06002i20061x06062106062606062d06062906061r10001u06061x06062106062606062d06062906061p10001s06002l0o061x06062106062406062d06002p0c062106061n10002620061r06061u06061u06062106061x06061l10061p06061s06061u06062106061x06061k1000290o061p06061s06061x06062406002d0c062906061i30002d0c002g0c061p06061s06002b0c002f0c061u06061x0600290c002d0c06210606240600280i002b0i06260606240606210600260u00290u061x06061u06061s06061u06061s0600240c00280c061p06061l0600230c00260c0c160600210c00240c061d06061g06001z0c00230c061i06061l06001x0c00210c061p06061s06001w0c001z0c061p06061l06001u0c001x0c061i06061g06001s0o001w0o061d06061606001l10061d06061606001r0c001u0c061d06061606001p0c001s0c061d06061806001i0o001p20001r20061f06061806061f06061806001k0c061f06061806001m0o061f06061806061f06061806061f06061806001o10001r0o001u0o061f06061806061f06061806001r0c001u0c001y0c061f06061806001i0o001p20001r20061f06061806061f06061806001k0c061f06061806001m0o061f06061806061f06061806061f06061806001o10001r0o001u0o061f06061806061f06061806001r0c001u0o001y0o061f06061806001p0c061306061806001w0c00200c00250c061f06061806001u0c001y0c00230c061f06061k06001p0c001u10001y10061f06061k06001m0c061r06061k06001p0c061f06061k06001m0c001u10001w10061f06061806001o0c061f06061806001r0c061306061806001p0c001u0c001y0c061306061806001w0c00200c00250c061f06061806001u0c001y0c00230c061f06061k06001p0c001u10001y10061f06061k06001m0c061r06061k06001p0c061f06061k06001m0c001u10001w10061f06061k06001o0c061f06061k06001r0c061f06061i0o001p20002320061r06061u06061y06061k0c001u06061r06061m0o061r06061u06061y06061u06061r06061o1000260o061r06061u06061y06062006002a0c062306061i0o001p20002320061r06061u06061y06061k0c001u06061r06061m0o061r06061u06061y06061u06061r06061o1000260o061r06061u06061y06062006002a0c062306061u30002f40061y06062106062306062606062a060c1y06062106062306062606062c060c1y06062106062306062606062a06061u30061x06062106062306062606062906062d10061x06062106062306062606062b06062f10061x06062106062306062606062906061t20061w06062006062506062806062c06062h10002k10101t10002h1c101t20061x06062006002c0c002f0c062306062506002d0c002h0c062906062c2c002f2c101t10101t20061w06061y06002a0c002d0c062106062506002c0c002f0c062806062a2c002d0i0i2d10002h100i1t100i2d0u0i1r20061u06061w0600280c002c0c062006062306002a0c002d0c062606062820002c20101r10101p20061r06061u0600260c002a0c061y0606210600280c002c0c062306062610002a0c0c2f0c0c2a0c0c1o10001r10001t10001w1000201000251c00280c0c2a0c0c280o0c1c20061i06061m0600230c00260c061o06061r0600250c00280c061u06061y10002310002610101h10001o10001r10001x1000251c101k20061m06061p0600210c00250c061t06061w0600230c00260c061y0606211000250c0c2a0c0c250c0c1i10001m10001p10001r1000211000230c0c250c0c230o0c1h20061k06061m06001y0c00210c061p06061t0600200c00230c061w06061y10002110101f0i001i10001o10001w100020100i180i0i110c00180c0c1h0o001k0o0c1t2c001w2c0c1n2000251000281010211c00251c101620001d300c1i2o001m2o001p2o001u2o001y2o00230c0c250c0c232c2018200c1h0o001k0o001p0c001w0o00210c0c1r0c00230c0c1n20001p10001t10001w10002510002810101p10001t1000211000251c101a200c1h2o001m2o001r1o001t2o001y2o00230c0c250c0c2310101p100021101015300c1k0o001p0c0c1r0c0c1p10001t10001y10101k10001p10001t101013100c1m0o001p0o001u0c0c1w0c0c1f10001u10001y10002110101p10001r10001u10001y101018200c1o0o001u0o001y0c061f0i06200c0c1w10002010002510002810101k10001o10001u10001w10101110061806061d06061h06061k06061p06061510061c06061h06061k06061o06061t06061110061806061d06061h06061k06061p06061510061c06061h06061k06061o06061t06061820001w10001z10061g06061k06061n06061s06061u06061s10001w10002110101d10061k06061p06061t06061w06062106061h10061o06061t06061w06062006062506061d10061k06061p06061t06061w06062106061h10061o06061t06061w06062006062506061k20002820002b10061n06061s06061w06061z06062416062d10101k20002820002b10061n06061s06061w06061z06062416062d10101810002g10101120002h30002k30061806061d06061h06061k06061p06061t0c0c1w0c0c210c0c250c0c280c0c2d0c0c1p20001w20002120002520002820002d20002h20002k20';
+// How loud and how fast, bar by bar, from the marks in the edition: pp, peu a peu cresc. et anime, f, calmato, ppp, morendo.
+const LOUD = [[1,36],[8.9,40],[9,38],[13,46],[14.9,36],[15,40],[17,44],[19,46],[22,58],[24,72],[25,68],[26.9,42],[27,42],[29,50],[30,54],[31,46],[33,54],[34.9,46],[35,50],[37,62],[39,74],[41,88],[42,78],[42.9,48],[43,42],[47,44],[49,40],[50.9,34],[51,32],[59,36],[62,40],[66,32],[70,27],[73,22]];
+const PACE = [[1,.9],[2,1],[8.6,.97],[9,.92],[10,1],[14.7,.92],[15,1.02],[19,1.12],[22,1.24],[24,1.26],[25,1.04],[26.9,.8],[27,1.18],[35,1.24],[37,1.34],[41,1.4],[42,1.28],[43,1.12],[47,1.1],[49,1.04],[50.9,.84],[51,.94],[59,.98],[65,.92],[70,.8],[72,.56],[73,.5]];
+const PIANO = [27, 33, 39, 45, 50, 54, 58, 62, 66, 70, 74, 78, 82, 87, 93], BAR = 4.5, BPM = 66;
+const $ = (s) => document.querySelector(s), main = $('main'), canvas = $('#water'), g = canvas.getContext('2d'), go = $('.go'), gone = $('.gone');
+const written = []; for (let i = 0, t = 0; i < SCORE.length; i += 6) { const [d, pitch, l] = [0, 2, 4].map((k) => parseInt(SCORE.slice(i + k, i + k + 2), 36)); t += d; written.push({ pitch, startBeat: t / 24, durationBeats: l / 24, long: l / 24 }); }
+const bars = (list) => list.map(([bar, v]) => [(bar - 1) * BAR, v]);
+const piece = perform(written, { beats: 72 * BAR, bar: BAR, loud: bars(LOUD), pace: bars(PACE) }), notes = piece.notes, whole = piece.beats + 6;
+// The notes that start together, and those among them that carry the tune: a touch goes to the next of these.
+const moments = []; for (const n of [...notes].sort((a, b) => a.written - b.written || a.pitch - b.pitch)) { const m = moments[moments.length - 1]; if (m && m.written === n.written) { m.notes.push(n); m.sings ||= n.sings; } else moments.push({ written: n.written, beat: piece.at(n.written), notes: [n], sings: n.sings }); }
+
+let ctx = null, piano = null, transport = null, ready = null, mode = 'waits', led = 0, ledAt = 0, pace = 1, soft = [], due = [];
+const AC = window.AudioContext || window.webkitAudioContext;
+const load = () => ready ??= (async () => {
+  ctx = new AC(); piano = await createInstrument(ctx, await Promise.all(PIANO.map(async (pitch) => ({ pitch, bytes: await (await fetch('piano/' + pitch + '.m4a')).arrayBuffer() }))), { out: createRoom(ctx) });
+  transport = createTransport({ context: ctx, instrument: piano, bpm: BPM }); transport.setClip({ beats: whole, notes });
+})();
+load().catch(() => { ready = null; });
+const wake = () => { if (ctx && ctx.state !== 'running') void ctx.resume(); return load(); };
+const say = () => { const on = mode === 'plays'; go.setAttribute('aria-pressed', on); go.setAttribute('aria-label', on ? 'Pause' : 'Play'); };
+const letGo = () => { for (const t of due) clearTimeout(t); due = []; for (const s of soft) s.v.end(ctx.currentTime); soft = []; };
+async function toggle() {
+  if (mode === 'plays') { transport.pause(); mode = 'rests'; return say(); }
+  const from = mode === 'led' ? moments[Math.min(led, moments.length - 1)].beat - 0.02 : null; mode = 'plays'; say(); await wake(); await ctx.resume(); if (mode !== 'plays') return;
+  letGo(); if (from !== null) transport.seek(Math.max(0, from)); await transport.play();
+}
+/** One moment by the person's hand: what it plays rings until the written pedal lifts, however long they take. */
+function strike(m, when, push = 0) { soft = soft.filter((s) => { if (s.until <= m.beat + 0.05) { s.v.end(when + 0.05); return false; } return true; }); for (const n of m.notes) soft.push({ v: piano.start(n.pitch, when + Math.max(0, n.startBeat - m.beat) * 60 / BPM, Math.min(120, n.velocity + push)), until: n.startBeat + n.durationBeats }); m.lit = performance.now(); }
+async function lead() {
+  if (mode === 'plays') { const b = transport.beat; transport.pause(); led = Math.max(0, moments.findIndex((m) => m.beat > b)); ledAt = 0; }
+  else if (mode === 'rests') { const b = transport.beat; led = Math.max(0, moments.findIndex((m) => m.beat >= b - 0.05)); ledAt = 0; }
+  mode = 'led'; say(); await wake(); void ctx.resume(); if (mode !== 'led') return;
+  for (const t of due) clearTimeout(t); due = [];
+  const now = performance.now(), start = led; while (led < moments.length && !moments[led].sings) led++; if (led >= moments.length) { led = 0; letGo(); return; }
+  // What the left hand had still to play before this note is caught up with, softly, just ahead of it.
+  for (let i = start; i < led; i++) if (led - i < 3) strike(moments[i], ctx.currentTime, -10);
+  const here = moments[led]; if (ledAt) { const asked = (here.beat - ledAt.beat) * 60000 / BPM; if (asked > 0) pace = Math.min(2.4, Math.max(0.6, pace * 0.4 + (now - ledAt.now) / asked * 0.6)); }
+  strike(here, ctx.currentTime, 4); ledAt = { now, beat: here.beat }; led++;
+  for (let i = led; i < moments.length && !moments[i].sings; i++) due.push(setTimeout(() => { strike(moments[i], ctx.currentTime); led = i + 1; }, (moments[i].beat - here.beat) * 60000 / BPM * pace));
+}
+
+const rings = [], HIGH = 97, LOW = 27; let W = 1, H = 1, sky = null, shown = 0, idle = 0;
+const rim = () => H * 0.3, moonX = () => (W > H ? W * 0.62 : W * 0.5);
+// High notes lie far out by the horizon, low ones at the feet.
+const depth = (pitch) => ((HIGH - pitch) / (HIGH - LOW)) ** 1.15, lay = (pitch) => rim() + 14 + (H * 0.86 - rim() - 14) * depth(pitch), size = (pitch) => 0.34 + 1.1 * depth(pitch);
+function paintSky(px) {
+  sky = document.createElement('canvas'); sky.width = canvas.width; sky.height = canvas.height; const b = sky.getContext('2d'); b.scale(px, px);
+  const up = b.createLinearGradient(0, 0, 0, rim()); up.addColorStop(0, '#0f1922'); up.addColorStop(1, '#2c4049'); b.fillStyle = up; b.fillRect(0, 0, W, rim() + 1);
+  const sea = b.createLinearGradient(0, rim(), 0, H); sea.addColorStop(0, '#263a42'); sea.addColorStop(0.35, '#172730'); sea.addColorStop(1, '#0d161d'); b.fillStyle = sea; b.fillRect(0, rim(), W, H);
+  const x = moonX(), y = rim() * 0.5, r = Math.min(W, H) * 0.062, air = b.createRadialGradient(x, y, r, x, y, r * 7); air.addColorStop(0, 'rgba(239,232,214,.20)'); air.addColorStop(0.3, 'rgba(239,232,214,.06)'); air.addColorStop(1, 'rgba(239,232,214,0)'); b.fillStyle = air; b.fillRect(0, 0, W, rim());
+  b.fillStyle = '#f3ecd9'; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); b.save(); b.clip(); for (const [dx, dy, s, a] of [[-0.38, -0.3, 0.5, 0.3], [0.05, -0.38, 0.36, 0.22], [0.38, -0.12, 0.34, 0.24], [-0.5, 0.12, 0.44, 0.26], [-0.12, 0.28, 0.3, 0.14], [0.42, 0.24, 0.24, 0.12]]) { const m = b.createRadialGradient(x + dx * r, y + dy * r, 0, x + dx * r, y + dy * r, s * r); m.addColorStop(0, `rgba(118,124,122,${a})`); m.addColorStop(0.55, `rgba(118,124,122,${a * 0.6})`); m.addColorStop(1, 'rgba(118,124,122,0)'); b.fillStyle = m; b.fillRect(x - r, y - r, r * 2, r * 2); } b.restore();
+  // Two headlands, so the water has a shore.
+  b.fillStyle = '#16232b'; b.beginPath(); b.moveTo(0, rim() + 1); for (let i = 0; i <= 40; i++) { const u = i / 40; b.lineTo(u * W * 0.44, rim() - H * 0.045 * (1 - u) ** 0.7 * (0.9 + 0.1 * Math.sin(u * 9 + 1))); } b.lineTo(W * 0.44, rim() + 1); b.fill();
+  b.fillStyle = '#1c2c35'; b.beginPath(); b.moveTo(W, rim() + 1); for (let i = 0; i <= 40; i++) { const u = i / 40; b.lineTo(W - u * W * 0.3, rim() - H * 0.024 * (1 - u) ** 0.8 * (0.8 + 0.2 * Math.sin(u * 13 + 2))); } b.lineTo(W * 0.7, rim() + 1); b.fill();
+  const n = document.createElement('canvas'); n.width = n.height = 128; const q = n.getContext('2d'), d = q.createImageData(128, 128); let s = 7; for (let i = 0; i < d.data.length; i += 4) { s = (s * 16807) % 2147483647; d.data[i] = d.data[i + 1] = d.data[i + 2] = s % 255; d.data[i + 3] = 9; } q.putImageData(d, 0, 0); b.fillStyle = b.createPattern(n, 'repeat'); b.fillRect(0, 0, W, H);
+}
+const wave = (x, y, long, thick, a, warm) => { g.fillStyle = warm ? `rgba(243,236,217,${a})` : `rgba(150,176,182,${a})`; g.beginPath(); g.ellipse(x, y, Math.max(1, long / 2), Math.max(0.5, thick / 2), 0, 0, 7); g.fill(); };
+const beatNow = () => (mode === 'plays' && transport ? transport.beat : mode === 'led' ? (ledAt ? ledAt.beat : shown) : mode === 'rests' ? transport.beat : idle % piece.at(8 * BAR));
+function draw({ t, dt, w, h, px }) {
+  if (w !== W || h !== H || !sky || sky.width !== canvas.width) { W = w; H = h; paintSky(px); }
+  if (mode === 'waits') idle += dt * BPM / 60;
+  const goal = beatNow(), off = goal - shown; shown = Math.abs(off) > 12 || calm ? goal : mode === 'plays' && Math.abs(off) < 0.15 ? goal : shown + off * Math.min(1, dt * 7);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sky, 0, 0); g.setTransform(px, 0, 0, px, 0, 0);
+  const X = moonX(), per = Math.max(64, W * 0.11), ahead = W / per / 0.34 + 2; let loud = 0;
+  for (const n of notes) { if (n.startBeat > shown) break; if (shown < n.startBeat + 3) loud += n.velocity ** 2 / 9000 * Math.exp(-(shown - n.startBeat) * 0.9); }
+  loud = Math.min(1, loud * 0.4);
+  // The moon's own light on the water: where it falls is now.
+  for (let i = 0; i < 110; i++) { const u = (i + 0.5) / 110, y = rim() + 2 + (H - rim()) * u ** 1.55, k = 0.25 + 1.55 * u, s = Math.sin(i * 12.9 + t * (0.9 + (i % 5) * 0.16)); wave(X + (s * 7 + Math.sin(i * 7.1) * 13) * k * (0.5 + u), y, (12 + 26 * Math.abs(Math.sin(i * 3.7 + t * 0.6))) * k, 1.5 * k, (0.16 + 0.34 * loud) * (0.6 + 0.4 * s) * (1 - u * 0.55), true); }
+  for (const n of notes) {
+    const from = n.startBeat - shown; if (from > ahead) break; if (from < -ahead - 6) continue;
+    const k = size(n.pitch), y = lay(n.pitch) + Math.sin(t * 0.8 + n.pitch + n.startBeat) * 1.6 * k, long = Math.min(4, n.long) * per * k * 0.5, x = X + from * per * k + long * 0.5 * Math.min(1, Math.max(0, from + 0.5)); if (x + long < -20 || x - long > W + 20) continue;
+    const since = -from, lit = since >= 0 ? Math.exp(-since * (n.sings ? 0.55 : 0.95)) : 0, v = n.velocity / 90, thick = (n.sings ? 5.4 : 3.2) * k * (0.6 + 0.5 * v);
+    if (lit > 0.03) { wave(X + (x - X) * 0.35, y, long * (1.1 + since * 0.35) + 26 * k * v, thick * 2.6, lit * 0.2 * v, true); wave(X + (x - X) * 0.35, y, long * (1 + since * 0.2) + 14 * k * v, thick * 1.15, Math.min(1, lit * (n.sings ? 1.1 : 0.7)), true); }
+    else wave(x, y, long, thick * 0.7, since > 0 ? Math.max(0, 0.16 - since * 0.04) : (n.sings ? 0.6 : 0.32) * Math.min(1, (ahead - from) / 3), false);
+  }
+  for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.age += dt; if (r.age > 1.6) { rings.splice(i, 1); continue; } const k = 0.4 + 1.3 * Math.max(0, (r.y - rim()) / (H - rim())); g.strokeStyle = `rgba(243,236,217,${0.5 * (1 - r.age / 1.6) ** 2})`; for (const back of [0, 0.22]) { const a = r.age - back; if (a <= 0) continue; g.lineWidth = 1.4 * k; g.beginPath(); g.ellipse(r.x, r.y, (10 + a * 90) * k, (3 + a * 26) * k, 0, 0, 7); g.stroke(); } }
+  const part = mode === 'waits' ? 0 : Math.min(1, shown / piece.beats); if (Math.abs(part - (gone.part ?? -1)) > 0.002) { gone.part = part; gone.setAttribute('stroke-dasharray', `${part} 1`); }
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, stage = ecoStage(canvas, draw);
+if (calm) setInterval(() => { if (mode === 'plays') stage.poke(0.25); }, 250);
+const touch = (x, y) => { rings.push({ x, y: Math.max(rim() + 6, y), age: 0 }); if (rings.length > 6) rings.shift(); void lead().then(() => calm && stage.poke(0.1)); };
+main.addEventListener('pointerdown', (e) => { if (!e.target.closest('.go')) touch(e.clientX, e.clientY); });
+go.addEventListener('click', () => void toggle());
+main.addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key === ' ' && e.target === main) { e.preventDefault(); void toggle(); } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && e.target === main)) { e.preventDefault(); touch(moonX(), H * 0.6); } });
+const rest = () => { if (mode === 'plays') { transport.pause(); mode = 'rests'; say(); } else if (mode === 'led') letGo(); };
+addEventListener('tiffinhold', rest); document.addEventListener('visibilitychange', () => document.hidden && rest());
+addEventListener('tiffinseek', (e) => { const s = Number(e.detail?.t ?? e.detail); if (mode === 'waits' && Number.isFinite(s)) { idle = shown = s * BPM / 60; stage.poke(0); } });
+</script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 name: tiffin release
 run-name: Release ${{ github.event_name == 'push' && 'staging' || inputs.target }}
 # Campsite's release, for tiffin: every merge to main goes to staging.tiffin.club; production
-# (app.tiffin.club, and tiffin.club) is a promotion of exactly the commit staging runs, started by hand.
+# (app.tiffin.club) is a promotion of the one commit named, once staging has passed it, started by hand. The home page,
+# tiffin.club, goes out on its own (home.yml).
 on:
   push:
     branches: [main]
@@ -14,8 +15,17 @@ on:
         type: choice
         required: true
         options: [staging, production]
+      commit:
+        description: Production only. The full number of the commit to ship; its staging release must have passed
+        type: string
 permissions:
   contents: read
+  # scripts/named.mjs reads how the commit's staging release went.
+  actions: read
+env:
+  # The commit of ReliOptic/pwa-stage the phone checks run: every step has 60 s, for a heavy 3D page drawn in software answers
+  # late, and one that never answers still fails. Named, so the check changes only by a PR here.
+  PWA_STAGE_REF: cf38fa7faed4ecb4ea88d55a2ec0009a5c2be17d
 concurrency:
   group: tiffin-release-${{ github.event_name == 'push' && 'staging' || inputs.target }}
   cancel-in-progress: false
@@ -39,7 +49,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The phone checks cost about 15 runner minutes; a merge that touches no UI file is not looked at on the phones again. The base is the
+      # The phone checks cost more runner minutes than the release itself; a merge that touches no UI file is not looked at on the phones again. The base is the
       # commit staging runs now (not the push's parent: a run replaced while it waited would otherwise leave its UI change unchecked).
       # Fails open: a manual run, the same commit again, or a base this clone cannot name checks.
       - name: Does this release change what a phone paints
@@ -58,17 +68,20 @@ jobs:
           fi
           echo "iPhone and keyboard checks: $ui" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ui=$ui" >> "$GITHUB_OUTPUT"
-      - name: Production ships the commit staging runs
+      # Not whatever staging runs by then: the commit that was looked at (scripts/named.mjs).
+      - name: Production ships the commit it was given
         if: env.TARGET == 'production'
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
+          SHA=$(node scripts/named.mjs)
           release() { curl -fsS "$1/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).release||""))'; }
-          STAGING=$(release https://staging.tiffin.club)
           LIVE=$(release https://app.tiffin.club || true)
-          SHA=$(git rev-parse --verify --quiet "$STAGING^{commit}") || { echo "::error::staging runs '$STAGING', which is not a commit here"; exit 1; }
           git checkout --detach "$SHA"
           {
             echo "## Promote staging → production"
-            echo "Staging runs \`$STAGING\`; production runs \`${LIVE:-nothing yet}\`."
+            echo "Ships \`$SHA\`; production runs \`${LIVE:-nothing yet}\`."
             if [ -n "$LIVE" ] && git cat-file -e "$LIVE^{commit}" 2>/dev/null; then git log --format='- %s (`%h`)' "$LIVE..$SHA"; else git log --format='- %s (`%h`)' -20 "$SHA"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
@@ -87,11 +100,38 @@ jobs:
           npm i --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           node tests/play.e2e.mjs
+      # What must be refused is asked of the whole app: a stopped link, a reported page, an app past what it was allowed or
+      # disconnected, a page that asks for a password or sends things out. Before staging and before production.
+      - name: What must be refused is refused
+        run: node tests/safety.e2e.mjs
+      # A page in an AI app's message finds its own files, under a frame that refuses a <base> (src/play/away.ts).
+      - name: A page in a chat finds its files
+        run: node tests/away.e2e.mjs
+      # The row of covers in an AI app's message plays a work where it stands (src/connector/picker.ts).
+      - name: A cover in a chat plays there
+        run: node tests/picker.e2e.mjs
+      # A work in a chat is silent until the card's one button is pressed (src/play/sound.ts, src/connector/view.ts).
+      - name: A work in a chat starts silent
+        run: node tests/card-sound.e2e.mjs
+      # A link whose answer is cut or a 5xx never opens another page (web/src/arrive.ts).
+      - name: A link with no answer keeps its page
+        run: node tests/link.e2e.mjs
+      # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
+      - name: The gates judge as they should
+        if: env.TARGET == 'production'
+        run: npm run gate:fixtures
       # Runs go through a queue (wrangler.toml, src/run/runs.ts); a deploy that names a missing queue fails, so it is made once here.
-      - name: The runs queue exists
+      - name: The runs, looks, views and words queues exist
         run: |
-          Q=${{ env.TARGET == 'staging' && 'tiffin-runs-staging' || 'tiffin-runs' }}
-          for q in "$Q" "$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+          Q=${{ env.TARGET == 'staging' && '-staging' || '' }}
+          for q in "tiffin-runs$Q" "tiffin-runs$Q-dlq" "tiffin-looks$Q" "tiffin-looks$Q-dlq" "tiffin-views$Q" "tiffin-views$Q-dlq" "tiffin-words$Q" "tiffin-words$Q-dlq"; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+      # Before anything of production's is touched: its browser, its admin and its secrets are there (scripts/ready.mjs), or it is
+      # not promoted. Only names are read here, never a value.
+      - name: Production has all it stands on
+        if: env.TARGET == 'production'
+        env:
+          GIVEN: ${{ secrets.VAULT_SECRET && 'VAULT_SECRET' || '' }} ${{ secrets.GOOGLE_CLIENT_ID && 'GOOGLE_CLIENT_ID' || '' }} ${{ secrets.GOOGLE_CLIENT_SECRET && 'GOOGLE_CLIENT_SECRET' || '' }}
+        run: node scripts/ready.mjs
       # A migration only adds (app-shell/tests/gradual.test.ts): the old version still runs during the canary and after a rollback.
       # The bookmark from just before it is where D1 Time Travel restores to if a migration itself goes wrong.
       - name: D1 bookmark before migrating
@@ -119,20 +159,19 @@ jobs:
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","OPENAI_SIWC_CLIENT_ID","OPENAI_SIWC_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/s.json",JSON.stringify(o));console.log("setting",Object.keys(o).join(", ")||"nothing")'
           if [ "$(cat "$RUNNER_TEMP/s.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/s.json" ${{ env.TARGET == 'staging' && '--env staging' || '' }}; fi
           rm -f "$RUNNER_TEMP/s.json"
-      # Production without VAULT_SECRET shuts every private page's files and gives no link (S3, src/page/link.ts): it is
-      # not promoted. Set in GitHub's secrets, or on the Worker by hand; only its name is read here, never its value.
-      - name: Production has its VAULT_SECRET
-        if: env.TARGET == 'production'
-        env:
-          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
-        run: |
-          [ -n "$VAULT_SECRET" ] && exit 0
-          npx wrangler secret list --format json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.exit(JSON.parse(s).some((x)=>x.name==="VAULT_SECRET")?0:1)}catch{process.exit(1)}})' \
-            || { echo "::error::production has no VAULT_SECRET (SECRET_MISSING): not promoted"; exit 1; }
       # Gradual (scripts/gradual.mjs): the new version gets a few percent, is asked for directly, and only then goes to everyone;
+      # production's goes by 10, 50 and 100, and at each step its screens are opened on a phone and a laptop and kept;
       # if it answers 5xx or not with this commit, at either step, the old version is put back on 100% and the release fails.
       - name: Deploy
-        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+        env:
+          LOOK_DIR: steps
+        run: node scripts/gradual.mjs ${{ env.TARGET == 'staging' && '--env staging --worker tiffin-staging' || '--worker tiffin-app --steps 10,50 --look' }} --host ${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }} --sha $(git rev-parse HEAD)
+      - uses: actions/upload-artifact@v4
+        if: always() && env.TARGET == 'production'
+        with:
+          name: production-steps
+          path: app-shell/steps
+          if-no-files-found: ignore
       - name: The host answers with this commit
         run: |
           HOST=${{ env.TARGET == 'staging' && 'https://staging.tiffin.club' || 'https://app.tiffin.club' }}
@@ -155,7 +194,7 @@ jobs:
           GOOGLE_AGENT_CLIENT_SECRET: ${{ secrets.GOOGLE_AGENT_CLIENT_SECRET }}
           VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
         run: |
-          for q in tiffin-runs-hermes tiffin-runs-hermes-dlq; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
+          for q in tiffin-runs-hermes tiffin-runs-hermes-dlq tiffin-looks-hermes tiffin-looks-hermes-dlq tiffin-views-hermes tiffin-views-hermes-dlq tiffin-words-hermes tiffin-words-hermes-dlq; do npx wrangler queues info "$q" >/dev/null 2>&1 || npx wrangler queues create "$q" || echo "::warning::could not make the queue $q"; done
           node -e 'const k=["STAGING_PASS","ANTHROPIC_API_KEY","GOOGLE_CLIENT_ID","GOOGLE_CLIENT_SECRET","GOOGLE_AGENT_CLIENT_ID","GOOGLE_AGENT_CLIENT_SECRET","VAULT_SECRET"];const o=Object.fromEntries(k.filter(n=>process.env[n]).map(n=>[n,process.env[n]]));require("fs").writeFileSync(process.env.RUNNER_TEMP+"/h.json",JSON.stringify(o))'
           if [ "$(cat "$RUNNER_TEMP/h.json")" != "{}" ]; then npx wrangler versions secret bulk "$RUNNER_TEMP/h.json" --env hermes; fi
           rm -f "$RUNNER_TEMP/h.json"
@@ -164,27 +203,32 @@ jobs:
           for i in 1 2 3 4 5 6; do GOT=$(curl -fsS https://hermes.tiffin.club/api/health -H 'accept: application/json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).release||"")}catch{console.log("")}})' || true); [ "$GOT" = "$SHA" ] && break; sleep 10; done
           [ "$GOT" = "$SHA" ] || { echo "::error::hermes.tiffin.club runs '$GOT', not $SHA: staging and Hermes ship together (app-shell/tests/release.test.ts)"; exit 1; }
           echo "https://hermes.tiffin.club runs \`$SHA\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: tiffin.club with production
-        if: env.TARGET == 'production'
-        working-directory: holding
-        run: npx wrangler@4 deploy
-      # The runs queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
-      - name: Runs queues retry and keep what fails
+      # The queues retry and keep what fails, as wrangler.toml says (scripts/queues.mjs). Reads only.
+      - name: Queues retry and keep what fails
         continue-on-error: true
-        run: node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes' || 'tiffin-runs' }}
+        run: node scripts/queues.mjs ${{ env.TARGET == 'staging' && 'tiffin-runs-staging tiffin-runs-hermes tiffin-looks-staging tiffin-looks-hermes tiffin-views-staging tiffin-views-hermes tiffin-words-staging tiffin-words-hermes' || 'tiffin-runs tiffin-looks tiffin-views tiffin-words' }}
       # The backup drill (docs/ERD.md): Time Travel has a bookmark, and every page's files are in R2. Reads only.
       - name: Backup drill
         continue-on-error: true
         run: node scripts/drill.mjs ${{ env.TARGET }}
 
   # After a staging release, PWA Stage (ReliOptic/pwa-stage) installs staging on every iPhone screen class, in light and dark,
-  # and the screens are kept as an artifact (sessions kept ending with "check it on your phone"). Chromium
+  # and the screens are kept as artifacts (sessions kept ending with "check it on your phone"). Chromium
   # emulating iPhones, not WebKit. A red job means a screen is broken (sideways scroll, a page that does not open or reopen).
+  # Four runners, not one after another: the real Lounge plays under the check and a runner has no GPU, so one phone takes 40 to 60 s when
+  # its first page is 3D, and all of them in one job were cut off at 20 minutes (12-22). Every phone still runs, on the real page.
   iphone:
     needs: release
     if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [light, dark]
+        screens: [classes, duo]
+    env:
+      mode: ${{ matrix.mode }}
     steps:
       - name: PWA Stage can be fetched
         env:
@@ -193,6 +237,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ReliOptic/pwa-stage
+          ref: ${{ env.PWA_STAGE_REF }}
           token: ${{ secrets.PWA_STAGE_TOKEN }}
           path: pwa-stage
       - uses: actions/setup-node@v4
@@ -207,47 +252,78 @@ jobs:
           node node_modules/electron/install.js
           npm run build
       - name: Staging on every iPhone class
+        if: matrix.screens == 'classes'
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/$mode" > "$GITHUB_WORKSPACE/iphone/$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/$mode.txt"
-            { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/$mode" > "$GITHUB_WORKSPACE/iphone/$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/$mode.txt"
+          { echo "### iPhone classes · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       # `--device all` is one phone per screen class: the iPhone Duo (cover 466x678, inner 951x669) is asked for by name.
       - name: Staging on iPhone Duo
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.screens == 'duo' }}
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-$mode" > "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/duo-$mode.txt"
-            { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-$mode" > "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/duo-$mode.txt"
+          { echo "### iPhone Duo · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       # The inner display held upright is 669x951, not the wide 951x669 above: the preset turned (--orientation landscape).
       - name: Staging on iPhone Duo, stood upright
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.screens == 'duo' }}
         working-directory: pwa-stage
         run: |
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
-          for mode in light dark; do
-            npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-unfolded --orientation landscape --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-upright-$mode" > "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" 2>&1 || rc=1
-            cat "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt"
-            { echo "### iPhone Duo upright · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          done
+          npm run pwa:check --silent -- https://staging.tiffin.club --device iphone-duo-unfolded --orientation landscape --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-upright-$mode" > "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" 2>&1 || rc=1
+          cat "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt"
+          { echo "### iPhone Duo upright · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-upright-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - name: Fetch WebKit
-        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-screens-${{ matrix.screens }}-${{ matrix.mode }}
+          path: iphone
+          retention-days: 14
+
+  # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas. In Playwright's own image, which
+  # holds WebKit and its libraries: fetched with apt on the runner, 140 MB came at 20 KB/s some days and spent the job's 20 minutes (12-22).
+  # The image is the version pwa-stage's playwright-core is.
+  # It opens the Lounge (?at=, web/src/stand.ts): a browser that has not opened tiffin gets the sign-in at `/`, which signed-out looks at.
+  iphone-webkit:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: PWA Stage can be fetched
+        env:
+          TOKEN: ${{ secrets.PWA_STAGE_TOKEN }}
+        run: '[ -n "$TOKEN" ] || { echo "::error::PWA_STAGE_TOKEN is not set: a token that reads ReliOptic/pwa-stage (repository secret)."; exit 1; }'
+      - uses: actions/checkout@v4
+        with:
+          repository: ReliOptic/pwa-stage
+          ref: ${{ env.PWA_STAGE_REF }}
+          token: ${{ secrets.PWA_STAGE_TOKEN }}
+          path: pwa-stage
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pwa-stage/package-lock.json
+      - name: Build PWA Stage
         working-directory: pwa-stage
-        run: npx playwright-core install --with-deps webkit
-      # A second engine on the same classes: WebKit on Linux has no Home Screen install, standalone or safe areas.
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Staging in WebKit
         if: ${{ !cancelled() }}
         working-directory: pwa-stage
@@ -255,7 +331,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
           for mode in light dark; do
-            npm run pwa:webkit --silent -- https://staging.tiffin.club --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/webkit-$mode" > "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" 2>&1 || rc=1
+            npm run pwa:webkit --silent -- 'https://staging.tiffin.club/?at=lounge' --device all --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/webkit-$mode" > "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" 2>&1 || rc=1
             cat "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt"
             { echo "### WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
@@ -267,7 +343,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/iphone"
           rc=0
           for mode in light dark; do
-            npm run pwa:webkit --silent -- https://staging.tiffin.club --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode" > "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" 2>&1 || rc=1
+            npm run pwa:webkit --silent -- 'https://staging.tiffin.club/?at=lounge' --device iphone-duo-folded,iphone-duo-unfolded --appearance "$mode" --out "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode" > "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" 2>&1 || rc=1
             cat "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt"
             { echo "### iPhone Duo · WebKit · $mode"; echo '```'; grep -E '^(PASS|FAIL|warn) ' "$GITHUB_WORKSPACE/iphone/duo-webkit-$mode.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
@@ -284,18 +360,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-screens
+          name: iphone-screens-webkit
           path: iphone
           retention-days: 14
 
   # The curtain with the keyboard up (owner 12-11): the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes (they
   # ship together), in WebKit. Its own job: it ran as the last step of `iphone` and was cut off by that job's 20 minutes (the first release
   # that carried it, 12-11). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
+  # In Playwright's image, as `iphone-webkit` is.
   keyboard:
     needs: release
     if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
     runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -303,10 +384,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: WebKit
-        run: |
-          npm i --no-save --no-audit --no-fund playwright-core
-          npx playwright-core install --with-deps webkit
+      - name: Playwright, the version the image holds WebKit for
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0
       - name: Keyboard on staging and hermes
         run: |
           mkdir -p keyboard
@@ -317,23 +396,48 @@ jobs:
             { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
           exit $rc
-      # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
-      # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
-      # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
-      - name: Signed out on staging
-        if: ${{ !cancelled() }}
-        env:
-          PRIVATE: pg_606b30667115366j18
-        run: |
-          mkdir -p keyboard
-          rc=0
-          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out keyboard/signed-out > keyboard/signed-out.txt 2>&1 || rc=1
-          cat keyboard/signed-out.txt
-          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' keyboard/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: keyboard-screens
           path: keyboard
+          retention-days: 14
+
+  # Signed out on an iPhone (owner 12-21): the Lounge plays, and a private page's link is its own face-down card with no tab lit
+  # and one sign-in. The real bundle and API, no stand-in. PRIVATE is a page kept in a Mine on staging, not in the Lounge (Living
+  # Cutaways, staging check copy); the first one chosen had been deleted and answered as missing.
+  # Its own job: it opens every Lounge page in turn, so it grows with the Lounge (5 minutes to 10 in one day, 12-22).
+  signed-out:
+    needs: release
+    if: github.repository == 'tiffin-club/tiffin' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging') && needs.release.outputs.ui == 'true'
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.63.0-noble
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright, the version the image holds WebKit for
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0
+      - name: Signed out on staging
+        env:
+          PRIVATE: pg_606b30667115366j18
+        run: |
+          mkdir -p signed-out
+          rc=0
+          node tools/iphone/signed-out.mjs https://staging.tiffin.club --private "$PRIVATE" --engine webkit --out signed-out/screens > signed-out/signed-out.txt 2>&1 || rc=1
+          cat signed-out/signed-out.txt
+          { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' signed-out/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: signed-out-screens
+          path: signed-out
           retention-days: 14

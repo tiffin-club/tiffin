@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * A real finger in C-Side (cside/box/hand.mjs): the touch goes in through the browser's own input, so the page gets
  * trusted events and its own touch-action, and a load says what each shot changed and gives back what it did in time.
  */
-type Out = { ok?: boolean; error?: string; outputs?: unknown[]; cut?: boolean; seen?: ({ moved: number | null; flat: boolean } | null)[] };
+type Out = { ok?: boolean; error?: string; outputs?: unknown[]; cut?: boolean; cutAt?: number; ms?: number; after?: { answered: boolean; frameMs?: number; canvas?: number[][]; capMs?: number }; seen?: ({ moved: number | null; flat: boolean } | null)[] };
 const chrome = [process.env.CHROMIUM_PATH, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome'].find((p) => p && existsSync(p));
 const PHONE = { width: 390, height: 844 };
 const SHOT = { shot: { qualities: [60], maxChars: 500_000 } };
@@ -52,11 +52,25 @@ describe.skipIf(!runnable)('in the box', () => {
 
   it('gives back what it did when the page never answers again', async () => {
     const o = await load({ html: PAGE, compare: true, maxMs: 4000, steps: [SHOT, { eval: 'while(true){}' }, SHOT] });
-    expect(o).toMatchObject({ ok: true, cut: true });
+    expect(o).toMatchObject({ ok: true, cut: true, cutAt: 1, after: { answered: false, capMs: 1500 } });
+    expect(typeof o.ms).toBe('number');
     expect(typeof o.outputs![0]).toBe('string');
     expect(o.outputs!.slice(1)).toEqual([null, null]);
     expect(o.seen![0]).toMatchObject({ flat: true });
   }, 30_000);
+
+  it('a load cut short says what the page was doing then: one frame\'s length, and its canvas\'s pixels', async () => {
+    const slow = `<meta name="viewport" content="width=device-width"><body style="margin:0"><canvas width="780" height="1688"></canvas><script>(function f(){var e=performance.now()+120;while(performance.now()<e);requestAnimationFrame(f)})()</script>`;
+    const o = await load({ html: slow, maxMs: 2200, steps: [{ eval: 'new Promise(function(r){setTimeout(r, 60000)})' }] });
+    expect(o).toMatchObject({ ok: true, cut: true, cutAt: 0, after: { answered: true, canvas: [[780, 1688]] } });
+    expect(o.after!.frameMs!).toBeGreaterThan(60);
+  }, 30_000);
+
+  it('waits for a slow page\'s shot up to maxMs, not Playwright\'s 30 s', async () => {
+    const o = await load({ html: PAGE, maxMs: 50_000, steps: [{ eval: 'setTimeout(function(){var e=Date.now()+32000;while(Date.now()<e);},0),1' }, SHOT] });
+    expect(o.error).toBeUndefined();
+    expect(typeof o.outputs![1]).toBe('string');
+  }, 70_000);
 
   it('css gives a shot at the page\'s own pixels while it plays at the phone\'s', async () => {
     const width = (b64: unknown): number => { const b = Buffer.from(String(b64), 'base64'); let i = 2; while (!(b[i + 1]! >= 0xc0 && b[i + 1]! <= 0xc2)) i += 2 + b.readUInt16BE(i + 2); return b.readUInt16BE(i + 7); };

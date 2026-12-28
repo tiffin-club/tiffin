@@ -3,7 +3,8 @@ import type { Rail, Rails, Sent } from '../src/model/ask.js';
 import { RailDown } from '../src/model/ask.js';
 import { publishPage } from '../src/page/bundle.js';
 import { align, alignmentOf, tiffinFor } from '../src/track/align.js';
-import { dueTiffins, keepDue, KEEP, readSources } from '../src/keep/keeper.js';
+import { dueTiffins, keepDue, KEEP } from '../src/keep/keeper.js';
+import { readSources } from '../src/page/pipes.js';
 import { d1 } from './d1.js';
 import worker from '../src/worker.js';
 import { floorPage } from './floor.js';
@@ -40,9 +41,9 @@ async function world(agreed = true) {
   const shared = d1(), { r2, kept } = bucket();
   shared.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   const env = { DB: shared.db, R2: r2, APP_ORIGIN: ORIGIN };
-  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' })) as { id: string };
+  const t = (await tiffinFor(shared.db, 'p1', { subject: 'FC Seoul' }, '')) as { id: string };
   const [page] = await publishPage(env, 'p1', { tiffin: t.id, title: 'Match hub', html: floorPage('hub'), data: { last: 'Seoul 1–0 Jeonbuk' } }, web.get, 'app:Claude');
-  if (agreed) await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'both', watch: ['results'], note: 'Keep the hub; a page per derby.', sources: ['https://club.example/fixtures'] } });
+  if (agreed) await align(shared.db, 'p1', { tiffin: t.id, upkeep: { grows: 'both', watch: ['results'], note: 'Keep the hub; a page per derby.', sources: ['https://club.example/fixtures'] } }, '');
   // Kept a day and an hour ago: due.
   shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 25 * H, t.id);
   return { env, shared, kept, tiffin: t.id, page: (page as { id: string }).id };
@@ -52,7 +53,9 @@ const decided = (d: unknown) => JSON.stringify(d);
 describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkeep', () => {
   it('finds the tiffins due: agreed, and a cadence past the last keeping by anyone', async () => {
     const w = await world();
-    expect(await dueTiffins(w.shared.db, Date.now())).toEqual([{ id: w.tiffin, person: 'p1' }]);
+    expect(await dueTiffins(w.shared.db, Date.now())).toEqual([{ id: w.tiffin, person: 'p1', place: '' }]);
+    // A place that keeps its own asks for its own alone.
+    expect(await dueTiffins(w.shared.db, Date.now(), 'hermes')).toEqual([]);
     w.shared.raw.prepare('UPDATE tracks SET kept_at = ? WHERE id = ?').run(Date.now() - 2 * H, w.tiffin);
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([]);
     const n = await world(false);
@@ -71,7 +74,7 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     expect(m.sent[0]!.system).not.toContain('Ulsan');
     expect(m.sent[0]!.user).toContain('Seoul 1–0 Jeonbuk');
     expect(JSON.parse(w.kept.get(`pages/${w.page}/data.json`)!)).toEqual({ last: 'Seoul 2–1 Ulsan' });
-    const t = (await tiffinFor(w.shared.db, 'p1', { id: w.tiffin })) as { keptBy: string; keptAt: number; next: number };
+    const t = (await tiffinFor(w.shared.db, 'p1', { id: w.tiffin }, '')) as { keptBy: string; keptAt: number; next: number };
     expect(t.keptBy).toBe('tiffin');
     expect(t.next).toBe(t.keptAt + 24 * H);
     expect(await dueTiffins(w.shared.db, Date.now())).toEqual([]);
@@ -98,7 +101,7 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
 
   it('touches nothing outside the tiffin, and keeps nothing of an answer it cannot follow', async () => {
     const w = await world();
-    const other = (await tiffinFor(w.shared.db, 'p1', { subject: 'Banff trip' })) as { id: string };
+    const other = (await tiffinFor(w.shared.db, 'p1', { subject: 'Banff trip' }, '')) as { id: string };
     const [elsewhere] = await publishPage(w.env, 'p1', { tiffin: other.id, title: 'Lakes', html: '<html></html>', data: { n: 1 } }, web.get);
     const m = model(() => decided({ pages: [{ id: (elsewhere as { id: string }).id, data: { n: 9 } }], add: null, ask: null }));
     const [r] = await keepDue(w.env, Date.now(), { rails: () => m.rails, get: web.get });
@@ -121,21 +124,20 @@ describe('the keeper: tiffin\'s own agent keeps every tiffin on its agreed upkee
     expect((await keepDue(w.env, Date.now() + 3 * H + 1000, { rails: () => up.rails, get: web.get }))[0]).toMatchObject({ outcome: 'kept' });
   });
 
-  // The tick also beats (src/beat/beat.ts), and the beat reads the weather from the web: unanswered, it held this test
-  // past its 5 s about once in three runs. Here the web is not reached; whatever the tick asks of it is answered at once.
+  // Here the web is not reached; whatever the tick asks of it is answered at once.
   afterEach(() => { vi.unstubAllGlobals(); });
   it('runs on the worker\'s scheduled tick', async () => {
     const asked: string[] = [];
     vi.stubGlobal('fetch', async (u: RequestInfo | URL) => { asked.push(String(u)); return new Response('', { status: 503 }); });
     const w = await world();
     const waits: Promise<unknown>[] = [];
-    await worker.scheduled({} as ScheduledController, { ...w.env, ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
+    await worker.scheduled({} as ScheduledController, { ...w.env, ANTHROPIC_API_KEY: 'x', ASSETS: {} as Fetcher } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p) } as never);
     await Promise.all(waits);
-    // No rail in this deployment: the keeping failed, and the tiffin waits before the next try.
+    // Its source did not answer: the keeping failed, and the tiffin waits before the next try.
     expect(w.shared.raw.prepare('SELECT key FROM held').all()).toEqual([{ key: 'keep:' + w.tiffin }]);
-    // The beat ran on the same tick and wrote what it got: no weather, so not ok.
-    expect(asked.some((u) => u.startsWith('https://api.met.no/'))).toBe(true);
-    expect(w.shared.raw.prepare('SELECT ok, code FROM beats').all()).toEqual([{ ok: 0, code: 'SOURCE' }]);
+    // The beat ran on the same tick, and asked the web nothing.
+    expect(asked.some((u) => u.startsWith('https://api.met.no/'))).toBe(false);
+    expect(w.shared.raw.prepare('SELECT ok, code FROM beats').all()).toEqual([{ ok: 1, code: '' }]);
   });
 });
 

@@ -1,9 +1,18 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { liveOf, offer, onTake, playSrc, takenFrame, versionOf, withdraw } from './inplace.js';
-import { boxOf, safeQuery, type Mark } from './safe.js';
+import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { safeQuery } from './safe.js';
 import { deviceInsets } from './stage.js';
+
+const WIDE = '(min-width: 720px)';
+const onWide = (f: () => void): (() => void) => { const m = matchMedia(WIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
+
+/** Where each card near the screen stands, as it says itself (`onNear`), and how far from the screen one may begin to load: a work loads once all nearer ones stand (inplace.ts mayLoad). */
+export function useNear(): [number, (card: unknown, at: { staged: number; stands: boolean } | null) => void] {
+  const near = useRef(new Map<unknown, { staged: number; stands: boolean }>()), [upTo, setUpTo] = useState(0);
+  return [upTo, useCallback((card, at) => { if (at) near.current.set(card, at); else near.current.delete(card); setUpTo(mayLoad(near.current.values())); }, [])];
+}
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
@@ -12,51 +21,75 @@ import { deviceInsets } from './stage.js';
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, wait = false, onDrawn }: { p: PageInfo; quiet: boolean; /** The next one loads only once the work on screen has drawn (opened.ts): together, each came in later. */ wait?: boolean; onDrawn?: () => void }): JSX.Element | null {
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone }: { /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
+  useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const run = wait && staged > 0 ? null : liveOf(staged, quiet, still.current);
+  const wide = useSyncExternalStore(onWide, () => matchMedia(WIDE).matches);
+  // Its files are in and its own loader is gone (the bridge's 'settled'): only then does it come in over its picture.
+  const [stood, setStood] = useState(false);
+  // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads only while it is on
+  // screen: turned past before it stood, it gives the line to the work that came.
+  const may = liveOf(staged, quiet, still.current, reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
+  const run = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
+  useEffect(() => { begun.current = run !== null; }, [run]);
   const frame = useRef<HTMLIFrameElement>(null);
-  const [drawn, setDrawn] = useState(false);
-  // Once it has played on screen it stays shown while held (covered), paused on the frame it was at; the next one, held but
-  // never played, stays its poster until its turn.
+  const [drawn, setDrawn] = useState(false), [top, setTop] = useState<string | null>(null);
+  // From the work's own colour, until the page says what it is at the top.
+  useEffect(() => { if (staged === 0 && !quiet) onTone?.(top ?? p.color); }, [staged, quiet, top]);
+  // Loaded, and saying nothing for a while (it failed, or it is no page): it holds back no other.
+  const [gaveWay, setGaveWay] = useState(false), [loaded, setLoaded] = useState(false);
+  useEffect(() => { if (!run) { setLoaded(false); setGaveWay(false); } else if (loaded && !stood) { const t = window.setTimeout(() => setGaveWay(true), GIVES_WAY_MS); return () => clearTimeout(t); } }, [run, loaded, stood]);
+  const card = useRef({}), done = stood || gaveWay || !may || (waits && !run);
+  useEffect(() => { onNear?.(card.current, { staged, stands: done }); }, [staged, done, onNear]);
+  useEffect(() => () => onNear?.(card.current, null), [onNear]);
+  // Once it has played on screen it stays shown while held (covered), paused on the frame it was at.
   const [shown, setShown] = useState(false);
-  useEffect(() => { if (!run) { setDrawn(false); setShown(false); } else if (drawn && run === 'live') setShown(true); }, [run, drawn]);
-  // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts): a new address loads, not yet drawn.
-  const version = versionOf(p);
-  useEffect(() => () => { setDrawn(false); setShown(false); }, [version]);
+  // A neighbour never played yet runs unseen for WARM_MS once it says it drew, then is paused and shown: it comes in under the
+  // finger as it stands on this stage, never as its cover, a phone's picture that changed shape on arrival (owner 12-23).
+  const [warm, setWarm] = useState(false);
+  useEffect(() => { if (!run) { setDrawn(false); setStood(false); setShown(false); setWarm(false); } else if (stood && run === 'live') setShown(true); }, [run, stood]);
+  useEffect(() => { if (!run || !stood || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, stood, warm, quiet]);
+  const stands = run === 'held' && (quiet || shown || warm);
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
-  useEffect(() => { const f = run && shown ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown]);
+  // The tongue it is asked for in; one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
+  const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked); if (!mine && !coming) hl.current = asked;
+  // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts), or is asked for in another tongue: a new address loads, not yet drawn.
+  const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
+  useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
+  useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
   // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
   // quiets this card, and a pause sent after that would hold the page Focus just set playing.
-  useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }, [run, mine]);
+  useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }, [run, mine, stands]);
   useEffect(() => {
     if (!run) return;
     const on = (e: MessageEvent): void => {
-      const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown };
+      const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown; c?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
-      if (m.tiffin === 'ready') { setDrawn(true); if (run === 'live') onDrawn?.(); }
+      if (m.tiffin === 'ready') setDrawn(true);
+      else if (m.tiffin === 'settled') setStood(true);
+      else if (m.tiffin === 'tone' && typeof m.c === 'string') setTop(m.c);
       else if (m.tiffin === 'ask' && takenFrame() !== frame.current && typeof m.n === 'number') w.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error: 'OFF_STAGE' } }, '*');
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
-  }, [run, p.id]);
-  // M6 (review 12-21): the page is told the box the card's name, its maker and the header lie over (safe.ts), from its first
-  // frame (?tfsafe=), so a page that keeps its words in the box keeps them clear of the name.
-  const anchor = useRef<HTMLElement>(null);
-  const [box, setBox] = useState<string | null>(null);
-  useLayoutEffect(() => {
-    if (!run || box) return;
-    const slot = anchor.current?.parentElement; if (!slot) return;
-    const at = slot.getBoundingClientRect(), marks: Mark[] = [];
-    const add = (e: Element | null, edge: 'top' | 'bottom'): void => { if (!(e instanceof HTMLElement)) return; const r = e.getBoundingClientRect(); marks.push({ x: r.x - at.x, y: r.y - at.y, w: r.width, h: r.height, edge }); };
-    add(slot.querySelector('.card-name'), 'bottom'); add(slot.querySelector('.card-maker'), 'bottom');
-    document.querySelectorAll('.header > *').forEach((e) => add(e, 'top'));
-    setBox(safeQuery(boxOf(marks, at.width, at.height, deviceInsets())));
-  }, [run, box]);
+  }, [run, p.id, staged]);
+  // Nothing of the app's lies over the card: the page keeps clear of the device's own edges alone, from its first frame
+  // (?tfsafe=), and is told them again back from Focus (which told it its own marks, Pages.tsx) and when the screen turns.
+  const [box] = useState(() => safeQuery(deviceInsets()));
+  useEffect(() => {
+    const f = frame.current;
+    if (staged !== 0 || !shown || mine || !f) return;
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...deviceInsets() }, '*'); };
+    tell();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
+    if (f.parentElement) ro?.observe(f.parentElement);
+    return () => ro?.disconnect();
+  }, [staged, shown, mine, quiet]);
   if (!run) return null;
-  if (!box) return <i ref={anchor} hidden />;
-  return <iframe ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p))} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={drawn && (run === 'live' || shown) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: run !== 'live' }, '*'); }} />;
+  // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
+  // leaves Focus undid it: the card said the new version and showed the one before (12-22).
+  return <iframe key={version} ref={frame} className="card-live" src={playSrc(p.id, p.key, box, versionOf(p), undefined, hl.current)} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
+    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
 }

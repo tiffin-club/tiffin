@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { TOPIC_MARKS, type Topic } from './topics.js';
+import { SCREEN_PATHS } from './ais.js';
 
 /* One set: 1.7 stroke, round joins, sized by the caller. Ported from Campsite's icons. */
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -13,19 +14,32 @@ export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="
 export const Dots = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>;
 export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" /></I>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
-/** Send to the Lounge: up out of the tray; once it is there, a check in the tray. */
-export const Publish = ({ on, size = 26 }: { on?: boolean; size?: number }): JSX.Element =>
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{on ? <path d="M8 9.5l3 3 5.5-6M5 13v6h14v-6" /> : <path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" />}</svg>;
+/** Going to the Lounge by itself: a ring that fills until it goes (`at`), round what stops it. */
+export const Going = ({ at, size = 26 }: { at: number; size?: number }): JSX.Element =>
+  <svg className="going" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="12" cy="12" r="9.5" opacity=".28" /><circle className="going-on" cx="12" cy="12" r="9.5" pathLength="1" style={{ animationDelay: `${Math.min(0, at - Date.now() - GOES_MS)}ms` }} /><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none" /></svg>;
+/** How long a work waits before it goes by itself (src/page/byitself.ts WAIT_MS). */
+export const GOES_MS = 600_000;
+/** Kept in Mine: the tray, shut. */
+export const Kept = ({ size = 26 }: { size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><rect x="6" y="11" width="12" height="9" rx="2" /><path d="M9 11V8a3 3 0 0 1 6 0v3" /></svg>;
+/** Send to the Lounge: up out of the tray; on its way, three dots over it; once it is there, a check in the tray. */
+export const Publish = ({ on, waits, size = 26 }: { on?: boolean; waits?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}>{on ? <path d="M8 9.5l3 3 5.5-6M5 13v6h14v-6" /> : waits ? <path d="M8 9h.01M12 9h.01M16 9h.01M5 13v6h14v-6" /> : <path d="M12 15V4m0 0-4 4m4-4 4 4M5 13v6h14v-6" />}</svg>;
 /** Share elsewhere: an arrow curving from left to right out of a cup. */
 export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M4 11v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /><path d="M8 15c0-4.4 3.2-7.5 8-7.5h4m0 0-3.5-3.5M20 7.5 16.5 11" /></svg>;
-/** Make it mine: a page, and a second taken from it with a plus. */
-export const Fork = ({ size = 26 }: { size?: number }): JSX.Element =>
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" /></svg>;
+/** A spin-off, and nothing else: a page, and a second taken from it with a plus; struck through where others may take none. */
+export const Fork = ({ size = 26, off }: { size?: number; off?: boolean }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" />{off && <path d="M3 3l18 18" />}</svg>;
+/** GitHub's own mark, on a link to a repository there. */
+export const GitHub = (): JSX.Element =>
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>;
 export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="12" cy="9" r="3.6" /><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5" /></svg>;
+export const Find = (): JSX.Element =>
+  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...P}><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></svg>;
 export const Back = (): JSX.Element =>
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d="M15 5l-7 7 7 7" /></svg>;
 export const Up = (): JSX.Element =>
@@ -43,18 +57,41 @@ export const Copy = (): JSX.Element => <I><rect x="8" y="8" width="12" height="1
 export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 9h8M8 12.5h6M8 16h3" /></I>;
 /** Export: an arrow down onto a tray. */
 export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></I>;
+/** Plays the work this stands on. */
+export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l9-6z" fill="currentColor" /></svg>;
+/** Two tongues' letters: a work as it was written (More.tsx). */
+export const Letters = (): JSX.Element => <I><path d="M4 6h9M8.5 4v2M11 6c-.8 3.6-3 6.3-6.5 8M6 9c1 2.2 2.8 3.9 5 5M12.5 20l4-9.5 4 9.5M14 17h5" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
-export const Plus = (): JSX.Element => <I><path d="M12 5v14M5 12h14" /></I>;
-export const Mic = (): JSX.Element => <I><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
+/** Two sliders: what can be set. */
+export const Settings = (): JSX.Element => <I><path d="M4 8h8M18 8h2M4 16h2M12 16h8" /><circle cx="15" cy="8" r="3" /><circle cx="9" cy="16" r="3" /></I>;
+export const Plus = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M12 5v14M5 12h14" /></I>;
+export const Mic = ({ size }: { size?: number }): JSX.Element => <I size={size}><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></I>;
+/** To speak: a voice, as it stands in the air. While it is heard each bar goes with it (styles.css `.voice`). */
+export const Voice = ({ size = 20 }: { size?: number }): JSX.Element => <svg className="voice" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d="M4 10.5v3" /><path d="M8 8v8" /><path d="M12 4.5v15" /><path d="M16 8v8" /><path d="M20 10.5v3" /></svg>;
+/** Another work, put with this one. */
+export const Beside = ({ size }: { size?: number }): JSX.Element => <I size={size}><rect x="3.5" y="6" width="10" height="14" rx="2.5" /><path d="M9 3.5h8.5a2.5 2.5 0 0 1 2.5 2.5v9.5a2.5 2.5 0 0 1-2.5 2.5" /></I>;
 export const Photo = (): JSX.Element => <I><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.6" /><path d="M21 16l-5-5-9 9" /></I>;
-export const Camera = (): JSX.Element => <I><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
+export const Camera = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" /></I>;
 export const Clip = (): JSX.Element => <I><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" /></I>;
 export const Plug = (): JSX.Element => <I><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" /></I>;
 export const Close = (): JSX.Element => <I size={14}><path d="M6 6l12 12M18 6L6 18" /></I>;
 export const Stop = (): JSX.Element => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>;
 export const Star = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'var(--star)' : 'none'} stroke={on ? 'var(--star)' : 'currentColor'}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>;
+/** Saved, or kept in Living: a ribbon left in the page. */
+export const Keep = ({ on, size = 20 }: { on?: boolean; size?: number }): JSX.Element =>
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
 /** Focus: the page takes the whole screen (four corners going out), and its way back (the same corners coming in). The player's full-screen glyph. */
+/** The pause menu's own button in Focus: two bars. */
+export const Run = (): JSX.Element => <I size={18}><path d="M8 5.5v13l10.5-6.5z" /></I>;
+export const Minus = (): JSX.Element => <I><path d="M5 12h14" /></I>;
+/** A picture's own frame: back to how the work showed itself. */
+export const Frame = (): JSX.Element => <I size={18}><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3M12 12h.01" /></I>;
+/** Roughly where: a pin somewhere in a part of town. */
+export const Area = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="10" strokeDasharray="3.6 3.38" /><path d="M12 17s-3.6-3.3-3.6-6.2a3.6 3.6 0 0 1 7.2 0c0 2.9-3.6 6.2-3.6 6.2z" fill="currentColor" stroke="none" /></I>;
+/** The very spot: a pin. */
+export const Spot = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none" /></I>;
+export const Halt = (): JSX.Element => <I size={18}><path d="M9 6v12M15 6v12" /></I>;
 export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P}>{out ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}</svg>;
 export const Turn = (): JSX.Element => <I><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7" /></I>;
@@ -74,3 +111,5 @@ export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
 export const Chapters = (): JSX.Element => <I><rect x="4" y="7" width="12" height="14" rx="2.5" /><path d="M8 3.5h9.5A2.5 2.5 0 0 1 20 6v11" /></I>;
 /** Saving a tiffin to Mine: a ribbon, filled once saved. */
 export const Ribbon = ({ on }: { on?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" /></svg>;
+/** A kind of screen a page is looked at on (ais.ts). */
+export const Screen = ({ kind }: { kind: keyof typeof SCREEN_PATHS }): JSX.Element => <I size={18}><path d={SCREEN_PATHS[kind]} /></I>;

@@ -5,10 +5,38 @@ Status: draft, 2026-12-19. Not yet on tiffin.club/terms. The owner signs it off 
 
 ## What you upload is yours
 
-The person who uploads a page owns it. tiffin takes only the rights it needs to store the page, play it, and pass it to
+Copyright in a work belongs to the person who made it. The person who uploads a page owns it. tiffin takes only the rights it needs to store the page, play it, and pass it to
 the people you share its link with. It takes no other right to it.
 
 (Kept: a page's owner is `pages.made_by`; only its owner may change, hide, export or delete it, `app-shell/src/page/bundle.ts`.)
+
+## Your work may go to the Lounge by itself
+
+A work your agent puts up for you may go to the Lounge, where anyone in tiffin can see and play it, ten minutes after it is up,
+unless you stop it. You see it going in tiffin and in the chat that made it, and one press stops it. It stays in Mine where your
+agent or tiffin saw something in it that is somebody's own: a name, a face, a way to reach or find somebody, family, health,
+money, or a company's matters. Where your agent says nothing, tiffin's own reading decides. Tell your agent that you want a work
+to yourself, and it stays in Mine. tiffin reads the work for this by
+rules and keeps only what kind of thing it saw. It can be wrong, so look at a work before it goes. You can take a work out of
+the Lounge at any time, and it does not go back by itself. You can keep all your new works in Mine, in Settings.
+Where your agent brings new data to a work in the Lounge, that data is read in the same way: where something of somebody's own is
+seen in it, you alone have it, and everyone else sees the work with the data it had before, until you show it or newer data comes.
+
+(Kept: `app-shell/src/page/byitself.ts`, `app-shell/src/make/personal.ts`. On staging alone.)
+
+## Others may make spin-offs of your work in the Lounge, until you turn it off
+
+A spin-off is someone's own page, started from a copy of another's and changed by them. The copy takes the page's code, its files
+and its data, and never its brief. While a work of yours is in the Lounge, others may make spin-offs of it unless you
+have turned that off. You are shown that it is on as the work goes there, in tiffin and in your agent's answer, and one press
+turns it off. A page that is not in the Lounge, one you pass on by its link included, is off until you turn it on. A work
+that was in the Lounge before this became the rule is as you left it, until you change it.
+
+Turned off, no new spin-off starts from your work. Those already made stay with the people who made them, and name yours as the
+original. While it is on, other people's agents may also read the page's code and the list of what changed in it.
+Comments, likes and views stay with the original.
+
+(Kept: `app-shell/src/page/door.ts`, `app-shell/src/page/remix.ts`, `app-shell/src/page/copy.ts`.)
 
 ## Your link lives until you stop it
 

@@ -17,7 +17,7 @@ mkdirSync(OUTDIR, { recursive: true });
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
 const CWD = new URL('..', import.meta.url).pathname;
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
-const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+const dev = spawn('npx', ['wrangler', 'dev', 'src/worker.ts', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
@@ -151,7 +151,7 @@ try {
       const curtainBox = () => { const c = document.querySelector('.curtain'); const p = document.querySelector('.face[data-on] .pages'); const r = c ? c.getBoundingClientRect() : null; const q = p ? p.getBoundingClientRect() : null; return `${r ? Math.round(r.bottom) : ''}/${c?.dataset.state ?? ''}/${q ? Math.round(q.top) : ''}`; };
       await app.evaluate((src) => { window.__box = new Function('return (' + src + ')()'); }, curtainBox.toString());
       const before = await app.evaluate(() => [...document.querySelectorAll('.face[data-on] .pages iframe')].find((f) => /\(calc\(0%/.test(f.style.transform))?.title);
-      const talk = await app.locator(view.touch ? '[aria-label="Connect your agents"]' : '.curtain .grip').boundingBox();
+      const talk = await app.locator('[aria-label="Connect your agents"]').boundingBox();
       await watch(app, () => window.__box());
       await tap(s, talk.x + talk.width / 2, talk.y + talk.height / 2);
       await app.waitForTimeout(130);
@@ -197,7 +197,7 @@ try {
     if (WANT.includes('arrival')) {
       // Arrival: a page asked for in the talk; the screen while it is made (3 s, a stand-in run); then opened onto the stage.
       const s = await open(); const { app } = s;
-      const talk = await app.locator(view.touch ? '[aria-label="Connect your agents"]' : '.curtain .grip').boundingBox();
+      const talk = await app.locator('[aria-label="Connect your agents"]').boundingBox();
       await tap(s, talk.x + talk.width / 2, talk.y + talk.height / 2);
       await app.locator('.curtain input[type="text"]').waitFor();
       await app.waitForTimeout(700);

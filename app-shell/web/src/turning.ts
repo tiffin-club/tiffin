@@ -28,7 +28,7 @@ export const WAY_KEY = 'tiffin.turn.way';
 export const wayOf = (v: unknown): Way => (v === 'down' ? 'down' : 'across');
 
 /** The turn shown: the account's, where they chose one there (it follows them to every device); else this device's. */
-/** The account's turn, else this device's, else the house's own default (/admin, src/admin/settings.ts), else push. */
+/** The account's turn, else this device's, else the house's own default (src/admin/settings.ts), else push. */
 export const keptTurning = (account: unknown, device: unknown, house?: unknown): Turning => turningOf(CHOICES.includes(account as never) ? account : CHOICES.includes(device as never) ? device : house);
 
 /** The turn played: a person who asked for less motion gets the fade, whatever they chose. */

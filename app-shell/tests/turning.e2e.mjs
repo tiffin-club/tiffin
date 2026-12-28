@@ -124,6 +124,7 @@ try {
     const app = await ctx.newPage();
     await app.goto(BASE + '/'); await app.waitForTimeout(2500);
     await wake(app); await app.locator('button[aria-label="You"]').click(); await app.waitForTimeout(900);
+    await app.locator('.pf-set').click(); await app.waitForTimeout(300);
     await app.locator('.pf-row', { hasText: /Page turn|넘김/ }).click(); await app.waitForTimeout(600);
     const names = app.locator('.turn-names [role="radio"]');
     if ((await names.count()) !== 4) fail(`${tag}: ${await names.count()} names`);
@@ -132,7 +133,7 @@ try {
     await app.locator(`.turn-names [data-turn="${pick}"]`).click(); await app.waitForTimeout(400);
     if ((await app.locator(`.turn-names [data-turn="${pick}"]`).getAttribute('aria-checked')) !== 'true') fail(`${tag}: the name tapped is not checked`);
     await app.locator('.pf-head button[aria-label="Back"]').click(); await app.waitForTimeout(500);
-    await app.locator('.pf-head button[aria-label="Back"]').click(); await app.waitForTimeout(800);
+    for (let i = 0; i < 2; i++) { await app.locator('.pf-head button[aria-label="Back"]').click(); await app.waitForTimeout(500); }
     const now = await app.evaluate(() => document.querySelector('.face[data-on] .pages')?.dataset.turn);
     if (now !== pick) fail(`${tag}: after the tap the pages turn by ${now}`);
     await ctx.close();

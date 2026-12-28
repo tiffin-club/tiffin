@@ -26,12 +26,12 @@ describe('a tiffin\'s stance: one expert line, kept on the tiffin, read as mater
     await giveStance(db, 'tr_a', 'a watch-market analyst');
     expect(expertPart(await stanceOf(db, 'tr_a'))).toEqual([{ name: 'expert', text: 'a watch-market analyst' }]);
     expect(expertPart(await stanceOf(db, 'tr_b'))).toEqual([]);
-    expect(await stancesOf(db, 'p1')).toEqual([{ name: 'stances', text: 'Watches: a watch-market analyst' }]);
+    expect(await stancesOf(db, 'p1', '')).toEqual([{ name: 'stances', text: 'Watches: a watch-market analyst' }]);
     for (const told of [KEEP, TALK]) expect(told).not.toContain('watch-market analyst');
     expect(KEEP).toMatch(/When the material has "expert", you keep this tiffin as that expert/);
     expect(TALK).toMatch(/Where the material has "stances"/);
   });
   it('is no part where no tiffin has one', async () => {
-    expect(await stancesOf(await tiffins(), 'p1')).toEqual([]);
+    expect(await stancesOf(await tiffins(), 'p1', '')).toEqual([]);
   });
 });

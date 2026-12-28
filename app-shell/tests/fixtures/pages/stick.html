@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="tiffin-mode" content="play">
+<title>Six barrels</title>
+<style>
+  /* A game with a stick at the bottom left, two round buttons at the bottom right and its own row along the top. The stick has no words. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #C4623F; color: #fff; font: 500 14px system-ui; touch-action: none; user-select: none; }
+  #land { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #top { position: absolute; left: 22px; right: 22px; top: 28px; height: 32px; display: flex; align-items: center; gap: 20px; letter-spacing: 3px; }
+  #top b { flex: 1; font-weight: 500; }
+  #top button { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; }
+  #ring { position: absolute; left: 21px; bottom: 40px; width: 94px; height: 94px; box-sizing: border-box; border: 1.5px solid; border-radius: 50%; }
+  #knob { position: absolute; left: 49px; bottom: 68px; width: 38px; height: 38px; border-radius: 50%; background: rgba(255, 255, 255, .95); pointer-events: none; }
+  .go { position: absolute; right: 26px; width: 60px; height: 60px; padding: 0; border: 1.5px solid; border-radius: 50%; background: none; color: inherit; font: inherit; }
+  #up { bottom: 112px; } #down { bottom: 40px; }
+  #told { position: absolute; left: 0; right: 0; bottom: 44px; width: 120px; margin: 0 auto; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="land"></canvas>
+<div id="top"><b>ARENA</b><button aria-label="Music">♪</button><button aria-label="View">◉</button><button aria-label="Menu">☰</button></div>
+<div id="ring"></div><i id="knob"></i>
+<button class="go" id="up">Up</button><button class="go" id="down">Down</button>
+<div id="told">0 m</div>
+<h1 hidden>Six barrels</h1>
+<script>
+  // Every press it hears, by the finger; the stick goes with the finger that holds it.
+  window.__presses = []; window.__stick = 0;
+  addEventListener('pointerdown', function (e) { window.__presses.push([Math.round(e.clientX), Math.round(e.clientY), e.isPrimary]); });
+  var ring = document.getElementById('ring');
+  ring.addEventListener('pointerdown', function (e) { ring.setPointerCapture(e.pointerId); });
+  ring.addEventListener('pointermove', function () { window.__stick++; });
+</script>
+</body>
+</html>

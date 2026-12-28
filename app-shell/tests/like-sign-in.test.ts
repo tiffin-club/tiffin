@@ -17,7 +17,7 @@ describe('Like signed out', () => {
     expect(app).toMatch(/\{likeFor && <LikeSignIn google=/);
   });
   it('keeps the like once they land signed in', () => {
-    expect(app).toMatch(/if \(!likedIn \|\| likedBack\.current \|\| !me\?\.person\) return;[\s\S]{0,300}api\.mark\(likedIn, 'like', true\)/);
+    expect(app).toMatch(/if \(!likedIn \|\| likedBack\.current \|\| !me\?\.person\) return;[\s\S]{0,300}api\.mark\(likedIn, 'like', true, likedIn === sharedPage \? sharedKey : null\)/);
   });
   it('asks only one thing: the heart and one sign-in, no sentence', () => {
     const sheet = readFileSync(new URL('../web/src/LikeSignIn.tsx', import.meta.url), 'utf8');

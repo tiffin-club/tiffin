@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { api } from './api.js';
 import { Brolly } from './Brolly.js';
+import { Command } from './Command.js';
 import { HermesMark } from './HermesMark.js';
-import { Check, Copy } from './icons.js';
 import { LOOK_MS, arrivalOf, waitOf } from './hermes.js';
 import { Scan } from './Scan.js';
 
@@ -73,16 +73,5 @@ export function HermesConnect({ link, onSeated }: { link?: { link: string; host:
     {phase.at === 'wake' && <Command text="hermes gateway restart" />}
     {phase.at === 'lost' && <><p className="hc-say">{phase.host}</p><Command text={install} /></>}
     {phase.at === 'here' && <p className="hc-say">{phase.host} is here.</p>}
-  </div>;
-}
-
-/** A line to run on another machine: its agent's picture (Hermes's unless told), the line, and one tap that copies it and says so by turning into a check. */
-export function Command({ text, mark }: { text: string; mark?: JSX.Element }): JSX.Element {
-  const [done, setDone] = useState(false);
-  useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(false), 1600); return () => clearTimeout(t); }, [done]);
-  return <div className="cmd">
-    {mark ?? <HermesMark size={32} />}
-    <code>{text}</code>
-    <button className="cmd-copy tap" type="button" aria-label="Copy" data-done={done || undefined} onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); }}>{done ? <Check /> : <Copy />}</button>
   </div>;
 }

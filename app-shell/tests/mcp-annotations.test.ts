@@ -1,3 +1,4 @@
+import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
@@ -17,7 +18,7 @@ async function listed(cside: boolean, datasets = true): Promise<{ name: string; 
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p', 'p@x', 'p', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p', 'c_1', ?)").run(await sha(TOKEN), Date.now() + 60_000);
-  const env = { DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}), ...(datasets ? { DATASETS: 'on' } : {}) };
+  const env = { MORE, DB: db, APP_ORIGIN: ORIGIN, ...(cside ? { CSIDE: {} } : {}), ...(datasets ? { DATASETS: 'on' } : {}) };
   const r = await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), env as never);
   return ((await r.json()) as { result: { tools: { name: string; annotations: Record<string, unknown>; inputSchema: { properties: Record<string, unknown> } }[] } }).result.tools;
 }
@@ -25,7 +26,15 @@ async function listed(cside: boolean, datasets = true): Promise<{ name: string; 
 const R = 'read', A = 'add', D = 'destructive';
 const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }> = {
   my_tiffins: { k: R, world: false },
+  group_tiffins: { k: A, world: false },
   find_capabilities: { k: R, world: false },
+  get_model_guide: { k: R, world: false },
+  find_in_lounge: { k: R, world: false },
+  read_comments: { k: R, world: false },
+  comment_page: { k: A, world: true },
+  take_ask: { k: A, world: false },
+  notice_page: { k: A, world: false },
+  copy_template: { k: A, world: false },
   publish_page: { k: A, world: false },
   update_page: { k: A, world: false },
   get_page_source: { k: R, world: false },
@@ -56,14 +65,14 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
 };
 
 describe('every listed tool says what it may do', () => {
-  it('lists 21 tools where datasets are hidden (owner 12-21), none of them a dataset\'s, and publish takes none', async () => {
+  it('lists 29 tools where datasets are hidden (owner 12-21), none of them a dataset\'s, and publish takes none', async () => {
     const tools = await listed(false, false);
-    expect(tools.length).toBe(21);
+    expect(tools.length).toBe(29);
     expect(tools.filter((t) => t.name.includes('dataset'))).toEqual([]);
     for (const t of tools) expect([t.name, 'datasets' in (t.inputSchema.properties ?? {})]).toEqual([t.name, false]);
   });
-  it('lists 26 tools where datasets are on, 29 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
-    expect((await listed(false)).length).toBe(26);
+  it('lists 34 tools where datasets are on, 37 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
+    expect((await listed(false)).length).toBe(34);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
     for (const t of tools) {

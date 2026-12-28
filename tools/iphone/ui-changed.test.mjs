@@ -15,6 +15,8 @@ test('what the phone paints is a UI change', () => {
     'app-shell/src/play/microkit.ts',
     'app-shell/src/weather/weather.ts',
     'app-shell/src/model/visual.ts',
+    'app-shell/src/app.ts',
+    'app-shell/src/core.ts',
     'app-shell/src/worker.ts',
     'app-shell/vite.config.ts',
     'app-shell/package-lock.json',

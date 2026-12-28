@@ -3,9 +3,11 @@ import { ask, type Rails } from '../model/ask.js';
 import { houseRail, type HouseEnv } from '../model/rails/house.js';
 import { planRailOf, type PlanEnv } from '../model/chatgpt.js';
 import { pagesIn, patchData, placeOfTrack, publishPage, type PageEnv } from '../page/bundle.js';
+import { claim, hold, HOLD_MS, movePipes, readSources, release, WAIT_MS } from '../page/pipes.js';
+import { ANY_PLACE } from '../page/place.js';
 import { SCRIPT_HOSTS } from '../play/serve.js';
 import { noNewSites, quoted, withoutUnread, type Part } from '../safety/outside.js';
-import { pipeInto, readSource, storedSeen, type Fetch, type Read, type Seen } from '../track/sources.js';
+import type { Fetch } from '../track/sources.js';
 import type { Fault } from '../track/character.js';
 import { align, alignmentOf, tiffinFor } from '../track/align.js';
 import { CONTRACTS, FRESH } from '../track/character.js';
@@ -38,26 +40,18 @@ export const KEEP = [
   'Answer with JSON only: {"pages":[{"id":"pg_…","data":{…}}],"add":null or {"title":"…","subtitle":"…","html":"<!doctype html>…","data":{…}},"ask":null or "…"}.',
 ].join('\n');
 
-const HOLD_MS = 20 * 60_000, WAIT_MS = 3 * 3600_000, PER_TICK = 5;
+const PER_TICK = 5;
 /** The breaker: this many keepings in a row failed, and the tiffin is left alone for REST_MS from the last one. */
 export const TRIPS = 3, REST_MS = 24 * 3600_000;
 
-/** The tiffins due: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
-export async function dueTiffins(db: D1Database, now: number, limit = PER_TICK): Promise<{ id: string; person: string }[]> {
-  return (await db.prepare(`SELECT id, person_id AS person FROM tracks WHERE upkeep IS NOT NULL
+/** The tiffins due, of the one place where it is named: an upkeep agreed, a cadence past the last time anyone kept them (as nextKeep says), and the breaker not tripped. */
+export async function dueTiffins(db: D1Database, now: number, place: string | null = null, limit = PER_TICK): Promise<{ id: string; person: string; place: string }[]> {
+  return (await db.prepare(`SELECT id, person_id AS person, place FROM tracks WHERE upkeep IS NOT NULL AND place = COALESCE(?, place)
       AND (kept_at IS NULL OR kept_at + (CASE cadence WHEN 'weekly' THEN 604800000 ELSE 86400000 END) <= ?)
       AND NOT ((SELECT COUNT(*) FROM (SELECT state FROM runs WHERE track_id = tracks.id AND kind = 'keep' ORDER BY started_at DESC LIMIT ${TRIPS}) WHERE state = 'failed') = ${TRIPS}
         AND (SELECT MAX(COALESCE(ended_at, started_at)) FROM runs WHERE track_id = tracks.id AND kind = 'keep') > ?)
-    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(now, now - REST_MS, limit).all<{ id: string; person: string }>()).results;
+    ORDER BY COALESCE(kept_at, 0), rowid LIMIT ?`).bind(place, now, now - REST_MS, limit).all<{ id: string; person: string; place: string }>()).results;
 }
-
-/** Takes the keeping of a tiffin until `until`, or false when another run holds it. */
-async function claim(db: D1Database, id: string, now: number, until: number): Promise<boolean> {
-  await db.prepare('DELETE FROM held WHERE key = ? AND expires_at < ?').bind('keep:' + id, now).run();
-  return Boolean(await db.prepare("INSERT INTO held (key, value, expires_at) VALUES (?, '1', ?) ON CONFLICT(key) DO NOTHING RETURNING key").bind('keep:' + id, until).first());
-}
-const hold = (db: D1Database, id: string, until: number): Promise<unknown> => db.prepare('UPDATE held SET expires_at = ? WHERE key = ?').bind(until, 'keep:' + id).run();
-const release = (db: D1Database, id: string): Promise<unknown> => db.prepare('DELETE FROM held WHERE key = ?').bind('keep:' + id).run();
 
 /** Every string in a page's data, without an address on a site the keeper did not read. */
 function scrub(v: unknown, read: readonly string[]): unknown {
@@ -69,21 +63,13 @@ function scrub(v: unknown, read: readonly string[]): unknown {
 
 type Decision = { pages?: { id?: unknown; data?: unknown }[]; add?: { title?: unknown; subtitle?: unknown; html?: unknown; data?: unknown } | null; ask?: unknown };
 
-/** Reads a tiffin's sources by their rules, cheapest kind first (src/track/sources.ts), against what it saw last time. */
-export async function readSources(db: D1Database, t: { id: string; upkeep: { sources: Read['source'][] } }, get: Fetch, now: number): Promise<{ read: Read[]; seen: Seen }> {
-  const seen = storedSeen((await db.prepare('SELECT seen FROM tracks WHERE id = ?').bind(t.id).first<{ seen: string | null }>())?.seen ?? null);
-  // All at once: one slow source holds up only itself (each read has its own limit, READ_MS).
-  const read = await Promise.all(t.upkeep.sources.map((s) => readSource(s, seen[s.url], get, now)));
-  return { read, seen: Object.fromEntries(read.map((r) => [r.source.url, r.mark])) };
-}
-
-/** Keeps one tiffin, held so no other run keeps it at the same time; a failure waits WAIT_MS before the next try. */
+/** Keeps one tiffin of any place (staging's clock keeps Hermes's too, and each page keeps its own place), held so no other run keeps it at the same time; a failure waits WAIT_MS before the next try. */
 export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & KeepEnv, due: { id: string; person: string }, rails: Rails, get: Fetch, now = Date.now()): Promise<Kept> {
   const db = env.DB;
   if (!(await claim(db, due.id, now, now + HOLD_MS))) return { tiffin: due.id, outcome: 'busy', changed: 0 };
   const failed = async (error: string): Promise<Kept> => { await hold(db, due.id, now + WAIT_MS); return { tiffin: due.id, outcome: 'failed', changed: 0, error }; };
   try {
-    const t = await tiffinFor(db, due.person, { id: due.id });
+    const t = await tiffinFor(db, due.person, { id: due.id }, ANY_PLACE);
     if ('error' in t || !t.upkeep) { await release(db, due.id); return { tiffin: due.id, outcome: 'kept', changed: 0 }; }
     const upkeep = t.upkeep;
     const { read, seen } = await readSources(db, { id: t.id, upkeep }, get, now);
@@ -95,23 +81,14 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       return { tiffin: due.id, outcome: 'kept', ...k };
     };
     // A pipe moves its page's data itself, with no model (sources.ts pipeInto): only what still has to be read is left for one.
-    let piped = 0;
-    for (const r of read) {
-      const pipe = r.source.into && r.source.page ? { into: r.source.into, page: r.source.page } : null;
-      if (!pipe || r.same || !r.text) continue;
-      const was = JSON.parse((await (await env.R2.get(`pages/${pipe.page}/data.json`))?.text()) ?? 'null') as unknown;
-      const next = pipeInto(was, r.text, pipe.into);
-      if (next === null) continue;
-      const [out] = await patchData(env, due.person, pipe.page, next, 'pipe');
-      if (!('error' in out)) piped++;
-    }
+    const piped = await movePipes(env, due.person, read, now);
     const left = read.filter((r) => !(r.source.into && r.source.page));
     // Cost follows change (sources rule 4): when every source said nothing new and nobody spoke, no model is asked.
     const spoke = lines.some((l) => l.who === 'person' && l.at > (t.keptAt ?? 0));
     if (read.length && left.every((r) => r.same) && !spoke) return done({ changed: piped, quiet: true, ...(piped ? { piped } : {}) });
 
     const origin = env.APP_ORIGIN ?? '';
-    const pages = await pagesIn(db, due.person, t.id, origin);
+    const pages = await pagesIn(db, due.person, t.id, ANY_PLACE, origin);
     const datas = await Promise.all(pages.map(async (p) => ({ id: p.id, title: p.title, subtitle: p.subtitle, data: JSON.parse((await (await env.R2.get(`pages/${p.id}/data.json`))?.text()) ?? 'null') as unknown })));
     const fresh = read.map((r, i) => ({ r, i })).filter((x) => x.r.text && !(x.r.source.into && x.r.source.page));
     const unchanged = read.map((r, i) => ({ r, i })).filter((x) => x.r.same).map((x) => `source ${x.i + 1}`);
@@ -160,7 +137,7 @@ export async function keepTiffin(env: Required<Pick<KeepEnv, 'DB' | 'R2'>> & Kee
       // Never a second question while one waits for the person (NOISY).
       const waiting = lines[lines.length - 1]?.who === 'curator';
       if (round === 0 && !waiting && typeof d.ask === 'string' && d.ask.trim()) {
-        await align(db, due.person, { tiffin: t.id, ask: withoutUnread(d.ask, sites).slice(0, 1000) });
+        await align(db, due.person, { tiffin: t.id, ask: withoutUnread(d.ask, sites).slice(0, 1000) }, ANY_PLACE);
         acts.push({ what: 'ask' });
       }
       if (!faults.length) break;
@@ -182,7 +159,7 @@ export async function keepDue(env: KeepEnv, now = Date.now(), deps: { rails?: (p
   if (!env.DB || !env.R2) return [];
   const store = { ...env, DB: env.DB, R2: env.R2 };
   const out: Kept[] = [];
-  for (const due of await dueTiffins(env.DB, now)) {
+  for (const due of await dueTiffins(env.DB, now, env.PLACE ?? null)) {
     out.push(await keepTiffin(store, due, await (deps.rails ?? ((p) => railsOf(env, p)))(due.person), deps.get ?? fetch, now));
   }
   return out;
@@ -196,9 +173,9 @@ export async function keepDue(env: KeepEnv, now = Date.now(), deps: { rails?: (p
 export async function queueDue(env: KeepEnv & RunsEnv, now = Date.now()): Promise<string[]> {
   if (!env.DB || !env.RUNS) return [];
   const rules = await rulesOf(KEEP), sent: string[] = [];
-  for (const due of await dueTiffins(env.DB, now)) {
+  for (const due of await dueTiffins(env.DB, now, env.PLACE ?? null)) {
     if (await env.DB.prepare('SELECT 1 FROM held WHERE key = ? AND expires_at >= ?').bind('keep:' + due.id, now).first()) continue;
-    const { row, fresh } = await openRun(env.DB, { person: due.person, kind: 'keep', lock: 'keep:' + due.id, track: due.id, asked: {}, rules, release: env.RELEASE ?? null }, now);
+    const { row, fresh } = await openRun(env.DB, { person: due.person, kind: 'keep', lock: 'keep:' + due.id, track: due.id, asked: {}, rules, release: env.RELEASE ?? null, place: due.place }, now);
     if (fresh && (await send(env, row))) sent.push(row.id);
   }
   return sent;

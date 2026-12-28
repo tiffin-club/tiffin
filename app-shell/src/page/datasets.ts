@@ -1,4 +1,5 @@
 import { MARKUP } from './bundle.js';
+import { privateFaults, privateKind } from '../make/private.js';
 
 /**
  * Datasets are hidden (owner 12-21, the review's item 8: "데이터셋 숨김"): nobody used them on staging. Their tools are not
@@ -92,7 +93,7 @@ export async function readDataset(env: DataEnv, person: string, name: unknown, a
   return { name: name as string, visibility: d.visibility, rows: d.row_count, chars: d.bytes, updated_at: d.updated_at, list, ...(rows.length > ROWS_A_CALL ? { next: list[list.length - 1]!.key } : {}) };
 }
 
-export type WriteError = 'NO_DATASET' | 'BAD_ROWS' | 'ROW_TOO_BIG' | 'DATASET_FULL' | 'DATASET_TOO_BIG' | 'MARKUP' | 'WRITE_LIMIT';
+export type WriteError = 'NO_DATASET' | 'BAD_ROWS' | 'ROW_TOO_BIG' | 'DATASET_FULL' | 'DATASET_TOO_BIG' | 'MARKUP' | 'PRIVATE' | 'WRITE_LIMIT';
 /**
  * Writes rows by key, in one transaction: a value puts the row, null takes it out. Refused whole when one row is too big,
  * holds markup, or the dataset would pass its rows or its size.
@@ -112,6 +113,7 @@ export async function writeRows(env: DataEnv, person: string, name: unknown, row
     if (json.length > ROW_CHARS) return { error: 'ROW_TOO_BIG' };
     // A page draws its data as text: markup in a row would make it something else (as page data, bundle.ts markupFaults).
     if (stringsOf(v).some((t) => MARKUP.test(t))) return { error: 'MARKUP' };
+    if (privateKind(k) || privateFaults(v).length) return { error: 'PRIVATE' };
     put.set(k, json);
   }
   if (env.DATASET_LIMIT && !(await env.DATASET_LIMIT.limit({ key: person })).success) return { error: 'WRITE_LIMIT' };

@@ -12,6 +12,8 @@
  * for export (sent.html, src/page/bundle.ts); only index.html is pointed home.
  */
 
+import { HOSTED_FONTS, names } from './fonts.js';
+
 export const GOOGLE_DIR = '/assets/fonts/g/';
 const KEY = 'fonts/g/';
 /** What Google is asked as, so it answers with woff2 and unicode ranges, as it would Safari on an iPhone. */
@@ -200,6 +202,20 @@ export function withPresets(html: string): string {
   const head = html.match(/<head\b[^>]*>/i);
   if (head && head.index !== undefined) { const i = head.index + head[0].length; return html.slice(0, i) + links + html.slice(i); }
   return links + html;
+}
+
+/**
+ * The page with its typefaces from where they come from, for a browser that has no tiffin to ask (preview_page, played in
+ * C-Side): each stylesheet tiffin kept is asked of Google again, by the address the page as sent (`was`) gave, and a preset
+ * it only names is linked. What Google did not give is already out of `html`, and stays out.
+ */
+export async function fontsFromSource(html: string, was: string): Promise<string> {
+  let out = html;
+  for (const u of googleFontUrls(was)) out = out.replaceAll(`${GOOGLE_DIR}${await nameOfUrl(u)}.css`, () => u.replace(/&/g, '&amp;'));
+  const links = [...namedPresets(html).map((f) => `https://fonts.googleapis.com/css2?family=${PRESETS[f]}&amp;display=swap`), ...HOSTED_FONTS.filter((f) => names(html, f.family)).map((f) => f.source)]
+    .map((href) => `<link rel="stylesheet" href="${href}">`).join('');
+  const head = html.match(/<head\b[^>]*>/i) ? out.match(/<head\b[^>]*>/i) : null;
+  return !links ? out : head?.index !== undefined ? out.slice(0, head.index + head[0].length) + links + out.slice(head.index + head[0].length) : links + out;
 }
 
 const CORS = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' };

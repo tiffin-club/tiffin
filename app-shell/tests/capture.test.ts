@@ -159,9 +159,9 @@ describe('the box side of capture', () => {
     expect(server).toMatch(/else if \(s\.pictures\) \{[\s\S]*outputs\.push\(await pickPictures\(/);
   });
 
-  it('is reached by the app through a service binding on staging and hermes, and not on production', () => {
+  it('is reached by the app through a service binding: one box for staging and hermes, and production its own', () => {
     const toml = at('app-shell/wrangler.toml');
     for (const env of ['staging', 'hermes']) expect(toml).toMatch(new RegExp(`\\[\\[env\\.${env}\\.services\\]\\]\\s*\\nbinding = "CSIDE"\\s*\\nservice = "tiffin-cside"`));
-    expect(toml.split('[env.staging]')[0]).not.toMatch(/CSIDE/);
+    expect(toml.split('[env.staging]')[0]).toMatch(/\[\[services\]\]\nbinding = "CSIDE"\nservice = "tiffin-cside-production"/);
   });
 });

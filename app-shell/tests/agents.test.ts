@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { agentsOf, tapOf } from '../web/src/agents.js';
 
@@ -35,8 +36,25 @@ describe('the connection screen', () => {
     expect(tapOf({ id: 'claude', state: 'off' }, 'https://staging.tiffin.club/mcp')).toEqual({
       open: 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=tiffin&connectorUrl=' + encodeURIComponent('https://staging.tiffin.club/mcp'), copy: null,
     });
+    // Gemini's own add window, filled in: its home page, where it used to open, says nothing of a connector.
+    expect(tapOf({ id: 'gemini', state: 'off' }, 'https://staging.tiffin.club/mcp')).toEqual({
+      open: 'https://gemini.google.com/customize/connectors?mcp_url=' + encodeURIComponent('https://staging.tiffin.club/mcp'), copy: null,
+    });
+    expect(tapOf({ id: 'gemini', state: 'on' }, 'https://x/mcp')).toEqual({ open: 'https://gemini.google.com/app', copy: null });
     expect(tapOf({ id: 'grok', state: 'fix' }, 'https://x/mcp')).toEqual({ open: 'https://grok.com/connectors', copy: 'https://x/mcp' });
     expect(tapOf({ id: 'chatgpt', state: 'on' }, 'https://x/mcp')).toEqual({ open: 'https://chatgpt.com/', copy: null });
     expect(tapOf({ id: 'hermes', state: 'on' }, 'https://x/mcp')).toBeNull();
+  });
+  // The sentence was copied for the person to paste, and asked for a page made from a store: make_tiffin is on hold
+  // (src/connector/mcp.ts), so Claude had no tool for it. It stands in Claude's own composer now, theirs to finish.
+  it('opens a connected Claude with the first words written, for what tiffin takes today: a page the agent makes', () => {
+    const open = new URL(tapOf({ id: 'claude', state: 'on' }, 'https://x/mcp')!.open);
+    expect(open.origin + open.pathname).toBe('https://claude.ai/new');
+    expect(open.searchParams.get('q')).toBe('Make a page and put it on tiffin: ');
+    // The dial is the one that opens an app; AI apps shows it, and opens none of its own (12-24).
+    const src = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
+    expect(src('Connect.tsx')).toMatch(/a\.chat/);
+    expect(src('Linkup.tsx')).toMatch(/<Connect \/>/);
+    for (const f of ['Connect.tsx', 'Linkup.tsx']) expect(src(f)).not.toMatch(/from this store|\bASK\b/);
   });
 });

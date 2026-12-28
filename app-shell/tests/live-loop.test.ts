@@ -91,6 +91,15 @@ describe('the app asks a live page only while it is watched', () => {
     expect(at.slice(1, 5)).toEqual([60_000, 60_000 + 120_000, 180_000 + 240_000, 420_000 + 300_000]);
   });
 
+  it('comes back no sooner than the server says an API that is down may be asked again', async () => {
+    const r = rig(() => ({ status: 503, body: { error: 'SOURCE_DOWN', every: 900, retry_after_s: 240 } }));
+    r.loop.want('pg_a'); r.loop.show({ id: 'pg_a' });
+    await r.run(0); await r.run(239_000);
+    expect(r.asked).toHaveLength(1);
+    await r.run(241_000);
+    expect(r.asked).toHaveLength(2);
+  });
+
   it('rests after IDLE_MS with no touch, and a touch brings it back', async () => {
     const r = rig(() => ok());
     r.loop.want('pg_a');

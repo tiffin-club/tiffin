@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
-import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS } from '../src/page/covers.js';
+import { WAKES_MS } from '../src/make/critic.js';
+import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
+import { sentTo } from './box.js';
 
 // A shot of a page with something on it, and one of a single colour: a 390×844 JPEG of one colour is under 4 KB
 // (measured on staging 2026-12-21: probe-measure's all-black cover, 2,745 B; the emptiest real page, 4,971 B).
@@ -12,12 +14,14 @@ const FLAT = '/9j/' + 'A'.repeat(3600);
 const T = 1_800_000_000_000;
 
 function bucket(): R2Bucket & { keys: Map<string, Uint8Array> } {
-  const keys = new Map<string, Uint8Array>();
-  const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: { contentType: k.endsWith('.png') ? 'image/png' : undefined } }; };
+  const keys = new Map<string, Uint8Array>(), told = new Map<string, Record<string, string>>();
+  const obj = (k: string) => { const b = keys.get(k)!; return { key: k, size: b.length, text: async () => new TextDecoder().decode(b), arrayBuffer: async () => b.buffer, httpMetadata: { contentType: k.endsWith('.png') ? 'image/png' : undefined }, customMetadata: told.get(k) }; };
   return {
     keys,
     get: async (k: string) => (keys.has(k) ? obj(k) : null),
-    put: async (k: string, v: string | Uint8Array) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); },
+    head: async (k: string) => (keys.has(k) ? obj(k) : null),
+    put: async (k: string, v: string | Uint8Array, o?: { customMetadata?: Record<string, string> }) => { keys.set(k, typeof v === 'string' ? new TextEncoder().encode(v) : v); if (o?.customMetadata) told.set(k, o.customMetadata); else told.delete(k); },
+    delete: async (k: string) => { keys.delete(k); },
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...keys.keys()].filter((k) => k.startsWith(prefix)).map(obj) }),
   } as unknown as R2Bucket & { keys: Map<string, Uint8Array> };
 }
@@ -27,8 +31,8 @@ function eyes(fails: string[] = [], shots: Record<string, [string, string]> = {}
   const asked: { box: string; html: string; files: { name: string; type: string }[]; steps: unknown[] }[] = [];
   return {
     asked,
-    CSIDE: { fetch: async (_u: string, init: { headers: Record<string, string>; body: string }) => {
-      const body = JSON.parse(init.body) as { files: { name: string; type: string }[]; loads: { html: string; steps: unknown[] }[] }, box = init.headers['x-box']!, html = body.loads[0]!.html;
+    CSIDE: { fetch: async (_u: string, init: RequestInit & { headers: Record<string, string> }) => {
+      const body = await sentTo(init), box = init.headers['x-box']!, html = body.loads[0]!.html!;
       asked.push({ box, html, files: body.files, steps: body.loads[0]!.steps });
       const own = Object.entries(shots).find(([id]) => html.includes(`>${id}<`))?.[1] ?? [JPEG, JPEG];
       return Response.json({ outs: [fails.some((f) => html.includes(`>${f}<`)) ? { ok: false } : { ok: true, outputs: [null, own[0], null, own[1]] }] });
@@ -92,9 +96,10 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     const w = world(), e = eyes();
     w.page('pg_slow', null, T - SETTLED_MS - 1);
     w.page('pg_next', null, T - SETTLED_MS - 2);
-    const box = { fetch: async (u: string, init: { body: string }) => {
-      if (init.body.includes('>pg_slow<')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-      return e.CSIDE.fetch(u, init as never);
+    const box = { fetch: async (u: string, init: RequestInit) => {
+      const [mine, on] = (init.body as ReadableStream<Uint8Array>).tee();
+      if ((await sentTo({ ...init, body: mine })).loads[0]!.html!.includes('>pg_slow<')) throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+      return e.CSIDE.fetch(u, { ...init, body: on } as never);
     } } as unknown as Fetcher;
     const env = { DB: w.db, R2: w.r2, CSIDE: box };
     expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: ['pg_slow'], left: 1, down: 'C-Side: The operation was aborted due to timeout' });
@@ -128,20 +133,47 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T + 180_000)).shot).toEqual(['pg_fine']);
   });
 
-  it("a page's files go as base64 and still fit the box's 6 MB body", async () => {
-    const w = world();
+  it('a page of 29 MB is shot with every file it has: its cover is what a person opens', async () => {
+    const w = world(), e = eyes();
     w.page('pg_big', null);
-    await w.r2.put('pages/pg_big/index.html', `<html><head></head><body>${[0, 1, 2, 3, 4, 5].map((i) => `<img src="assets/sheet-${i}.jpg">`).join('')}</body></html>`);
-    for (let i = 0; i < 6; i++) await w.r2.put(`pages/pg_big/assets/sheet-${i}.jpg`, new Uint8Array(800_000));
-    let size = 0;
-    const box = { fetch: async (_u: string, init: { body: string }) => { size = init.body.length; return size > 6_000_000 ? Response.json({ error: 'body too large' }, { status: 413 }) : Response.json({ outs: [{ ok: true, outputs: [null, JPEG] }] }); } } as unknown as Fetcher;
-    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: box }, 12, T)).toEqual({ shot: ['pg_big'], failed: [], left: 0 });
-    expect(size).toBeLessThanOrEqual(6_000_000);
+    for (let i = 0; i < 29; i++) await w.r2.put(`pages/pg_big/assets/sheet-${i}.jpg`, new Uint8Array(1_000_000));
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T)).toEqual({ shot: ['pg_big'], failed: [], left: 0 });
+    expect(e.asked[0]!.files.filter((f) => f.name.startsWith('sheet-'))).toHaveLength(29);
   });
 
-  it('a box is given the time a cold start takes', () => {
+  it('a page too heavy for its second screen keeps the picture of its first', async () => {
+    const w = world(), front = '/9j/' + 'A'.repeat(8000);
+    w.page('pg_heavy', null);
+    // As the box does (cside/box/server.mjs): told when to stop, it answers with what it has by then; told nothing, the page holds it past its time.
+    const CSIDE = { fetch: async (_: string, init: RequestInit) => {
+      const [load] = (await sentTo(init)).loads as { maxMs?: number }[];
+      if (!(load!.maxMs! >= 60_000 && load!.maxMs! < COVER_MS)) throw new Error('The operation was aborted due to timeout');
+      return Response.json({ outs: [{ ok: true, cut: true, outputs: [true, front, null, null] }] });
+    } };
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_heavy'], failed: [], left: 0 });
+  });
+
+  it('a page still one colour at 6 s is left to draw and shot once more', async () => {
+    const w = world(), front = '/9j/' + 'A'.repeat(8000), flat = '/9j/' + 'A'.repeat(2000), asked: { eval?: string }[][] = [];
+    w.page('pg_slow_room', null);
+    const CSIDE = { fetch: async (_: string, init: RequestInit) => {
+      asked.push((await sentTo(init)).loads[0]!.steps as { eval?: string }[]);
+      return Response.json({ outs: [{ ok: true, outputs: asked.length === 1 ? [true, flat, true, flat] : [true, front] }] });
+    } };
+    expect(await coverMissing({ DB: w.db, R2: w.r2, CSIDE } as never, 12, T)).toEqual({ shot: ['pg_slow_room'], failed: [], left: 0 });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]![0]!.eval).toContain('setTimeout');
+  });
+
+  it('the box is told to stop early enough to have woken first', () => {
+    const [box, port] = ['instanceGetTimeoutMS', 'portReadyTimeoutMS'].map((k) => Number(new RegExp(`${k}: ([\\d_]+)`).exec(readFileSync(new URL('../../cside/src/index.ts', import.meta.url), 'utf8'))![1]!.replaceAll('_', '')));
+    expect(WAKES_MS).toBeGreaterThanOrEqual(box! + port!);
+  });
+
+  it('a box is given the time a cold start takes, and less than the pool lets a load take', () => {
     expect(COVER_MS).toBeGreaterThanOrEqual(90_000);
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS\)/);
+    expect(COVER_MS).toBeLessThan(Number(/LOAD_MS = ([\d_]+)/.exec(readFileSync(new URL('../../cside/src/pool.ts', import.meta.url), 'utf8'))![1]!.replaceAll('_', '')));
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/frontOf\(env, 'covers', inFocusBox\(html\), await filesOf\(r2, id\), COVER_MS, true\)/);
   });
 
   it('a page whose shot fails is skipped and counted, not tried again for a week', async () => {
@@ -206,15 +238,8 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing({ DB: w.db, R2: w.r2 }, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
   });
 
-  it('one clock for staging and Hermes: Hermes, on the same data and the same box, keeps none of its own', () => {
-    const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-    const block = (env: string) => toml.slice(toml.indexOf(`[env.${env}]`), toml.indexOf('\n[', toml.indexOf(`[env.${env}]`) + 1));
-    expect(block('staging')).toMatch(/triggers = \{ crons = \["\*\/30 \* \* \* \*"\] \}/);
-    expect(block('hermes')).toMatch(/triggers = \{ crons = \[\] \}/);
-  });
-
   it('runs on every tick of the clock where C-Side is bound', () => {
-    expect(readFileSync(new URL('../src/worker.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', \(\) => coverMissing\(env\)\)/);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
   });
 });
 
@@ -231,7 +256,7 @@ describe("a store tiffin's cards show the store's own photos", () => {
   });
   it("Mine reads each store and its copies for their pictures", () => {
     const routes = readFileSync(new URL('../src/store/routes.ts', import.meta.url), 'utf8'), fork = readFileSync(new URL('../src/store/fork.ts', import.meta.url), 'utf8');
-    expect(routes).toMatch(/const stores = mine \? await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
+    expect(routes).toMatch(/const stores = await Promise\.all\(rows\.map\(\(r\) => storeOf\(env, r\)/);
     expect(routes).toMatch(/pagesOf\(r, stores\[i\]\)/);
     expect(fork).toMatch(/cardPictures\(copies\[k\]!\.s, d\.pieces\)/);
   });
@@ -243,5 +268,37 @@ describe('the covers clock', () => {
     expect(COVERS_PER_TICK).toBeGreaterThanOrEqual(30);
     // A tick still ends inside the lease that keeps two ticks from running at once (src/run/lease.ts): 30 s a page at most.
     expect(COVERS_PER_TICK * 30_000).toBeLessThanOrEqual(15 * 60_000);
+  });
+});
+
+// Owner 12-25: a page in Focus has the whole width. A picture shot before stood beside the rail's strip, and would widen as the page opens.
+describe('a picture shot beside the rail\'s strip is shot once more, at the whole width', () => {
+  const old = (w: ReturnType<typeof world>, id: string, reads: boolean) => {
+    w.page(id, COVER_NAME);
+    void w.r2.put(`pages/${id}/index.html`, `<html><head><style>${reads ? 'main{padding-right:var(--tf-safe-right,0px)}' : ''}</style></head><body><b>${id}</b></body></html>`);
+    void w.r2.put(`pages/${id}/assets/${COVER_NAME}`, 'narrow');
+  };
+  const kept = (w: ReturnType<typeof world>, id: string) => w.r2.keys.get(`pages/${id}/assets/${COVER_NAME}`)!.length;
+
+  it('only where the page reads that edge, and once', async () => {
+    const w = world(), e = eyes(), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_reads', true); old(w, 'pg_not', false); w.page('pg_theirs', 'cover.jpg');
+    expect(await widen(env, T)).toEqual({ shot: ['pg_reads'], failed: [], left: 0 });
+    expect(kept(w, 'pg_reads')).toBeGreaterThan(1000); expect(kept(w, 'pg_not')).toBe('narrow'.length);
+    expect(e.asked[0]!.html).toContain('--tf-safe-right:0px');
+    expect((await widen(env, T + 1)).shot).toEqual([]); expect(e.asked).toHaveLength(1);
+  });
+  it('never one shot at the whole width already', async () => {
+    const w = world(), e = eyes(), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_new', true); w.raw.prepare("UPDATE pages SET cover = NULL WHERE id = 'pg_new'").run();
+    expect((await coverMissing(env, 12, T)).shot).toEqual(['pg_new']);
+    expect((await widen(env, T)).shot).toEqual([]); expect(e.asked).toHaveLength(1);
+  });
+  it('and where the shot fails the picture it had stays', async () => {
+    const w = world(), e = eyes(['pg_heavy']), env = { DB: w.db, R2: w.r2, CSIDE: e.CSIDE };
+    old(w, 'pg_heavy', true);
+    expect(await widen(env, T)).toEqual({ shot: [], failed: ['pg_heavy'], left: 0 });
+    expect(kept(w, 'pg_heavy')).toBe('narrow'.length); expect(w.cover('pg_heavy')).toBe(COVER_NAME);
+    expect((await widen(env, T + 1)).failed).toEqual([]);
   });
 });

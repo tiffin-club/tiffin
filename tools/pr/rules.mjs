@@ -52,7 +52,7 @@ export function check({ title, body, files, glossary, author = '' }) {
   return errors;
 }
 
-// GitHub cannot require checks on this private repo (branch protection needs Pro), so the merge itself asks:
+// The merge itself asks:
 // `node tools/pr/merge.mjs <n>` squash-merges only when this finds nothing in the way on the PR's head.
 export const REQUIRED = ['task', 'app'];
 
