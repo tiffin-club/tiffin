@@ -44,7 +44,7 @@ export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6
 /** The wait where the engine answers nobody: it is not the page's doing, and the clock takes the page up again. */
 const NOBODY_MS = 10 * 60_000;
 /** The most translations asked for in a day, by everyone together. */
-export const CALLS_A_DAY = 8000;
+export const CALLS_A_DAY = 1000;
 /** The most pages one tick of the clock sends to the queue. */
 export const DUE_PER_TICK = 200;
 /** The text files of a work that are read, and how much of them. */
