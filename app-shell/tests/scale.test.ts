@@ -7,14 +7,14 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]
 /** A figure drawn in CSS (the small maps of Agents and of a work's line, tiffin's umbrella, a grip, a meter's bars) measures itself. */
 const DRAWN = /\.mini|\.brolly|\.sc-view|\.ln-row|\.hear-bars|\.first-stack|\.grip|\.stop-mark|\.stop i|\.sheet-grip|\.hermes-mark|-row\.now i|\.cover-all::before|\[data-miss/;
 /** Parts whose spaces are the screen design's own measures (the Lounge's first card, Mine's hands, a work beside its words). */
-const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$|^\.pile|^\.filter|^\.found|^\.beside|^\.c-(?:row|compose|actions button)|^\.kin|^\.tk|^\.came|^\.share|^\.about|^\.notice\[data-who|^\.view-(?:did .view-)?run|^\.maker|^\.(?:tree|kid|kn|fx|fw|fp|lay|lt|root|wh|wg|wp|wl|wv|tp|did|with(?:-who)?|track|finder|tn|ts|tl|tb|clr|hits|prt|cn|cl)\b|^\[data-size/;
+const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work(?::[\w-]+\([^)]*\))? \.work-say$|^\.pile|^\.filter|^\.found|^\.beside|^\.c-(?:row|compose|actions button)|^\.kin|^\.tk|^\.came|^\.share|^\.about|^\.notice\[data-who|^\.view-(?:did .view-)?run|^\.maker|^\.(?:tree|kid|kn|fx|fw|fp|lay|lt|root|wh|wg|wp|wl|wv|tp|did|with(?:-who)?|track|finder|tn|ts|tl|tb|clr|hits|prt|cn|cl)\b|^\[data-size/;
 const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filter((r) => !DRAWN.test(r.sel) && r.sel !== ':root')
   .flatMap((r) => [...r.body.matchAll(prop)].map((m) => m[1]!.trim()).filter(bad).map((v) => `${r.sel}: ${v}`));
 
 describe('the scale', () => {
   it('has a fixed set of sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
     expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(18);
-    expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d+\)$/.test(v) && !/^clamp\(.*cqi/.test(v))).toEqual([]);
+    expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d+\)$/.test(v) && !/^clamp\(.*cqi/.test(v) && !/^max\(var\(--fs-\d+\), \d+ \* var\(--ux\)\)$/.test(v))).toEqual([]);
   });
   it('takes its size from the scale in a `font:` written whole, too', () => {
     expect(off(/(?<![-\w])font:\s*([^;}]+)/g, (v) => v !== 'inherit' && !/^(?:\d00 )?var\(--fs-\d+\)[/ ]/.test(v))).toEqual([]);
