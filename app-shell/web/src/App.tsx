@@ -1125,6 +1125,8 @@ export function App(): JSX.Element {
   }, [framed, Boolean(focused), reeling]);
   const framedId = reeling && !focused ? reelPage?.id : undefined;
   useEffect(() => { if (framedId) setPick({ id: framedId, shelf: 'lounge' }); }, [framedId]);
+  // The work's screen stands on its work whatever was opened over it and put away: its comments and its AI stay at its foot.
+  const unpicked = framed && pick === null; useEffect(() => { if (framedId && unpicked) setPick({ id: framedId, shelf: 'lounge' }); }, [framedId, unpicked]);
   const [pausedOn, setPausedOn] = useState<string | null>(null), paused = Boolean((focus || reeling) && onScreen && !closed && pausedOn === onScreen.id);
   const pause = (): void => { if (onScreen) setPausedOn(onScreen.id); }, pauseNow = useRef(pause); pauseNow.current = pause;
   // The controls over it stand at their size for a while, then draw down (styles.css); a tap in the reel brings them out or puts them down.

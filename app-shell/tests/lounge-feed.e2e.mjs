@@ -183,6 +183,12 @@ async function run(W, H, look) {
 
   // On a phone the dots by a name open what that work is; nothing stands over a work.
   if (!(await app.evaluate(() => matchMedia('(min-width: 700px) and (min-aspect-ratio: 1001/1000)').matches))) {
+    // What is opened over a work's screen and put away leaves what stands at its foot.
+    const foot = () => app.evaluate(() => [...document.querySelectorAll('.view-acts button, .focus-say')].map((b) => b.ariaLabel).join());
+    await app.locator('.work .card').first().click({ position: { x: 60, y: 100 } }); await app.locator('.view-acts [aria-label="Comments"]').waitFor({ timeout: 5000 }); await sleep(600); const had = await foot();
+    await app.locator('.view-more').click(); await app.locator('.about').waitFor(); await app.keyboard.press('Escape'); await app.locator('.about').waitFor({ state: 'detached' }); await sleep(500);
+    if (await foot() !== had) fail(`⋯ put away left ${await foot()} of ${had}`);
+    await app.locator('.view-back').click(); await app.locator('.view').waitFor({ state: 'detached' }); await sleep(500);
   const dots = app.locator('.work-more').nth(1), size = await dots.boundingBox();
   if (size.width < 44 || size.height < 44) fail(`the dots are ${size.width} by ${size.height}`);
   await dots.click(); await sleep(500); await shot('8-menu');
