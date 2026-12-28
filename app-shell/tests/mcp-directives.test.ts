@@ -124,7 +124,9 @@ describe('IF / THEN directives', () => {
     expect(up.text).toContain('NO_AUDIO_ASSET:');
     expect(up.structured!.advice as string[]).toContain(NO_AUDIO_ASSET);
     const id = up.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
-    const changed = await w.tool('staging', 'update_page', { id, html: page('<audio src="voice.mp3" autoplay loop></audio>'), assets: [{ name: 'voice.mp3', base64: Buffer.from('ID3fake-voice').toString('base64') }], change_description: 'Narration added' });
+    // A real recording as the file's bytes (ID3 header, past the wake-clip length): the gate reads the bytes (G3f/G3g).
+    const recording = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
+    const changed = await w.tool('staging', 'update_page', { id, html: page('<audio src="voice.mp3" autoplay loop></audio>'), assets: [{ name: 'voice.mp3', base64: recording }], change_description: 'Narration added' });
     expect(changed.error, changed.text).toBe(false);
     expect(((changed.structured?.advice as string[] | undefined) ?? [])).not.toContain(NO_AUDIO_ASSET);
     expect(changed.text).not.toContain('NO_AUDIO_ASSET:');

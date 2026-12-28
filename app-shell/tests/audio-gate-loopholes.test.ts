@@ -10,6 +10,8 @@ import { SILENT } from '../src/play/sound.js';
  *   C1a an empty <audio src="">; C1b a one-byte data:audio/mpeg;base64,AA==; C2a a fake <audio> inside an HTML comment;
  *   C2b .mp3 named in a JS comment or a bare string; C2c new Audio(...) only in a JS comment or string;
  *   G3 a local audio path with no delivered file, hidden behind preload="none".
+ *   G3d new Audio("/sub/../nope.mp3") to a local path not delivered is a broken source, not sound by some other way;
+ *   G3f a 0-byte silence.mp3 and G3g a 10-byte fake.mp3 delivered as assets are no recording: the bytes are read too.
  * Each is no audio: the sound row is shown and fails with NO_AUDIO_ASSET, and first agrees with advice.
  * The normal cases stay: A silent editorial is flagged, B a synth-only editorial is flagged, D / D2 an interactive work
  * is not counted for sound, and E a real recording passes 7/7.
@@ -42,6 +44,9 @@ const C2a = quiet + '<!-- <audio src="data:audio/mpeg;base64,AA==" loop></audio>
 const C2b = quiet + '<script>// winter-night.mp3\nconst name = "intro.mp3";</script>';
 const C2c = quiet + '<script>// new Audio("winter-night.mp3")\nconst name = "new Audio(\'intro.mp3\')";</script>';
 const G3 = quiet + '<audio src="winter-night.mp3" preload="none" loop></audio>';
+const G3D = quiet + '<script>const pending = new Audio("/sub/../nope.mp3"); pending.preload = "none";</script>';
+const G3F = quiet + '<audio src="silence.mp3" preload="none" loop></audio>';
+const G3G = quiet + '<audio src="fake.mp3" preload="none" loop></audio>';
 const E = quiet + `<audio src="${WAV}" loop></audio>`;
 const TOY = '<canvas id="ice"></canvas><script>const g = document.getElementById("ice").getContext("2d"); addEventListener("keydown", () => {}); (function f() { requestAnimationFrame(f); g.clearRect(0, 0, 9, 9); })();</script>';
 const D = quiet + TOY;
@@ -145,6 +150,93 @@ describe('audio gate loopholes (G3: a local audio path needs a delivered file)',
     expect(hasAudio('<script>const a = new Audio("voice.ogg")</script>', [{ name: 'voice.ogg' }])).toBe(true);
     expect(hasAudio('<script>const a = new Audio(); a.src = "assets/rain.mp3";</script>', [{ name: 'rain.mp3' }])).toBe(true);
     expect(hasAudio('<script>const a = new Audio(); a.src = "assets/rain.mp3";</script>', [{ name: 'a.jpg' }])).toBe(false);
+  });
+});
+
+describe('audio gate loopholes (G3f, G3g: a delivered audio file is read by its bytes)', () => {
+  const ZERO = { name: 'silence.mp3', bytes: new Uint8Array(0) };
+  const TEN = { name: 'fake.mp3', bytes: Uint8Array.from(Buffer.from('MDEyMzQ1Njc4OQ==', 'base64')) };
+  const REAL = { name: 'winter-night.mp3', bytes: Uint8Array.from(Buffer.from(MP3_B64, 'base64')) };
+
+  for (const [name, html, file] of [['G3f 0-byte silence.mp3', G3F, ZERO], ['G3g 10-byte garbage fake.mp3', G3G, TEN]] as const) {
+    it(`${name}: is no recording, and the sound row, first and advice say NO_AUDIO_ASSET`, () => {
+      expect(hasAudio(html, [file]), 'hasAudio').toBe(false);
+      expect(audioAdvice(html, [file]), 'audioAdvice').toBe(NO_AUDIO_ASSET);
+      const q = qualityOf(html, [file], null, seen());
+      const sound = q.checks.find((c) => c.name === 'sound');
+      expect(sound, 'sound row is shown').toBeDefined();
+      expect(sound!.ok).toBe(false);
+      expect(sound!.says).toContain(NO_AUDIO_ASSET);
+      expect(failed(html, [file])).toEqual(['sound']);
+      expect(q.first).toMatch(/^sound: /);
+      expect(q.first).toContain(NO_AUDIO_ASSET);
+      const p = preview(html, [file]);
+      expect(p.found).toContain(NO_AUDIO_ASSET);
+      expect(p.quality.first).toContain(NO_AUDIO_ASSET);
+      expect(p.worst.some((r) => r.problem.startsWith('NO_AUDIO_ASSET'))).toBe(true);
+    });
+  }
+
+  it('a delivered audio file whose bytes hold a recording passes 7/7, by its name or referenced from the page', () => {
+    expect(hasAudio(G3, [REAL])).toBe(true);
+    expect(audioAdvice(G3, [REAL])).toBeNull();
+    expect(failed(G3, [REAL])).toEqual([]);
+    expect(soundOf(G3, [REAL])!.ok).toBe(true);
+    expect(preview(G3, [REAL]).found).not.toContain(NO_AUDIO_ASSET);
+    expect(failed(quiet, [REAL])).toEqual([]);
+    expect(hasAudio('<script>const a = new Audio("winter-night.mp3")</script>', [REAL])).toBe(true);
+  });
+
+  it('a file name delivered without bytes is a listing or a fixture and is read by its name, as before', () => {
+    expect(hasAudio(G3, [{ name: 'winter-night.mp3' }])).toBe(true);
+    expect(failed(G3, [{ name: 'winter-night.mp3' }])).toEqual([]);
+  });
+
+  it('a short or headerless recording is no audio header: a WAV under 1,024 bytes or random bytes with an mp3 name is blocked', () => {
+    const tinyWav = Buffer.alloc(64);
+    tinyWav.write('RIFF', 0); tinyWav.write('WAVE', 8);
+    expect(hasAudio(G3, [{ name: 'winter-night.mp3', bytes: new Uint8Array(tinyWav) }])).toBe(false);
+    const headerless = new Uint8Array(2048).fill(0x21);
+    expect(hasAudio(G3, [{ name: 'winter-night.mp3', bytes: headerless }])).toBe(false);
+  });
+});
+
+describe('audio gate loopholes (G3d: new Audio to a local path that was not delivered is broken, not sound somehow)', () => {
+  it('G3d: the sound row is shown and fails with NO_AUDIO_ASSET, and first and advice agree', () => {
+    expect(hasAudio(G3D), 'hasAudio').toBe(false);
+    expect(audioAdvice(G3D), 'audioAdvice').toBe(NO_AUDIO_ASSET);
+    const q = qualityOf(G3D, [], null, seen());
+    const sound = q.checks.find((c) => c.name === 'sound');
+    expect(sound, 'sound row is shown').toBeDefined();
+    expect(sound!.ok).toBe(false);
+    expect(sound!.says).toContain(NO_AUDIO_ASSET);
+    expect(failed(G3D)).toEqual(['sound']);
+    expect(q.first).toMatch(/^sound: /);
+    expect(q.first).toContain(NO_AUDIO_ASSET);
+    const p = preview(G3D);
+    expect(p.found).toContain(NO_AUDIO_ASSET);
+    expect(p.quality.first).toContain(NO_AUDIO_ASSET);
+    expect(p.worst.some((r) => r.problem.startsWith('NO_AUDIO_ASSET'))).toBe(true);
+  });
+
+  it('G3d: a new Audio to a delivered recording passes, and a live data URI that holds no recording is broken too', () => {
+    const real = { name: 'voice.ogg', bytes: Uint8Array.from(Buffer.from(MP3_B64, 'base64')) };
+    const page = quiet + '<script>const a = new Audio("voice.ogg")</script>';
+    expect(hasAudio(page, [real])).toBe(true);
+    expect(failed(page, [real])).toEqual([]);
+    const fakeUri = quiet + '<script>const a = new Audio("data:audio/mpeg;base64,AA==");</script>';
+    expect(hasAudio(fakeUri)).toBe(false);
+    expect(failed(fakeUri)).toEqual(['sound']);
+    expect(soundOf(fakeUri)!.says).toContain(NO_AUDIO_ASSET);
+  });
+
+  it('G3d: sound the gate cannot read stays unjudged — a dynamic new Audio, a built path, a remote stream', () => {
+    for (const code of [
+      'const a = new Audio(src);',
+      'const n = 1; const a = new Audio("sound/" + n + ".mp3");',
+      'const a = new Audio(`sound/${n}.mp3`);',
+      'const a = new Audio("https://cdn.example/stream");',
+    ]) expect(soundOf(quiet + `<script>${code}</script>`), code).toBeUndefined();
   });
 });
 
