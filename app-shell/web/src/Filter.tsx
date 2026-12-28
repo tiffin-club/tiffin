@@ -34,18 +34,18 @@ export function useSift(covers: readonly Cover[], own: readonly PageInfo[]): Sif
 }
 
 /** The button at the foot (beside the bar on a wide screen) and the tray it opens: the works stay in sight and answer at once. */
-export function Filter({ sift: { f, set, size, setSize, facts, found } }: { sift: Sift }): JSX.Element | null {
+export function Filter({ sift: { f, set, size, setSize, facts, found }, away: gone = false }: { sift: Sift; /** A work stands over Mine: Escape and back are its own. */ away?: boolean }): JSX.Element | null {
   const [on, setOn] = useState(false), [way, setWay] = useState<Way>('by'), tiles = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), dealt = useRef(way), asked = found !== null;
   // Escape and back put away the tray first, then what it found.
   useEffect(() => (on ? backCloses(() => setOn(false)) : undefined), [on]);
   useEffect(() => (asked ? backCloses(() => set(CLEAR)) : undefined), [asked]);
   useEffect(() => {
-    if (!on && !asked) return;
+    if (gone || (!on && !asked)) return;
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); if (on) { setOn(false); button.current?.focus(); } else set(CLEAR); } };
     const away = (e: PointerEvent): void => { if (on && !box.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOn(false); };
     addEventListener('keydown', key, true); addEventListener('pointerdown', away, true);
     return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', away, true); };
-  }, [on, asked]);
+  }, [on, asked, gone]);
   // Another way to ask: its pictures are dealt out one after the other.
   useEffect(() => {
     if (dealt.current === way) return; dealt.current = way;
@@ -66,7 +66,7 @@ export function Filter({ sift: { f, set, size, setSize, facts, found } }: { sift
         {way === 'made' && modelsIn(facts).map((v) => pick('made', v))}
         {way === 'see' && <>{pick('need', 'look')}{pick('need', 'talk')}{pick('see', 'all')}{pick('see', 'me')}</>}
         {way === 'has' && KINDS.map((v) => pick('has', v))}
-        {way === 'size' && ([0, 1, 2] as const).map((v) => { const c = [4, 2, 1][v]!; return <button key={v} className="tl tap" type="button" aria-pressed={size === v} onClick={() => setSize(v)}><span className="tl-im gz" style={{ '--c': c } as CSSProperties}>{first.slice(0, c * c).map((x) => <i key={x.c.tr} style={face(x.c)} />)}</span><b>{['Small', 'Medium', 'Large'][v]}</b></button>; })}
+        {way === 'size' && ([0, 1, 2] as const).map((v) => { const c = [4, 2, 1][v]!; return <button key={v} className="tl tap" type="button" aria-pressed={size === v} onClick={() => setSize(v)}><span className="tl-im gz" style={{ '--c': c } as CSSProperties}>{Array.from({ length: c * c }, (_, i) => first[i]).map((x, i) => <i key={x?.c.tr ?? i} style={x && face(x.c)} />)}</span><b>{['Small', 'Medium', 'Large'][v]}</b></button>; })}
       </div>
       <div className="tb" role="group" aria-label="Find by">{ASKS.map(([w, name]) => <button key={w} className="tap" type="button" aria-pressed={way === w} data-has={has[w] ? '' : undefined} onClick={() => setWay(w)}>{name}</button>)}</div>
     </div>

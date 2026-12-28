@@ -1284,8 +1284,11 @@ body[data-player-full] { overflow: hidden; }
 .c-meta span { flex: none; opacity: .7; }
 .c-text { margin: 0; white-space: pre-line; font-size: var(--fs-3); line-height: 22px; overflow-wrap: anywhere; }
 .c-actions { display: flex; gap: 20px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; opacity: .8; }
-.c-actions button { position: relative; min-width: 32px; min-height: 32px; display: flex; align-items: center; gap: 4px; transition: transform .24s var(--ease); }
+.c-actions button { position: relative; min-width: 32px; min-height: 32px; display: flex; align-items: center; gap: 5px; transition: transform .24s var(--ease); }
 .c-actions button::after { content: ''; position: absolute; inset: -6px -8px; }
+/* None love it yet: no place is kept for the number, and the mark's reach stays a finger's. */
+.c-actions button[aria-label='Like']:not(:has(span)) { min-width: 17px; }
+.c-actions button[aria-label='Like']:not(:has(span))::after { inset: -6px -14px; }
 .c-actions button:active { transform: scale(.96); }
 .c-actions svg { width: 17px; height: 17px; }
 .c-actions button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
@@ -2253,8 +2256,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .work:first-child .work-more { top: 20px; }
   .work:first-child .work-line { letter-spacing: -.015em; }
   /* The first card is a phone's shape here too, so its picture stands sharp (the soft one is for a wide place). */
-  .work:first-child .slot[data-lead] > .card { background-size: cover; }
-  .work:first-child .slot[data-lead] > .card::before { content: none; }
+  :is(.work:first-child, .maker) .slot[data-lead] > .card { background-size: cover; }
+  :is(.work:first-child, .maker) .slot[data-lead] > .card::before { content: none; }
 }
 
 /* Mine lies on its own ground, a step under the Lounge's (the design's bench). */
@@ -2365,7 +2368,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-work i { animation: fade 200ms var(--ease); }
 .beside-ground { top: 0; bottom: 0; left: calc(var(--w0) - 1px); right: 0; background: var(--ground); }
 .beside-press { top: 0; bottom: 0; left: 0; width: var(--w0); }
-.beside > :is(.beside-back, .beside-play, .beside-acts, .beside-talk, .beside-again) { border-radius: var(--r-full); background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 238 / .62), 0 3px 12px rgb(0 0 0 / .11); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
+.beside > :is(.beside-back, .beside-play, .beside-acts, .beside-talk, .beside-again) { border-radius: var(--r-full); background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 238 / .62), 0 3px 12px rgb(0 0 0 / .17); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
 .beside > :is(.beside-back, .beside-play) { background: rgb(64 64 66 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .34), 0 1px 10px rgb(0 0 0 / .12); -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); color: #fff; }
 :root[data-look='light'] .beside > :is(.beside-back, .beside-play) { background: rgb(255 255 255 / .24); }
 .beside-back { left: var(--e); top: 28px; width: var(--b); height: var(--b); display: grid; place-items: center; }
@@ -2555,6 +2558,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
 .maker-acts { display: flex; margin-top: 4px; }
 .maker-acts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
+.maker-acts button[aria-label='Like'] { justify-content: flex-start; }
 .maker-acts b { font-weight: 400; }
 .maker-acts button[aria-label='Like']:active { transform: scale(1.2, .84); }
 .maker-acts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
@@ -2661,9 +2665,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tl em svg { width: 12px; height: 12px; }
 .tl u { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; text-decoration: none; background: var(--card); color: var(--t1); box-shadow: 0 1px 4px rgb(0 0 0 / .16); }
 .tl u svg { width: 14px; height: 14px; }
-.tl u .by-ai { width: 20px; height: 20px; }
+.tl u .by-ai { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #fff; }
+.tl u .by-ai svg { width: 12px; height: 12px; }
 .tl .gz { display: grid; grid-template-columns: repeat(var(--c), 1fr); gap: calc(12px / var(--c)); padding: calc(12px / var(--c)); }
-.tl .gz i { position: static; border-radius: calc(12px / var(--c)); }
+.tl .gz i { position: static; aspect-ratio: 1; min-width: 0; min-height: 0; border-radius: calc(12px / var(--c)); }
 .tb { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 8px; padding: 4px; border-radius: 26px; background: rgb(var(--ink) / .06); }
 .tb button { position: relative; min-height: 44px; padding: 0; border-radius: 22px; font-size: var(--fs-8); font-weight: 500; color: var(--t1); }
 .tb button[aria-pressed='true'] { background: light-dark(#fff, rgb(255 255 255 / .18)); }
@@ -2883,3 +2888,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .app[data-view]:has(.player-stage) .cube { opacity: 0; }
 }
 .view-again { left: 16px; width: min(264px, calc(100% - 152px)); bottom: var(--foot); height: 56px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; text-align: center; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
+
+/* Above the hands of Mine, in their margin. */
+.mshelves > .mshelf-more { left: 24px; padding-left: 0; }
+@media (min-width: 700px) { .mshelves > .mshelf-more { left: 64px; } .mshelves > .mshelf-ask { right: 64px; padding-right: 0; } }

@@ -175,7 +175,7 @@ const TALKED = 'tiffin.talked';
  *  way it came in by, and what was on stage then: the turn straight back is to that. `coming`: its chapters are on their way. */
 const sideNow = (): boolean => matchMedia(SIDE).matches, onSide = (f: () => void): (() => void) => { const m = matchMedia(SIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 interface TreeOn { n: number; page: PageInfo; was: { focused: Focused | null; stood: { page: string; version: number } | null; goneBy: (Focused | null)[] } }
-type Focused = { /** Beside its words on a wide screen, or gone from there to the whole screen. */ view?: 'seat' | 'full'; /** An earlier version of a work the reel stands on: Back leaves both. */ over?: true; line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean; /** It stands in its own frame on the work screen (WorkView.tsx). */ framed?: boolean; /** The whole screen was entered from that frame: Back returns to it. */ fromView?: boolean };
+type Focused = { /** Beside its words on a wide screen, or gone from there to the whole screen. */ view?: 'seat' | 'full'; /** Played whole at once from Mine: Escape leads back there, not to the menu. */ direct?: true; /** An earlier version of a work the reel stands on: Back leaves both. */ over?: true; line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean; /** It stands in its own frame on the work screen (WorkView.tsx). */ framed?: boolean; /** The whole screen was entered from that frame: Back returns to it. */ fromView?: boolean };
 
 /** The curtain over a page in Focus has one step, never the talk before it. */
 const OVER: Talk[] = [{ step: 'over' }];
@@ -235,6 +235,8 @@ export function App(): JSX.Element {
   const seat = (f: Focused): void => { goneBy.current = []; setFocused({ ...f, view: 'seat' }); };
   /** The works gone through along their line, each to come back to. */
   const goneBy = useRef<(Focused | null)[]>([]);
+  /** Escape from the whole screen leads back to where it was opened from; a work a link opened has its menu there. */
+  const outNow = useRef(false); outNow.current = focused?.view === 'full' || Boolean(focused?.direct);
   const outOfFocus = (): void => setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null));
   /** The work screen: the work in its frame, with what is said and counted around it. */
   /** The work's own screen: the reel in a frame, with the work's words around it (WorkView.tsx). */
@@ -1170,7 +1172,7 @@ export function App(): JSX.Element {
         e.stopImmediatePropagation();
         if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it opens the menu, as in a game (owner 12-23).
-        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (!e.repeat) pauseNow.current();
+        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (outNow.current) outOfFocus(); else if (!e.repeat) pauseNow.current();
       }
     };
     addEventListener('keydown', esc, true);
@@ -1411,10 +1413,10 @@ export function App(): JSX.Element {
   const [home, setHome] = useState(0);
   const onMark = (): void => { if (tab === 'lounge' && !focused) { setHome((h) => h + 1); setOpening(false); } setReel(null); setFocused(null); setTab('lounge'); };
   // A cover plays the page it shows at once; its chapters join the line when they come, the page on stage among them.
-  const playCover = (c: Cover): void => {
-    const p = pageOfCover(c);
-    seat({ line: [p], id: p.id, mine: true, coming: c.count > 1 });
-    if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f?.coming && f.id === p.id ? { view: f.view, line: lineWith<PageInfo>(p, s?.chapters), id: p.id, mine: true } : f)));
+  const playCover = (c: Cover, whole = false): void => {
+    const p = pageOfCover(c), on: Focused = { line: [p], id: p.id, mine: true, coming: c.count > 1 };
+    if (whole && !sideNow()) { goneBy.current = []; setFocused({ ...on, direct: true }); } else seat(on);
+    if (c.count > 1) void chaptersIn(c.tr).then((s) => setFocused((f) => (f?.coming && f.id === p.id ? { view: f.view, direct: f.direct, line: lineWith<PageInfo>(p, s?.chapters), id: p.id, mine: true } : f)));
   };
   /** A file they put up themself (upload.ts): once up it stands in Mine, a tap away; sent back, why is a tap away, for the agent that made it. */
   const uploading = useUpload((w) => {
@@ -1519,7 +1521,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
-            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => seat({ line: chapters, id, mine })} onLine={lineUnder} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <MineCovers own={mine.filter((p) => !p.kept)} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine ? page?.tr : undefined} awake={tab === 'mine' && !focused && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id, mine) => seat({ line: chapters, id, mine })} onLine={lineUnder} playing={focused ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>

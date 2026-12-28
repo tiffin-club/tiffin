@@ -52,7 +52,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** Nothing of the app's lies over it (the curtain, a sheet, the profile): a card may play. */
   clear: boolean;
   /** Goes on with a tiffin where it was left. */
-  onCover: (cover: Cover) => void;
+  onCover: (cover: Cover, /** Its Play: the whole screen at once, on a phone. */ whole?: boolean) => void;
   /** Plays one chapter along the line it was laid out in; `mine` where that line is a tiffin of Mine's. */
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   /** Opens the line of a work, out of where its picture stands. */
@@ -174,9 +174,9 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
       {!sift.found && more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
       {!sift.found && loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
       {sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
-        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} onPlay={onCover} onMore={onMore} />}
+        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} onPlay={(c) => onCover(c, true)} onMore={onMore} />}
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
-    {!over && here && <Filter sift={sift} />}
+    {!over && here && <Filter sift={sift} away={!awake} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
     {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
     {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}

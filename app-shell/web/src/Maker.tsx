@@ -9,12 +9,8 @@ import { pressed } from './Strip.js';
 import { titleParts } from './titleparts.js';
 import { Named } from './Named.js';
 
-/** How the works of a page stand on a wide screen under its first row: three or four to a row, every row filled to its end. */
-export function rowsOf<T>(rest: readonly T[]): T[][] {
-  const rows: T[][] = [];
-  for (let n = rest.length, i = 0; n > 0;) { const m = n <= 4 ? n : n === 5 ? 3 : rows.length % 2 ? 4 : 3; rows.push(rest.slice(i, i + m)); i += m; n -= m; }
-  return rows;
-}
+/** How the works of a page stand on a wide screen under its first row: four to a row. */
+export function rowsOf<T>(rest: readonly T[]): T[][] { return Array.from({ length: Math.ceil(rest.length / 4) }, (_, i) => rest.slice(i * 4, i * 4 + 4)); }
 
 /**
  * A maker's public page, @name: opened by a tap on the name under one of their Lounge works. Their face, name and counts, then
@@ -79,7 +75,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = fals
         <div className="slot" data-lead="">{card(lead)}<button className="lead-play" type="button" ref={pressed} aria-label={`Play ${lead.title}`} onClick={() => onPlay(line, lead.id)}><LeadPlay />Play</button></div>
         {second && slot(second)}
       </div>
-      {rowsOf(rest.slice(second ? 1 : 0)).map((r) => <div key={r[0]!.id} className="maker-row" data-n={r.length}>{r.map(slot)}</div>)}
+      {rowsOf(rest.slice(second ? 1 : 0)).map((r, i) => <div key={r[0]!.id} className="maker-row" data-n={i ? 4 : r.length}>{r.map(slot)}</div>)}
     </div> : m && <><header className="maker-head">{who}</header><div className="maker-works">{line.map(slot)}</div></>}
   </div>;
 }

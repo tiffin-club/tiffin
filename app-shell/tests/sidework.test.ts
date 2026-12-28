@@ -49,8 +49,8 @@ describe('a hand gone through', () => {
 });
 
 describe("a person's page where there is room", () => {
-  it('fills every row to its end: one to four alone, five as three and two, more in threes and fours', () => {
+  it('stands four to a row under its first', () => {
     const sizes = (n: number): number[] => rowsOf(Array.from({ length: n }, (_, i) => i)).map((r) => r.length);
-    expect([0, 1, 4, 5, 6, 9, 11].map(sizes)).toEqual([[], [1], [4], [3, 2], [3, 3], [3, 4, 2], [3, 4, 4]]);
+    expect([0, 1, 4, 5, 6, 9, 11].map(sizes)).toEqual([[], [1], [4], [4, 1], [4, 2], [4, 4, 1], [4, 4, 3]]);
   });
 });
