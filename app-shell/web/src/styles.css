@@ -1277,7 +1277,7 @@ body[data-player-full] { overflow: hidden; }
 .c-meta b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .c-meta span { flex: none; opacity: .7; }
 /* Which version answered it, beside its name. */
-.c-meta .c-in { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); opacity: 1; font-variant-numeric: tabular-nums; }
+.c-meta .c-in { padding: 0 8px; border-radius: var(--r-full); background: color-mix(in srgb, currentColor 14%, transparent); opacity: 1; font-variant-numeric: tabular-nums; }
 .c-text { margin: 0; white-space: pre-line; font-size: var(--fs-3); line-height: 22px; overflow-wrap: anywhere; }
 .c-actions { display: flex; gap: 20px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; opacity: .8; }
 .c-actions button { position: relative; min-width: 32px; min-height: 32px; display: flex; align-items: center; gap: 5px; transition: transform .24s var(--ease); }
