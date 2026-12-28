@@ -155,6 +155,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   </>;
   return <>
     {!docked && <button className={under ? 'veil under tap' : 'veil tap'} type="button" aria-label={under ? 'Back to the work' : 'Close'} onClick={onClose} />}
+    {under && <button className="c-work" type="button" aria-label="Back to the work" data-on={tall ? '' : undefined} tabIndex={tall ? 0 : -1} aria-hidden={!tall} style={{ background: `${page.color} center / cover${page.cover ? ` url("${page.cover}")` : ''}` }} onClick={onClose} />}
     <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined} data-bare={bare ? '' : undefined} data-under={under ? '' : undefined} data-tall={under && tall ? '' : undefined}>
       {under ? <button className="c-grip" type="button" aria-label={tall ? 'Comments, lower' : 'Comments, higher'} onPointerDown={(e) => { from.current = e.clientY; }} onPointerMove={(e) => { if (from.current - e.clientY > 24) { from.current = -Infinity; setTall(true); } }} onClick={() => { if (from.current === -Infinity) return; if (tall) field.current?.blur(); setTall(!tall); }}><i className="sheet-grip" aria-hidden="true" /></button> : !docked && <i className="sheet-grip" aria-hidden="true" />}
       {!bare && !under && <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>

@@ -1180,6 +1180,11 @@ body[data-player-full] { overflow: hidden; }
 .veil.under { top: calc(var(--head-y, max(var(--safe-top), 12px)) + 60px); background: none; animation: none; }
 .comments[data-under] { --top: calc(max(var(--safe-top), 12px) + 317px); top: var(--top); height: auto; border-radius: var(--r-card) var(--r-card) 0 0; }
 .comments[data-under][data-tall] { --top: calc(max(var(--safe-top), 12px) + 60px); }
+/* Over the work, the comments leave a small picture of it where More stood: a press goes back to it. */
+.c-work { position: fixed; z-index: 41; right: 16px; top: max(var(--safe-top), 12px); width: 40px; height: 48px; border-radius: var(--r-old); opacity: 0; scale: .8; pointer-events: none; touch-action: manipulation; transition: opacity 200ms var(--ease), scale 340ms var(--ease); }
+.c-work::after { content: ''; position: absolute; inset: 0 -4px; }
+.c-work[data-on] { opacity: 1; scale: 1; pointer-events: auto; }
+:root:has(.c-work[data-on]) .view-more { opacity: 0; pointer-events: none; }
 .comments[data-under] .c-list { padding: 0 20px 12px; }
 .comments[data-under] .c-compose { padding-top: 12px; padding-bottom: max(24px, calc(var(--safe-bottom) + 6px)); }
 .comments[data-under][data-keys] .c-compose { padding-bottom: 12px; }
