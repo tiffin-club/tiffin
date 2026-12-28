@@ -45,7 +45,7 @@ describe.skipIf(!browser)('a page seen with them', { timeout: 30_000 }, () => {
     } finally { await page.close(); }
   }
   it('names the line its own box cuts, with the picture of it', async () => {
-    const v = await abroad('<h1 style="margin:40px 20px">바다</h1><button class="go" style="width:96px;height:44px;overflow:hidden;white-space:nowrap;margin:20px">다시 시작하기</button>');
+    const v = await abroad('<h1 style="margin:40px 20px">바다</h1><button class="go" style="width:30px;height:44px;padding:0;border:0;overflow:hidden;white-space:nowrap;margin:20px">시작</button>');
     expect(v!.cut).toHaveLength(1);
     expect(v!.cut[0]).toMatchObject({ where: expect.stringMatching(/^button\.go/), measured: expect.stringMatching(/\d+px/), css: expect.stringContaining('nowrap') });
     expect(v!.shot).toBe('/9j/AAAA');
