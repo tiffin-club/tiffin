@@ -34,7 +34,7 @@ describe('/mcp/skill', () => {
   it('carries the same IF / THEN directives as the connector, with the agent\'s own connected TTS and no house key', () => {
     const t = skillText(at);
     for (const line of DIRECTIVES_TEXT.split('\n')) expect(t.split(line)).toHaveLength(2);
-    expect(t).toMatch(/IF editorial \(story, chart, radar, guide\) -> TTS \+ BGM ON by default \(opt-out\): zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
+    expect(t).toMatch(/IF editorial \(story, chart, radar, guide\) -> sound ON by default \(opt-out\), made for this work, never silent: zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
     expect(t).toMatch(/NO house TTS key/);
     expect(t).toContain(SOUND_DIRECTIVE);
     expect(t).toContain(ENDING_DIRECTIVE);
