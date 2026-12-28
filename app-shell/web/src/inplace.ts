@@ -129,6 +129,18 @@ export const restNow = (): boolean => rests;
 export const restWork = (): void => { clearTimeout(wakes); setRests(true); };
 export const wakeWork = (): void => { clearTimeout(wakes); wakes = setTimeout(() => setRests(false), RESTS_MS); };
 
+/** What the app lays right over the work on the screen (Stop, and who can see a work that just changed): the work is told to keep its own things off it. */
+interface Lays { getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } }
+const laid = new Set<Lays>();
+let laidOn = 0;
+export const layOver = (e: Lays | null): (() => void) => { if (!e) return () => undefined; laid.add(e); laidOn++; for (const f of heard) f(); return () => { laid.delete(e); laidOn++; for (const f of heard) f(); }; };
+export const laidNow = (): number => laidOn;
+/** Them, as they lie in this box. */
+export const laidIn = (r: { left: number; top: number; right: number; bottom: number }): { x: number; y: number; w: number; h: number; edge: 'top' | 'bottom' }[] => [...laid].flatMap((e) => {
+  const m = e.getBoundingClientRect(); if (!m.width || m.right <= r.left || m.left >= r.right || m.bottom <= r.top || m.top >= r.bottom) return [];
+  return [{ x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height, edge: m.top + m.bottom < r.top + r.bottom ? 'top' as const : 'bottom' as const }];
+});
+
 /**
  * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what
  * a signed-in holder of the link does on it is kept as its owner's is (load, action, seen and asks ask playsFor / canSee,

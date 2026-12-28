@@ -5,6 +5,8 @@ import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
+import { sayStands } from './grows.js';
+import { layOver } from './inplace.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
 import { Back, Beside, Close, Doc, LeadPlay, Mic, Pen, Plus, Up } from './icons.js';
 import { KEYBOARD_MIN, lift } from './keyboard.js';
@@ -145,7 +147,8 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   useLayoutEffect(() => { if (mode === 'type') { const i = field.current!; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }, [mode]);
   // The field comes out of the button that was pressed.
   useLayoutEffect(() => {
-    const el = bar.current!, from1 = [...document.querySelectorAll('.focus-say, .beside-talk')].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0), to1 = el.getBoundingClientRect(); if (!from1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const el = bar.current!, from1 = [...document.querySelectorAll('.say-grows, .focus-say, .beside-talk')].sort((a, b) => Number(b.matches('.say-grows')) - Number(a.matches('.say-grows'))).map((e) => e.getBoundingClientRect()).find((r) => r.width > 0), to1 = el.getBoundingClientRect(); if (!from1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rest = sayStands(Boolean(hold)); if (rest !== null) { el.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: Math.max(1, rest) }); return; }
     const l = Math.max(0, from1.left - to1.left), r = Math.max(0, to1.right - from1.right), y = from1.top - to1.top;
     el.animate([{ clipPath: `inset(0 ${r}px 0 ${l}px round 32px)`, transform: `translateY(${y}px)` }, { clipPath: 'inset(-12px -12px -12px -12px round 32px)', transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
   }, []);
@@ -155,6 +158,10 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   // What was said stands off from the face until it is taken; how far, only the screen knows.
   const meet = useRef<HTMLDivElement>(null), flow = useRef<HTMLDivElement>(null), [below, setBelow] = useState(false);
   useLayoutEffect(() => { const m = meet.current, w = m?.querySelector<HTMLElement>('.tk-mine'); if (m && w) m.style.setProperty('--far', Math.max(22, m.clientWidth - 72 - w.offsetWidth) + 'px'); }, [turn?.key, turn?.words, size[0], over]);
+  // Those it can go to end 12 px over the field: with more than there is room for, they stand as their faces in one row, and the one that had it whole over them.
+  const hand = useRef<HTMLDivElement>(null), stop = useRef<HTMLButtonElement>(null), stops = mode === 'room' && Boolean(open) && state !== 'ask' && state !== 'mute';
+  useEffect(() => (stops ? layOver(stop.current) : undefined), [stops]);
+  useLayoutEffect(() => { const h = hand.current, b = bar.current; if (!h || !b) return; h.removeAttribute('data-faces'); if (h.offsetTop + h.offsetHeight + (h.offsetParent as HTMLElement).offsetTop > b.offsetTop - (parseFloat(getComputedStyle(b).translate.split(' ')[1] ?? '0') * -1) - 12) h.setAttribute('data-faces', ''); });
   const nudge = (): void => { const f = flow.current; if (f) setBelow(f.scrollHeight - f.scrollTop - f.clientHeight > 14); };
   useLayoutEffect(() => { const f = flow.current, t = f?.lastElementChild as HTMLElement | null; if (f && t) f.scrollTop = t.previousElementSibling ? t.offsetTop : 0; }, [turn?.key, over]);
   useLayoutEffect(nudge);
@@ -173,15 +180,15 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     {over && <div className="tk-room" data-state={state}>
       <span className="tk-sr" role="status">{status}{said && state !== 'told' ? `. ${said}` : ''}</span>
       {turn && <div className="tk-meet" ref={meet}><span className="tk-face" data-waits={waits ? '' : undefined}>{app && <Face app={app} />}</span><div className="tk-mine"><Given files={going && turn === going ? turn.files.map((f) => (f.image ? { src: f.src } : {})) : srcs(turn.files)} /><span>{turn.words}</span></div></div>}
-      {mode === 'room' && lost && <div className="tk-hand"><p>{state === 'none' ? 'Not picked up yet' : lastHeard(last.heard ?? last.told?.at ?? last.at)}</p>
+      {mode === 'room' && lost && <div className="tk-hand" ref={hand}><p>{state === 'none' ? 'Not picked up yet' : lastHeard(last.heard ?? last.told?.at ?? last.at)}</p>
         {way && (way.open ? <a className="tap" href={way.open} target="_blank" rel="noopener" onClick={() => { if (way.copy) void navigator.clipboard?.writeText(way.copy).then(() => onCopied(nameOf(way.name)), () => undefined); }}><Face app={way.name} /><b>Open {nameOf(way.name)}</b></a>
           : <button className="tap" type="button" onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}><Face app={way.name} /><b>Copy for {nameOf(way.name)}</b></button>)}
-        {rest.map((a, i) => <button key={a.name} className="tap" type="button" style={{ '--n': i + 1 } as CSSProperties} onClick={() => { onTo(a.name); void onGive(last, a.name); }}><Face app={a.name} /><b>{nameOf(a.name)}</b></button>)}
-        {!rest.length && <button className="tap" type="button" onClick={onConnect}><i className="tk-plus"><Plus /></i><b>{ais.length ? 'Connect another' : 'Connect your AI'}</b></button>}</div>}
+        <div className="tk-rest">{rest.map((a, i) => <button key={a.name} className="tap" type="button" aria-label={nameOf(a.name)} title={nameOf(a.name)} style={{ '--n': i + 1 } as CSSProperties} onClick={() => { onTo(a.name); void onGive(last, a.name); }}><Face app={a.name} /><b>{nameOf(a.name)}</b></button>)}
+        {!rest.length && <button className="tap" type="button" onClick={onConnect}><i className="tk-plus"><Plus /></i><b>{ais.length ? 'Connect another' : 'Connect your AI'}</b></button>}</div></div>}
       <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its">{i.said}</p>)}{t === turn && state === 'on' && !waits && <Dots key={`dots ${t.its.length}`} late={t.its.length > 0} />}</div>)}</div>
       <button className="tk-nudge" type="button" aria-label="Read on" data-on={below ? '' : undefined} tabIndex={below ? 0 : -1} onClick={() => flow.current?.scrollBy({ top: flow.current.clientHeight * .8, behavior: 'smooth' })}><i /></button>
     </div>}
-    {mode === 'room' && open && state !== 'ask' && state !== 'mute' && <button className="tk-stop tap" type="button" onClick={() => onStop(last)}>Stop</button>}
+    {mode === 'room' && open && state !== 'ask' && state !== 'mute' && <button ref={stop} className="tk-stop tap" type="button" onClick={() => onStop(last)}>Stop</button>}
     {mode === 'room' && !going && state === 'done' && <button className="tk-play tap" type="button" aria-label={`Play ${title}`} onClick={onPlay}><LeadPlay />Play</button>}
     {(mode === 'speak' || mode === 'sure') && <>
       <p className="tk-words" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>

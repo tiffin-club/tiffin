@@ -57,10 +57,12 @@ try {
     await app.keyboard.press('Escape'); await app.locator('.tk').waitFor({ state: 'detached' }).catch(() => {});
     await p.ai('update_page', { id: boats, html: work('Paper boats', '#C9603C', '#fff'), hold: true, change_description: 'The sea at dusk', model: 'claude-opus-5-6', thinking: 'high' });
     const tell = app.locator('.came-tell').filter({ visible: true }), yes = tell.getByRole('button', { name: 'Everyone' }), no = tell.getByRole('button', { name: 'Only you' }), held = async () => Boolean((await p.j(`/api/pages/${boats}/asks`)).held), many = async () => (await p.j(`/api/pages/${boats}/versions`)).versions.length;
-    await p.back(); await p.play(boats); await yes.waitFor(); const n0 = await many(); await p.shot('7-changed');
+    await p.play(boats); await yes.waitFor(); const n0 = await many(); await p.shot('7-changed');
     check(await held() && await no.getAttribute('aria-pressed') === 'true', 'what came is theirs alone, and says so'); const t = await tell.boundingBox(); check(t.height >= 44 && t.width / 2 >= 44, 'both sides are a finger wide');
     await yes.click(); await until(async () => !(await held()), 'everyone has it'); check(await yes.getAttribute('aria-pressed') === 'true', 'and the switch stands there still');
-    await no.click(); await until(held, 'theirs alone again'); check(await many() === n0 + 2, 'no version is lost'); await yes.click(); await until(async () => !(await held()), 'and out once more');
+    // On the work itself it is told as a mark to keep clear of, and goes once they have chosen.
+    if (await app.locator('.focus-tell').count()) { const safe = () => app.frames().find((f) => f.url().includes(`/play/${boats}`)).evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-bottom'))); check(await safe() >= app.viewportSize().height - t.y - 1, 'the work is told to keep off it'); await app.locator('.focus-tell').waitFor({ state: 'detached' }); check(true, 'chosen, it steps aside'); }
+    else { await no.click(); await until(held, 'theirs alone again'); check(await many() === n0 + 2, 'no version is lost'); await yes.click(); await until(async () => !(await held()), 'and out once more'); }
     check(!p.errors.length, 'nothing threw ' + p.errors.join(' '));
   }
 } catch (e) { console.error(e.message); process.exitCode = 1; for (const p of [ana, ben]) await p.app.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/talk-fail-${p.name}.png` }).catch(() => {}); } finally { await done(); }

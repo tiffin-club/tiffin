@@ -7,7 +7,7 @@ import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
-import { comes, offersOf, onTake, playSrc, pressedNow, restNow, take, takenNow, tongueAsked, turnIn, versionOf, askPath } from './inplace.js';
+import { comes, laidIn, laidNow, offersOf, onTake, playSrc, pressedNow, restNow, take, takenNow, tongueAsked, turnIn, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -372,6 +372,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
     else if (focusRef.current) add(app.querySelector('.focus-pause'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
+    // What is laid right on the work (inplace.ts layOver): Stop, and who can see a work that just changed.
+    const its = stage.current?.getBoundingClientRect(); if (its) marks.push(...laidIn(its));
     return boxOf(marks, at.w, at.h, focusRef.current ? insets : { ...insets, top: 0 });
   };
   /** How far up ✕ and ⋯ stand over a game now, on this size of the screen. */
@@ -427,7 +429,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   const [safe, setSafe] = useState<Safe | null>(null);
   const now = safe ? safeQuery(safe) : '';
   const reboxed = (): void => { const b = measure(); if (b) setSafe((o) => (o && safeQuery(o) === safeQuery(b) ? o : b)); };
-  useLayoutEffect(reboxed, [focus, size.w, size.h, at, pages.length, game]);
+  const laid = useSyncExternalStore(onTake, laidNow);
+  useLayoutEffect(reboxed, [focus, size.w, size.h, at, pages.length, game, laid]);
   // Marks that move after a turn of the cube or a fade are measured again once they stand.
   useEffect(() => { const t = window.setTimeout(reboxed, 260); return () => clearTimeout(t); }, [focus, at]);
   const focusRef = useRef(focus); focusRef.current = focus;
