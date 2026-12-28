@@ -62,6 +62,7 @@ const KIND: Record<string, { k: typeof R | typeof A | typeof D; world: boolean }
   preview_page: { k: R, world: false },
   look_at_page: { k: R, world: true },
   watch_video: { k: R, world: true },
+  read_brand_kit: { k: R, world: true },
 };
 
 describe('every listed tool says what it may do', () => {
@@ -71,7 +72,7 @@ describe('every listed tool says what it may do', () => {
     expect(tools.filter((t) => t.name.includes('dataset'))).toEqual([]);
     for (const t of tools) expect([t.name, 'datasets' in (t.inputSchema.properties ?? {})]).toEqual([t.name, false]);
   });
-  it('lists 34 tools where datasets are on, 37 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
+  it('lists 34 tools where datasets are on, 38 with the eyes (the hooks retired 12-21), each held to its kind', async () => {
     expect((await listed(false)).length).toBe(34);
     const tools = await listed(true);
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(KIND).sort());
