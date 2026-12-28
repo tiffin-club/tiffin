@@ -51,5 +51,5 @@ for (const [name, of] of Object.entries(cases)) for (let i = 0; i < 10; i++) {
   got.push({ name, i, ms: Math.round(ms), whole: Math.round(said[i].ms + 800 + (of(i).lift ?? 700)) });
 }
 // How much of the sound is kept, by how heavy the work is.
-for (const busy of [0, 20, 40, 60, 100, 200]) { const b = await hear(0, { busy }); console.log('@@KEPT', JSON.stringify({ busy, ms: Math.round(b.length / 32), whole: Math.round(said[0].ms + 1500) })); }
+for (const busy of [0, 20, 40, 60, 100, 200]) { const b = await hear(0, { busy }); writeFileSync(`${dir}/heavy-${busy}.wav`, wav(b)); console.log('@@KEPT', JSON.stringify({ busy, ms: Math.round(b.length / 32), whole: Math.round(said[0].ms + 1500) })); }
 writeFileSync(dir + '/got.json', JSON.stringify(got)); await browser.close();
