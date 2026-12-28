@@ -55,7 +55,6 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 ## 3. RUNTIME — page JS contract
 - first frame: window.__INITIAL_DATA__ = publish_page(data), any JSON
 - updates: tiffin.live((data, said) => {})  // window event "tiffindata"
-- data only, same link: set_page_data({id, data})
 - translation: ${TRANSLATION_FACT}
 - clock: window.tiffinTime(t, d) at second t of d; events "tiffinhold" | "tiffinresume" | "tiffinseek" (event.detail.t); preview_page seeks by it, else plays to it
 - state, on "tiffinstage", else OFF_STAGE: tiffin.action({k:v}), tiffin.load() = {data,mine}
@@ -117,7 +116,6 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open
 - NO @font-face, font file or data: URL for Pretendard, Newsreader, IBM Plex Mono
 - NO "new" or "updated" wording for fresh:true
-- NO in-page hints on how to use the app (swipe, tap Next)
 
 ## 9. TIFFIN — chapter contract
 - tiffin = one subject's magazine; page = one chapter; new chapter on a kept subject -> my_tiffins -> that tr_... id, never a new tiffin

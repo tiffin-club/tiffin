@@ -19,7 +19,7 @@ import { autoOf, byItselfOn, kindsSaid, resay, saidOf, WHERE, whereSaid, type He
 import { KINDS, type Kind } from '../make/personal.js';
 import { asMade, inShort, isFeatured, noteOf, saidOver, saysWhoPaid } from '../page/featured.js';
 import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
-import { spinsAt } from '../page/door.js';
+import { spinsAnswered, spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { SIDE_LEAST, SIDE_MOST, SLIDES_MAX } from '../page/slides.js';
@@ -141,10 +141,12 @@ const checkingSaid = (o: object): string => {
       : checking === 'later' ? 'tiffin plays it again by itself later: page_status with this id says how it went.' : '';
   return `${said ? '\n' + said : ''}${held ? `\n${yours ? 'It waits for the person\'s press of Everyone, on its card or in tiffin: they alone see it until then. ' : 'Until its check passes, the link plays the page as it was; once it passes, the change takes the page\'s place by itself under the same link — the person does not have to approve it. '}get_page_source reads the change, and another update_page is made upon it.` : ''}${lounge_asked ? '\nIt is not in the Lounge yet: it goes there by itself once its check passes.' : ''}`;
 };
-/** Whether others may make spin-offs of a work in the Lounge or on its way there (src/page/door.ts); nothing for any other. `fresh`: it has just gone. */
+/** Whether others may make spin-offs of a work in the Lounge or on its way there (src/page/door.ts); nothing for any other. `fresh`: it has just gone. The person is asked until they have answered for this work, and not after. */
 const spinsSaid = async (db: D1Database, id: string, fresh = false): Promise<string> => {
   const on = await spinsAt(db, id);
-  return on === null ? '' : on ? `\nspin-offs: on. ${fresh ? 'While it is in the Lounge, others may start a work of their own from a copy of it, its code, files and data, and theirs names it. Tell the person so in a few words. Ask them separately from who can see it: Everyone, or Spin-offs too? ' : ''}Where they do not want that, call update_page with id ${id} and spin_off false, and nothing else.` : `\nspin-offs: off. Others may not make a spin-off of it. Ask the person separately from who can see it: Everyone, or Spin-offs too? Where they say yes to spin-offs, call update_page with id ${id} and spin_off true, and nothing else.`;
+  if (on === null) return '';
+  const answered = await spinsAnswered(db, id), ask = (who: string): string => answered ? 'The person has answered this already: do not ask them again. ' : `Ask ${who} separately from who can see it: Everyone, or Spin-offs too? `;
+  return on ? `\nspin-offs: on. ${fresh ? 'While it is in the Lounge, others may start a work of their own from a copy of it, its code, files and data, and theirs names it. Tell the person so in a few words. ' + ask('them') : ''}Where they do not want that, call update_page with id ${id} and spin_off false, and nothing else.` : `\nspin-offs: off. Others may not make a spin-off of it. ${ask('the person')}Where they say yes to spin-offs, call update_page with id ${id} and spin_off true, and nothing else.`;
 };
 /**
  * Where a page stands, in three plain lines (2026-12-28): visibility (who can see and play it), link, and remix (who may
