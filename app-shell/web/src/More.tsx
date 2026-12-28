@@ -129,7 +129,7 @@ export function DetailsView({ d, cat, line, onLine, onLink, exportFrom, onAllowR
       {d.with && <small className="made-by">With {d.with.map((w, i) => <span key={w.id}>{i ? ', ' : ''}<a href={`/?p=${w.id}`}>{w.title}</a></span>)}</small>}
       {d.original && <small className="made-by">Original: <a href={`/?p=${d.original.id}`}>{d.original.title}</a></small>}
       {d.repo && <small className="made-by">GitHub · <a href={d.repo} target="_blank" rel="noopener noreferrer nofollow ugc">{repoName(d.repo)}</a></small>}
-      {d.openSource && <small className="made-by">Open source, as its maker lists it · {d.openSource.map((o, i) => <Fragment key={o.url}>{i ? ', ' : ''}<a href={o.url} target="_blank" rel="noopener noreferrer nofollow ugc">{o.name}</a>{o.license ? ` (${o.license})` : ''}</Fragment>)}</small>}
+      {d.openSource && <small className="made-by stands">Open source, as its maker lists it · {d.openSource.map((o, i) => <Fragment key={o.url}>{i ? ', ' : ''}<a href={o.url} target="_blank" rel="noopener noreferrer nofollow ugc">{o.name}</a>{o.license ? ` (${o.license})` : ''}</Fragment>)}</small>}
       {cat && <small className="made-by">{cat}</small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}

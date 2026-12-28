@@ -96,7 +96,6 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 ## 6. UPLOAD — payload contract
 - form: A page is html, with its own files beside it. No chart, block or template format.
 - assets[]: {name, url | base64 | capture}; name = path beside index.html (img/pic.jpg, assets/index-a1.js); the page loads it by that path; http:// -> https://; data: images -> assets/; .txt .md .csv .xml .pdf go up as-is
-- open_source: [{name, url: "https://github.com/owner/name", license}] = every open source project the page is built with, whole list each time -> named in its Details, carried on to its spin-offs
 - bundle: built app, relative paths (Vite base "./"); cd dist && zip -qr ../site.zip . -> start_page_upload({kind:"bundle"}) -> PUT put_url -> publish_page({upload_id}); index.html is the page
 - live data without a model: keep or <script type="application/json" id="tiffin-keep">{"url","gives"(1-3),"pick","into","every"(>=30 s)}</script>: daily copy; every -> re-read while watched
 - duplicate: same html + data + files as an existing page -> no new page (answer names it); take_of = second take
