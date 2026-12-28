@@ -6,7 +6,7 @@
 /** The concept, whole, for find_capabilities kind guide, get_model_guide, /mcp/skill and /llms.txt. */
 export const CONCEPT = 'tiffin is a stage of interactive, touchable editions: every page is something a person presses, bends and plays, never a still picture of one. Editions stand on one visible Line: versions in one line, spin-offs branching from the version they came from (an Original → Spin-off tree). Its controls are tactile Liquid Glass: the world behind refracts through the pressed lens (edge-concentrated refraction, a specular rim), and the screen breaks through as the work opens.';
 /** The same in one sentence, for the connector's instructions, where every character is counted. */
-export const CONCEPT_LINE = "tiffin: touchable editions on one visible Line (versions, spin-off branches), Liquid Glass controls that refract and break through. Keeps the web apps a person's agents make. ";
+export const CONCEPT_LINE = "tiffin: touchable editions on one visible Line, Liquid Glass controls; keeps the web apps agents make. ";
 /** How a Liquid Glass control feels in a page (the mockup's refraction / breakthrough): the tokens an agent may draw with. */
 export const GLASS = {
   lens: 'edge-concentrated refraction: a near-clear core (blur 0–1 px) and a bezel (outer ~14–18% of the control) that bends and compresses what lies behind it, as a convex pill lens does',

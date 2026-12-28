@@ -78,8 +78,8 @@ describe('two works put together', () => {
     expect(text(taken)).toContain(`${harbour} (its title, quoted: "Harbour")`); expect(taken.structuredContent).toMatchObject({ page: boats, with: harbour });
     expect(text(await w.ben.ai('get_page_source', { id: harbour }))).toContain('<p>Harbour</p>');
     expect((await w.ben.ai('update_page', { id: boats, ask: ask.id, html: floorPage('<p>boats in the harbour</p>'), change_description: 'The boats are in the harbour' })).isError).toBeFalsy();
-    // Until they keep it, the page is as it was, and so is what it says of itself.
-    expect((await w.ben.details(boats)).with).toBeUndefined();
+    // A change that brings nothing of somebody's own lands by itself (2026-12-28): the page says what it was put with at once.
+    expect((await w.ben.details(boats)).with).toEqual([{ id: harbour, title: 'Harbour', open: true }]);
     await pressKeep(w.env, boats);
     expect((await w.ben.details(boats)).with).toEqual([{ id: harbour, title: 'Harbour', open: true }]);
     expect((await w.ben.app<{ mine: Ask[] }>(`/api/pages/${boats}/asks`)).body.mine[0]).toMatchObject({ state: 'done', with: { title: 'Harbour' } });

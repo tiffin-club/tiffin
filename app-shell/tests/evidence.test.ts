@@ -76,7 +76,7 @@ describe('the first thing to fix', () => {
     // A silent page is told of that once nothing worse is left (owner 12-26), and one that sounds of nothing more.
     const real = html.replace('Math.sin(i)*40', 'days[i]');
     expect(qualityOf(real, [], null, seen()).first).toMatch(/^sound: NO_AUDIO_ASSET: .*It is silent/);
-    const plain = qualityOf(real + '<audio src="rain.mp3"></audio>', [], null, seen());
+    const plain = qualityOf(real + '<audio src="rain.mp3"></audio>', [{ name: 'rain.mp3' }], null, seen());
     expect(plain.checks.find((c) => c.name === 'media')!.ok).toBe(false);
     expect(plain.first).toBeNull();
     expect(firstOf([], [])).toBeNull();

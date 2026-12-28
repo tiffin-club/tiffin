@@ -10,7 +10,7 @@ import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
-import { isWords, makeWords, sendWords, wordsDue, type WordsMsg } from './tongue/keep.js';
+import { isWords, makeWords, wordsDue, type WordsMsg } from './tongue/keep.js';
 import type { EngineEnv } from './tongue/translate.js';
 import { isTongue } from './tongue/which.js';
 import { metered, type MeterEnv } from './make/meter.js';
@@ -65,7 +65,7 @@ import { tuned } from './admin/settings.js';
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
  * plays, and what the app asks for.
  */
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'The concierge curator', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET,
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET,
   // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
   icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
@@ -196,7 +196,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
       // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'lounge-due', () => goDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'lounge_by_itself', pages: d.length })); }));
-      // The Lounge's works whose words are not translated as they stand now (src/tongue/keep.ts).
+      // Works somebody opened whose translation is still to make (src/tongue/keep.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'words-due', () => wordsDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'words_due', pages: d.length })); }));
       // The lines a page's changes were told in, past their keeping (src/page/changes.ts); its versions all stay (src/page/versions.ts).
       if (db) ctx.waitUntil(once(db, 'changes', () => purgeChanges(db)));
@@ -238,14 +238,12 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
             const went = await checkPage(env, page);
             // The box did not answer: back when the row says. A wait for the next day is the clock's.
             if (went.state === 'waiting' && went.next - Date.now() < 3600_000) again = Math.max(1, Math.ceil((went.next - Date.now()) / 1000));
-            // In the Lounge now, or changed there: its words are translated (src/tongue/keep.ts), which leaves any other page alone.
-            if (went.state === 'passed') await sendWords(env, page);
           });
           continue;
         }
         // A work whose ten minutes are over goes to the Lounge (src/page/byitself.ts); its row is the truth, and the clock reads it too.
-        if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); await sendWords(env, page); }); continue; }
-        // A work's words, put into the tongues of those who open it; its row is the truth, and the clock reads the Lounge too.
+        if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); }); continue; }
+        // A work's words, put into the tongue somebody opened it in; its row is the truth, and the clock reads it too.
         if (isWords(m.body)) { const { words: page, to } = m.body; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { words: page }, async () => { await makeWords(env, page, isTongue(to) ? to : undefined); }); continue; }
         if (isView(m.body)) { m.ack(); continue; } // no database here
         if (more.run) { await more.run(env, m as Message<RunMsg>); continue; }

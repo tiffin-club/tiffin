@@ -1223,6 +1223,16 @@
   //                                    itself, never to the page's maker's agent. Asked in a tap (a gesture) while the person plays it.
   //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
   //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
+  // The work's one-time ticket for an ask it proposed, put in the page as it was served (src/ask/ticket.ts): the app sends it
+  // with the ask, so words only a served work proposed are marked as the work's. Taken off before any line of the page runs.
+  var TICKET = "";
+  try { TICKET = typeof window.__tiffinAskTicket === "string" ? window.__tiffinAskTicket : ""; window.__tiffinAskTicket = undefined; } catch (e) {}
+  // A name for this document's bridge, made here before any line of the page runs and kept in this closure: every ask the
+  // app takes carries it, so a message the page posts itself (no name, or another) is refused NO_GESTURE and opens no sheet.
+  var NONCE = "";
+  try { var NB = crypto.getRandomValues(new Uint8Array(16)); for (var ni = 0; ni < 16; ni++) NONCE += (NB[ni] < 16 ? "0" : "") + NB[ni].toString(16); } catch (e) { NONCE = ""; }
+  if (NONCE.length !== 32) { NONCE = ""; for (var nj = 0; nj < 4; nj++) NONCE += ("00000000" + Math.floor(Math.random() * 4294967296).toString(16)).slice(-8); }
+  say({ tiffin: "bridge", nonce: NONCE });
   var asked = {}, n = 0;
   function ask(op, body) {
     return new Promise(function(done, fail) {
@@ -1231,7 +1241,7 @@
         if (asked[k]) { delete asked[k]; fail(failed("TIMEOUT", "tiffin did not answer")); }
       }, 8e3);
       asked[k] = [done, fail, late];
-      say({ tiffin: "ask", n: k, op: op, body: body });
+      say(op === "ask" ? { tiffin: "ask", n: k, op: op, body: body, nonce: NONCE } : { tiffin: "ask", n: k, op: op, body: body });
     });
   }
   // Why an ask failed, as Error#code: OFF_STAGE (asked while not on the stage: ask again when 'tiffinstage' says it is),
@@ -1252,10 +1262,12 @@
     var text = words.replace(/\s+/g, " ").trim();
     if (!text || Array.from(text).length > ASK_MOST) return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes 1 to " + ASK_MOST + " characters"));
     if (!focused) return Promise.reject(failed("OFF_STAGE", "tiffin.ask() is asked while the person plays the page"));
-    var ua = navigator.userActivation, now = performance.now();
-    if (!(ua && ua.isActive === true) && now - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
+    // A trusted press by the person, just now: the browser's own "recently activated" outlasts the tap and is no proof of one.
+    if (performance.now() - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
     var o = opts && typeof opts === "object" ? opts : {}, label = typeof o.label === "string" ? o.label.replace(/\s+/g, " ").trim().slice(0, LABEL_MOST) : "";
-    return ask("ask", label ? { words: text, label: label } : { words: text });
+    var body = label ? { words: text, label: label } : { words: text };
+    if (TICKET) body.ticket = TICKET;
+    return ask("ask", body);
   }
   // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
   // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
@@ -1541,6 +1553,8 @@
     if (e.source !== parent || !e.data || e.data.tiffin !== "stage") return;
     window.tiffinOnStage = e.data.on === true;
     dispatchEvent(new CustomEvent("tiffinstage", { detail: { on: window.tiffinOnStage } }));
+    // Its name once more as it comes on stage: a frame the app took from a card (web/src/inplace.ts) heard its first one before it was heard.
+    if (window.tiffinOnStage) say({ tiffin: "bridge", nonce: NONCE });
   });
   ADD.call(window, "message", function(e) {
     var d = e.data;

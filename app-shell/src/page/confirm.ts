@@ -4,14 +4,16 @@ import { latest } from './versions.js';
 import { changeOf, dropNext, enough, lookOf, shownOf, uponOf } from './next.js';
 
 /*
- * A change an app sends to a page someone else can reach waits for its owner's word (CONTEXT.md Show everyone): they alone are shown
- * it, and everyone else has the page as it was, until they keep it, in tiffin or on its card in a chat (src/connector/foot.ts). No
- * tool offered to an app's model says that word for them.
+ * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
+ * a new work's way to the Lounge is, src/page/byitself.ts): the person is not asked to approve every fix. It waits for
+ * their yes (Show everyone, CONTEXT.md) only where the person asked to look at this change first, or where the change
+ * brings something of somebody's own — what its agent said in `personal`, and what tiffin reads in it that the work did
+ * not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *
- * It stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it has both:
- * its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it, once:
- * `page_checks.yours` is taken down in one statement by whoever lands it. A change made upon one that waits is held too,
- * whoever sends it, or what was not kept would go out with it; undone, the page's owner is back at the one before.
+ * Held, it stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it
+ * has both: its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it,
+ * once: `page_checks.yours` is taken down in one statement by whoever lands it. A change made upon one that waits is
+ * held too, whoever sends it, or what was not kept would go out with it; undone, the page's owner is back at the one before.
  */
 type Env = Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv;
 /** The changes kept under the last one, for its owner to step back to. */
@@ -22,12 +24,13 @@ const reached = async (db: D1Database, p: Row & { link_gen: number }): Promise<b
   || Boolean(await db.prepare('SELECT 1 FROM pages WHERE copy_of = ?1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM asks WHERE made_id = ?1 AND shown_at IS NOT NULL AND put_at IS NULL').bind(p.id).first());
 
 /**
- * Whether what an app sends waits for the owner's word. One its agent was woken for does not, from the app that was woken
- * (src/page/maintainer.ts): its owner let that page be kept up while they are away. What answers an ask of theirs always does.
+ * Whether what an app sends waits for the owner's word. Only where the page is one others can reach, and only where the
+ * change brings something of somebody's own or the person asked to look at it first (`hold`, decided by the caller,
+ * src/page/bundle.ts). Everything else lands by itself once its check passes (2026-12-28).
  */
-export async function needsWord(env: Env, p: Row & { link_gen: number }, by: string, asked: boolean): Promise<boolean> {
+export async function needsWord(env: Env, p: Row & { link_gen: number }, by: string, hold: boolean): Promise<boolean> {
   if (!by.startsWith('app:') || !(await reached(env.DB, p))) return false;
-  return asked || !(await env.DB.prepare("SELECT 1 FROM page_maintainer_triggers WHERE page_id = ? AND state = 'delivered' AND delivered_to = ?").bind(p.id, by).first());
+  return hold;
 }
 
 /** A change that waits, as its owner is told of it: what it says, whose it is, and what it is seen against (a version, or the change under it). */

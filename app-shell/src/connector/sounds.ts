@@ -48,6 +48,7 @@ export const SOUNDS = {
   on_by_default: SOUND_ON,
   sound_on: SOUND_DIRECTIVE,
   own_tts: TTS_DIRECTIVE,
+  default_sound: 'Opt-out by default (2026-12-28): a story, briefing, chart, radar or informational page never stays silent — it brings the voice, narration and music chosen for this work as a craftsman would (zero-key open TTS, CC0 BGM, from the first tap), unless the person turns sound off. No fixed format (not two voices by turns, not one recipe): pick what fits this subject and mood. An interactive or game work (3D world, game, simulation, creative tool) is never asked for a recording: its own Web Audio synth or its silence is not a fault. A Web Audio synth is not counted as audio on an editorial page either.',
   free: FREE_AUDIO,
   how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. Music, a voice or a sound you make with a tool in your own session goes up the same way.',
   ready: READY,

@@ -62,6 +62,8 @@ describe('the gate on a page’s prompts', () => {
   });
   it('says why a send did not go through in one line', () => {
     expect(whyNot('ASK_LIMIT')).toBe('Too many asks are waiting already.');
+    expect(whyNot('RATE_LIMITED')).toBe('Too many asks at once. Try again in a minute.');
+    expect(whyNot('SERVER')).toBe('tiffin had a problem on its side. Try again.');
     expect(whyNot('SOMETHING_ELSE')).toBe('That did not go through.');
   });
 });

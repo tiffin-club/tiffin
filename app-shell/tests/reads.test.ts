@@ -15,14 +15,17 @@ const seen = (more: Partial<Seen> = {}): Seen => ({ frames: [frame('A line', nul
 const quiet = '<h1 style="font-size:40px">Voices</h1><p style="font-size:16px">Said</p><img src="a.jpg"><a href="https://example.org/story">Source</a>';
 /** The same page heard: its own recording, on from the first tap. */
 const heard = quiet + '<audio src="rain.mp3" autoplay loop></audio>';
-const failed = (html: string, data: unknown = null, s = seen()): string[] => qualityOf(html, [], data, s).checks.filter((c) => !c.ok).map((c) => c.name);
+const heardFiles = [{ name: 'rain.mp3' }];
+/** A real data:audio recording: an ID3 header and past the wake-clip length (never played here). */
+const MP3_B64 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
+const failed = (html: string, data: unknown = null, s = seen(), files = heardFiles): string[] => qualityOf(html, files, data, s).checks.filter((c) => !c.ok).map((c) => c.name);
 
 describe('the quality read of a preview', () => {
   it('passes a page with none of the faults, and counts only what was measured', () => {
-    const q = qualityOf(heard, [{ name: 'a.jpg' }], null, seen());
+    const q = qualityOf(heard, [{ name: 'a.jpg' }, ...heardFiles], null, seen());
     expect(q.checks.map((c) => c.name)).toEqual(['text', 'motion', 'touch', 'media', 'sound', 'leads_on', 'type', 'unspoken_choice']);
     expect(q.score).toEqual({ passed: 8, of: 8 });
-    const blind = qualityOf(heard, [], null, seen({ measured: false, frames: [frame('A line', null)] }));
+    const blind = qualityOf(heard, heardFiles, null, seen({ measured: false, frames: [frame('A line', null)] }));
     expect(blind.checks.map((c) => c.name)).toEqual(['media', 'sound', 'leads_on', 'type', 'unspoken_choice']);
   });
   it('names each fault', () => {
@@ -52,12 +55,12 @@ describe('the quality read of a preview', () => {
     for (const n of ['clair-de-lune', 'storm-count']) expect(says(quiet + demo(n), [{ name: 'a.m4a' }])?.ok, n).toBe(true);
     expect(says(quiet + beeps + '<audio src="harp.mp3"></audio>', [{ name: 'harp.mp3' }])?.ok).toBe(true);
     expect(says(quiet + '<script>fetch("https://cdn.jsdelivr.net/gh/a/b/harp.m4a"); ctx.createOscillator()</script>')?.ok).toBe(true);
-    expect(says(quiet + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>')?.ok).toBe(true);
-    expect(says(quiet + '<script>fetch(base + n + ".mp3"); ctx.createOscillator()</script>')?.ok).toBe(true);
-    expect(says(quiet + `<script>a = new Audio("data:audio/mpeg;base64,${'A'.repeat(5000)}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
+    expect(says(quiet + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>', [{ name: 'A1.mp3' }])?.ok).toBe(true);
+    expect(says(quiet + '<script>fetch(`https://cdn.example/audio/${n}.mp3`); ctx.createOscillator()</script>')?.ok).toBe(true);
+    expect(says(quiet + `<script>a = new Audio("data:audio/mpeg;base64,${MP3_B64}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
     // The silence that wakes a phone's sound is no recording.
     expect(says(quiet + beeps + `<script>new Audio("${SILENT}").play()</script>`)?.ok).toBe(false);
-    expect(says(quiet + `<audio src="${SILENT}"></audio>`)).toBeUndefined();
+    expect(says(quiet + `<audio src="${SILENT}"></audio>`)?.ok).toBe(false);
   });
   it('names a silent page, for sound is on by default (owner 12-26), and judges no page whose sound it cannot tell', () => {
     const says = (html: string, files: { name: string; bytes?: Uint8Array }[] = []) => qualityOf(html, files, null, seen()).checks.find((c) => c.name === 'sound');
@@ -76,7 +79,7 @@ describe('the quality read of a preview', () => {
     expect(failed(paid + '<small>Affiliate link</small>')).toEqual([]);
   });
   it('says what nobody measured, and never puts it in the score', () => {
-    const q = qualityOf(heard, [], null, seen()), said = qualitySaid(q);
+    const q = qualityOf(heard, heardFiles, null, seen()), said = qualitySaid(q);
     expect(q.look_for).toBe(LOOK_FOR);
     expect(said).toMatch(/Not measured.*starts at zero.*motion carries data/s);
     expect(q.checks.map((c) => c.name)).not.toContain('scale');
@@ -101,9 +104,9 @@ describe('in an upload\'s answer', () => {
   const names = (q: ReturnType<typeof uploadQualityOf>, ok: boolean): string[] => q.checks.filter((c) => c.ok === ok).map((c) => c.name);
   const compared = { layout: true, still: false, answers: true };
   it('counts what the upload\'s own look measured, and names each fault', () => {
-    const q = uploadQualityOf(heard, [], null, uploadSeen({ compared, defects: [] }));
+    const q = uploadQualityOf(heard, heardFiles, null, uploadSeen({ compared, defects: [] }));
     expect([q.score, names(q, true)]).toEqual([{ passed: 8, of: 8 }, ['text', 'motion', 'touch', 'media', 'sound', 'leads_on', 'type', 'unspoken_choice']]);
-    const bad = uploadQualityOf(heard, [], null, uploadSeen({ compared: { layout: true, still: true, answers: false }, defects: [{ kind: 'TEXT_WALL', selector: 'body', px: '612 characters on one screen', css: '', at: 'iPhone 16 front' }] }));
+    const bad = uploadQualityOf(heard, heardFiles, null, uploadSeen({ compared: { layout: true, still: true, answers: false }, defects: [{ kind: 'TEXT_WALL', selector: 'body', px: '612 characters on one screen', css: '', at: 'iPhone 16 front' }] }));
     expect(names(bad, false)).toEqual(['text', 'motion', 'touch']);
     expect(uploadSaid(bad)).toMatch(/5 of 8 measured checks passed[\s\S]*fix this first: text: one screen holds 612 characters [\s\S]*- motion: /);
     expect(uploadSaid(bad)).not.toMatch(/frames below|fullest screen/);
@@ -111,7 +114,7 @@ describe('in an upload\'s answer', () => {
   it('never counts as passed what was not measured: no look, the smoke, or nothing to drag', () => {
     const blind = ['media', 'sound', 'leads_on', 'type', 'unspoken_choice'];
     for (const seen of [undefined, uploadSeen({ smoke: true, compared, defects: [] }), uploadSeen({ compared: { layout: false, still: null, answers: null } })])
-      expect(uploadQualityOf(heard, [], null, seen).checks.map((c) => c.name)).toEqual(blind);
-    expect(uploadQualityOf(heard, [], null, uploadSeen({ compared: { ...compared, answers: null } })).checks.map((c) => c.name)).not.toContain('touch');
+      expect(uploadQualityOf(heard, heardFiles, null, seen).checks.map((c) => c.name)).toEqual(blind);
+    expect(uploadQualityOf(heard, heardFiles, null, uploadSeen({ compared: { ...compared, answers: null } })).checks.map((c) => c.name)).not.toContain('touch');
   });
 });

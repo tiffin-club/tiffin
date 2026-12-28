@@ -87,7 +87,7 @@ describe('a page\'s changes', () => {
     await w.tool('staging', 'set_page_data', { id: p.id, data: { n: 5 }, change_description: 'For my sister' });
     expect(data(w, copy)).toEqual({ n: 5 });
     // What waits for its maker's yes is no change of the copy; what they kept is.
-    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'Her words' }); await shareCopy(env, 'p1', p.id);
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'Her words', hold: true }); await shareCopy(env, 'p1', p.id);
     const rows = (): unknown[] => w.raw.prepare('SELECT via, line FROM page_changes WHERE page_id = ? ORDER BY id').all(copy), had = [{ via: 'publish', line: '처음 올라감 — Q' }, { via: 'data', line: '데이터 수정 — n' }];
     expect(rows()).toEqual(had);
     w.raw.prepare('UPDATE pages SET updated_at = updated_at - 5 WHERE id = ?').run(copy);

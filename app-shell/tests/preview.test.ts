@@ -146,6 +146,33 @@ describe('preview_page', () => {
     expect(against.structuredContent.next).toMatch(/^Fix the first thing.*which would a person keep/);
   });
 
+  it('says what words as wide as another tongue\'s cut, under the screen with them, and is a whole look when the time runs out there', async () => {
+    const cut = { kind: 'TEXT_CLIPPED', selector: 'b.t "Über größere"', px: '64px cut at the end', css: 'white-space:nowrap' }, own = { ...cut, kind: 'TEXT_OVERLAP', selector: 'i "The"' };
+    const seen = (then: object[], over: object = {}, after: object[] = [], small: unknown = []) => async (b: Sent): Promise<Response> => {
+      const r = (await answers()(b).json()) as { outs: { outputs: unknown[] }[] }, steps = b.loads[0]!.steps, at = steps.findIndex((s) => String(s.eval ?? '').includes("tiffin\":\"tongue"));
+      if (at > 0) r.outs[0]!.outputs.splice(at - 1, 6, [own], small, [own, ...then], JPG, true, [own, ...after]);
+      return Response.json({ outs: [{ ...r.outs[0], ...over }] });
+    };
+    const w = await world(seen([cut])), r = await w.call({ html: HTML }) as Said & { structuredContent: Record<string, unknown> & { pictures: string[] } };
+    expect(text(r)).toMatch(/Read in another language: .*this did not fit:\n- b\.t "Über größere": 64px cut at the end \(white-space:nowrap\)/);
+    expect(r.content.filter((c) => c.type === 'image')).toHaveLength(4);
+    expect(r.structuredContent.pictures.at(-1)).toMatch(/^yours, its words as wide as German/);
+    expect(r.structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }]);
+    // A line that was set smaller to fit is one that did not.
+    const small = { where: 'button.go "Möglich"', measured: '17px type set at 11px to fit', css: 'width:120px' };
+    expect((await (await world(seen([cut], {}, [], [small]))).call({ html: HTML }) as typeof r).structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }, small]);
+    // It is told, and holds nothing back.
+    expect(r.structuredContent.kept).toBe(true);
+    const fits = await (await world(seen([]))).call({ html: HTML }) as typeof r;
+    expect(text(fits)).toMatch(/Read in another language: .*everything on this screen still fits\./);
+    expect(fits.content.filter((c) => c.type === 'image')).toHaveLength(3);
+    // What the page crosses by itself as it goes on is not the words'.
+    expect((await (await world(seen([cut], {}, [{ ...cut, selector: 'b.t "The"' }]))).call({ html: HTML }) as typeof r).structuredContent.abroad).toEqual([]);
+    const steps = w.sent[0]!.loads[0]!.steps.length, late = await world(seen([cut], { cut: true, cutAt: steps - 1 })), l = await late.call({ html: HTML }) as typeof r;
+    expect(text(l)).not.toMatch(/time ran out/);
+    expect(late.sent.map((s) => s.loads.length)).toEqual([1, 2]);
+  });
+
   it('plays the page in its own typefaces, from where they come from, and waits for them', async () => {
     const w = await world(answers()), google = 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap', asked: string[] = [];
     vi.stubGlobal('fetch', async (u: string) => { asked.push(String(u)); return String(u).includes('css2') ? new Response(String(u).includes('Nowhere') ? '' : '@font-face{font-family:x;src:url(https://fonts.gstatic.com/s/x/v1/a.woff2) format("woff2")}', { headers: { 'content-type': 'text/css' } }) : new Response('font'); });

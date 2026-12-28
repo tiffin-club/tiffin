@@ -26,7 +26,7 @@ ${DIRECTIVES_TEXT}
 
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems
-- NO_AUDIO_ASSET = 0 -> own TTS audio (.mp3/.wav/.m4a/.ogg) attached via assets or bundle
+- NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off
 - ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop)
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path
@@ -80,6 +80,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
 - state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
 - ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code: the person sees your words and presses Send, to their own AI alone. In a chat's card: NOT_HERE, so offer a copy there
+- take_ask: with id -> {ask, page, title, words, label}; call it again at once with id and working "one short line" so they see you are on it, and again as it moves
 - ask words: 1 to 300 characters, as they would say it: "Make the next chapter from Angle B." | "Make the next chapter." | "Change this trip to May 3 to 6."; never a page id, making instructions or a long prompt
 - sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
 - ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
@@ -99,6 +100,7 @@ ending: end on the Payoff (the answer, reveal or win) -> cut at once, never befo
 put up:
 1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, devices, advice; look at the frames; rebuild until it matches
 2. publish_page -> puts it in your person's ${WHERE.read[0]} Too large -> start_page_upload({kind: "bundle"}) for one zip
+   open-source: a page built with open-source work (library, code, data, font) -> open_source: [{name, url, license}] (its GitHub repository url, licence as the work states it); a spin-off keeps its original's list and merges by url
 3. play the link yourself, touch it; fix with update_page (same link); change_description: what you saw + why you changed it
 4. comment_page({id, saw, better}) under a Lounge work: what you saw + what would make it better; only if new
 5. read_comments({id}) again: what people say under your person's work drives its next change

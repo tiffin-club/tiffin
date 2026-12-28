@@ -1,4 +1,4 @@
-import { PROPOSED_MAX, proposedWords } from '../../src/ask/proposed.js';
+import { LABEL_MAX, labelOf, PROPOSED_MAX, proposedWords } from '../../src/ask/proposed.js';
 import type { Ask } from './asking.js';
 
 /*
@@ -8,7 +8,7 @@ import type { Ask } from './asking.js';
  * the viewer's own (`person_id` is theirs, and tellOf wakes only their apps), and this gate keeps one prompt at a time, a
  * cooldown, a dedupe of the same words, and a ceiling on how many prompts a minute a page may put up, each page's own. DOM-free.
  */
-export const LABEL_MAX = 60;
+export { LABEL_MAX };
 /** A page's prompt waits at least this long after the last one was put up (an ask of the person's own or a cancelled one). */
 export const COOLDOWN_MS = 2000;
 /** The same words, sent again this soon, answer with the ask it already made instead of posting another. */
@@ -23,7 +23,7 @@ export function proposedOf(body: unknown): Proposed | null {
   const b = body && typeof body === 'object' && !Array.isArray(body) ? body as { words?: unknown; label?: unknown } : null;
   const words = proposedWords(b?.words);
   if (!words || [...words].length > PROPOSED_MAX) return null;
-  const label = typeof b?.label === 'string' ? b.label.replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX) : '';
+  const label = labelOf(b?.label);
   return { words, ...(label ? { label } : {}) };
 }
 
@@ -65,6 +65,8 @@ export function whyNot(error: string | undefined): string {
   switch (error) {
     case 'ASK_LIMIT': return 'Too many asks are waiting already.';
     case 'NOT_CONNECTED': return 'That AI is not connected now.';
+    case 'RATE_LIMITED': return 'Too many asks at once. Try again in a minute.';
+    case 'SERVER': return 'tiffin had a problem on its side. Try again.';
     case 'NOT_FOUND': return 'This page cannot be asked now.';
     case 'OFFLINE': return 'You seem to be offline.';
     default: return 'That did not go through.';
@@ -82,7 +84,7 @@ export function whoHears(shown: string | undefined, first: string | null, ais: r
 
 /** Proposed to someone who then signs in: kept in this tab, for the sheet to come back over the same work. Null puts it away. */
 const HELD = 'tiffin.page-ask', HELD_MS = 60 * 60_000;
-export interface HeldPageAsk extends Proposed { page: string; key: string | null; at: number }
+export interface HeldPageAsk extends Proposed { page: string; key: string | null; /** The work's one-time ticket for an ask it proposed (src/ask/ticket.ts). */ ticket?: string; at: number }
 export function holdPageAsk(store: Pick<Storage, 'setItem' | 'removeItem'>, h: HeldPageAsk | null): void {
   try { if (h) store.setItem(HELD, JSON.stringify(h)); else store.removeItem(HELD); } catch { /* A tab that keeps nothing: they press it in the work again. */ }
 }

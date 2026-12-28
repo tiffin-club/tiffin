@@ -7,11 +7,11 @@ import { QUALITY_CHAPTER } from './quality.js';
  */
 
 /** What tiffin is, and what a page here is for. Public: every connected app reads it, so it holds no plan of the house's. */
-export const PHILOSOPHY = 'tiffin curates as a hotel, department store or museum does: few, finely made; what plays inside is your performance. Each page: one person, one moment: never say why it was chosen, nor name them by a label or a segment. Fit a media review: true, credited, plain about what is paid for.';
+export const PHILOSOPHY = 'tiffin curates as a hotel, department store or museum: few, finely made; what plays inside is your performance. Each page: one person, one moment: never say why it was chosen, nor name them by a label or a segment. Fit a media review: true, credited, plain about who pays.';
 
 const hash = (s: string): string => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return (h >>> 0).toString(16).padStart(8, '0'); };
 /** The grammar as it stands: it changes by itself when a line of the frame, the quality chapter or the exemplars does. */
 export const GRAMMAR = hash(JSON.stringify([FRAME, QUALITY_CHAPTER, EXEMPLARS]));
 
 /** The first step of every page, then what to read, each session. */
-export const BEGIN = `Before you design: 1. find_in_lounge for its subject; tell the person in a line what they do and where yours goes past. 2. Read find_capabilities with kind quality, then find_capabilities with kind frame, each session: they change (grammar ${GRAMMAR}).`;
+export const BEGIN = `Before you design: find_in_lounge for its subject; tell the person in a line what they do and where yours goes past. Read find_capabilities kind quality, then find_capabilities with kind frame, each session (grammar ${GRAMMAR}).`;

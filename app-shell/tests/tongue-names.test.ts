@@ -26,27 +26,27 @@ const ID = 'pg_aaaaaaaaaaaa';
 
 describe('a work\'s name', () => {
   it('is in the tongue of who asks for the Lounge, with its line, and its own beside it', async () => {
-    const w = await open(); w.page(ID, { lounge: true }); w.line(ID, '물질하는 하루'); await w.make(ID);
+    const w = await open(); w.page(ID, { lounge: true }); w.line(ID, '물질하는 하루'); await w.make(ID, 'ja');
     expect(await w.listed('lounge&hl=ja-JP')).toEqual([{ id: ID, title: put('Ja', '해녀의 한 숨'), written: '해녀의 한 숨', subtitle: put('Ja', '물질하는 하루') }]);
     for (const q of ['lounge', 'lounge&hl=ko', 'lounge&hl=pt', 'lounge&hl=%22']) expect(await w.listed(q), q).toEqual([{ id: ID, title: '해녀의 한 숨', subtitle: '물질하는 하루' }]);
   });
   it('is its own until it is made, and again once the work has changed', async () => {
     const w = await open(); w.page(ID, { lounge: true });
     expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: '해녀의 한 숨' }]);
-    await w.make(ID); w.version(ID, 2);
+    await w.make(ID, 'ja'); w.version(ID, 2);
     expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: '해녀의 한 숨' }]);
   });
   it('stands as it was made while a new engine makes it again', async () => {
-    const w = await open(); w.page(ID, { lounge: true }); await w.make(ID);
+    const w = await open(); w.page(ID, { lounge: true }); await w.make(ID, 'ja');
     w.raw.prepare("UPDATE page_words SET engine = 'before'").run();
     for (const [k, v] of w.kept) if (k.startsWith('tongues/')) w.kept.set(k, v.replace(`"engine":"${ENGINE}"`, '"engine":"before"'));
     w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('words', '2026-12-27', ?) ON CONFLICT(key, day) DO UPDATE SET n = excluded.n").run(CALLS_A_DAY);
-    expect(await w.make(ID)).toBe('later');
+    expect(await w.make(ID, 'ja')).toBe('later');
     expect([w.row(ID)!.engine, w.row(ID)!.state]).toEqual([ENGINE, 'waiting']);
     expect(await w.listed('lounge&hl=ja')).toEqual([{ id: ID, title: put('Ja', '해녀의 한 숨'), written: '해녀의 한 숨' }]);
   });
   it('is as its maker gave it in Mine', async () => {
-    const w = await open(); w.page(ID, { lounge: true }); await w.make(ID);
+    const w = await open(); w.page(ID, { lounge: true }); await w.make(ID, 'ja');
     expect((await w.listed('mine&hl=ja', true)).map((p) => [p.title, p.written])).toEqual([['해녀의 한 숨', undefined]]);
   });
   it('is told in their tongue to whoever opens it by its link, and as it is to its maker', async () => {

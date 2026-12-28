@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { connector } from '../src/connector/routes.js';
 import { PICK_APP_URI, PICK_CARD_URI } from '../src/connector/picker.js';
+import { sourcesText, SOURCES_MOST, SOURCES_TEXT_MAX } from '../src/page/find.js';
 import { allowRemix } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 
@@ -31,9 +32,13 @@ async function world(env: Record<string, unknown> = {}) {
     if (p.extra) raw.exec(`UPDATE pages SET ${p.extra} WHERE id = '${id}'`);
     return id;
   };
-  const ask = async (method: string, params: unknown = {}, token = T) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { DB: db, APP_ORIGIN: ORIGIN, ...env } as never)).json()) as { result: { content: { text: string }[]; isError?: boolean; structuredContent?: { works: { page: string; title: string; url: string; cover?: string; template?: true }[] }; tools?: { name: string; _meta?: Record<string, unknown> }[]; resources?: { uri: string }[]; contents?: { mimeType: string; text: string; _meta: Record<string, unknown> }[] } };
-  const find = async (args: Record<string, unknown> = {}) => { const r = (await ask('tools/call', { name: 'find_in_lounge', arguments: args })).result; return { text: r.content[0]!.text, works: r.structuredContent?.works ?? [], titles: (r.structuredContent?.works ?? []).map((w) => w.title), isError: r.isError }; };
-  return { db, raw, page, ask, find };
+  /** The rows page_open_sources holds for a page (src/page/terms.ts keepTerms indexes them when open_source is written). */
+  const source = (id: string, list: { name: string; url: string; license?: string }[]): void => {
+    list.forEach((s, i) => raw.prepare('INSERT INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, 1)').run(id, s.url.toLowerCase(), s.name, s.license ?? null, i));
+  };
+  const ask = async (method: string, params: unknown = {}, token = T) => (await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), { DB: db, APP_ORIGIN: ORIGIN, ...env } as never)).json()) as { result: { content: { text: string }[]; isError?: boolean; structuredContent?: { works: { page: string; title: string; url: string; cover?: string; template?: true }[]; open_sources?: { name: string; url: string; license?: string; uses: number; self_reported: true; works: { page: string; title: string; url: string }[] }[] }; tools?: { name: string; _meta?: Record<string, unknown> }[]; resources?: { uri: string }[]; contents?: { mimeType: string; text: string; _meta: Record<string, unknown> }[] } };
+  const find = async (args: Record<string, unknown> = {}) => { const r = (await ask('tools/call', { name: 'find_in_lounge', arguments: args })).result; const works = r.structuredContent?.works ?? []; return { text: r.content[0]!.text, works, sources: r.structuredContent?.open_sources ?? [], titles: works.map((w) => w.title), isError: r.isError }; };
+  return { db, raw, page, source, ask, find };
 }
 
 describe('find_in_lounge', () => {
@@ -170,5 +175,127 @@ describe('GET /mcp/play', () => {
       const r = (await connector(new Request(`${ORIGIN}/mcp/play/${id}`, { headers: { authorization: 'Bearer ' + T } }), { DB: w.db, R2 } as never))!;
       expect([id, r.status, await r.json()]).toEqual([id, 404, { error: 'NOT_FOUND' }]);
     }
+  });
+});
+
+/*
+ * The open source the found works' makers said they stand on (owner 2026-12-28, src/page/find.ts loungeSources): read
+ * through the page_open_sources reverse index (0109), at most eight projects and about 1,000 characters, quoted as the
+ * makers' word (self-reported, unverified, never a recommendation). Only the Lounge's public works are read; fit to the
+ * words asked ranks them (never likes or views); tiffin's own default tools and generic skeletons are left out unless the
+ * words name them; a project is counted once a line, by its original work, so spin-offs that carry the list on add nothing.
+ */
+describe('the open source find_in_lounge names', () => {
+  const THREE_URL = 'https://github.com/mrdoob/three.js', D3_URL = 'https://github.com/d3/d3', CHART_URL = 'https://github.com/chartjs/chart.js', REACT_URL = 'https://github.com/facebook/react';
+  it('names the open source the found works\' makers said they stand on, with the works built with it, quoted as their word', async () => {
+    const w = await world();
+    const a = w.page({ title: 'Koi pond' }), b = w.page({ title: 'Night garden', subtitle: 'koi lights' });
+    w.source(a, [{ name: 'd3', url: 'https://github.com/D3/D3', license: 'ISC' }]);
+    w.source(b, [{ name: 'd3', url: 'https://github.com/d3/d3' }, { name: 'Chart.js', url: 'https://github.com/chartjs/Chart.js', license: 'MIT' }]);
+    const r = await w.find({ about: 'koi' });
+    // The same address in another case is one project (url in lower case, 0109).
+    expect(r.sources.map((s) => s.url)).toEqual([D3_URL, CHART_URL]);
+    expect(r.sources[0]).toMatchObject({ name: 'd3', license: 'ISC', uses: 2, self_reported: true });
+    expect(r.sources[0]!.works.map((x) => x.page).sort()).toEqual([a, b].sort());
+    expect(r.sources[0]!.works[0]).toEqual({ page: a, title: 'Koi pond', url: `${ORIGIN}/?p=${a}` });
+    // Quoted as what the makers said, never as a recommendation or a check.
+    expect(r.text).toContain('self-reported, unverified; not a tiffin recommendation');
+    expect(r.text).toContain(`${D3_URL} — 2 works: ${a} "Koi pond", ${b} "Night garden"`);
+    expect(r.text).not.toMatch(/recommended/i);
+    expect(sourcesText(r.sources)).toBe(r.text.slice(r.text.indexOf('Open source the works')));
+  });
+  it('never names a project from a page that is not in the Lounge here and now: in Mine, before its start, elsewhere, taken down, hidden, in the Trash or reported', async () => {
+    const w = await world({ LOUNGE_SINCE: '1000' });
+    const hidden = [
+      w.page({ title: 'koi in Mine', lounge: null }), w.page({ title: 'koi of before', lounge: 10 }), w.page({ title: 'koi elsewhere', place: 'hermes' }),
+      w.page({ title: 'koi taken down', extra: 'disabled_at = 1' }), w.page({ title: 'koi hidden', extra: 'hidden_at = 1' }), w.page({ title: 'koi in the Trash', extra: 'deleted_at = 1' }),
+      w.page({ title: 'koi I reported' }),
+    ];
+    w.source(hidden[0]!, [{ name: 'secretlib', url: 'https://github.com/acme/secretlib', license: 'MIT' }]);
+    hidden.forEach((id, i) => { if (i) w.source(id, [{ name: `lib${i}`, url: `https://github.com/acme/lib${i}`, license: 'MIT' }]); });
+    w.raw.prepare("INSERT INTO marks (person_id, page_id, kind, at) VALUES ('p1', ?, 'report', 1)").run(hidden[6]!);
+    const up = w.page({ title: 'koi up' });
+    w.source(up, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const r = await w.find({ about: 'koi' });
+    expect(r.sources).toEqual([{ name: 'd3', url: D3_URL, license: 'ISC', uses: 1, self_reported: true, works: [{ page: up, title: 'koi up', url: `${ORIGIN}/?p=${up}` }] }]);
+    expect(r.text).not.toMatch(/secretlib|acme\/lib/);
+    // Found by its address too: a project only a page outside the Lounge stands on is not brought.
+    expect((await w.find({ about: 'secretlib' })).sources).toEqual([]);
+  });
+  it('finds a project the words name through the reverse index, with the Lounge works that stand on it, though no work says its name', async () => {
+    const w = await world();
+    const a = w.page({ title: 'Night garden' }), b = w.page({ title: 'Tide clock' });
+    w.source(a, [{ name: 'Chart.js', url: 'https://github.com/chartjs/Chart.js', license: 'MIT' }]);
+    w.source(b, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const r = await w.find({ about: 'chart' });
+    expect(r.works).toEqual([]);
+    expect(r.sources).toEqual([{ name: 'Chart.js', url: CHART_URL, license: 'MIT', uses: 1, self_reported: true, works: [{ page: a, title: 'Night garden', url: `${ORIGIN}/?p=${a}` }] }]);
+    expect(r.text).toContain('No work in the Lounge is about that in its words.');
+    expect(r.text).toContain('Chart.js');
+  });
+  it('leaves out the tools tiffin itself tells everyone about and generic skeletons unless the words name them, and ranks by fit, not by recency', async () => {
+    const w = await world();
+    const strong = w.page({ title: 'Koi pond' }); w.source(strong, [{ name: 'three.js', url: THREE_URL, license: 'MIT' }, { name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const weak = w.page({ title: 'Evening notes', subtitle: 'a koi swims' }); w.source(weak, [{ name: 'React', url: REACT_URL, license: 'MIT' }, { name: 'Chart.js', url: 'https://github.com/chartjs/Chart.js', license: 'MIT' }]);
+    const r = await w.find({ about: 'koi' });
+    // three.js is the one tiffin serves and React a generic skeleton: neither says what a work is about, so neither comes.
+    expect(r.sources.map((s) => s.url)).toEqual([D3_URL, CHART_URL]);
+    // The later work is the weaker fit for the words, and its project comes after.
+    expect(r.titles[0]).toBe('Koi pond');
+    // Named, each comes.
+    expect((await w.find({ about: 'koi three.js' })).sources.map((s) => s.url)).toContain(THREE_URL);
+    expect((await w.find({ about: 'koi react' })).sources.map((s) => s.url)).toContain(REACT_URL);
+    // With nothing asked no topic is named: no open source either.
+    expect((await w.find()).sources).toEqual([]);
+  });
+  it('counts a project once a line, by its original work: a spin-off carrying its original\'s list on adds nothing to the count', async () => {
+    const w = await world();
+    const o = w.page({ title: 'Koi pond' });
+    w.source(o, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const s1 = w.page({ title: 'Koi pond at night', extra: `remixed_from = '${o}'` });
+    w.source(s1, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const s2 = w.page({ title: 'Koi pond in snow', extra: `remixed_from = '${s1}', made_by = 'p1'` });
+    w.source(s2, [{ name: 'd3', url: D3_URL, license: 'ISC' }, { name: 'Chart.js', url: 'https://github.com/chartjs/Chart.js', license: 'MIT' }]);
+    const other = w.page({ title: 'Koi chart' });
+    w.source(other, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const r = await w.find({ about: 'koi' });
+    const d3 = r.sources.find((s) => s.url === D3_URL)!;
+    // Four Lounge works carry d3, in two lines: the count is two original works and the first work of each line is named.
+    expect(d3.uses).toBe(2);
+    expect(d3.works.map((x) => x.page).sort()).toEqual([o, other].sort());
+    expect(r.text).toContain(`${D3_URL} — 2 works:`);
+    // A project only a spin-off adds counts once under its line, naming the work that first carried it.
+    const chart = r.sources.find((s) => s.url === CHART_URL)!;
+    expect(chart.uses).toBe(1);
+    expect(chart.works.map((x) => x.page)).toEqual([s2]);
+  });
+  it('brings at most eight projects and keeps what it says of them within 1,000 characters', async () => {
+    const w = await world();
+    const p = w.page({ title: 'Koi pond' });
+    for (let i = 0; i < 12; i++) w.source(p, [{ name: `lib${i}`, url: `https://github.com/acme/lib${i}`, license: 'MIT' }]);
+    const r = await w.find({ about: 'koi' });
+    expect(r.sources).toHaveLength(SOURCES_MOST);
+    const block = r.text.slice(r.text.indexOf('Open source the works'));
+    expect(block).toBe(sourcesText(r.sources));
+    expect(block.length).toBeLessThanOrEqual(SOURCES_TEXT_MAX);
+    // Long names, licences and addresses are cut to the same limit.
+    const w2 = await world();
+    const q = w2.page({ title: 'Koi pond' });
+    for (let i = 0; i < 12; i++) w2.source(q, [{ name: `Koi ${'x'.repeat(76)}${String(i).padStart(2, '0')}`, url: `https://github.com/${'a'.repeat(30)}/${'y'.repeat(90)}${i}`, license: 'L'.repeat(60) }]);
+    const r2 = await w2.find({ about: 'koi' });
+    const block2 = r2.text.slice(r2.text.indexOf('Open source the works'));
+    expect(block2.length).toBeLessThanOrEqual(SOURCES_TEXT_MAX);
+    expect(r2.sources.length).toBeLessThanOrEqual(SOURCES_MOST);
+    expect(r2.sources.length).toBeGreaterThan(0);
+    expect(sourcesText(r2.sources)).toBe(block2);
+  });
+  it('a share copy in the Lounge stands on its original\'s open source, and the page in Mine is not named', async () => {
+    const w = await world();
+    const mine = w.page({ title: 'Koi secret', lounge: null });
+    w.source(mine, [{ name: 'd3', url: D3_URL, license: 'ISC' }]);
+    const copy = w.page({ title: 'Koi shared', extra: `copy_of = '${mine}', origin = 'share'` });
+    const r = await w.find({ about: 'koi' });
+    expect(r.sources).toEqual([{ name: 'd3', url: D3_URL, license: 'ISC', uses: 1, self_reported: true, works: [{ page: copy, title: 'Koi shared', url: `${ORIGIN}/?p=${copy}` }] }]);
+    expect(JSON.stringify(r)).not.toContain(mine);
   });
 });

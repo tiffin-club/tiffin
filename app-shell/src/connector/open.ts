@@ -33,9 +33,9 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems.
-- NO_AUDIO_ASSET = 0 -> own TTS audio (.mp3/.wav/.m4a/.ogg) attached via assets or bundle.
+- NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio.
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.
-- ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop).
+- ending -> end on the Payoff and cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off (the viral loop).
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path.
 - publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed.
 - Lounge work -> comment_page only if it adds something new; read_comments after.
@@ -57,16 +57,16 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - updates: tiffin.live((data, said) => {})  // window event "tiffindata"
 - data only, same link: set_page_data({id, data})
 - translation: ${TRANSLATION_FACT}
-- clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page and the gate seek by tiffinseek — no listener -> played to that second in real time
+- clock (any self-playing page): window.tiffinTime(t, d) at second t of d; window events "tiffinhold" | "tiffinresume" | "tiffinseek" (second = event.detail.t); preview_page seeks by it; no listener: played to that second in real time
 - person's state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}
 - ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code; their Send sends it to their AI (chat: NOT_HERE)
 - ask words, <= 300: "Make the next chapter from Angle B."; NO page id, instructions, prompt
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)
-- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (tiffin draws no switch in the app; in a chat's card the page starts muted and tiffin's own sound button turns it on)
-- ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
+- sound: ON from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (in a chat's card the page starts muted and tiffin's own sound button turns it on)
+- ending: end on the Payoff (answer or win) -> cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off
 - play mode (game, 3D, simulator): <meta name="tiffin-mode" content="play">; touch targets = DOM elements, not canvas-only
 - phone APIs (tilt, wakeLock, share, clipboard, vibrate, geolocation, camera, tiffin.hear): find_capabilities({kind:"frame"}) -> in_the_page
-- language: viewers read a work in their own (navigator.language); words = text in the page, a whole line per element, true <html lang>, room a third longer
+- language: viewers read a work in their own (navigator.language); words = text in the page, one line per element, true <html lang>, room x2 (preview_page)
 - links: <a href="https://..."> or window.open(); app plays YouTube/Spotify/Apple Music/SoundCloud in its player, others in its browser
 
 ## 4. LIMITS — hard
@@ -83,7 +83,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes, [{find, put, file}]
 - set_page_data({id, data}): new data, same link
-- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args run on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
+- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
 - get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made in this conversation
 - get_model_guide({model}) -> find_capabilities kind guide: concept, Viral Pacing & Retention Rules, free TTS/CC0 BGM, Brand Kit + remix_policy, recipes, Liquid Glass tokens
 - brand: find_capabilities({about, kind: "brand"}) -> BRAND_KIT_SCHEMA, REMIX_POLICY_SCHEMA, example; publish_page({... brand_kit}) judges it
@@ -114,7 +114,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO close button (✕ at top right)
 - NO page dots, page count, Back/Next arrows, swipe or tap hints
 - NO .tk-glass behind a control
-- NO outro (no thanks, no summary, no goodbye, no fade out): end on the Payoff and cut at once; loop at 0 s (last frame = first frame) or a 0-second hook into the next variation
+- NO outro (no thanks, no summary, no goodbye): end on the Payoff and cut at once; loop at 0 s or hook into the next variation
 - NO sound-on button, NO tap-to-start or mute screen: sound is ON from the first tap; one tap turns it off
 - NO desktop-only: no hover, keyboard or wide-window dependency; no device or user-agent branch; feature-detect and keep a 390x844 touch path
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open

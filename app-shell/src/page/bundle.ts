@@ -1,9 +1,10 @@
 import { featOf, featRead, type Feat } from './feat.js';
-import { audioAdvice } from '../make/audio.js';
+import { audioAdvice, isRealAudioDataUri } from '../make/audio.js';
+import { genreOf } from '../make/genre.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
-import { asks as asksFor, begin, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
+import { asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
@@ -39,6 +40,7 @@ import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
+import { askTicket } from '../ask/ticket.js';
 import { withCanvas } from '../play/canvas.js';
 import { withFonts } from '../play/fonts.js';
 import { withGoogleHome, withPresets } from '../play/googlefonts.js';
@@ -58,7 +60,8 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, sayRepo, termsOf } from './terms.js';
+import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
+import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -247,6 +250,8 @@ function lift(html: string, scripts: boolean): { html: string; assets: { name: s
     const ext = INLINE_EXT[type.toLowerCase()];
     if (!ext) return all;
     const data = b64.replace(/\s+/g, '');
+    // An audio data: URI is lifted only when it holds a real recording: a one-byte AA== or the SILENT wake clip stays as it was sent.
+    if (type.toLowerCase().startsWith('audio/') && !isRealAudioDataUri(`data:${type};base64,${data}`)) return all;
     let name = seen.get(data);
     if (!name) {
       // Never a name the html already gives a file: a page read back names inline-1.png, and a new picture beside it is another.
@@ -255,8 +260,10 @@ function lift(html: string, scripts: boolean): { html: string; assets: { name: s
     }
     return 'assets/' + name;
   });
+  // An html comment is no markup: a data: URI written inside <!-- --> is not lifted.
+  const lifted = (part: string): string => part.split(/(<!--[\s\S]*?-->)/).map((s, i) => (i % 2 ? s : files(s))).join('');
   // Split on a group, the scripts stand at the odd places.
-  const out = scripts ? files(html) : html.split(/(<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$))/i).map((s, i) => (i % 2 ? s : files(s))).join('');
+  const out = scripts ? lifted(html) : html.split(/(<script\b[^>]*>[\s\S]*?(?:<\/script\s*>|$))/i).map((s, i) => (i % 2 ? s : lifted(s))).join('');
   return { html: out, assets };
 }
 
@@ -491,6 +498,16 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
+  // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
+  // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
+  if (!was && parent && terms.open_source !== null) {
+    const list = mergeOpenSource((await shownTerms(env.DB, parent.id)).openSource ?? [], terms.open_source ?? []);
+    terms.open_source = list.length ? list : null;
+  } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
+    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has.
+    const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
+    terms.open_source = list.length ? list : null;
+  }
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -606,7 +623,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     advice = [...advice, ...polish.map((p) => p.says)];
   }
   // A page with no audio asset at all: a mechanical code the agent that made it can act on (src/make/audio.ts).
-  const noAudio = audioAdvice(html, [...assets, ...(stay ?? [])]);
+  const noAudio = genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
   if (noAudio) advice.push(noAudio);
   // Changing a page spends none of the day's new pages: a work is made better by being changed often.
   if (was) { if (!(await spendChange(env, was.id))) return (await drop(), [{ error: 'CHANGE_LIMIT' }, 429]); }
@@ -622,9 +639,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
-    // Until then the page plays as it was, for all but its maker. One an app sends to a page others can reach waits for its
-    // owner's word too, whatever its look said (src/page/confirm.ts), and so does one made upon a change that waits for it.
-    const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || await needsWord(env, was, by, b.ask !== undefined);
+    // Until then the page plays as it was, for all but its maker. A change lands by itself once it passes (2026-12-28,
+    // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`) or where it names
+    // something of somebody's own the work did not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
+    const reaches = by.startsWith('app:') && await needsWord(env, was, by, true);
+    const brings = reaches && b.hold !== true ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
+    const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || (reaches && (b.hold === true || brings.length > 0));
     if (looks || yours) {
       const name = nextName(), pipe = by.startsWith('app:') && b.pipe ? b.pipe as KeepAsked : prior?.change.pipe;
       const under = yours && apart ? [...(await shownOf(env.R2, was.id, apart, was.lounge_at !== null) === apart.name ? [apart.name] : []), ...(prior?.change.upon ?? [])] : [], upon = under.slice(0, UPON_MAX);
@@ -1154,7 +1174,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string; VAULT_SECRET?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([was ?? nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
@@ -1163,7 +1183,9 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const data = withKit(viewer ? freshFor(kept, known ? known.seen : await seenOf(env.DB, id, viewer)) : kept, kit);
   const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
+  // The work's ticket for an ask it proposes with tiffin.ask() (src/ask/ticket.ts), signed for this page and viewer.
+  const ticket = await askTicket(env, id, viewer);
+  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), data };
 }
 
 /**
@@ -1358,7 +1380,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM spend WHERE key = 'change:' || ?").bind(id),
     ...dropPrints(env.DB, '?', id),
-    dropTerms(env.DB, '?', id),
+    ...dropTerms(env.DB, '?', id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
     // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
@@ -1376,7 +1398,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare("DELETE FROM spend WHERE key IN (SELECT 'change:' || id FROM pages WHERE made_by = ?)").bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
-    dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
+    ...dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;
@@ -1513,7 +1535,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
     const [shown, given] = await Promise.all([
-      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
+      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
       was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
     ]);
@@ -1679,7 +1701,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The maker says whether others may remix it (src/page/remix.ts).
   if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
   // Its maker says where the code it is built from is kept (src/page/repo.ts).
-  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayRepo(env.DB, p.id, id, t.repo ?? null)) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
+  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(env.DB, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.

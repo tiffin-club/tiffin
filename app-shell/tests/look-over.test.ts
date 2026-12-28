@@ -32,9 +32,10 @@ describe('a page sent as it was looked at', () => {
     const w = await seen(), id = await up(w); w.raw.prepare('DELETE FROM page_checks').run();
     await send(w, id, 'person'); expect(await lookOn(w.db, id)).toEqual(FOUND);
   });
-  it('and one that waits for its maker, still once they keep it', async () => {
+  it('and one that waits for its maker (hold true), still once they keep it', async () => {
     const w = await seen(), id = await up(w); await shareCopy(w.env as never, 'g_1', id);
-    const [out] = await send(w, id, 'app:Claude'); expect([out.yours, await lookOn(w.db, id)]).toEqual([true, FOUND]);
+    const [out] = await w.timed(() => updatePage(w.env as never, 'g_1', id, { html: html('Night'), hold: true }, fetch, 'app:Claude')).then((r) => r.out as unknown as [{ yours?: true; next?: string }]);
+    expect([out.yours, await lookOn(w.db, id)]).toEqual([true, FOUND]);
     await w.timed(() => change(w.env as never, id, { change: out.next, do: 'keep' }, '')); expect(await lookOn(w.db, id)).toEqual(FOUND);
   });
   it('is said to have none where nothing looked', async () => {

@@ -65,7 +65,7 @@ describe('works as they were written', () => {
 
 describe('a work that has words in the tongue of who asks', () => {
   it('says so where the app lists it, though its name stands as it is, and by its link', async () => {
-    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID);
+    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID, 'en'); await w.make(ID, 'ko');
     const of = async (q: string) => ((await (await feed(new Request('https://staging.tiffin.club/api/feed?tab=lounge' + q), w.env as never))!.json()) as { pages: { tongue?: true }[] }).pages.map((p) => p.tongue);
     expect([await of('&hl=en'), await of('&hl=ko'), await of('')]).toEqual([[true], [undefined], [undefined]]);
     expect(linkedOf(ID, { look: { title: 'LISTEN', tiffin: 't', color: '#000', tongue: true } })!.page).toMatchObject({ tongue: true });
@@ -75,6 +75,9 @@ describe('a work that has words in the tongue of who asks', () => {
     expect(menu()).not.toMatch(/Original language/);
     expect(menu({ on: false, onTap: noop })).toMatch(/aria-pressed="false"><span class="row-mark">.*?<\/span>Original language<\/button>/);
     expect(menu({ on: true, onTap: noop })).toMatch(/aria-pressed="true"><span class="row-mark">.*?<\/span>Original language<span class="row-tail">/);
+  });
+  it('has the row as soon as its words have come, on the work that plays', () => {
+    expect(read('App.tsx')).toMatch(/useEffect\(\(\) => onWords\(\(id\) => nameAnew\(page\?\.id === id \? page : undefined\)\), \[page\?\.id\]\);/);
   });
   it('keeps the row while it is on, so that it can be taken back from any work', () => {
     expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue\) \? /);

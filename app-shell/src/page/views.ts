@@ -10,7 +10,7 @@ import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
 import { filesWeight } from './weight.js';
-import { shownTerms, type Commerce, type Provenance } from './terms.js';
+import { shownTerms, type Commerce, type OpenSource, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
 export const VIEWED_AFTER = 2000;
@@ -72,6 +72,8 @@ export interface Details {
   commerce?: Commerce; provenance?: Provenance;
   /** The repository it is built from (repo.ts), as its maker said it. A spin-off names only its own. */
   repo?: string;
+  /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. */
+  openSource?: OpenSource[];
 }
 
 /** A page's Details, as the asker may see them. */

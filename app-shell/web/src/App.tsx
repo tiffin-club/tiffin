@@ -12,7 +12,7 @@ import { talkFor, WORDS, stepOr } from './who.js';
 import { shareLink } from './share.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import { shotFor } from './badge.js';
-import { asWritten, playAsWritten, renamed } from './tongue.js';
+import { asWritten, onWords, playAsWritten, renamed } from './tongue.js';
 import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opened.js';
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
@@ -1035,7 +1035,7 @@ export function App(): JSX.Element {
     const q = pageAskRef.current, to = pageAskTo.to;
     if (!q || q.sending || !me?.person || !to || pageAskTo.gone) return;
     setPageAsk({ ...q, to_ai: to, sending: true, error: null });
-    const r = await api.pageAsk(q.id, q.words, q.key, to), up = pageAskRef.current?.at === q.at;
+    const r = await api.pageAsk(q.id, q.words, q.key, to, q.ticket), up = pageAskRef.current?.at === q.at;
     if (!r.ask) {
       if (up) setPageAsk({ ...q, to_ai: to, sending: false, ...(r.error === 'NOT_CONNECTED' ? { refused: to } : { error: whyNot(r.error) }) });
       else answerPageAsk(q, { ok: false, body: { error: r.error ?? 'refused' } });
@@ -1257,20 +1257,26 @@ export function App(): JSX.Element {
     }
     turner.current?.fresh(id, v, () => { setMine(now); setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f)); void living.again(id); });
   };
-  /**
-   * More's Original language: every work as its maker wrote it, or in this device's tongue again. The one on stage comes in
-   * over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew where they stand.
-   */
-  const turnTongue = (p: PageInfo): void => {
-    setMore(false); setEarlier(null); setStood(null); laid.current = '';
-    playAsWritten(!asWritten());
-    turner.current?.fresh(p.id, versionOf(p) ?? 0);
-    void Promise.all([feed('lounge').catch(() => []), api.lone(p.id, p.key ?? null)]).then(([all, one]) => {
+  /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. */
+  const nameAnew = (p: PageInfo | undefined): void => {
+    void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(([all, one]) => {
       if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
       const now = <P extends PageInfo>(a: P[]): P[] => renamed(a, [...all, ...(one && !one.own ? [one.page] : [])]);
       if (named.current) named.current = { ...named.current, page: now([named.current.page])[0]! };
       setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
     });
+  };
+  // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
+  useEffect(() => onWords((id) => nameAnew(page?.id === id ? page : undefined)), [page?.id]);
+  /**
+   * More's Original language: every work as its maker wrote it, or in this device's tongue again. The one on stage comes in
+   * over itself once it has drawn, a card once it is off stage (InPlace.tsx), and each list names its works anew.
+   */
+  const turnTongue = (p: PageInfo): void => {
+    setMore(false); setEarlier(null); setStood(null); laid.current = '';
+    playAsWritten(!asWritten());
+    turner.current?.fresh(p.id, versionOf(p) ?? 0);
+    nameAnew(p);
   };
   /** What was last asked of Hermes. Gone on to something else, the person is told when it has come, and a tap leads to it. */
   const [owed, setOwed] = useState<Asked | null>(null), owes = Boolean(owed && !(over && page && (page.id === owed.page.id || copy?.id === owed.page.id)));
@@ -1549,7 +1555,7 @@ export function App(): JSX.Element {
       onSay={(title) => notify({ title })} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
-      onSignIn={() => { const { id, key, words, label } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), at: Date.now() }); begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
+      onSignIn={() => { const { id, key, words, label, ticket } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), ...(ticket ? { ticket } : {}), at: Date.now() }); begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
