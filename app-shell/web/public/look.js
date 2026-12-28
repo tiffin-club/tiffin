@@ -20,3 +20,12 @@ try {
 } catch (e) {}
 /* With every work played as it was written (src/tongue.ts), the page is the app's own, in English: a browser has nothing to translate. */
 try { if (localStorage.getItem('tiffin.as-written') !== null) document.documentElement.lang = 'en'; } catch (e) {}
+/* The app is opened, on the Lounge: what it opens with (src/opening/open.ts) is asked for at once, before the app's own code. Back from signing in too. */
+try {
+  var o = document.querySelector('meta[name="tiffin-opening"]'), files = o && o.content ? o.content.split(' ') : [];
+  if (files.length && /^(\?auth=ok)?$/.test(location.search) && (location.search || localStorage.getItem('tiffin.lounge'))) {
+    document.documentElement.dataset.open = '';
+    files.slice(1).forEach(function (f) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); });
+    import(files[0]).catch(function () {});
+  }
+} catch (e) {}

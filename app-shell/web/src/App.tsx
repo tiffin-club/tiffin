@@ -11,6 +11,7 @@ import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
 import { ShareSheet } from './ShareSheet.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
+import type { Opening } from './opening/open.js';
 import { shotFor } from './badge.js';
 import { asWritten, onWords, playAsWritten, renamed } from './tongue.js';
 import { namesNow, onNames, turnedHere } from './translator.js';
@@ -680,7 +681,9 @@ export function App(): JSX.Element {
   const fronted = (): boolean => { const o = document.getElementById('opening'); return Boolean(o && getComputedStyle(o).display !== 'none' && document.documentElement.dataset.arrive === 'page'); };
   useEffect(() => {
     lift.current = splash(() => {
-      const mark = document.getElementById('opening');
+      const mark = document.getElementById('opening') as Opening | null;
+      // What the app opens with goes by itself, over into the Lounge's first card where that is what stands there (opening/open.ts).
+      if (mark?.land) { mark.land(document.querySelector<HTMLElement>('.strip .slot[data-lead]')); return; }
       mark?.classList.add('gone');
       // Gone from the page, not left over the top edge as an opaque full-screen box at opacity 0.
       window.setTimeout(() => mark?.remove(), mark?.classList.contains('lid') ? 700 : 560);
@@ -691,8 +694,8 @@ export function App(): JSX.Element {
       lift.current.hold(known);
       window.setTimeout(() => settle.current(), GREET_MS);
     }
-    // The kept Lounge is drawn already: nothing to wait for.
-    if (lounge.length) lift.current.now();
+    // The kept Lounge is drawn already: nothing to wait for, but for its first picture where the app opens with something to look at meanwhile.
+    if (lounge.length) { const p = document.documentElement.dataset.open === undefined ? null : featuredNow.current && lounge.find((x) => x.id === featuredNow.current); if (p) lift.current.after(pictured(p.cover && shotFor(p.cover))); else lift.current.now(); }
     return () => lift.current?.cancel();
   }, []);
   // A link's front stays until its work has drawn (below), not only loaded; any other mark goes on the first frame.
