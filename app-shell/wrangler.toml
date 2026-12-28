@@ -134,7 +134,7 @@ max_retries = 3
 dead_letter_queue = "tiffin-words-dlq"
 
 # staging.tiffin.club runs this same app as the staging twin, on its own data. What each secret is for: STAGING_PASS marks a
-# twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts) and the translations (src/tongue/translate.ts); GOOGLE_CLIENT_ID and
+# twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts) and the translations (src/tongue/translate.ts); OPENROUTER_API_KEY, the translations by OpenRouter instead, set by hand; GOOGLE_CLIENT_ID and
 # GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
 # ELEVENLABS_API_KEY, speech in the talk (src/hear/hear.ts); OPENAI_SIWC_CLIENT_ID (and _SECRET), a person's own ChatGPT plan;
 # VAULT_SECRET, the vault and the links of private pages (src/page/link.ts); TWIN_PEOPLE, who may sign in to a twin

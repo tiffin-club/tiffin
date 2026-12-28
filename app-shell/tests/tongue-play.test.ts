@@ -22,7 +22,7 @@ async function open(over = {}) {
 
 describe('a play in another tongue', () => {
   it('carries the words of a Lounge work, and is the same page but for them', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa');
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa', 'ja');
     const plain = await w.get('/play/pg_aaaaaaaaaaaa'), ja = await w.get('/play/pg_aaaaaaaaaaaa?hl=ja-JP');
     expect([...ja.headers]).toEqual([...plain.headers]);
     expect(ja.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts allow-pointer-lock; default-src 'none'/);
@@ -31,7 +31,7 @@ describe('a play in another tongue', () => {
     expect(b.replace(/<script type="application\/json">\{"to".*?<\/script><script>[\s\S]*?<\/script>/, '')).toBe(a);
   });
   it('is byte for byte the page for whoever reads its own tongue, or names none it can be put into', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa');
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa', 'ja'); await w.make('pg_aaaaaaaaaaaa', 'ko');
     const plain = await w.text('/play/pg_aaaaaaaaaaaa');
     for (const q of ['?hl=ko', '?hl=ko-KR', '?hl=pt-BR', '?hl=', '?hl=../x']) expect(await w.text('/play/pg_aaaaaaaaaaaa' + q), q).toBe(plain);
     expect(w.sent).toEqual([]);
@@ -39,15 +39,15 @@ describe('a play in another tongue', () => {
   it('is asked for where it is not made, once while it is being made, and plays on meanwhile', async () => {
     const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true });
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toEqual({ to: 'en', words: {}, wait: true });
-    expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
+    expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa', to: 'en' }]);
     w.raw.prepare("INSERT INTO page_words (page_id, version, engine, state, next_at, at) VALUES ('pg_aaaaaaaaaaaa', 1, 'x', 'making', ?, 1)").run(Date.now() + 60_000);
     expect((await w.given('/play/pg_aaaaaaaaaaaa?hl=en'))!.wait).toBe(true);
     expect(w.sent).toHaveLength(1);
   });
   it('gives what it had where the work has changed, and asks for the rest', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2);
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa', 'en'); w.version('pg_aaaaaaaaaaaa', 2);
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true, words: { '다시 시작': put('Am', '다시 시작') } });
-    expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa' }]);
+    expect(w.sent).toEqual([{ words: 'pg_aaaaaaaaaaaa', to: 'en' }]);
   });
   it('answers before its translation has been asked for', async () => {
     const after: Promise<unknown>[] = [], w = await open({ WAIT: (p: Promise<unknown>) => { after.push(p); }, WORDS: { send: () => new Promise(() => {}) } } as never); w.page('pg_aaaaaaaaaaaa', { lounge: true });
@@ -56,9 +56,9 @@ describe('a play in another tongue', () => {
     expect(after).toHaveLength(1);
   });
   it('waits on while a changed work is being made again, though it was made before', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa'); w.version('pg_aaaaaaaaaaaa', 2); w.kept.set('pages/pg_aaaaaaaaaaaa/index.html', '<!doctype html><html><body><p>새로 쓴 말</p></body></html>');
+    const w = await open(); w.page('pg_aaaaaaaaaaaa', { lounge: true }); await w.make('pg_aaaaaaaaaaaa', 'en'); w.version('pg_aaaaaaaaaaaa', 2); w.kept.set('pages/pg_aaaaaaaaaaaa/index.html', '<!doctype html><html><body><p>새로 쓴 말</p></body></html>');
     // Taken up, and the engine is down: the go is on the new version, and nothing of it is made.
-    w.engine.down = true; await w.make('pg_aaaaaaaaaaaa').catch(() => undefined);
+    w.engine.down = true; await w.make('pg_aaaaaaaaaaaa', 'en').catch(() => undefined);
     expect(await w.given('/play/pg_aaaaaaaaaaaa?hl=en')).toMatchObject({ wait: true });
   });
   it('is made of a shared link in the tongue it is opened in, and is nobody\'s who has no link', async () => {
@@ -74,7 +74,7 @@ describe('a play in another tongue', () => {
     expect(await r.json()).toMatchObject({ to: 'ja', wait: false, words: { '다시 시작': put('Ja', '다시 시작') } });
   });
   it('is not its maker\'s in Mine: they see it as they made it, and nothing of a private work is sent', async () => {
-    const w = await open(); w.page('pg_aaaaaaaaaaaa'); w.page('pg_bbbbbbbbbbbb', { lounge: true }); await w.make('pg_bbbbbbbbbbbb');
+    const w = await open(); w.page('pg_aaaaaaaaaaaa'); w.page('pg_bbbbbbbbbbbb', { lounge: true }); await w.make('pg_bbbbbbbbbbbb', 'ja');
     const k = await w.key('pg_aaaaaaaaaaaa'), k2 = await w.key('pg_bbbbbbbbbbbb');
     for (const q of [`pg_aaaaaaaaaaaa?k=${k}&hl=ja`, 'pg_aaaaaaaaaaaa?hl=ja', `pg_bbbbbbbbbbbb?k=${k2}&hl=ja`]) { const r = await w.get('/play/' + q, true); expect(r.status, q).toBe(200); expect(await r.text(), q).not.toContain('{"to"'); }
     expect(w.sent).toEqual([]);

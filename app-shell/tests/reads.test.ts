@@ -15,6 +15,8 @@ const seen = (more: Partial<Seen> = {}): Seen => ({ frames: [frame('A line', nul
 const quiet = '<h1 style="font-size:40px">Voices</h1><p style="font-size:16px">Said</p><img src="a.jpg"><a href="https://example.org/story">Source</a>';
 /** The same page heard: its own recording, on from the first tap. */
 const heard = quiet + '<audio src="rain.mp3" autoplay loop></audio>';
+/** A real data:audio recording: an ID3 header and past the wake-clip length (never played here). */
+const MP3_B64 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
 const failed = (html: string, data: unknown = null, s = seen()): string[] => qualityOf(html, [], data, s).checks.filter((c) => !c.ok).map((c) => c.name);
 
 describe('the quality read of a preview', () => {
@@ -54,10 +56,10 @@ describe('the quality read of a preview', () => {
     expect(says(quiet + '<script>fetch("https://cdn.jsdelivr.net/gh/a/b/harp.m4a"); ctx.createOscillator()</script>')?.ok).toBe(true);
     expect(says(quiet + '<script>new Tone.Sampler({ A1: "A1.mp3" }); new Tone.Synth()</script>')?.ok).toBe(true);
     expect(says(quiet + '<script>fetch(base + n + ".mp3"); ctx.createOscillator()</script>')?.ok).toBe(true);
-    expect(says(quiet + `<script>a = new Audio("data:audio/mpeg;base64,${'A'.repeat(5000)}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
+    expect(says(quiet + `<script>a = new Audio("data:audio/mpeg;base64,${MP3_B64}"); ctx.createOscillator()</script>`)?.ok).toBe(true);
     // The silence that wakes a phone's sound is no recording.
     expect(says(quiet + beeps + `<script>new Audio("${SILENT}").play()</script>`)?.ok).toBe(false);
-    expect(says(quiet + `<audio src="${SILENT}"></audio>`)).toBeUndefined();
+    expect(says(quiet + `<audio src="${SILENT}"></audio>`)?.ok).toBe(false);
   });
   it('names a silent page, for sound is on by default (owner 12-26), and judges no page whose sound it cannot tell', () => {
     const says = (html: string, files: { name: string; bytes?: Uint8Array }[] = []) => qualityOf(html, files, null, seen()).checks.find((c) => c.name === 'sound');

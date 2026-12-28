@@ -3,37 +3,36 @@ import { erasePage } from '../src/page/bundle.js';
 import { BOX } from '../src/tongue/hear.js';
 import { CALLS_A_DAY, HOLD_MS, isWords, sendWords, wordsAt, wordsDue } from '../src/tongue/keep.js';
 import { ENGINE } from '../src/tongue/translate.js';
-import { TONGUES } from '../src/tongue/which.js';
 import worker from '../src/core.js';
 import { HTML, NOW, world, put } from './tongue-world.js';
 
 /*
- * A work's translations, kept beside it (src/tongue/keep.ts): made once for a work in the Lounge, only of what is new when
+ * A work's translations, kept beside it (src/tongue/keep.ts): made once in each tongue somebody opens it in, only of what is new when
  * it changes, never of a work in its owner's Mine alone, and gone with the page.
  */
 describe('the translations of a work', () => {
-  it('are made of a work in the Lounge, in every tongue but its own, once', async () => {
+  it('are made of a work in the tongue it is opened in, once, and in no other', async () => {
     const w = world(); w.page('pg_a', { lounge: true });
-    expect(await w.make('pg_a')).toBe('ready');
+    expect([await w.make('pg_a'), await wordsDue(w.env, NOW), w.calls, w.heard, w.row('pg_a')]).toEqual(['idle', [], [], [], undefined]);
+    expect(await w.make('pg_a', 'ja')).toBe('ready');
     expect(w.heard).toEqual([BOX]);
     expect(w.dictionary('pg_a', 'ja')).toEqual({ '해녀의 한 숨': put('Ja', '해녀의 한 숨'), '다시 시작': put('Ja', '다시 시작'), LISTEN: put('Ja', 'LISTEN'), '깊이 {0} m': put('Ja', '깊이 {0} m'), '남은 숨': put('Ja', '남은 숨') });
-    expect(Object.keys(w.dictionary('pg_a', 'en')!)).not.toContain('LISTEN');
-    expect(w.dictionary('pg_a', 'ko')).toBeNull();
-    const r = w.row('pg_a')!, made = JSON.parse(r.made) as Record<string, unknown>;
-    expect([r.state, r.version, r.engine, r.goes, r.next_at]).toEqual(['ready', 1, ENGINE, 0, null]);
-    expect(Object.keys(made).sort()).toEqual([...TONGUES].sort());
-    expect([made.ko, made.ja]).toEqual([{ n: 0 }, { n: 5, title: put('Ja', '해녀의 한 숨') }]);
     // Its files' words first, then what only playing it told.
-    const n = w.calls.length, ja = w.calls.filter((c) => c.into === 'Japanese').map((c) => c.words);
-    expect([n, ja]).toEqual([2 * (TONGUES.length - 1), [['해녀의 한 숨', '다시 시작', 'LISTEN', '남은 숨'], ['깊이 {0} m']]]);
-    expect(await w.make('pg_a')).toBe('idle');
-    expect([w.calls.length, w.heard.length]).toEqual([n, 1]);
+    expect(w.calls.map((c) => [c.into, c.words])).toEqual([['Japanese', ['해녀의 한 숨', '다시 시작', 'LISTEN', '남은 숨']], ['Japanese', ['깊이 {0} m']]]);
+    const r = w.row('pg_a')!;
+    expect([r.state, r.version, r.engine, r.goes, r.next_at, r.asked]).toEqual(['ready', 1, ENGINE, 0, null, '[]']);
+    expect(JSON.parse(r.made)).toEqual({ ja: { n: 5, title: put('Ja', '해녀의 한 숨') } });
+    expect([await w.make('pg_a', 'ja'), w.calls.length, w.heard.length]).toEqual(['idle', 2, 1]);
+    // Its own tongue asks for nothing; another is made when somebody opens it in that one, without playing the work again.
+    expect([await w.make('pg_a', 'ko'), w.calls.length, w.dictionary('pg_a', 'ko')]).toEqual(['ready', 2, null]);
+    expect([await w.make('pg_a', 'en'), w.calls.length, w.heard.length]).toEqual(['ready', 3, 1]);
+    expect(Object.keys(w.dictionary('pg_a', 'en')!)).not.toContain('LISTEN');
   });
 
   it('are never made of a work nobody else can open, and its words go nowhere', async () => {
     const w = world(); w.page('pg_mine', { link: 0 }); w.page('pg_link'); w.page('pg_gone', { lounge: true });
     w.raw.prepare("UPDATE pages SET deleted_at = 1 WHERE id = 'pg_gone'").run();
-    for (const [id, to] of [['pg_mine', undefined], ['pg_mine', 'ja'], ['pg_link', undefined], ['pg_gone', undefined], ['pg_none', undefined]] as const) expect(await w.make(id, to), id).toBe('idle');
+    for (const [id, to] of [['pg_mine', undefined], ['pg_mine', 'ja'], ['pg_link', undefined], ['pg_gone', 'ja'], ['pg_none', 'ja']] as const) expect(await w.make(id, to), id).toBe('idle');
     expect([w.calls, w.heard, [...w.kept.keys()].filter((k) => k.startsWith('tongues/'))]).toEqual([[], [], []]);
   });
 
@@ -45,14 +44,14 @@ describe('the translations of a work', () => {
     expect([w.heard.length, w.calls.map((c) => c.into)]).toEqual([1, ['Japanese', 'Japanese', 'American English']]);
   });
 
-  it('keep what they had when the work changes, and ask only for what is new', async () => {
-    const w = world(); w.page('pg_a', { lounge: true }); await w.make('pg_a');
+  it('keep what they had when the work changes, and ask only for what is new, in the tongue it is opened in next', async () => {
+    const w = world(); w.page('pg_a', { lounge: true }); await w.make('pg_a', 'ja'); await w.make('pg_a', 'en');
     w.calls.length = 0; w.version('pg_a', 2); w.kept.set('pages/pg_a/index.html', HTML.replace('다시 시작', '한 번 더'));
-    expect(await wordsDue(w.env, NOW)).toEqual(['pg_a']);
-    expect(await w.make('pg_a')).toBe('ready');
-    expect(w.calls.find((c) => c.into === 'Japanese')!.words).toEqual(['한 번 더']);
+    expect([await wordsDue(w.env, NOW), await w.make('pg_a')]).toEqual([[], 'idle']);
+    expect(await w.make('pg_a', 'ja')).toBe('ready');
+    expect(w.calls.map((c) => [c.into, c.words])).toEqual([['Japanese', ['한 번 더']]]);
     expect(Object.keys(w.dictionary('pg_a', 'ja')!)).not.toContain('다시 시작');
-    expect(w.row('pg_a')!.version).toBe(2);
+    expect([w.row('pg_a')!.version, Object.keys(JSON.parse(w.row('pg_a')!.made))]).toEqual([2, ['ja']]);
   });
 
   it('stand as they were made when the engine stops answering, and only the rest is asked for again', async () => {
@@ -70,10 +69,24 @@ describe('the translations of a work', () => {
   it('go on ten minutes after the engine answers nobody, however long that was, and nothing asked in vain is counted', async () => {
     const w = world(); w.page('pg_a', { lounge: true }); w.engine.down = true;
     const spent = () => (w.raw.prepare("SELECT n FROM spend WHERE key = 'words'").get() as { n: number }).n;
-    for (let i = 0; i < 12; i++) expect(await w.make('pg_a', undefined, NOW + i * 10 * 60_000)).toBe('later');
+    expect(await w.make('pg_a', 'ja')).toBe('later');
+    // The clock takes it up with no tongue named: the row has whose it waits for.
+    for (let i = 1; i < 12; i++) expect(await w.make('pg_a', undefined, NOW + i * 10 * 60_000)).toBe('later');
     expect([w.row('pg_a')!.state, w.row('pg_a')!.goes, w.row('pg_a')!.next_at, spent()]).toEqual(['waiting', 0, NOW + 12 * 10 * 60_000, 0]);
     w.engine.down = false;
-    expect([await wordsDue(w.env, NOW + 12 * 10 * 60_000), await w.make('pg_a', undefined, NOW + 12 * 10 * 60_000), w.heard.length]).toEqual([['pg_a'], 'ready', 1]);
+    expect([await wordsDue(w.env, NOW + 12 * 10 * 60_000), await w.make('pg_a', undefined, NOW + 12 * 10 * 60_000), w.heard.length, [...new Set(w.calls.map((c) => c.into))]]).toEqual([['pg_a'], 'ready', 1, ['Japanese']]);
+  });
+
+  it('have what the engine read and wrote counted by the day, a second asking and the ones before a failure too', async () => {
+    const w = world(), used = () => Object.fromEntries((w.raw.prepare("SELECT key, n FROM spend WHERE day = '2026-12-27' AND key LIKE 'words%'").all() as { key: string; n: number }[]).map((r) => [r.key, r.n]));
+    w.engine.usage = { input_tokens: 1600, output_tokens: 800 };
+    w.page('pg_link', { html: '<html><body><p>MIT 코드</p></body></html>' }); w.box.said = [];
+    const says = w.engine.says; w.engine.says = (s) => s;
+    await w.make('pg_link', 'ja');
+    // Every string came back unread: asked for twice, in one go.
+    expect([w.calls.length, used()]).toEqual([2, { words: 1, 'words:made': 1, 'words:in': 3200, 'words:out': 1600 }]);
+    w.engine.says = says; w.engine.down = true; await w.make('pg_link', 'en');
+    expect(used()).toEqual({ words: 1, 'words:made': 1, 'words:in': 3200, 'words:out': 1600 });
   });
 
   it('are asked for once more where a reader could not read them, and the better of the two is kept', async () => {
@@ -119,7 +132,7 @@ describe('the translations of a work', () => {
 
   it('are made from the work\'s files where no box plays it, and it is played another time', async () => {
     const w = world(); w.page('pg_a', { lounge: true }); w.box.said = null;
-    expect(await w.make('pg_a')).toBe('later');
+    expect(await w.make('pg_a', 'ja')).toBe('later');
     expect(Object.keys(w.dictionary('pg_a', 'ja')!)).toEqual(['해녀의 한 숨', '다시 시작', 'LISTEN', '남은 숨']);
     const next = w.row('pg_a')!.next_at!;
     expect(await wordsDue(w.env, next - 1)).toEqual([]);
@@ -141,12 +154,12 @@ describe('the translations of a work', () => {
   it('wait for the next day where the day\'s are all asked for', async () => {
     const w = world(); w.page('pg_a', { lounge: true });
     w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('words', '2026-12-27', ?)").run(CALLS_A_DAY);
-    expect(await w.make('pg_a')).toBe('later');
-    expect([w.calls, w.row('pg_a')!.next_at]).toEqual([[], Date.UTC(2026, 11, 28)]);
+    expect(await w.make('pg_a', 'ja')).toBe('later');
+    expect([w.calls, w.row('pg_a')!.next_at, await wordsDue(w.env, Date.UTC(2026, 11, 28))]).toEqual([[], Date.UTC(2026, 11, 28), ['pg_a']]);
   });
 
   it('are gone with the page', async () => {
-    const w = world(); w.page('pg_a', { lounge: true }); await w.make('pg_a');
+    const w = world(); w.page('pg_a', { lounge: true }); await w.make('pg_a', 'ja');
     expect([...w.kept.keys()].some((k) => k.startsWith(wordsAt('pg_a')))).toBe(true);
     await erasePage(w.env as never, 'p1', 'pg_a');
     expect([[...w.kept.keys()], w.row('pg_a')]).toEqual([[], undefined]);
@@ -154,8 +167,8 @@ describe('the translations of a work', () => {
 
   it('are not there, and nothing else changes, where there is no key', async () => {
     const w = world({ ANTHROPIC_API_KEY: undefined }); w.page('pg_a', { lounge: true });
-    await sendWords(w.env, 'pg_a');
-    expect([await w.make('pg_a'), await wordsDue(w.env, NOW), w.sent, w.heard, w.row('pg_a')]).toEqual(['idle', [], [], [], undefined]);
+    await sendWords(w.env, 'pg_a', 'ja');
+    expect([await w.make('pg_a', 'ja'), await wordsDue(w.env, NOW), w.sent, w.heard, w.row('pg_a')]).toEqual(['idle', [], [], [], undefined]);
   });
 
   it('are asked for through a queue of their own', async () => {

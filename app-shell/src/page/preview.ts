@@ -20,6 +20,7 @@ import { slopFix, slopOf, pacingOf, type Slop, type Pacing } from '../make/slop.
 import { directorRows, type Worst } from '../make/director.js';
 import type { Delta } from './delta.js';
 import { looksADay, spendLook } from '../make/held.js';
+import { longer, type Wider } from '../tongue/longer.js';
 import type { Fetch } from '../store/read.js';
 
 /*
@@ -67,7 +68,9 @@ export interface Stopped {
   skipped: string[];
 }
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
+/** The screen with words as wide as another tongue's (src/tongue/longer.ts): what they cut that the page's own did not, and the picture where something was. */
+export interface Abroad { cut: { where: string; measured: string; css: string }[]; shot: string | null }
+export interface Preview { /** How the page holds its words in another tongue; null where that was not seen. */ abroad: Abroad | null; frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
   /** One frame's own work, the 95th percentile in ms, as the no-GPU browser measured it; null where none was timed. */ frameMs: number | null;
   /** Where and how its time ran out, where it did (cut). */ stopped?: Stopped;
   /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality; /** The long-scroll essay of prose alone publishing refuses (src/make/slop.ts); null where it is not one. */ slop: Slop | null; /** What the page as sent breaks of the Viral Pacing & Retention Rules (src/make/slop.ts pacingOf): advice only. */ pacing: Pacing; /** The picky art director's rows, worst first, five at most (src/make/director.ts). */ worst: Worst[]; /** How this preview stands against the last one of the same work (src/page/delta.ts), where that one was kept. */ delta?: Delta }
@@ -104,8 +107,10 @@ const SHOOT = { shot: { qualities: [62, 45, 30], maxChars: 220_000, css: true } 
 
 /** Waits for the typefaces the page asked for, and never long: a page is seen without one that does not come. */
 const FONTS = `Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,4000)})]).then(function(){return document.fonts.size})`;
-/** The one load, its steps each by name. */
-export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { names: string[]; load: Record<string, unknown> } {
+/** The steps after the look itself: a page whose time runs out in them has been seen whole. */
+const AFTER_THE_LOOK = ['ownwords', 'longer', 'longerwords', 'longershot', 'back', 'backwords'];
+/** The one load, its steps each by name. `wider` sets words as wide as another tongue's on the page, last, since nothing is itself after it. */
+export function previewLoad(ask: { at: number[]; touch: Path[] | null }, wider?: Pick<Wider, 'set' | 'back'> | null): { names: string[]; load: Record<string, unknown> } {
   const names: string[] = [], steps: Record<string, unknown>[] = [];
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
   add('fonts', { eval: FONTS });
@@ -117,6 +122,7 @@ export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { name
     add(`touchshot${i}`, SHOOT); add(`touchwords${i}`, { eval: WORDS });
   });
   add('frames', { eval: FRAMES }); add('after', { eval: ERRS });
+  if (wider) [{ eval: GEOMETRY('front') }, { eval: wider.set }, { eval: GEOMETRY('front') }, SHOOT, { eval: wider.back }, { eval: GEOMETRY('front') }].forEach((step, i) => add(AFTER_THE_LOOK[i]!, step));
   return { names, load: { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, compare: true, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps } };
 }
 
@@ -181,6 +187,21 @@ export function stoppedLines(s: Stopped): string[] {
 /** What the agent can still do after a look that ran out of time (PREVIEW_TIMEOUT): publish is not blocked, and fewer steps may be seen. */
 export const TIMEOUT_NEXT = 'The page is recorded as previewed, so publish_page is not blocked by this timeout. To see it here, call preview_page again with fewer steps: at: [1] takes one picture instead of two, touch: [] leaves out the finger.';
 
+/** A look whose time ran out in the steps after it is a whole look, without what they would have told. */
+const seenWhole = (o: Out | undefined, names: readonly string[]): Out | undefined => (o?.cut === true && AFTER_THE_LOOK.includes(names[o.cutAt ?? -1] ?? '') ? { ...o, cut: false } : o);
+
+/** What words in another tongue cut on the page that its own did not, before them or after: a page that has moved on since crosses its own words. */
+const ON_WORDS = ['TEXT_CLIPPED', 'TEXT_OVERLAP', 'OFF_SCREEN', 'H_OVERFLOW'];
+function abroadOf(out: (n: string) => unknown): Abroad | null {
+  const words = (n: string): Defect[] | null => { const d = out(n); return Array.isArray(d) ? (d as Partial<Defect>[]).filter((x): x is Defect => ON_WORDS.includes(x?.kind ?? '')) : null; };
+  const own = words('ownwords'), then = words('longerwords'), after = words('backwords'), shot = out('longershot');
+  if (!own || !then || !after || out('longer') !== true || out('back') !== true) return null;
+  // The same place, whatever words stand in it.
+  const at = (d: Defect): string => `${d.kind} ${String(d.selector).replace(/ ".*$/, '')}`, had = new Set([...own, ...after].map(at));
+  const cut = then.filter((d) => !had.has(at(d))).slice(0, 6).map((d) => ({ where: String(d.selector).slice(0, 80), measured: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200) }));
+  return { cut, shot: cut.length && typeof shot === 'string' && shot ? shot : null };
+}
+
 /** What the box answered, as the agent is told it. Null where it took no picture. */
 export function previewOf(html: string, files: readonly Sent[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = [], data: unknown = null): Preview | null {
   if (!o?.ok || !Array.isArray(o.outputs)) return null;
@@ -222,7 +243,7 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const slop = slopOf(html, files), pacing = pacingOf(html, files), advice = slop ? [...new Set([slopFix(slop), ...found])] : found;
   const refused = kept && !slop ? null : advice[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
   const worst = directorRows({ slop, refused, devices, quality, advice, pacing: pacing.issues }), stopped = stoppedOf(ask, names, o, others);
-  return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, frameMs: look.frameMs, quality, cut: o.cut === true, ...(stopped ? { stopped } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
+  return { abroad: abroadOf(out), frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, frameMs: look.frameMs, quality, cut: o.cut === true, ...(stopped ? { stopped } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
 }
 
 /** One thing: what stops the page, then what the phone shows broken, then what would send it back once, then what its quality lacks. */
@@ -261,12 +282,14 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   if (late.length) return { error: 'PREVIEW_REFUSED', faults: late };
   const files = brought.assets;
   // Its own typefaces, not a stand-in's: what is seen here is what its maker lays the page out by (12-26).
-  const page = forLook(withInitialData(await fontsFromSource(opened.html, opened.secure.html), b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS);
+  const texts = files.filter((f) => /\.(?:m?js|json)$/i.test(f.name)).map((f) => ({ name: f.name, text: new TextDecoder().decode(f.bytes) }));
+  const wider = longer({ html: opened.html, data: b.data ?? null, files: texts });
+  const own = forLook(withInitialData(await fontsFromSource(opened.html, opened.secure.html), b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS), page = wider?.page(own) ?? own;
   if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
   if (!(await spendLook(env.DB, person, looksADay(env)))) return { error: 'LOOK_LIMIT' };
-  const { names, load } = previewLoad(ask), t0 = Date.now();
+  const { names, load } = previewLoad(ask, wider), t0 = Date.now();
   const send = (loads: Record<string, unknown>[], ms: number): Promise<Response> => {
     const sent = boxBody({ page, loads }, files);
     return env.CSIDE!.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': sent.type, 'x-box': box }, body: sent.body, signal: AbortSignal.timeout(ms) });
@@ -277,7 +300,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
     // page ran out of its time on all of them. The tablet and the web follow the phone while the call has time left.
     const r = await send([load], WAIT_MS);
     if (r.ok) {
-      const o = (((await r.json()) as { outs?: Out[] }).outs ?? [])[0];
+      const o = seenWhole((((await r.json()) as { outs?: Out[] }).outs ?? [])[0], names);
       let others: Out[] = [];
       // A look whose time ran out in the box used it all: the tablet and the web stay unchecked, never guessed.
       if (o?.ok && o.cut !== true) {
