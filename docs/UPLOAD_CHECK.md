@@ -26,8 +26,8 @@ to what refuses a page is written in `POLICY_CHANGELOG.md` and holds only for up
   `app-shell/src/make/verdict.ts`).
 - **What never plays is refused:** a throw (G2), an empty canvas or box, a broken picture, an empty screen (G3,
   `ownKeepable`); the app's own glass (`CONTENT_BOUNDARY.md`, `app-shell/src/make/critic.ts` `NEVER_KEPT`).
-- **Played once in C-Side** on the phone and the other screens (`VIEWPORTS` in `app-shell/src/make/critic.ts`), 400
-  looks a person a day (`app-shell/src/make/held.ts` `LOOKS_PER_DAY`). A page that says it has drawn
+- **Played once in C-Side** on the phone and the other screens (`VIEWPORTS` in `app-shell/src/make/critic.ts`), within a
+  daily number of looks for each person (`app-shell/src/make/held.ts` `LOOKS_PER_DAY`). A page that says it has drawn
   (`window.__campsiteDrawn`) settles at once; otherwise when its frames go quiet (`cside/box/server.mjs` `settle`).
 - **Taking a page down:** `pages.disabled_at` hides a page everywhere it is read (`app-shell/src/page/share.ts`,
   `bundle.ts`). Comments can be reported (`app-shell/migrations/0023_comment_heart_report.sql`).
@@ -45,15 +45,15 @@ Not held yet: S2 known unlawful media, S6 words classifier, the service-wide dai
 
 Each stage runs only on what passed the one before, so the expensive look is spent on pages that can be kept.
 
-| Stage | What | Cost per upload (estimate) | Refuses |
+| Stage | What | Spends | Refuses |
 |---|---|---|---|
 | S0 intake | sizes, kinds, names (held) | none | yes |
 | S1 hygiene | secrets, local paths, personal data in the text and files | milliseconds in the Worker | secrets only |
-| S2 known unlawful media | every picture and video frame against a list of known unlawful imagery | one call to a hash list service; free to eligible platforms, by application **(legal review)** | yes |
+| S2 known unlawful media | every picture and video frame against a list of known unlawful imagery | one call to a hash list service **(legal review)** | yes |
 | S3 static purpose | credential-collecting forms, impersonation of a login or payment page, instructions to harm | milliseconds, rules over the text | yes, for the clear cases |
-| S4 phone look | C-Side on the 390 by 844 phone, G1 to G5; skipped when the same files were looked at before | one box look, about a tenth of a cent (below) | what never plays |
+| S4 phone look | C-Side on the 390 by 844 phone, G1 to G5; skipped when the same files were looked at before | one box look | what never plays |
 | S5 other screens | the Duo's three screens and the upright iPad, in the same box visit, only after the phone passes | seconds more in the same visit | no (told) |
-| S6 words classifier | the visible words and title of a page going public (the Lounge, reuse allowed) or reported; never a private or link-only page | one small model call on at most 4k tokens; well under a cent **(owner sign-off: the floor uses no model elsewhere)** | no: flags to review |
+| S6 words classifier | the visible words and title of a page going public (the Lounge, reuse allowed) or reported; never a private or link-only page | one small model call on at most 4k tokens **(owner sign-off: the floor uses no model elsewhere)** | no: flags to review |
 
 S6 is the only stage that asks a model, and it never refuses by itself: it holds a page out of the Lounge and puts it
 in the review queue (below). A page shared by link alone is not classified unless someone reports it.
@@ -66,16 +66,12 @@ in the review queue (below). A page shared by link alone is not classified unles
   version is looked at once.
 - **The phone first:** the other screens are measured in the same box visit only when the phone passed, so a page that
   never plays costs one screen.
-- **What a look costs (estimate):** a look keeps a standard-1 box (half a vCPU, 4 GiB) busy about 20 s, and the box
-  stays up 45 s after its last load (`cside/README.md`). At the list prices for containers that is about a tenth of a
-  cent per look, less when uploads come close together and share a warm box. The C-Side wait session measures the real
-  figure; this line takes its number when it reports.
-- **A daily budget:** besides each person's 400 looks a day (`LOOKS_PER_DAY`), one ceiling for the whole service,
-  proposed at 2,000 looks a day (about two dollars). Past it, a page goes up on the static stages alone and is marked
-  unchecked, as a page is today when no box answers; it is looked at the next day in the order it came, before new
-  uploads. Nothing is refused because the budget ran out **(owner sign-off on the numbers)**.
-- **Advice is paid by the asker's own looks:** `check_page` spends one of the person's 400 and none of the ceiling's
-  reserve for uploads.
+- **A daily ceiling for the whole service,** besides each person's own: past it, a page goes up on the static stages
+  alone and is marked unchecked, as a page is today when no box answers, and is looked at the next day in the order it
+  came, before new uploads. Nothing is refused because the ceiling was reached. Its number is set where the service is
+  run, not in this repository.
+- **Advice is paid by the asker's own looks:** `check_page` spends one of the person's own looks and none of the
+  ceiling kept for uploads.
 
 ## Refuse: the categories
 
@@ -105,7 +101,7 @@ Local file paths and machine names in the text are told, never refused.
 - **Appeal:** one appeal per decision, reviewed by a different person; the outcome is final in the app.
 - **Record:** each decision is logged with its reason code. Counts by reason are published with each
   `POLICY_CHANGELOG.md` entry; no page or person is named.
-- **Repeat:** an account with three upheld decisions in a year loses uploading **(owner sign-off)**.
+- **Repeat:** an account with repeated upheld decisions loses uploading; the threshold is set where the service is run.
 
 ## Tell: where it breaks
 
