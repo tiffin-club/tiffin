@@ -77,6 +77,18 @@ describe('the translations of a work', () => {
     expect([await wordsDue(w.env, NOW + 12 * 10 * 60_000), await w.make('pg_a', undefined, NOW + 12 * 10 * 60_000), w.heard.length, [...new Set(w.calls.map((c) => c.into))]]).toEqual([['pg_a'], 'ready', 1, ['Japanese']]);
   });
 
+  it('have what the engine read and wrote counted by the day, a second asking and the ones before a failure too', async () => {
+    const w = world(), used = () => Object.fromEntries((w.raw.prepare("SELECT key, n FROM spend WHERE day = '2026-12-27' AND key LIKE 'words%'").all() as { key: string; n: number }[]).map((r) => [r.key, r.n]));
+    w.engine.usage = { input_tokens: 1600, output_tokens: 800 };
+    w.page('pg_link', { html: '<html><body><p>MIT 코드</p></body></html>' }); w.box.said = [];
+    const says = w.engine.says; w.engine.says = (s) => s;
+    await w.make('pg_link', 'ja');
+    // Every string came back unread: asked for twice, in one go.
+    expect([w.calls.length, used()]).toEqual([2, { words: 1, 'words:made': 1, 'words:in': 3200, 'words:out': 1600 }]);
+    w.engine.says = says; w.engine.down = true; await w.make('pg_link', 'en');
+    expect(used()).toEqual({ words: 1, 'words:made': 1, 'words:in': 3200, 'words:out': 1600 });
+  });
+
   it('are asked for once more where a reader could not read them, and the better of the two is kept', async () => {
     const w = world(), html = '<html><body><p>치주물루 섬</p><p>친테체 팀</p><p>MIT 코드</p><p>He was right. Is Jun watching us now?</p><p>Copperline Gym</p></body></html>';
     w.page('pg_link', { html }); w.box.said = [];
