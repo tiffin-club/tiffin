@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { V, type Mesh, type Studio } from '../web/src/opening/draw.js';
 import { OBJETS } from '../web/src/opening/objets.js';
-import { opened, placed, ROUND, STAND } from '../web/src/opening/stand.js';
+import { HIDDEN, opened, placed, ROUND, STAND } from '../web/src/opening/stand.js';
 
 describe('the ring round a work\'s card (opening/Reach.tsx)', () => {
   it('has each of the ring stand round the card on one floor as large as it is made, and go by it: never over it, through it or off the screen', { timeout: 60000 }, () => {
@@ -9,7 +9,7 @@ describe('the ring round a work\'s card (opening/Reach.tsx)', () => {
     const studio = { mesh: (m: Mesh) => ({ ...m }), pour: (o: Mesh, m: Mesh) => { Object.assign(o, m); } } as unknown as Studio;
     for (const kind of ROUND) {
       const o = OBJETS[kind](studio), q = o.size ?? 1;
-      for (let d = -2; d <= 2.001; d += .1) {
+      for (const d of [...Array.from({ length: 51 }, (_, i) => (i - 25) / 10), HIDDEN, -HIDDEN]) {
         // Its every point, the tallest and widest it is made: on the screen from the foot of the card, in the card's own size.
         const p = placed(d), room = V.mul(V.at(p.x, 0, p.z), V.all(V.rz(-(o.lean ?? 0)), V.ry(o.face + p.turn), V.size(q * 1.06, q * 1.05, q * 1.06)));
         let out = 0, top = 9, foot = -9, over = 0, before = 0, behind = 0;
@@ -28,7 +28,7 @@ describe('the ring round a work\'s card (opening/Reach.tsx)', () => {
         expect(over, `${says}: over the card`).toBeLessThan(.04); expect(Math.min(before, behind), `${says}: through the card`).toBeLessThan(.04);
         if (Math.abs(d) < .01) { expect(top, `${says}: under the card`).toBeGreaterThan(.1); expect(foot, `${says}: above the words`).toBeLessThan(drop + .02); }
         if (Math.abs(Math.abs(d) - 1) < .01) expect(out, `${says}: it stands clear of the edge`).toBeLessThan(side - .06);
-        if (Math.abs(d) > 1.99) { expect(out, `${says}: out of sight`).toBeLessThan(w / 2); expect(-top).toBeLessThan(h); }
+        if (Math.abs(d) >= HIDDEN) { /* also where the eye has moved a little to the side */ expect(out, `${says}: out of sight`).toBeLessThan(w / 2 - .06); expect(-top).toBeLessThan(h); }
       }
     }
   });
