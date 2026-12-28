@@ -519,7 +519,8 @@ _Avoid_: comment, issue, suggestion, review, flag
 **Exemplar**:
 A Lounge work an agent studies before it designs a page, picked by hand and played first, with why it clears the bar and
 what it leaves to go past, and shown to it as a picture (`app-shell/src/connector/exemplars.ts`). It is a floor to measure against, never a mould, and
-it is offered only while the Lounge lists it.
+it is offered only while the Lounge lists it. Beside them an agent studies the Lounge's own works nearest its subject, seen by
+their covers and told in their makers' words alone (`app-shell/src/page/find.ts`): found by fit, never by likes or views, with no verdict of tiffin's on them.
 _Avoid_: template (which is copied), best practice, reference
 
 **Brief**:

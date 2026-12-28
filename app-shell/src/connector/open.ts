@@ -87,7 +87,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made here
 - get_model_guide({model}): the guide for your model (kind guide)
 - brand: find_capabilities({kind:"brand"}) -> BRAND_KIT_SCHEMA + REMIX_POLICY_SCHEMA; publish_page({... brand_kit}) judges it
-- find_in_lounge({about, category}): works to study + opening/finger pictures; template-marked -> copy_template
+- find_in_lounge({about, category}): works to study + their pictures; template-marked -> copy_template
 - read_comments({id}) | comment_page({id, saw, better}): comments under a Lounge work
 - my_tiffins: existing tiffins (tr_...); publish_page({tiffin}) for the subject's tiffin
 - look_at_page({url}) | watch_video({url, at}) -> picture ids for assets ({name, capture:"cap_..."})
