@@ -2,6 +2,7 @@ import { FREE_AUDIO, SOUND_DIRECTIVE, SYNTH_DIRECTIVE, TTS_DIRECTIVE } from '../
 import { ENDING_DIRECTIVE } from '../make/ending.js';
 import { BRAND_KIT } from './brand.js';
 import { CONCEPT, GLASS } from './concept.js';
+import { GLOSSARY_LINE } from './glossary.js';
 import { CRAFT_DIRECTIVE, GATHER_CRAFT_PUBLISH, PRIVACY_INIT_DIRECTIVE, PRIVACY_PUBLISH_DIRECTIVE, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES } from './directives.js';
 import { TRANSLATION_FACT } from '../tongue/which.js';
 
@@ -28,6 +29,8 @@ export interface ModelGuide {
   brand_kit: typeof BRAND_KIT;
   recipes: { id: string; how: string }[];
   glass: typeof GLASS;
+  /** The optional visual vocabulary for 3D, WebGL and Canvas craft (find_capabilities kind glossary), in a line. */
+  glossary: string;
   /** What the answer itself says, for an agent that reads text before structure. */
   said: string;
 }
@@ -42,7 +45,7 @@ const ORDER = [
   { do: 'Leave a note under another work', with: 'comment_page({id, saw, better}) once you have played it; read_comments({id}) after' },
 ];
 
-const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nCraft: ${CRAFT_DIRECTIVE}\nPrivacy: ${PRIVACY_INIT_DIRECTIVE} ${PRIVACY_PUBLISH_DIRECTIVE}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
+const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nCraft: ${CRAFT_DIRECTIVE}\nPrivacy: ${PRIVACY_INIT_DIRECTIVE} ${PRIVACY_PUBLISH_DIRECTIVE}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\nVisual craft: ${g.glossary}\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
 
 /** The guide in one line, for the whole find_capabilities answer (kind guide or the get_model_guide tool gives it whole). */
 export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edition is (touchable, one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, the Brand Kit and remix_policy schema, Gather → Craft → Publish, the Spin-off input swap, and the order of calls.';
@@ -51,7 +54,7 @@ export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edit
 export function modelGuide(model?: unknown): ModelGuide {
   const m = typeof model === 'string' && model.trim() ? model.trim().slice(0, 80) : 'any';
   const base = {
-    about: 'How to use tiffin with your model today: what an edition is, the Viral Pacing & Retention Rules, the free audio to bring, the Brand Kit and its remix policy, the recipes for recurring editions and spin-off input swaps, and the footwork of Liquid Glass.',
+    about: 'How to use tiffin with your model today: what an edition is, the Viral Pacing & Retention Rules, the free audio to bring, the Brand Kit and its remix policy, the recipes for recurring editions and spin-off input swaps, the optional visual craft glossary (find_capabilities kind glossary), and the footwork of Liquid Glass.',
     model: m,
     concept: CONCEPT,
     order: ORDER,
@@ -68,6 +71,7 @@ export function modelGuide(model?: unknown): ModelGuide {
       { id: 'spin-off-input-swap', how: SPIN_OFF_SWAP },
     ],
     glass: GLASS,
+    glossary: GLOSSARY_LINE,
   };
   return { ...base, said: saidOf(base) };
 }
