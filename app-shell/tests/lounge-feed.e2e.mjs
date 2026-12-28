@@ -98,7 +98,9 @@ async function run(W, H, look) {
   await app.evaluate((y) => { document.querySelector('.strip').scrollTop = y; }, mid.at); await sleep(600);
 
   // A tap opens the reel on that work, over the whole screen, with nothing of the app's over it but the way out.
-  await tap(mid.x, mid.y); await sleep(700); await playsIn('opened by a tap');
+  await tap(mid.x, mid.y); await sleep(900);
+  if (!(await app.locator('.view').count()) || await reel()) fail(`a tap on ${mid.id} does not open its own screen`);
+  await app.locator('.view-play').click(); await sleep(900); await playsIn('opened by Play');
   const opened = await reel();
   if (!opened || opened.id !== mid.id || opened.box !== `0,0,${W},${H}` || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
   await shot('3-reel');
@@ -138,13 +140,16 @@ async function run(W, H, look) {
   await app.evaluate(() => history.back()); await sleep(600);
   const out = await reel(), kept = await app.evaluate(([f]) => f.isConnected && !f.hasAttribute('data-focus'), [was]);
   if (!out || out.focus || out.id !== second?.id || !kept) fail(`out of Focus the reel stands on ${JSON.stringify(out)}${kept ? '' : ', with another frame'}`);
-  await app.locator('.focus-exit').click(); await sleep(900); await live('back in the grid');
+  // Entered from a work's screen, Back leads there first, on the work the reel stood on; its Back leads to the grid.
+  await app.locator('.focus-exit').click(); await sleep(900);
+  if (!(await app.locator('.view').count())) fail('out of a reel entered by Play, Back does not return to the work\'s screen');
+  await app.locator('.view-back').click(); await sleep(900); await live('back in the grid');
   const back = await plays(), there = await app.evaluate((id) => [...document.querySelectorAll('.work .card')].filter((c) => c.dataset.page === id).some((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), second?.id);
   if (await reel() || !there || await app.locator('.rail').count()) fail(`out of the reel the grid does not have ${second?.id} in sight`);
   await clear('back from the reel'); await shot('7-back');
 
   // Each way out is one step of the history, given back: the system's back leads out of the reel and leaves the app where it is.
-  const steps = await app.evaluate(() => document.querySelector('.work .card').click()); void steps; await sleep(500);
+  const steps = await app.evaluate(() => document.querySelector('.lead-play').click()); void steps; await sleep(500);
   if (!(await reel())) fail('a click did not open the reel');
   await app.evaluate(() => history.back()); await sleep(700);
   if (await reel()) fail('the system\'s back did not lead out of the reel');

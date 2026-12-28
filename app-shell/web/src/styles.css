@@ -5,9 +5,9 @@
 :root {
   /* The scale every rule below draws from, held by tests/scale.test.ts: eight sizes of type, four corners, and space in steps
      of 4 px (or 1 to 2 px between two lines that belong together). Only a figure drawn in CSS measures itself. */
-  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px;
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px; --fs-13: 44px;
   --head: 56px;
-  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px;
+  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px; --r-card: 28px; --r-stage: 32px;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.32, .72, 0, 1);
   /* A press gives and comes back past its size once: the buttons, the thumb of the two places. */
@@ -2300,3 +2300,47 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 :root[data-look='light'] .lead-play::before { background: rgb(255 255 255 / .62); }
 :root[data-look='light'] .lead-play::before { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
 :root[data-look='light'] .slot[data-glass-plain] .lead-play, :root[data-look='light'] .slot:not([data-glass]) .lead-play { color: #161614; }
+
+/* The work screen (WorkView.tsx): the work plays in its frame, and the rest stands around it. */
+.app[data-view] .cube { visibility: hidden; }
+.app[data-view] .card-live[data-focus] { visibility: visible; }
+.app[data-view] .face { background: var(--deep) !important; }
+.app[data-view] .strip .slot { background: none !important; box-shadow: none !important; }
+.app[data-view] .strip .slot:has(> .card-live[data-focus]) > .card { visibility: hidden; }
+.app[data-view] .strip .work:not(:has(.card-live[data-focus])), .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
+/* The card's own frame, taken by Focus (InPlace.tsx), stands in the same box as the stage's. */
+.app[data-view] .work .card-live[data-focus] { left: calc(12px - var(--x, 0px)); top: calc(var(--head-y) + 60px - var(--y, 0px)); width: calc(var(--w) - 24px); height: calc(var(--h) - var(--head-y) - 60px - var(--foot) - 156px); border-radius: var(--r-card); }
+.app[data-view] .player-stage { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); overflow: hidden; isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+.app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .vers, .phone-lit) { display: none; }
+.app[data-view] .focus-say { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
+.view { position: absolute; inset: 0; z-index: 12; pointer-events: none; color: var(--t1); animation: fade 200ms var(--ease); }
+.view > * { position: absolute; pointer-events: auto; }
+.view button { touch-action: manipulation; }
+.view-back, .view-more { top: var(--head-y); width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 .75px rgb(var(--ink) / .14); }
+.view-back { left: 16px; }
+.view-more { right: 16px; }
+.view-back svg { width: 24px; height: 24px; }
+.view-head { left: 72px; right: 72px; top: calc(var(--head-y) + 2px); display: grid; justify-items: center; }
+.view-head h1 { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); font-weight: 500; line-height: 20px; }
+.view-head button { display: flex; align-items: center; gap: 6px; height: 24px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
+.view-head :is(img, i) { width: 18px; height: 18px; border-radius: var(--r-full); display: grid; place-items: center; object-fit: cover; background: var(--raised); font: 600 var(--fs-1)/1 var(--font); }
+.view-play { left: 28px; bottom: calc(var(--foot) + 172px); width: 128px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; line-height: 22px; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+.view-said { left: 28px; right: 28px; top: calc(100% - var(--foot) - 140px); margin: 0; font-size: var(--fs-3); line-height: 23px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.view-acts { left: 16px; bottom: var(--foot); height: 56px; display: flex; padding: 0 6px; border-radius: var(--r-full); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 .75px rgb(var(--ink) / .14); }
+.view-acts button { min-width: 61px; height: 56px; padding: 0 9px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.view-acts b { font-size: var(--fs-8); font-weight: 500; line-height: 22px; font-variant-numeric: tabular-nums; }
+@media (min-width: 1100px) {
+  .app[data-view] .work .card-live[data-focus] { left: calc(var(--w) / 2 - 544px - var(--x, 0px)); top: calc(50px - var(--y, 0px)); width: 640px; height: calc(var(--h) - 100px); border-radius: var(--r-stage); }
+  .app[data-view] .player-stage { top: 50px; bottom: 50px; left: calc(50% - 544px); right: auto; width: 640px; border-radius: var(--r-stage); }
+  .view-back { left: 40px; width: 56px; height: 56px; }
+  .view-more { right: 40px; width: 56px; height: 56px; }
+  .view-head { left: calc(50% + 176px); right: auto; width: 440px; top: 104px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px; }
+  .view-head h1 { font-size: var(--fs-13); line-height: 52px; }
+  .view-head button { height: 44px; }
+  .view-play { left: calc(50% - 520px); bottom: 74px; }
+  .view-said { left: calc(50% + 176px); right: auto; width: 440px; top: 220px; font-size: var(--fs-5); line-height: 28px; -webkit-line-clamp: 6; }
+  .view-acts { left: calc(50% + 176px); bottom: 50px; height: 60px; }
+  .view-acts button { height: 60px; min-width: 68px; }
+  .app[data-view] .focus-say { left: calc(50% + 326px); right: auto; width: 236px; height: 60px; bottom: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .view { animation: none; } }

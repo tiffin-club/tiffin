@@ -69,30 +69,6 @@ describe('the bridge lets the page keep everything in focus', () => {
   });
 });
 
-describe('the way in and the way out', () => {
-  const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('a slow press on the work in the reel is the way in, and a tap in the grid only opens the reel: the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen: \(id, torn\) => setFocused\(\{ line: 'lounge', id, torn \}\)/);
-    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/onClick=\{\(e\) => open\(m\.key, e\.currentTarget\.parentElement!\)\}/);
-    // That a page is a game leads nobody in: it only puts a grip at the game's top edge in Focus (12-23).
-    expect(app).toMatch(/onPlay=\{\(id\) => setGames\(/);
-    expect(app.match(/onPlay=/g)).toHaveLength(1);
-  });
-  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it; the reel under it is left the same three ways, one step later', () => {
-    expect(app).toMatch(/aria-label="Back" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
-    expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
-    expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
-    expect(app).toMatch(/if \(reeling\) return backCloses\(\(\) => setReel\(null\)\)/);
-    expect(app).toMatch(/if \(!reeling \|\| focus \|\| profile \|\| railUp \|\| sheet\.current\) return false; setReel\(null\); return true;/);
-    expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
-  });
-  it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
-    expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
-    expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
-    expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
-  });
-});
-
 describe('every call that makes a page says how to declare one played with the hands', () => {
   it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in find_capabilities\' frame', () => {
     expect(PLAY).toContain('<meta name="tiffin-mode" content="play">');

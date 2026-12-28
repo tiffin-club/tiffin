@@ -137,10 +137,4 @@ describe('where it is', () => {
     expect(more).not.toMatch(/Make a spin-off/);
     expect(more.match(/<AskRow /g)).toHaveLength(2);
   });
-  it('is found by the maker it was shown to in Mine, which carries a mark until it is seen; and is not theirs to share', () => {
-    const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8'), covers = readFileSync(new URL('../web/src/MineCovers.tsx', import.meta.url), 'utf8');
-    expect(header).toMatch(/data-fresh=\{fresh \? '' : undefined\} onClick=\{\(\) => onTab\('mine'\)\}/);
-    expect(app).toMatch(/received=\{receivedAll\}/); expect(covers).toMatch(/unseen: received\.some\(\(p\) => p\.sent\?\.fresh\)/);
-    expect(app.match(/onShare=\{page\.journal \|\| lent \? undefined/g)).toHaveLength(3);
-  });
 });

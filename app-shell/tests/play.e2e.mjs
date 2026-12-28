@@ -80,10 +80,10 @@ try {
   // A tap opens the reel on the work (Reel.tsx), over the whole screen, with no rail; there the shield (shield.ts): a 120 ms tap gives under
   // the finger and brings up the work's rail, and a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
-  const CARD = '.work:first-child [data-page="first"]', FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
+  const FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
   const reel = async (pg) => {
-    await press(pg, CARD, 60);
-    await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('a tap on a card did not open the reel on it'));
+    await press(pg, '.lead-play', 60);
+    await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('Play did not open the reel on the work'));
     await pg.waitForTimeout(600);
     const at = await pg.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return { whole: ['x', 'y', 'width', 'height'].every((k) => Math.abs(r[k] - a[k]) < 1), rail: Boolean(document.querySelector('.rail')), focus: document.querySelector('.app').hasAttribute('data-focus') }; }, FIRST);
     if (!at.whole || at.rail || at.focus) fail('the reel opened as ' + JSON.stringify(at));
@@ -334,7 +334,7 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:82px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator(CARD).waitFor(); await ph.waitForTimeout(400);
+  await ph.locator(".work:first-child .card").waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);

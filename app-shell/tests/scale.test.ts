@@ -7,22 +7,22 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]
 /** A figure drawn in CSS (the small maps of Agents and of a work's line, tiffin's umbrella, a grip, a meter's bars) measures itself. */
 const DRAWN = /\.mini|\.brolly|\.sc-view|\.ln-row|\.hear-bars|\.first-stack|\.grip|\.stop-mark|\.stop i|\.sheet-grip|\.hermes-mark|-row\.now i|\.cover-all::before|\[data-miss/;
 /** Parts whose spaces are the screen design's own measures (the Lounge's first card). */
-const DESIGNED = /^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$/;
+const DESIGNED = /^\.view-head button$|^\.view-acts(?: button)?$|^\.lead-play$|^\.work-counts button$|^\.work:first-child \.work-say$/;
 const off = (prop: RegExp, bad: (v: string) => boolean): string[] => rules.filter((r) => !DRAWN.test(r.sel) && r.sel !== ':root')
   .flatMap((r) => [...r.body.matchAll(prop)].map((m) => m[1]!.trim()).filter(bad).map((v) => `${r.sel}: ${v}`));
 
 describe('the scale', () => {
   it('has eight sizes of type, and every rule uses one (a card\'s own words follow its width)', () => {
-    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(12);
+    expect(new Set(css.match(/--fs-\d+(?=:)/g)).size).toBe(13);
     expect(off(/font-size:\s*([^;}]+)/g, (v) => !/^var\(--fs-\d+\)$/.test(v) && !/^clamp\(.*cqi/.test(v))).toEqual([]);
   });
   it('takes its size from the scale in a `font:` written whole, too', () => {
     expect(off(/(?<![-\w])font:\s*([^;}]+)/g, (v) => v !== 'inherit' && !/^(?:\d00 )?var\(--fs-\d+\)[/ ]/.test(v))).toEqual([]);
   });
   it('has four corners', () => {
-    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(4);
+    expect(new Set(css.match(/--r-\w+(?=:)/g)).size).toBe(6);
     // The work set back is seen smaller: its corner is told in its own pixels (setback.ts).
-    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
+    expect(off(/border-radius:\s*([^;}]+)/g, (v) => v !== 'calc(var(--r-l) / var(--back-s, 1))' && !v.split(' ').every((x) => /^(?:var\(--r-(?:s|m|l|full|card|stage)\)|0|50%|inherit)$/.test(x)))).toEqual([]);
   });
   it('spaces in steps of 4 px, or 1 to 2 px between lines that belong together', () => {
     const odd = (v: string): boolean => !v.includes('(') && v.split(' ').some((x) => { const n = /^(\d+)px$/.exec(x)?.[1]; return n !== undefined && Number(n) > 2 && Number(n) % 4 !== 0; });

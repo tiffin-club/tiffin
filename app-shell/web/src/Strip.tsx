@@ -51,6 +51,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   lead?: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void };
   /** The dots by a name: what can be done with the work. */
   onMenu: (id: string) => void;
+  /** A press on a work's picture: it opens in its own frame (WorkView.tsx). Play goes straight to the whole screen. */
+  onView?: (id: string) => void;
   /** The work the reel stands on, by its key; none, the grid. */
   reel: string | null;
   onReel: (key: string) => void;
@@ -72,7 +74,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   onStage: (id: string) => void;
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, lead, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -163,7 +165,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-          onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
+          onClick={(e) => (onView ? onView(p.id) : open(m.key, e.currentTarget.parentElement!))}></button>
         {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>

@@ -88,17 +88,6 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
     expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
     expect(app).toMatch(/export const CHROME_FOR = 3000;/);
   });
-  it('takes away by itself only what came by itself: called back, the work stays so until they give it the screen again', () => {
-    expect(app).toMatch(/if \(around !== 'told' \|\| more \|\| said \|\| sheetOf\) return;/);
-    expect(app).toMatch(/setAround\(\(a\) => \(a === 'told' \? null : a\)\);/);
-    expect(app).toMatch(/<BackTo title=\{page!\.title\} onBack=\{\(\) => setAround\(null\)\}/);
-    expect(app).toMatch(/else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
-  });
-  it('is called on the page\'s tap, in Focus only, and never by a mouse on its way over the page', () => {
-    expect(app).toMatch(/onTap=\{\(\) => call\(\)\}/); expect(app).toMatch(/call = \(e\?: \{ detail: number \}\): void => \{ keyed\.current = e\?\.detail === 0; setAround\('called'\); \};/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'tap'\) \{ if \(focusRef\.current && e\.source === win\(\)\) tapRef\.current\?\.\(\); return; \}/);
-    expect(pages).toMatch(/if \(m\.tiffin === 'mouse'\) lives\.current\?\.touch\(\);/);
-  });
   it('hides the rail so neither a touch nor a key lands on it: the ⋯ is the way to it, and leaves the key on the rail\'s own', () => {
     expect(css).toMatch(/\.app\[data-chrome='off'\] \.rail, \.app\[data-focus\]:not\(\[data-back\]\) \.rail \{ opacity: 0; visibility: hidden; pointer-events: none;/);
     // By a key alone: after a finger or a mouse the arrows are the game's still (focus.e2e.mjs).

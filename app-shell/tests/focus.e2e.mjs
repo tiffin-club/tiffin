@@ -81,10 +81,12 @@ try {
   const headerShown = () => app.evaluate(() => { const c = getComputedStyle(document.querySelector('.header')); return c.visibility !== 'hidden' && c.opacity !== '0'; });
   if (await focused()) fail('the app went into focus on its own');
   if (!(await headerShown())) fail('the header is away over the grid');
-  // A slow press in the grid is a tap that took its time: it opens the reel and goes no further (owner 12-25).
-  await touch('touchStart', 195, 422); await app.waitForTimeout(1000); await touch('touchEnd'); await app.waitForTimeout(700);
-  if (await focused() || await app.locator('.rail').count()) fail('a press in the grid went past the reel');
-  if (!(await app.locator('.reel').count())) await tap(195, 422);
+  // A press on a work's picture opens its own screen, a slow one too; Back leads to the grid, and Play gives it the whole screen.
+  await touch('touchStart', 195, 300); await app.waitForTimeout(1000); await touch('touchEnd'); await app.waitForTimeout(900);
+  if (!(await app.locator('.view').count()) || await app.locator('.reel').count() || await app.locator('.rail').count()) fail('a press on a picture does not open the work\'s own screen');
+  await app.locator('.view-back').click(); await app.waitForTimeout(700);
+  if (await focused() || !(await headerShown())) fail('Back from the work\'s screen does not lead to the grid');
+  await app.locator('.lead-play').click();
   await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => fail('a tap on a card does not open the reel on its page'));
   const cardOn = () => app.evaluate((q) => document.querySelector(q)?.dataset.page, LEAF + '.card');
   if ((await cardOn()) !== 'pg_steer') fail('the Lounge opened on ' + (await cardOn()));
@@ -342,7 +344,7 @@ try {
     await p.goto(BASE + (tab === 'Mine' ? '/?p=pg_steer' : '/'));
     const shoot = (n) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/c-${name.replace(/\W+/g, '-')}-${scheme}-${tab}-${n}.png` });
     if (tab === 'Lounge') {
-      await p.locator(GRID).waitFor({ timeout: 10000 }); await p.locator('.work .card').first().tap(); await p.waitForTimeout(600);
+      await p.locator(GRID).waitFor({ timeout: 10000 }); await p.locator('.lead-play').tap(); await p.waitForTimeout(600);
       await p.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
       const { w, h: tall } = await p.evaluate(() => ({ w: innerWidth, h: innerHeight }));
       await h.tap(w / 2, tall / 2); await p.locator('.reel-name').click();

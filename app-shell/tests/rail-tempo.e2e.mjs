@@ -54,7 +54,7 @@ const fixtures = async (ctx) => {
 };
 
 /** Into the reel, by a tap on the first card; what was seen of that tap is dropped. */
-const reel = async (p) => { await p.locator('.work .card').first().tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
+const reel = async (p) => { await p.locator('.lead-play').tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
 const bad = [];
 const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
 const browser = await chromium.launch();
