@@ -1704,6 +1704,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 @media (prefers-reduced-motion: reduce) { .reel .slot:has(> .card[data-thud]) { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
 /* The reel (Reel.tsx): the work chosen in the grid over the whole screen, out of its card and back into it; the header is away, and its ✕ is
    Focus's own. */
+/* Opened from any other list than the Lounge, it stands over all of the stage. */
+.reel-over { position: absolute; inset: 0; z-index: 5; }
 .reel { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--deep); transform-origin: 0 0; }
 .reel .slot { position: absolute; inset: 0; display: block; background: var(--tint); }
 .reel .card { border-radius: 0; touch-action: none; }

@@ -63,7 +63,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   useLayoutEffect(() => {
     if (playing) { was.current = playing; return; }
     const id = was.current, i = magazines.findIndex((m) => m.key === at.current); was.current = undefined;
-    if (!id || !magazines[i] || magazines[i].chapters.some((c) => c.id === id)) return;
+    if (!id || !magazines[i] || workOf(magazines[i]).id === id) return;
     const off = (has: (m: Magazine<PageInfo>) => boolean): number => magazines.reduce((best, m, k) => (has(m) && (best < 0 || Math.abs(k - i) < Math.abs(best - i)) ? k : best), -1);
     const own = off((m) => workOf(m).id === id), to = own >= 0 ? own : off((m) => m.chapters.some((c) => c.id === id));
     if (to >= 0) hand.current?.to(magazines[to]!.key);

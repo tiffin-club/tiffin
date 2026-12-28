@@ -84,7 +84,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, level, on
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
-      {its && at && its.id === due.current ? <Goes key={its.id} at={at} onUp={onSwitch && ((up) => onSwitch(up ? its.id : null))} onPick={(all) => onReach(its, all)} /> : at?.at === 0 && <p className="pile-tag"><Lock />Only you</p>}
+      {its && at && its.id === due.current ? <Goes key={its.id} at={at} onUp={onSwitch && ((up) => onSwitch(up ? its.id : null))} onPick={(all) => onReach(its, all)} /> : (at?.at === 0 || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */

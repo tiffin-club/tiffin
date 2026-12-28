@@ -10,6 +10,7 @@ import { Staged } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
+import { cardOf } from './row.js';
 import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
@@ -73,9 +74,10 @@ export const Strip = forwardRef<HTMLDivElement, {
   playing?: string;
   /** The work that plays now. */
   onStage: (id: string) => void;
+  /** What the reel goes along (row.ts): the Lounge's works, a series opened out among them. */ row: Magazine<PageInfo>[];
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, row, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -148,12 +150,12 @@ export const Strip = forwardRef<HTMLDivElement, {
   useLayoutEffect(() => {
     if (!home) {
       // The keyboard is back on the card the reel went into.
-      const i = magazines.findIndex((m) => m.key === going.current); going.current = null;
+      const i = magazines.findIndex((m) => m.key === (going.current && cardOf(going.current))); going.current = null;
       if (i >= 0 && !reel) pictures()[i]?.querySelector<HTMLElement>('.card')?.focus({ preventScroll: true });
       return;
     }
     if (going.current === home) return;
-    const el = box.current!, i = magazines.findIndex((m) => m.key === home), done = (): void => setHome((h) => (h === home ? null : h));
+    const el = box.current!, i = magazines.findIndex((m) => m.key === cardOf(home)), done = (): void => setHome((h) => (h === home ? null : h));
     if (i >= count) { setCount(i + MORE); return; }
     const slot = pictures()[i];
     if (!slot) { done(); return; }
@@ -188,6 +190,6 @@ export const Strip = forwardRef<HTMLDivElement, {
     <div className="strip" ref={box} data-opening={opening ? '' : undefined} inert={over !== null}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>
-    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={magazines} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
+    {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={row} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
   </>;
 });
