@@ -71,6 +71,7 @@ import { hold, looksADay, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
 import { howPeopleRead } from '../make/kept.js';
 import { ON_IPHONE, SHOT, WIDE } from '../make/critic.js';
+import { apartSaid } from '../tongue/apart.js';
 import { AT_MOST, PLAY_MOST, TABLET, TIMEOUT_NEXT, TOUCHES_MOST, previewPage, stoppedLines, type Abroad, type Frame, type Preview } from '../page/preview.js';
 import { qualitySaid, uploadSaid, type UploadQuality } from '../make/reads.js';
 import { devicesSaid, type Devices } from '../make/devices.js';
@@ -1148,6 +1149,7 @@ export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | n
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
   ...(v.abroad ? [{ type: 'text', text: abroadSaid(v.abroad) }, ...(v.abroad.shot ? [{ type: 'image', data: v.abroad.shot, mimeType: 'image/jpeg' }] : [])] : []),
+  ...(v.apart.length ? [{ type: 'text', text: apartSaid(v.apart) }] : []),
   ...(missed ? [{ type: 'text', text: againstMissed(beside !== null) }] : []),
   ...(beside ? [{ type: 'text', text: `Beside yours, ${facesOf(beside)}, not to use as an asset:\n${studyLines(beside)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
 ], structuredContent: { first: v.first, ...(v.pacing ? { pacing: v.pacing.issues } : {}), ...(beside ? { next: BESIDE_NEXT(Boolean(v.first)) } : {}),
@@ -1155,7 +1157,7 @@ export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | n
   pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, ${facesOf(beside)}`] : [])],
   ...(missed ? { against: againstMissed(beside !== null) } : {}),
   ...(beside ? { beside: { page: beside.found.page, url: beside.found.url, title: beside.found.title, ...(beside.exemplar ? { why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } : {}) } } : {}),
-  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
+  kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.apart.length ? { apart: v.apart } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
 };
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */

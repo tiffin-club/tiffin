@@ -139,7 +139,7 @@ describe('failure loop guard: a worst-first row that repeated unchanged', () => 
     expect(loopOf(cur, three)!.rounds).toBe(3);
     // seenOf carries the streak on from the last preview: a key that stayed goes up, a new one starts at 1.
     const frame = { at: 1.5, shot: '', words: 'Tide', moved: 0.1, flat: false } as unknown as Preview['frames'][number];
-    const preview = (keys: string[]): Preview => ({ abroad: null, frames: [frame], first: null, untouchable: false, refused: null, once: [], measured: true, found: [], cut: false, frameMs: 9, quality: { checks: [], asks: [], score: { passed: 1, of: 1 }, genre: 'editorial' } as unknown as Preview['quality'], slop: null, pacing: { issues: [] } as unknown as Preview['pacing'], worst: keys.map((problem) => ({ problem, where: 'w', fix: 'f' })) });
+    const preview = (keys: string[]): Preview => ({ abroad: null, apart: [], frames: [frame], first: null, untouchable: false, refused: null, once: [], measured: true, found: [], cut: false, frameMs: 9, quality: { checks: [], asks: [], score: { passed: 1, of: 1 }, genre: 'editorial' } as unknown as Preview['quality'], slop: null, pacing: { issues: [] } as unknown as Preview['pacing'], worst: keys.map((problem) => ({ problem, where: 'w', fix: 'f' })) });
     const p1 = seenOf(preview(['sound: no_audio_asset']), 1, 'tide');
     expect(p1.streaks).toEqual({ 'sound: no_audio_asset': 1 });
     const p2 = seenOf(preview(['sound: no_audio_asset', 'media: no photograph']), 2, 'tide', p1);
