@@ -25,7 +25,7 @@ const placeOf = (p: PageInfo): DOMRect | undefined => [...document.querySelector
 
 export default function Reach({ page, act, way, onTest, onClose }: { page: PageInfo; act: Act; way: Way; onTest: () => void; onClose: () => void }): JSX.Element {
   const room = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), stand = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null), name = useRef<SVGSVGElement>(null), copy = useRef<HTMLDivElement>(null), title = useRef<HTMLHeadingElement>(null);
-  const [leaving, setLeaving] = useState(false), left = useRef(false), done = useRef(onClose); done.current = onClose;
+  const [leaving, setLeaving] = useState(false), left = useRef(false), done = useRef(onClose), still = useRef<(() => void) | null>(null); done.current = onClose;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /** The card as large as the work, its picture where the work is. */
@@ -41,16 +41,18 @@ export default function Reach({ page, act, way, onTest, onClose }: { page: PageI
     if (left.current) return;
     left.current = true;
     const at = calm ? null : asWork();
+    still.current?.();
     if (!at) { done.current(); return; }
     setLeaving(true);
     void card.current!.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .55 }, { transform: at, opacity: 0 }], { duration: OUT, easing: EASE, fill: 'forwards' }).finished.then(() => done.current(), () => done.current());
   };
 
   useLayoutEffect(() => {
-    const { stop } = ring({ page: room.current!, canvas: canvas.current!, name: name.current!, copy: copy.current!, title: title.current! }, { whole: false, round: stand.current!, ...(page.color ? { tint: page.color } : {}), onRound: () => close(), calm, onReady: () => undefined, onCue: () => undefined });
+    const made = ring({ page: room.current!, canvas: canvas.current!, name: name.current!, copy: copy.current!, title: title.current! }, { whole: false, round: stand.current!, ...(page.color ? { tint: page.color } : {}), onRound: () => close(), calm, onReady: () => undefined, onCue: () => undefined });
+    still.current = made.still;
     const at = calm ? null : asWork();
     if (at) card.current!.animate([{ transform: at, opacity: 0 }, { opacity: 1, offset: .3 }, { transform: 'none', opacity: 1 }], { duration: IN, easing: EASE });
-    return stop;
+    return made.stop;
   }, []);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null, body = document.body;

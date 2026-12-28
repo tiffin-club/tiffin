@@ -51,6 +51,7 @@ async function run(W, H, look) {
     if (m) { asked.push(m[1]); await sleep(SLOW_MS); return r.fulfill({ body: page(i), headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'", 'cache-control': 'no-store' } }).catch(() => undefined); }
     if (u.pathname === '/api/feed') return r.fulfill({ json: { pages: u.searchParams.get('tab') === 'mine' ? [] : IDS.map((id, k) => ({ id, title: `Work ${k + 1}`, tiffin: `Tiffin ${k + 1}`, tr: `tr_${k}`, made: 1e12 - k, changed: 1e12 - k, color: '#1d2a33', likes: 0, cover: `/play/${id}/assets/front.svg` })) } });
     if (u.pathname === '/api/connectors') return r.fulfill({ json: { apps: [] } });
+    if (u.pathname === '/api/me') return r.fulfill({ json: { person: null, google: true } });
     if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/')) return r.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
     const f = join(DIST, u.pathname === '/' ? 'index.html' : u.pathname);
     return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: TYPES[f.split('.').pop()] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
@@ -66,7 +67,8 @@ async function run(W, H, look) {
   });
   const LIVE = '.work[data-plays] .card-live[data-drawn]', live = (when) => app.waitForSelector(LIVE, { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the work in sight does not play`));
   const clear = async (when) => { const c = await covered(app); if (!c.n || c.out.length) fail(`${when}, over the works: ${c.out.join('; ') || 'no work in sight'}`); };
-  await app.goto(BASE + '/'); await live('opened');
+  // Signed out, and in the Lounge: `/` would show the sign-in first.
+  await app.goto(BASE + '/?at=lounge'); await live('opened');
   await sleep(500);
 
   await clear('at the top'); await shot('1-top');

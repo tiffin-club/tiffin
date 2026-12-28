@@ -36,10 +36,11 @@ try {
   const inFocus = (p) => p.evaluate(() => Boolean(document.querySelector('.app')?.hasAttribute('data-focus')));
   const bad = [];
   for (const [how, go] of Object.entries(HOW)) await Promise.all(Object.entries(OVER).map(async ([what, [open, is]]) => {
-    const p = await guest.newPage(); await p.goto(`${BASE}/?p=${one}`);
+    // The comments are read by someone signed in: a guest who came by the link is asked for that first.
+    const p = await (what === 'the comments' ? maker : guest).newPage(); await p.goto(`${BASE}/?p=${one}`);
     await p.locator('.app[data-focus] .rail').waitFor({ state: 'attached', timeout: 15000 }); await p.waitForTimeout(1200);
     await open(p); await p.locator(is).first().waitFor({ state: 'attached', timeout: 4000 }).catch(() => fail(`${what} did not open`)); await p.waitForTimeout(500);
-    await go(p); await p.waitForTimeout(700);
+    await go(p); await p.locator(is).first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(200);
     if (await p.locator(is).count()) bad.push(`${how} left ${what} up`);
     if (!(await inFocus(p))) bad.push(`${how} on ${what} left Focus under it`);
     else { await go(p); await p.waitForTimeout(700); if (how === 'Escape' ? !(await p.locator('.pause').count()) : await inFocus(p)) bad.push(`the next ${how}, after ${what}, did not ${how === 'Escape' ? 'open the menu' : 'leave Focus'}`); }

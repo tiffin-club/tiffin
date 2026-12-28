@@ -104,7 +104,7 @@ class Objet {
 interface Cam { D: number; F: number; cx: number; cy: number; rx: number; rz: number; tilt: number; small: number; rest: Place; top: Place; eye: V3; f: V3; s: V3; u: V3; vp: M4 }
 
 /** Runs the sign-in on its parts until `stop`. */
-export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, round, tint, onRound, made = () => true, onReady, onCue }: Opts): { stop: () => void; isWhole: () => boolean } {
+export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, round, tint, onRound, made = () => true, onReady, onCue }: Opts): { stop: () => void; still: () => void; isWhole: () => boolean } {
   const order = round ? ROUND : ORDER, N = order.length, beats = round ? BEATS_ROUND : BEATS, whenSet = round ? SET_ROUND : SET, step = round ? STEP_ROUND : STEP;
   /** How many steps it is from the front, the nearer way round. */
   const near = (d: number): number => { d = ((d % N) + N) % N; return d > N / 2 ? d - N : d; };
@@ -315,5 +315,5 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   if (round) for (const it of items) if (!beats.some((b) => b.i === it.i)) { it.make(it.look); it.age = 9; }
   if (whole || calm || !S) set(); else { if (from) put(from); else mark(0); say(round ? 1 : 0); }
   raf = requestAnimationFrame(frame);
-  return { isWhole: () => live, stop: () => { cancelAnimationFrame(raf); look.disconnect(); fits.disconnect(); for (const [t, k, f] of at) t.removeEventListener(k, f as (e: Event) => void); const s = S; S = null; s?.end(); } };
+  return { isWhole: () => live, /** No more frames: what is seen stays as it is while the page goes. */ still: () => cancelAnimationFrame(raf), stop: () => { cancelAnimationFrame(raf); look.disconnect(); fits.disconnect(); for (const [t, k, f] of at) t.removeEventListener(k, f as (e: Event) => void); const s = S; S = null; s?.end(); } };
 }
