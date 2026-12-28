@@ -2490,3 +2490,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .found span { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
 .found span svg { width: 14px; height: 14px; }
 @media (min-width: 900px) { .filter-button { left: calc(50% - 172px); top: calc(var(--safe-top) + 44px); bottom: auto; width: 52px; height: 52px; } .filter-sheet { left: calc(50% - 178px); right: auto; width: 356px; top: calc(var(--safe-top) + 92px); bottom: auto; } }
+
+/* Back over the Index and a maker's page wears the work view's glass. */
+.index-back, .maker-close { background: var(--lg-fill, rgb(var(--ink) / .06)); box-shadow: var(--lg-edge, inset 0 0 0 .75px rgb(var(--ink) / .14)); -webkit-backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); }
+.maker-count > span + svg { margin-left: 12px; }
+@media (max-width: 599px) { .view-head button { opacity: .82; } }
