@@ -128,7 +128,8 @@ const answers = (sample: unknown) => (b: Sent): Response => {
 const text = (r: Said): string => r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 /** A page that passes every quality check the mock can measure, so the drift rows are alone in the worst-first list. */
 const HTML = '<!doctype html><html><head><title>Winter boots</title></head><body><a href="https://example.com/source">Source</a><img src="a.jpg" alt="a"><audio src="a.mp3" autoplay loop></audio><p>The shortest day</p></body></html>';
-const ASSETS = [{ name: 'a.jpg', base64: btoa('jpg') }, { name: 'a.mp3', base64: btoa('mp3') }];
+/** a.mp3 carries a real recording's bytes (ID3 header, past the wake-clip length): the gate reads the bytes (G3f/G3g). */
+const ASSETS = [{ name: 'a.jpg', base64: btoa('jpg') }, { name: 'a.mp3', base64: Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64') }];
 
 describe('preview_page with a brand_kit: the drift sensor on the page as it played', () => {
   it('reads the page\'s computed styles once, after the look, and puts the off-token colours and fonts in worst first', async () => {
