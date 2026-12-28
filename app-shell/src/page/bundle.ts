@@ -8,6 +8,7 @@ import { asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf
 import { change as onChange, forgetUndone, needsWord, UPON_MAX } from './confirm.js';
 import { became } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
+import { forgetGiven } from '../ask/says.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
 import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
@@ -1383,6 +1384,7 @@ async function forgetFiles(r2: R2Bucket, id: string): Promise<void> {
  * (src/page/copy.ts). Only from the Trash (src/page/trash.ts): its owner's Delete forever, or the clock after 30 days.
  */
 export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string, id: string): Promise<void> {
+  await forgetGiven(env, 'page_id = ?1', id);
   await forgetFiles(env.R2, id);
   const copy = await copyIdOf(id);
   if (await env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin = ?').bind(copy, personId, SHARED).first()) {
