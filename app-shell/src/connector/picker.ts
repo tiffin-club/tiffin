@@ -22,16 +22,17 @@ import { ASK, DRAW, FOOT, FOOT_CSS, FOOT_OVER, HOST, LINE, LINE_CSS, STAGE, doma
  *
  * A work with others in its line stands on them, as in the Lounge (docs/SPIN-OFF-LINE.md): a press there plays it with its line open.
  *
- * What a person changes a work with stands at its foot (view.ts FOOT): on a page of theirs their AIs, what waits for their word and the
- * page as it was; on someone else's that may be made into theirs, the one line, said in the chat.
+ * The word a person goes on with stands in the bar, off the work: Change on a page of theirs, Spin-off on someone else's that may be made
+ * into theirs; pressed, the line comes up over the work's foot, and one played with the hands waits meanwhile. On a page of theirs that
+ * is not played with the hands, their AIs, what waits for their word and the page as it was stand at its foot too (view.ts FOOT_OVER).
  *
  * A page of the person's own that comes while they watch joins the row (card.ts says that it has come). One made from the work
  * on the stage takes its place there, and so does each change to it; any other waits in the row for a tap.
  */
-export const PICK_CARD_URI = 'ui://tiffin/pick-v14.html';
-export const PICK_APP_URI = 'ui://tiffin/pick-app-v15.html';
+export const PICK_CARD_URI = 'ui://tiffin/pick-v15.html';
+export const PICK_APP_URI = 'ui://tiffin/pick-app-v16.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/pick-v13.html', 'ui://tiffin/pick-v12.html', 'ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v14.html', 'ui://tiffin/pick-app-v13.html', 'ui://tiffin/pick-app-v12.html', 'ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/pick-v14.html', 'ui://tiffin/pick-v13.html', 'ui://tiffin/pick-v12.html', 'ui://tiffin/pick-v11.html', 'ui://tiffin/pick-v10.html', 'ui://tiffin/pick-v9.html', 'ui://tiffin/pick-v8.html', 'ui://tiffin/pick-v7.html', 'ui://tiffin/pick-v6.html', 'ui://tiffin/pick-v5.html', 'ui://tiffin/pick-v4.html', 'ui://tiffin/pick-v3.html', 'ui://tiffin/pick-v2.html', 'ui://tiffin/pick-v1.html'], app: ['ui://tiffin/pick-app-v15.html', 'ui://tiffin/pick-app-v14.html', 'ui://tiffin/pick-app-v13.html', 'ui://tiffin/pick-app-v12.html', 'ui://tiffin/pick-app-v11.html', 'ui://tiffin/pick-app-v10.html', 'ui://tiffin/pick-app-v9.html', 'ui://tiffin/pick-app-v8.html', 'ui://tiffin/pick-app-v7.html', 'ui://tiffin/pick-app-v6.html', 'ui://tiffin/pick-app-v5.html', 'ui://tiffin/pick-app-v4.html', 'ui://tiffin/pick-app-v3.html', 'ui://tiffin/pick-app-v2.html', 'ui://tiffin/pick-app-v1.html'] };
 
 const PICKER = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -83,9 +84,12 @@ html[data-mode=fullscreen] #stage{border-radius:0}
 #bar .what{flex:1;min-width:0;padding-right:8px}
 #bar .name{margin:0}
 #bar .pick{position:static}
-#bar button{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
+#bar button:not(#say){flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--soft);transition:color .16s var(--ease)}
 #bar button:hover{color:var(--ink)}
 #bar .pick:hover,#bar .pick{color:#ededed}
+#bar #say{flex:none;height:44px;padding:4px 0;border-radius:22px}#say>span{display:block;padding:8px 16px;border-radius:18px;font-weight:500;color:light-dark(#f6f6f4,#111112);background:var(--ink)}#say:active>span{opacity:.8}
+/* Where the bar is narrow the name keeps its place, and a pick is made on the covers. */
+@media(max-width:479px){#bar:has(#say:not([hidden])) .pick{display:none}}
 #bar #sound svg{width:20px;height:20px}#bar #sound[aria-pressed=true]{color:var(--ink)}
 html[data-playing] #row{gap:8px;padding:8px 12px;align-items:center}
 html[data-playing] li{flex-basis:54px;scroll-margin:12px}
@@ -200,9 +204,11 @@ ${LINE}  function own() { return !!(works[on] && works[on].mine); }
     });
     b.id = 'out'; stage.append(b);
   }
+  /** The one word for the next change, off the work: on theirs a change, on another's a spin-off. */
+  var sayB = press('say', '', '', function () { sayIn(); }); sayB.id = 'say'; sayB.hidden = true;
   function title(w) {
     var what = el('div', 'what'); what.append(el('span', 'name', w.title), by(w));
-    bar.replaceChildren(what, soundButton(),
+    bar.replaceChildren(what, sayB, soundButton(),
       page && page.id === w.page ? lineButton() : '', press('', 'Open on tiffin', mark('M8 16L17 7M9.5 7H17v7.5'), function () { goOut(w.url).catch(function () { if (!document.getElementById('out')) elsewhere(w); document.getElementById('out').click(); }); }),
       said.button, press('', 'Back to the covers', mark('M6 6l12 12M18 6L6 18'), back));
   }

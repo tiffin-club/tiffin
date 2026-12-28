@@ -244,7 +244,8 @@ export const FOOT = `  var SCREENS = ${JSON.stringify(SCREEN_PATHS)};
 export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), faces = el('div', 'faces'), form = null, field = null, strip = null, whom = null, veil = null;
   base.id = 'foot'; base.tabIndex = -1; base.hidden = true; pill.hidden = true; faces.setAttribute('role', 'group'); faces.setAttribute('aria-label', 'Change it'); base.append(pill, faces);
   function footDraw() {
-    var f = footOf(), on = Boolean(f) && !over && !(inside && game);
+    var f = footOf(), on = Boolean(f) && !over && (Boolean(form) || (own() && !(inside && game)));
+    sayB.hidden = !f || Boolean(over); if (f) { sayB.replaceChildren(el('span', '', own() ? 'Change' : 'Spin-off')); sayB.setAttribute('aria-label', own() ? 'Change something' : 'Spin it off'); }
     if (!on && form) sayOut();
     base.hidden = !on;
     if (!on) return;
@@ -280,14 +281,12 @@ export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), face
     if (ways.children.length) pill.append(ways);
   }
   function facesDraw(f) {
-    var next = who(f), word = pill.hidden || !pill.querySelector('.words span');
-    faces.replaceChildren.apply(faces, f.ais.length ? f.ais.map(function (a) { return one(a, Boolean(f.has && f.by && f.by.name === a.name), word && a === next); }) : [one(null, false, true)]);
+    faces.replaceChildren.apply(faces, f.ais.map(function (a) { return one(a, Boolean(f.has && f.by && f.by.name === a.name)); }));
   }
   /** One of them: whole where what is said reaches it by itself, and with what it has of this page. \`out\`: its mark is in the line, or in what is said over the row. */
-  function one(a, out, word) {
-    var ring = el('i', 'ring'), b = press('ai', !a ? 'Change it' : (word ? 'Change it, with ' + a.say : a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened')) + (a.noticed ? ', noticed: ' + a.noticed : ''), a ? ring : '', function () { if (a) to = a.name; sayIn(); });
-    if (a) { if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); b.toggleAttribute('data-noticed', Boolean(a.noticed)); if (a.has) b.setAttribute('data-has', a.has); }
-    if (word) b.append(el('b', '', 'Change it'));
+  function one(a, out) {
+    var ring = el('i', 'ring'), b = press('ai', a.say + ', ' + (a.has === 'on' ? 'on it' : a.has ? 'asked' : a.hears ? 'hears you' : 'waits to be opened') + (a.noticed ? ', noticed: ' + a.noticed : ''), ring, function () { to = a.name; sayIn(); });
+    if (!out) ring.append(face(a)); b.title = a.say; b.toggleAttribute('data-hears', Boolean(a.hears)); b.toggleAttribute('data-out', out); b.toggleAttribute('data-noticed', Boolean(a.noticed)); if (a.has) b.setAttribute('data-has', a.has);
     return b;
   }
   /** The line, over the page that plays on: whom it goes to, the words, and over it the others and what can be said in one press. */
@@ -300,12 +299,15 @@ export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), face
       field.type = 'text'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.value = drafts[page.id] || '';
       field.oninput = function () { if (page) drafts[page.id] = field.value; send.hidden = !field.value.trim(); }; field.oninput();
       whom.append(field, send); row.append(press('close', 'Back to the work', mark('M6 6l12 12M18 6L6 18'), sayOut), whom); form.append(strip, row); base.append(veil, form); base.setAttribute('data-saying', '');
+      // One played with the hands waits for them.
+      if (game) tell({ tiffin: 'still', on: true });
     }
     drawn = ''; footDraw(); field.focus({ preventScroll: true });
   }
   function sayOut() {
     if (!form) return;
     var held = form.contains(document.activeElement);
+    if (game) tell({ tiffin: 'still', on: false });
     form.remove(); veil.remove(); form = field = strip = whom = veil = null; base.removeAttribute('data-saying'); drawn = ''; footDraw();
     // The keys go on from the foot itself: on one of the faces they would read as that one chosen.
     if (held && !base.hidden) base.focus({ preventScroll: true });
@@ -317,9 +319,9 @@ export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), face
     // What this one noticed itself, then what the look found, three in all.
     var of = page.id, saw = a && a.noticed, offers = (saw ? [saw] : []).concat((f.fixes || []).filter(function (w) { return w !== saw; })).slice(0, 3), away = saw && chip('Hide', function () { act(of, { hide: a.name }).then(function (o) { if (o && o.foot !== undefined && page && page.id === of) footNow(o.foot); }); });
     if (away) away.setAttribute('aria-label', 'Hide what ' + a.say + ' noticed');
-    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a, false)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat(offers.map(function (w) { var b = chip(w, function () { speak(w); }); b.toggleAttribute('data-noticed', w === saw); return b; }), saw ? [away] : []));
+    strip.replaceChildren.apply(strip, (f.ais.length > 1 ? f.ais.map(function (x) { var b = hold(one(x, x === a)); b.setAttribute('aria-pressed', String(x === a)); return b; }) : []).concat(offers.map(function (w) { var b = chip(w, function () { speak(w); }); b.toggleAttribute('data-noticed', w === saw); return b; }), saw ? [away] : []));
     var old = whom.querySelector('.face'); if (old) old.remove(); if (a) whom.prepend(face(a));
-    field.placeholder = own() ? 'Change it' + (a ? ' with ' + a.say : '') : 'Change it, as your spin-off'; field.setAttribute('aria-label', 'Say what to change in ' + page.title + (own() ? '' : ', as your own spin-off') + (a ? ', to ' + a.say : ''));
+    field.placeholder = (own() ? 'Change something' : 'Spin it off') + (a && !a.here ? ' with ' + a.say : ''); field.setAttribute('aria-label', 'Say what to change in ' + page.title + (own() ? '' : ', as your own spin-off') + (a ? ', to ' + a.say : ''));
   }
   function tellOf(text) { if (!form) return; var n = el('output', 'tells', text); strip.replaceChildren(n); strip.drawn = ''; }
 `;
@@ -374,16 +376,10 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 .ai:not([data-hears]):not([data-out]) .ring::before{content:"";position:absolute;z-index:-1;inset:2px;border-radius:50%;background:rgba(22,22,24,.48)}
 .ai[data-out] .ring{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:1.5px dashed currentColor;opacity:.72;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
 .ai[data-out] .ring::after{display:none}
-#foot .ai:has(b){padding:0 16px 0 8px}
-#foot .ai>b:first-child{padding-left:8px}
-.ai b{font-weight:500}
 .ai[data-noticed]:not([data-out])::after,.chip[data-noticed] span::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .ai[data-noticed]:not([data-out])::after{position:absolute;top:3px;left:3px}
 .ai[data-noticed]:not([data-hears],[data-out])::after{top:9px;left:9px}
-#foot .ai[data-noticed]:has(b)::after{top:5px;left:5px}
 .chip[data-noticed] span::before{display:inline-block;margin-right:8px;vertical-align:1px}
-.ai:has(b)::before{content:"";position:absolute;z-index:-1;inset:4px 0;border-radius:999px;${GLASS}}
-.ai:has(b) .ring{width:28px;height:28px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 #stage #foot[data-saying]{inset:0;height:100%;justify-content:flex-end}
 #foot[data-saying]>:is(.pill,.faces){display:none}
 #foot .veil{position:absolute;inset:0;width:100%;height:100%;cursor:default}
