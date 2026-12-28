@@ -15,6 +15,12 @@ export const isFeatured = async (db: D1Database, person: string): Promise<boolea
 
 /** Whether an upload says who paid: a name, or that nobody did. A line on anything else (terms.ts disclosure) does not say it. */
 export const saysWhoPaid = (p: Provenance | null | undefined): boolean => Boolean(p?.sponsor || p?.unpaid);
+/** What a work says once more is said of it: a line not said again stays, and a sponsor and unpaid each take the other's place. Null takes all of it off. */
+export function saidOver(kept: Provenance | null | undefined, said: Provenance | null | undefined): Provenance | null | undefined {
+  if (!kept || !said) return said === undefined ? kept : said;
+  const { sponsor, unpaid, ...lines } = kept;
+  return { ...(saysWhoPaid(said) ? lines : { ...lines, ...(sponsor ? { sponsor } : {}), ...(unpaid ? { unpaid } : {}) }), ...said };
+}
 
 /** What is told of a finished work, by what the look calls it (devices.ts). */
 const TOLD: Record<string, string> = { TEXT_CLIPPED: 'cut', OFF_SCREEN: 'cut', H_OVERFLOW: 'cut', V_OVERFLOW: 'cut', CANVAS_SCALE: 'soft', DEAD_TOUCH: 'still under a drag' };

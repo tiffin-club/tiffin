@@ -15,7 +15,8 @@ or argument does). What its connected agents upload, new or changed, is not refu
 not sent back once (`POLISH`), and is told nothing of its craft: no score, gates, layout, sound or pacing. Something cut, soft
 or still under a drag is told in one line, and the work is up. Its agent reads that the work is finished and the conditions of
 its files, in place of the guidance on making one. Every such upload says who paid: `provenance.sponsor`, or
-`provenance.unpaid` where nobody did; with neither it is refused (`PAID_UNSAID`), and an update keeps what was said before.
+`provenance.unpaid` where nobody did; with neither it is refused (`PAID_UNSAID`). An update keeps what was said before, credits
+included; a work from before that does not say it is asked for it at its next update.
 
 What is safe (a secret, a private number, a page that takes a sign-in or a card, a near copy of another's work), what plays (a
 throw, nothing shown, a reach outside, a broken picture) and the one drag on it are checked by the same code for every account, a

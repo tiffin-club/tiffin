@@ -169,8 +169,33 @@ describe('who paid is said on every work of a Featured account', () => {
     expect(w.pages()).toBe(0);
     const id = idOf((await w.call('star', 'publish_page', { ...bare, provenance: { unpaid: true }, html: PLAIN })).text);
     expect((await w.call('star', 'update_page', { id, html: PLAIN.replace('06:12', '06:40'), change_description: 'The new table' })).error).toBe(false);
-    const off = await w.call('star', 'update_page', { id, html: PLAIN.replace('06:12', '07:01'), change_description: 'The new table', provenance: { attribution: 'NOAA' } });
-    expect(off.got).toMatchObject({ refused: 'PAID_UNSAID' });
+    const says = (): unknown => JSON.parse((w.raw.prepare('SELECT provenance FROM page_terms WHERE page_id = ?').get(id) as { provenance: string }).provenance);
+    // A line said again takes its own place alone, and a sponsor takes unpaid's.
+    expect((await w.call('star', 'update_page', { id, html: PLAIN.replace('06:12', '07:01'), change_description: 'The new table', provenance: { attribution: 'NOAA' } })).error).toBe(false);
+    expect(says()).toEqual({ unpaid: true, attribution: 'NOAA' });
+    expect((await w.call('star', 'update_page', { id, html: PLAIN.replace('06:12', '07:20'), change_description: 'The new table', provenance: { sponsor: 'Harbour Watches' } })).error).toBe(false);
+    expect(says()).toEqual({ sponsor: 'Harbour Watches', attribution: 'NOAA' });
+  });
+  it('a work from before is asked for it at its next update, and keeps the credits it had', async () => {
+    const w = await world();
+    w.raw.prepare("UPDATE people SET featured = 0 WHERE id = 'star'").run();
+    const [up] = await publishPage(w.env as never, 'star', { ...SAID, ...WORK, provenance: { attribution: 'Photographs: NOAA' }, html: PLAIN }, fetch, 'person') as [{ id: string }, number];
+    w.raw.prepare("UPDATE people SET featured = 1 WHERE id = 'star'").run();
+    const next = { id: up.id, html: PLAIN.replace('06:12', '06:40'), change_description: 'The new table' };
+    expect((await w.call('star', 'update_page', next)).got).toMatchObject({ refused: 'PAID_UNSAID' });
+    expect((await w.call('star', 'update_page', { ...next, provenance: { unpaid: true } })).error).toBe(false);
+    expect(JSON.parse((w.raw.prepare('SELECT provenance FROM page_terms WHERE page_id = ?').get(up.id) as { provenance: string }).provenance)).toEqual({ unpaid: true, attribution: 'Photographs: NOAA' });
+  });
+  it('asked of its agent before a link is given, since whoever puts the file there could not answer it', async () => {
+    const w = await world(), { provenance: _, ...bare } = WORK;
+    for (const [tool, args] of [['publish_page', bare], ['start_page_upload', { kind: 'html', then: { tool: 'publish_page', arguments: bare } }]] as const) {
+      const none = await w.call('star', tool, args as Record<string, unknown>);
+      expect(none.error, none.text).toBe(true);
+      expect(none.text).toMatch(/who paid for it \(sponsor, or unpaid true/);
+      expect(none.text).not.toMatch(/\/mcp\/upload\//);
+      expect((await w.call('ana', tool, args as Record<string, unknown>)).text).toMatch(/\/mcp\/upload\//);
+    }
+    expect((await w.call('star', 'publish_page', WORK)).text).toMatch(/\/mcp\/upload\//);
   });
   it('an ordinary account is asked for nothing', async () => {
     const w = await world(), { provenance: _, ...bare } = WORK;
@@ -203,7 +228,7 @@ describe('what a Featured account\'s agent reads', () => {
     const w = await world(), listOf = async (p: string) => (await w.ask(p, 'tools/list') as { tools: { name: string; description: string }[] }).tools;
     const star = await listOf('star'), ana = await listOf('ana'), names = star.map((t) => t.name);
     expect(ana.map((t) => t.name).filter((n) => !names.includes(n)).sort()).toEqual(['find_in_lounge', 'get_model_guide', 'preview_page']);
-    expect(JSON.stringify(star)).not.toMatch(/PREVIEW_FIRST|NO outro|Kokoro|best work|sound-on button|keep_as_is|worth a person's time/);
+    expect(JSON.stringify(star)).not.toMatch(/PREVIEW_FIRST|NO outro|Kokoro|best work|sound-on button|keep_as_is|worth a person's time|Playwright|before publishing|before sending/);
     expect(JSON.stringify(star.find((t) => t.name === 'publish_page'))).toMatch(/unpaid/);
     expect(JSON.stringify(ana)).not.toMatch(/unpaid/);
     const all = (await w.call('star', 'find_capabilities', { about: 'tools:' })).text;

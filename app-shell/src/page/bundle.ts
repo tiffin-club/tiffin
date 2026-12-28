@@ -61,7 +61,7 @@ import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { loadsOf, unnamed } from './loads.js';
-import { inShort, isFeatured, saysWhoPaid } from './featured.js';
+import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
 import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
 import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
@@ -518,7 +518,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
-  if (finished && !saysWhoPaid([terms.provenance, prior?.change.terms.provenance, was ? (await shownTerms(env.DB, was.id)).provenance : null].find((p) => p !== undefined))) return [{ error: 'PAID_UNSAID' }, 400];
+  if (finished) {
+    // What the work said before stays with who paid for it: a credit is not lost to the word its first update is asked for.
+    const waits = prior?.change.terms.provenance, all = saidOver(waits !== undefined ? waits : was ? (await shownTerms(env.DB, was.id)).provenance : null, terms.provenance);
+    if (!saysWhoPaid(all)) return [{ error: 'PAID_UNSAID' }, 400];
+    if (terms.provenance) terms.provenance = all;
+  }
   // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
   // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
   if (!was && parent && terms.open_source !== null) {

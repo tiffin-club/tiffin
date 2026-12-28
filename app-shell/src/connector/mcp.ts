@@ -16,7 +16,7 @@ import { copyIdOf } from '../page/copy.js';
 import { besideIt, cameFrom, joinsLine } from '../page/line.js';
 import { autoOf, byItselfOn, kindsSaid, resay, saidOf, WHERE, whereSaid, type Held } from '../page/byitself.js';
 import { KINDS, type Kind } from '../make/personal.js';
-import { asMade, inShort, isFeatured } from '../page/featured.js';
+import { asMade, inShort, isFeatured, saidOver, saysWhoPaid } from '../page/featured.js';
 import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
@@ -922,6 +922,13 @@ function lacksOf(then: unknown): string[] {
   if (tool === 'publish_page') return [...(has('title') ? [] : ['title']), ...(has('subject') || has('tiffin') || has('take_of') ? [] : ['subject (or tiffin, by its id)'])];
   return [];
 }
+/** The same of who paid, for a Featured account: asked of its agent now, since the file may be a person's to put there and they could not answer it. */
+async function whoPaidLacks(env: McpEnv, person: string, then: unknown): Promise<string[]> {
+  const { tool, arguments: a } = (then ?? {}) as { tool?: unknown; arguments?: { id?: unknown; provenance?: unknown } };
+  if (!a || typeof a !== 'object' || (tool !== 'publish_page' && tool !== 'update_page') || !(await isFeatured(env.DB!, person))) return [];
+  const t = termsOf(a.provenance === undefined ? {} : { provenance: a.provenance }), kept = tool === 'update_page' ? (await shownTerms(env.DB!, String(a.id ?? ''))).provenance : null;
+  return !('error' in t) && saysWhoPaid(saidOver(kept, t.provenance)) ? [] : ['provenance: who paid for it (sponsor, or unpaid true where nobody did), as the person tells you'];
+}
 
 /** How the quiet return begins: the page is not up, though the call is no error (the agent sends it again). */
 export const SENT_BACK = 'Not kept yet.';
@@ -1577,7 +1584,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         if (name === 'start_page_upload' || name === 'append_page_chunk') {
           if (!env.R2) return ok(m.id, text(SAID.NOT_HERE!, true));
-          const lacks = name === 'start_page_upload' ? lacksOf(args.then) : [];
+          const lacks = name === 'start_page_upload' ? [...lacksOf(args.then), ...await whoPaidLacks(env, who.person, args.then)] : [];
           if (lacks.length) return ok(m.id, text(`Nothing was started: then's ${String((args.then as { tool?: unknown }).tool)} call would be refused without ${lacks.join(' and ')}. Add it to then.arguments and call this again.`, true));
           const r = name === 'start_page_upload' ? await startUpload(env.R2, who.person, args, Date.now(), by, who.app) : await appendChunk(env.R2, who.person, args);
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
@@ -1626,7 +1633,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         const blank = (v: unknown): boolean => typeof v !== 'string' || !v.trim();
         if (name === 'publish_page' && blank(args.html) && blank(args.upload_id) && env.R2) {
           // The person puts the file there, and the agent has not seen what is in it: a kind it names is kept, its word that there is none is not (byitself.ts).
-          const { html: _, upload_id: __, personal, ...more } = args, rest = { ...more, ...(personal === undefined || (Array.isArray(personal) && !personal.length) ? {} : { personal }) }, then = { tool: 'publish_page', arguments: rest }, lack = lacksOf(then);
+          const { html: _, upload_id: __, personal, ...more } = args, rest = { ...more, ...(personal === undefined || (Array.isArray(personal) && !personal.length) ? {} : { personal }) }, then = { tool: 'publish_page', arguments: rest }, lack = [...lacksOf(then), ...await whoPaidLacks(env, who.person, then)];
           if (lack.length) return ok(m.id, text(`Call it again with ${lack.join(' and ')}, and with the page as html, or without it for a link its person puts the file at.`, true));
           const r = await startUpload(env.R2, who.person, { kind: 'html', then }, Date.now(), by, who.app);
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
