@@ -60,7 +60,8 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
+import { loadsOf, unnamed } from './loads.js';
+import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
 import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
@@ -422,6 +423,22 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
 }
 
 /**
+ * The libraries an upload loads that its list of open source does not name (src/page/loads.ts), told to its agent and
+ * never a reason to refuse it. Of a change that says no list, only what the page did not load before.
+ */
+async function leftOut(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, html: string, assets: readonly Asset[], said: Terms['open_source'], was: Row | null): Promise<{ unnamed?: string[] }> {
+  const code = assets.filter((a) => /\.m?js$/i.test(a.name));
+  const left = unnamed(loadsOf(html, code.map((a) => new TextDecoder().decode(a.bytes))), (said === undefined && was ? (await shownTerms(env.DB, was.id)).openSource : said) ?? []);
+  if (!left.length) return {};
+  if (was && said === undefined) for (const name of ['index.html', ...code.map((a) => 'assets/' + a.name)]) {
+    const had = loadsOf(await (await env.R2.get(key(was.id, name)))?.text() ?? '');
+    left.splice(0, left.length, ...left.filter((l) => !had.includes(l)));
+    if (!left.length) return {};
+  }
+  return { unnamed: left };
+}
+
+/**
  * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of the
  * same person's latest page with this very html is the picture, as base64. Twenty of their pages at most are read.
  */
@@ -631,7 +648,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {};
+  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
     const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,

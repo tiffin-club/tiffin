@@ -125,6 +125,7 @@ _Avoid_: inbox, saved items
 A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
 A browser that does not reach into the frame a work plays in, and an app on a Home Screen that has no such button, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
+Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
 Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
@@ -434,7 +435,8 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details and comes with it too. One noun everywhere, in the app and to agents; the
+(`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 

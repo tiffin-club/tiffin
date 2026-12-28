@@ -209,16 +209,18 @@ const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: numbe
 /**
  * What a play is given of a page's translation; null where there is nothing to give, and the page plays as it was sent.
  * One that is not made yet, or is of an earlier version, is asked for where they are made, and what there is of it is given.
+ * Where none are made, a page changed since plays as it was sent: the few lines that still match would stay mixed with the
+ * rest, and a viewer's own browser translates a page in one tongue best.
  */
 export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now()): Promise<Given | null> {
   if (!to || !env.DB || !env.R2 || !readsIt(page, viewer, k)) return null;
   const [row, kept] = await Promise.all([
-    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AND w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ fresh: number; state: string; next_at: number | null; made: string }>(),
+    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AS now, w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ now: number; fresh: number; state: string; next_at: number | null; made: string }>(),
     jsonOf<Dictionary>(env.R2, tongueAt(page.id, to)),
   ]);
-  const wait = wordsMade(env) && (!row?.fresh || !(JSON.parse(row.made) as MadeBy)[to]);
+  const whole = Boolean(row?.now && (JSON.parse(row.made) as MadeBy)[to]), wait = wordsMade(env) && !(whole && row!.fresh);
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
-  const words = Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w));
+  const words = whole || wait ? Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w)) : {};
   return wait || Object.keys(words).length ? { to, words, wait } : null;
 }
 
