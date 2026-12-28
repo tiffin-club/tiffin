@@ -148,9 +148,9 @@ describe('preview_page', () => {
 
   it('says what words as wide as another tongue\'s cut, under the screen with them, and is a whole look when the time runs out there', async () => {
     const cut = { kind: 'TEXT_CLIPPED', selector: 'b.t "Über größere"', px: '64px cut at the end', css: 'white-space:nowrap' }, own = { ...cut, kind: 'TEXT_OVERLAP', selector: 'i "The"' };
-    const seen = (then: object[], over: object = {}, after: object[] = []) => async (b: Sent): Promise<Response> => {
+    const seen = (then: object[], over: object = {}, after: object[] = [], small: unknown = []) => async (b: Sent): Promise<Response> => {
       const r = (await answers()(b).json()) as { outs: { outputs: unknown[] }[] }, steps = b.loads[0]!.steps, at = steps.findIndex((s) => String(s.eval ?? '').includes("tiffin\":\"tongue"));
-      if (at > 0) r.outs[0]!.outputs.splice(at - 1, 6, [own], true, [own, ...then], JPG, true, [own, ...after]);
+      if (at > 0) r.outs[0]!.outputs.splice(at - 1, 6, [own], small, [own, ...then], JPG, true, [own, ...after]);
       return Response.json({ outs: [{ ...r.outs[0], ...over }] });
     };
     const w = await world(seen([cut])), r = await w.call({ html: HTML }) as Said & { structuredContent: Record<string, unknown> & { pictures: string[] } };
@@ -158,6 +158,9 @@ describe('preview_page', () => {
     expect(r.content.filter((c) => c.type === 'image')).toHaveLength(4);
     expect(r.structuredContent.pictures.at(-1)).toMatch(/^yours, its words as wide as German/);
     expect(r.structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }]);
+    // A line that was set smaller to fit is one that did not.
+    const small = { where: 'button.go "Möglich"', measured: '17px type set at 11px to fit', css: 'width:120px' };
+    expect((await (await world(seen([cut], {}, [], [small]))).call({ html: HTML }) as typeof r).structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }, small]);
     // It is told, and holds nothing back.
     expect(r.structuredContent.kept).toBe(true);
     const fits = await (await world(seen([]))).call({ html: HTML }) as typeof r;

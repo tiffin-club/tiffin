@@ -20,7 +20,7 @@ import { slopFix, slopOf, pacingOf, type Slop, type Pacing } from '../make/slop.
 import { directorRows, type Worst } from '../make/director.js';
 import type { Delta } from './delta.js';
 import { looksADay, spendLook } from '../make/held.js';
-import { longer, type Wider } from '../tongue/longer.js';
+import { longer, type Smaller, type Wider } from '../tongue/longer.js';
 import type { Fetch } from '../store/read.js';
 
 /*
@@ -195,10 +195,13 @@ const ON_WORDS = ['TEXT_CLIPPED', 'TEXT_OVERLAP', 'OFF_SCREEN', 'H_OVERFLOW'];
 function abroadOf(out: (n: string) => unknown): Abroad | null {
   const words = (n: string): Defect[] | null => { const d = out(n); return Array.isArray(d) ? (d as Partial<Defect>[]).filter((x): x is Defect => ON_WORDS.includes(x?.kind ?? '')) : null; };
   const own = words('ownwords'), then = words('longerwords'), after = words('backwords'), shot = out('longershot');
-  if (!own || !then || !after || out('longer') !== true || out('back') !== true) return null;
+  const small = out('longer');
+  if (!own || !then || !after || !Array.isArray(small) || out('back') !== true) return null;
   // The same place, whatever words stand in it.
   const at = (d: Defect): string => `${d.kind} ${String(d.selector).replace(/ ".*$/, '')}`, had = new Set([...own, ...after].map(at));
-  const cut = then.filter((d) => !had.has(at(d))).slice(0, 6).map((d) => ({ where: String(d.selector).slice(0, 80), measured: String(d.px ?? '').slice(0, 80), css: String(d.css ?? '').slice(0, 200) }));
+  const line = (where: unknown, measured: unknown, css: unknown): Abroad['cut'][number] => ({ where: String(where).slice(0, 80), measured: String(measured ?? '').slice(0, 80), css: String(css ?? '').slice(0, 200) });
+  // One that had to be set smaller to fit did not fit either, at the size its maker gave it.
+  const cut = [...then.filter((d) => !had.has(at(d))).map((d) => line(d.selector, d.px, d.css)), ...(small as Partial<Smaller>[]).map((x) => line(x?.where, x?.measured, x?.css))].slice(0, 6);
   return { cut, shot: cut.length && typeof shot === 'string' && shot ? shot : null };
 }
 
