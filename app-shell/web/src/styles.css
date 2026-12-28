@@ -5,9 +5,9 @@
 :root {
   /* The scale every rule below draws from, held by tests/scale.test.ts: eight sizes of type, four corners, and space in steps
      of 4 px (or 1 to 2 px between two lines that belong together). Only a figure drawn in CSS measures itself. */
-  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px; --fs-13: 44px;
+  --fs-1: 12px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 18px; --fs-6: 22px; --fs-7: 28px; --fs-8: 14px; --fs-9: 17px; --fs-10: 48px; --fs-11: 20px; --fs-12: 24px; --fs-13: 44px; --fs-14: 26px;
   --head: 56px;
-  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px; --r-card: 28px; --r-stage: 32px;
+  --r-s: 8px; --r-m: 16px; --r-l: 24px; --r-full: 999px; --r-card: 28px; --r-pic: 12px; --r-stage: 32px;
   --ease: cubic-bezier(.22, 1, .36, 1);
   --spring: cubic-bezier(.32, .72, 0, 1);
   /* A press gives and comes back past its size once: the buttons, the thumb of the two places. */
@@ -2371,12 +2371,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .index-which button { min-height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; }
 .index-which button[aria-pressed='true'] { background: rgb(var(--ink) / .16); }
 .index-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 12px; margin: 0; padding: 0; list-style: none; }
-.index-pic { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-m); background-size: cover !important; background-position: center !important; }
+.index-pic { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-pic); background-size: cover !important; background-position: center !important; }
 .index-grid span { display: -webkit-box; margin-top: 8px; font-size: var(--fs-2); line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 @media (min-width: 600px) {
   .ix { top: max(var(--safe-top), 28px); bottom: auto; width: 52px; height: 52px; }
   .index-grid { grid-template-columns: repeat(5, 1fr); gap: 28px 20px; }
   .index-grid span { font-size: var(--fs-3); line-height: 20px; }
+  .index-pic { border-radius: var(--r-m); }
 }
 @media (min-width: 1200px) {
   .index-back { left: 40px; width: 56px; height: 56px; }
@@ -2386,3 +2387,31 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .index-grid { grid-template-columns: repeat(6, 1fr); gap: 36px 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .index { animation: none; } }
+
+/* A maker's page as the design draws it: Back at the top left, the face and name, two works a row. */
+.app:not([data-focus], [data-reel]) .maker { z-index: 9; }
+.app:has(.maker):not([data-focus], [data-reel]) .header > :is(.mark, .end, .ix) { visibility: hidden; }
+.maker { padding: 0 24px calc(var(--safe-bottom) + 112px); animation-duration: 200ms; }
+.maker-head { position: static; flex-wrap: wrap; column-gap: 16px; row-gap: 0; padding: calc(var(--head-y) + 80px) 0 28px; margin: 0; }
+.maker-close { position: absolute; left: 16px; top: var(--head-y); width: 48px; height: 48px; background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 .75px rgb(var(--ink) / .14); }
+.maker-close svg { width: 24px; height: 24px; }
+.maker-face { width: 72px; height: 72px; font-size: var(--fs-7); }
+.maker-head h2 { font-size: var(--fs-14); line-height: 32px; }
+.maker-count { flex-wrap: wrap; font-size: var(--fs-8); line-height: 20px; }
+.maker-works { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; align-items: start; }
+.maker-works .card { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-m); }
+.maker-works .slot { gap: 0; }
+.maker-works .card-name { display: block; margin-top: 8px; padding: 0; font-size: var(--fs-4); line-height: 22px; }
+.maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.maker-nums { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; min-height: 44px; font-size: var(--fs-2); color: var(--t2); font-variant-numeric: tabular-nums; }
+.maker-nums b { font-weight: 400; }
+@media (max-width: 599px) { .app:has(.maker):not([data-focus], [data-reel]) .header .tabs { top: calc(var(--safe-top) - 4px); bottom: auto; } }
+@media (min-width: 1200px) {
+  .maker { padding: 0 64px 96px; }
+  .maker-head { position: absolute; left: 64px; top: 104px; width: 304px; flex-direction: column; align-items: flex-start; row-gap: 16px; padding: 0; }
+  .maker-close { position: fixed; left: 40px; top: 28px; width: 56px; height: 56px; }
+  .maker-face { width: 168px; height: 168px; font-size: var(--fs-10); }
+  .maker-who { flex: none; max-width: 100%; }
+  .maker-head h2 { font-size: var(--fs-10); line-height: 56px; }
+  .maker-works { margin-left: 336px; padding-top: 104px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 32px; }
+}
