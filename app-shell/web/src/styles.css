@@ -1139,6 +1139,19 @@ body[data-player-full] { overflow: hidden; }
 .comments[data-drag] > * { pointer-events: none; }
 .comments[data-settle] { transition: translate 500ms cubic-bezier(.32, .72, 0, 1); }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
+/* Under the work in its frame (a phone's work screen): the frame gives way to 245 px, and the handle takes the words up to its top. */
+.app[data-view][data-said] :is(.reel, .player-stage) { bottom: auto; height: 245px; }
+.app[data-view][data-said] :is(.view-said, .view-foot, .focus-say, .view-play) { opacity: 0; pointer-events: none; }
+.veil.under { top: calc(var(--head-y, max(var(--safe-top), 12px)) + 60px); background: none; animation: none; }
+.comments[data-under] { --top: calc(max(var(--safe-top), 12px) + 317px); top: var(--top); height: auto; border-radius: var(--r-card) var(--r-card) 0 0; }
+.comments[data-under][data-tall] { --top: calc(max(var(--safe-top), 12px) + 60px); }
+.comments[data-under] .c-list { padding: 0 20px 12px; }
+.comments[data-under] .c-compose { padding-top: 12px; padding-bottom: max(24px, calc(var(--safe-bottom) + 6px)); }
+.comments[data-under][data-keys] .c-compose { padding-bottom: 12px; }
+.c-grip { flex: none; height: 32px; margin-top: 0; display: block; position: relative; touch-action: none; }
+.c-grip::after { content: ''; position: absolute; inset: -12px 0 0; }
+.c-grip .sheet-grip { position: absolute; left: 50%; top: 8px; width: 36px; height: 5px; margin: 0 0 0 -18px; background: var(--t3); opacity: .45; }
+.comments[data-under] :is(.c-compose input, .c-send[data-empty]) { background: var(--fill, var(--raised)); }
 /* Beside the stage (posture.ts), a column and not a sheet: the work goes on at its left, nothing dims, and it stays while the
    works turn. The same place and shadow as the agents' panel, which takes its turn in it. */
 .comments[data-docked] { z-index: 20; left: auto; right: 12px; top: calc(var(--safe-top) + 8px); bottom: auto; width: calc(var(--panel) - 20px); height: auto; max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px); box-sizing: border-box; padding-top: 4px; transform: none; border-radius: var(--r-l); box-shadow: 0 8px 32px rgba(0, 0, 0, .18); animation: column-in 240ms var(--ease) both; }
