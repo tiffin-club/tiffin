@@ -45,6 +45,7 @@ export const FREE_AUDIO = {
 } as const;
 export const AUDIO_FILE = /\.(?:mp3|m4a|ogg|wav)$/i;
 const AUDIO_REF = /\.(?:mp3|m4a|ogg|wav)\b/i;
+type AudioFile = { name: string; bytes?: Uint8Array };
 /** Web Audio making sound in code: a synth node or a buffer the page fills itself, wired to the output and started. */
 const SYNTH = /\bcreateOscillator\s*\(|\bcreateBufferSource\s*\(|\bcreatePeriodicWave\s*\(|\bnew\s+OscillatorNode\b|\bnew\s+AudioBufferSourceNode\b|\bTone\.(?:Synth|Oscillator|OmniOscillator|Noise|MembraneSynth|MetalSynth|AMSynth|FMSynth)\b/;
 const WIRED = /\.connect\s*\(/, STARTED = /\.start\s*\(/;
@@ -201,14 +202,14 @@ function loadsAudio(masked: string, at: number): boolean {
   if (/\.src\s*=\s*[^;{}]*$/.test(before)) return true;
   return callsAround(masked, at).some(audioCallee);
 }
-/** Whether JavaScript loads a recording: a validated data:audio URI, or a path in an audio call or a src assignment — never a mere mention in a comment or a bare string. */
-export function audioRefInCode(code: string): boolean {
+/** Whether JavaScript loads a recording: a validated data:audio URI, a web address, or a path in an audio call or a src assignment that matches a delivered file — never a mere mention in a comment or a bare string. */
+export function audioRefInCode(code: string, files: readonly AudioFile[] = []): boolean {
   const live = stripJsComments(code);
   if (hasRealAudioDataUri(live)) return true;
   const masked = maskJsStrings(live);
   let at = 0;
   for (const part of lexJs(live)) {
-    if (part.kind === 'string' && AUDIO_REF.test(part.body ?? '') && loadsAudio(masked, at)) return true;
+    if (part.kind === 'string' && loadsAudio(masked, at) && validAudioSource(part.body ?? '', files)) return true;
     at += part.text.length;
   }
   return false;
@@ -227,12 +228,39 @@ const attrOf = (tag: string, name: string): string | null => {
   const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>]+))`, 'i').exec(tag);
   return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null;
 };
-const validAudioSource = (raw: string): boolean => {
+/**
+ * A page's own path: './', '/', and a leading 'assets/' all name the same file the page was sent with, and a query or
+ * hash is not part of its name (src/page/paths.ts). Null for a path that climbs or is not whole.
+ */
+function pagePath(raw: string): string | null {
+  let p = raw.trim();
+  const cut = p.search(/[?#]/);
+  if (cut >= 0) p = p.slice(0, cut);
+  try { p = decodeURIComponent(p); } catch { return null; }
+  for (;;) {
+    if (p.startsWith('./')) { p = p.slice(2); continue; }
+    if (p.startsWith('/')) { p = p.slice(1); continue; }
+    if (/^assets\//i.test(p)) { p = p.slice(7); continue; }
+    break;
+  }
+  if (!p || p.includes('\\') || p.split('/').some((part) => !part || part === '.' || part === '..')) return null;
+  return p;
+}
+/**
+ * Whether a source names a recording a phone plays: an http(s) address or a real data:audio URI, or a page-relative file
+ * that was actually delivered with the page. A local path whose file is absent is no recording, whether or not
+ * preload="none" would keep the browser from asking for it (G3, 2026-12-28).
+ */
+const validAudioSource = (raw: string, files: readonly AudioFile[] = []): boolean => {
   const src = raw.trim();
   if (!src || /\s/.test(src)) return false;
   if (/^data:/i.test(src)) return isRealAudioDataUri(src);
-  if (src.startsWith('#') || (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^https?:/i.test(src))) return false;
-  return AUDIO_REF.test(src);
+  if (/^https?:\/\//i.test(src)) return AUDIO_REF.test(src);
+  if (src.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(src)) return false;
+  const path = pagePath(src);
+  if (!path || !AUDIO_REF.test(path)) return false;
+  for (const f of files) if (pagePath(f.name) === path) return true;
+  return false;
 };
 const VIDEO_REF = /\.(?:mp4|webm|ogv|mov|m4v)\b/i;
 const validVideoSource = (raw: string): boolean => {
@@ -258,16 +286,16 @@ export function videoTagHasSource(html: string): boolean {
   return false;
 }
 /** Whether an <audio> tag (or a <source> inside one) names a real recording: non-empty src, an audio path or a validated data:audio URI. */
-export function audioTagHasSource(html: string): boolean {
+export function audioTagHasSource(html: string, files: readonly AudioFile[] = []): boolean {
   const markup = stripHtmlComments(html);
   for (const m of markup.matchAll(/<audio\b[^>]*>/gi)) {
     const src = attrOf(m[0], 'src');
-    if (src !== null && validAudioSource(src)) return true;
+    if (src !== null && validAudioSource(src, files)) return true;
   }
   for (const block of markup.matchAll(/<audio\b[^>]*>([\s\S]*?)<\/audio\s*>/gi)) {
     for (const s of block[1]!.matchAll(/<source\b[^>]*>/gi)) {
       const src = attrOf(s[0], 'src');
-      if (src !== null && validAudioSource(src)) return true;
+      if (src !== null && validAudioSource(src, files)) return true;
     }
   }
   return false;
@@ -280,14 +308,14 @@ export function audioTagHasSource(html: string): boolean {
  * (2026-12-28): hasSynthSound says whether the page makes its own sound in code, and audioAdvice still asks an
  * editorial page for a recording where it has only a synth.
  */
-export function hasAudio(html: string, files: readonly { name: string; bytes?: Uint8Array }[] = []): boolean {
+export function hasAudio(html: string, files: readonly AudioFile[] = []): boolean {
   if (files.some((f) => AUDIO_FILE.test(f.name))) return true;
   const markup = stripHtmlComments(html);
-  if (audioTagHasSource(markup)) return true;
+  if (audioTagHasSource(markup, files)) return true;
   const scripts: string[] = [];
   for (const m of markup.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) scripts.push(m[1]!);
   const code = [...scripts, ...files.filter((f) => /\.m?js$/i.test(f.name) && f.bytes).map((f) => new TextDecoder().decode(f.bytes))].join('\n');
-  return audioRefInCode(code);
+  return audioRefInCode(code, files);
 }
 /** What a page with no audio asset is told, or null where it has one (a recording, an <audio> source); a synth alone is no asset. */
-export const audioAdvice = (html: string, files: readonly { name: string; bytes?: Uint8Array }[] = []): string | null => (hasAudio(html, files) ? null : NO_AUDIO_ASSET);
+export const audioAdvice = (html: string, files: readonly AudioFile[] = []): string | null => (hasAudio(html, files) ? null : NO_AUDIO_ASSET);
