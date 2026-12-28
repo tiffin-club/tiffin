@@ -22,6 +22,16 @@ export function frame(W: number, room: number, wide: boolean): Frame {
   const unit = Math.min(room * (wide ? .45 : .35), W * (wide ? .23 : .42));
   return wide ? { unit, D: 6.4, tilt: .35, step: Math.min(2.86, W / unit * .346), deep: 4.8, small: .84 } : { unit, D: 5.2, tilt: .53, step: W / unit * .345, deep: 6.2, small: .70 };
 }
+/** The eye goes as low as this: just over the floor. */
+export const LOW = .07;
+/** And so high that the furthest of them still stands whole under the top of the room: `over`, how far that is above the feet of the front one (points of the screen). */
+export function high({ unit, D, deep, small, tilt }: Frame, over: number): number {
+  const tall = (t: number): number => (deep * Math.sin(t) + small * 1.15 * Math.cos(t)) * unit * D / (D + deep * Math.cos(t) - small * 1.15 * Math.sin(t));
+  let t = tilt;
+  while (t < .95 && tall(t + .01) < over) t += .01;
+  return t;
+}
+
 /** The place of the one that is so many steps from the front. */
 export function spot(d: number, { step, deep, small }: Aisle): Spot {
   d = off(d);
