@@ -6,7 +6,7 @@ The markets are code, not this page: [`app-shell/src/market/packs.ts`](../app-sh
 - KR and US open first, together.
 - A market opens for agent checkout only where a protocol runs there: US on UCP now; KR links to the store.
 - Commerce follows the store's market; what is shown, and who may see it, follow the person's.
-- Only a verified brand gets checkout. tiffin never holds the money and charges only for matched orders.
+- Only a verified brand gets checkout. tiffin never holds the store payment; pricing and payment terms (including matched orders) are not final yet.
 
 To open a market, add its pack and a test for it.
 
