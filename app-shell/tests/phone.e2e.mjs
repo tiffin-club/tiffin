@@ -62,7 +62,7 @@ async function phone(sheet = 'sent') {
     quiet() { quiet = true; },
     /** From the Lounge's reel, by the slow press: Focus takes the work's own frame. */
     async card() {
-      await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await hold(195, 422, 60); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
+      await app.goto(BASE + '/'); await app.locator(GRID).waitFor({ timeout: 10000 }); await app.locator('.lead-play').click(); await app.waitForTimeout(600); await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 });
       const f = await frame(LIVE); if (await on(app)) fail('a page in its card kept the screen on');
       await hold(195, 422, 1000); await app.locator(TAKEN).waitFor({ timeout: 3000 }).catch(() => fail('Focus did not take the card\'s frame'));
       await app.waitForTimeout(700); return f;
