@@ -6,7 +6,10 @@
 - Published continuously
 - Made to be shared
 
-![Three moments of one scene: lightning has struck a dark field, its sound rolls out in rings, and it reaches a small house](docs/qa/2026-12-25-craft-recipes/storm-count-390x844.jpg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/ring-dark.webp">
+  <img alt="A folding fan, a clock, a parasol, a moon jar, a lamp and an armillary sphere, standing in a ring" src="brand/ring-light.webp">
+</picture>
 
 ## Try it
 
