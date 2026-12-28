@@ -181,8 +181,10 @@ import { filled, keyOf } from '../tongue/key.ts';
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
-    return [innerWidth, innerHeight, r.left, r.width, o && o.width, o && o.height, p && getComputedStyle(p).fontSize].join();
+    return [innerWidth, innerHeight, r.left, r.width, o ? o.width : 0, o ? o.height : 0, p ? parseFloat(getComputedStyle(p).fontSize) : 0];
   }
+  /** Whether it stands otherwise than it did: by a pixel, for a page sets the same words a hair wider or narrower at times. */
+  const moved = (at, then) => at.some((v, i) => Math.abs(v - then[i]) >= 1);
   function beside(e) {
     let row = e;
     while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
@@ -242,12 +244,23 @@ import { filled, keyOf } from '../tongue/key.ts';
   }
   function look() {
     looks = 0;
-    sized.forEach((g, e) => { if (!e.isConnected) sized.delete(e); else if (stands(e) !== g.at || !stays(g.lines[0]) || pageSize(g.lines[0]) !== g.size) { undo(e); g.lines.forEach(([l]) => due.set(l, {})); } });
+    let soon = false;
+    [...sized].forEach(([e, g]) => {
+      if (!e.isConnected) { sized.delete(e); return; }
+      if (sized.get(e) !== g) return;
+      const at = stands(e);
+      if (!moved(at, g.at) && stays(g.lines[0]) && pageSize(g.lines[0]) === g.size) { g.now = null; return; }
+      // Measured anew once it stands still, in one go: the size between the two is never seen.
+      if (g.now && moved(at, g.now) && (g.n = (g.n || 0) + 1) >= 50) undo(e);
+      else if (g.now && !moved(at, g.now)) { undo(e); g.lines.forEach(([l]) => fit(l)); } else { g.now = at; soon = true; }
+    });
     due.forEach((d, e) => {
       const at = e.isConnected && stands(e);
-      if (at && at !== d.at && (d.n = (d.n || 0) + 1) < 50) d.at = at; else { due.delete(e); if (at === d.at) fit(e); }
+      if (at && moved(at, d.at) && (d.n = (d.n || 0) + 1) < 50) { d.at = at; return; }
+      due.delete(e);
+      if (at && !moved(at, d.at)) fit(e);
     });
-    if (due.size || sized.size) looks = setTimeout(look, due.size ? 60 : 500);
+    if (due.size || sized.size) looks = setTimeout(look, due.size || soon ? 60 : 500);
   }
   const sides = new IntersectionObserver((es) => {
     es.forEach((e) => { if (e.isIntersecting && textOff(e.target) > 1 && !due.has(e.target)) due.set(e.target, { at: stands(e.target) }); });
