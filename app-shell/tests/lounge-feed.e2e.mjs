@@ -89,6 +89,8 @@ async function run(W, H, look) {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const tap = async (x, y, ms = 60) => { await touch('touchStart', x, y); await sleep(ms); await touch('touchEnd'); };
   const sweep = async (y0, y1, x = W / 2) => { await touch('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await touch('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(16); } await touch('touchEnd'); };
+  // A wide screen has a work upright in its middle, four fifths of the height wide; every other screen is all its.
+  const whole = () => (W >= 900 && H >= 600 && W >= H ? `${Math.round(W / 2 - H * .4)},0,${Math.round(H * .8)},${H}` : `0,0,${W},${H}`);
   const IN = '.reel .leaf[data-rel="0"] ', reel = () => app.evaluate((q) => { const c = document.querySelector(q + '.card'), r = c?.getBoundingClientRect(); return c && { id: c.dataset.page, box: [r.x, r.y, r.width, r.height].map(Math.round).join(), rail: Boolean(document.querySelector('.rail')), header: getComputedStyle(document.querySelector('.header')).visibility, focus: document.querySelector('.app').hasAttribute('data-focus'), grid: document.querySelectorAll('.work .card-live').length }; }, IN);
   const playsIn = (when) => app.waitForSelector(IN + '.card-live[data-drawn]', { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the reel's work does not play`));
 
@@ -99,10 +101,10 @@ async function run(W, H, look) {
 
   // A tap opens the reel on that work, over the whole screen, with nothing of the app's over it but the way out.
   await tap(mid.x, mid.y); await sleep(900);
-  if (!(await app.locator('.view').count()) || await reel()) fail(`a tap on ${mid.id} does not open its own screen`);
+  if (!(await app.locator('.view').count())) fail(`a tap on ${mid.id} does not open its own screen`);
   await app.locator('.view-play').click(); await sleep(900); await playsIn('opened by Play');
   const opened = await reel();
-  if (!opened || opened.id !== mid.id || opened.box !== `0,0,${W},${H}` || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
+  if (!opened || opened.id !== mid.id || opened.box !== whole() || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
   await shot('3-reel');
 
   // A swipe up is the next work, down the one before, and a rested finger that swipes only turns.
@@ -134,7 +136,7 @@ async function run(W, H, look) {
   const loads = asked.length, was = await app.evaluateHandle((q) => document.querySelector(q), IN + '.card-live');
   await tap(W / 2, H * .5, 950); await sleep(900);
   const full = await app.evaluate(([f]) => { const on = document.querySelector('.card-live[data-focus]'), r = on?.getBoundingClientRect(); return { same: on === f, box: r ? [r.x, r.y, r.width, r.height].map(Math.round).join() : 'none', top: document.elementFromPoint(innerWidth / 2, innerHeight / 3) === on }; }, [was]);
-  if (!full.same || !full.top || full.box !== `0,0,${W},${H}`) fail(`Focus did not go on with the reel's page over the screen: ${JSON.stringify(full)}`);
+  if (!full.same || !full.top || full.box !== whole()) fail(`Focus did not go on with the reel's page over the screen: ${JSON.stringify(full)}`);
   if (asked.slice(loads).includes(second?.id)) fail('Focus loaded the page again');
   await shot('6-focus');
   await app.evaluate(() => history.back()); await sleep(600);

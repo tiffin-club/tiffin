@@ -599,15 +599,17 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 @media (min-width: 720px) and (min-height: 600px) { .pf-sheet.page-ask { bottom: auto; top: 50%; translate: 0 -50%; } }
 /* The menu: a panel over the work as it stands, dimmed and never blurred around it, for it is still what is looked at; the words are
    read over the panel, never over the work's own. The row chosen is told by its mark and its white; the rows stand in the thumb's half of a phone. */
-.pause { position: absolute; inset: 0; z-index: 20; overscroll-behavior: contain; touch-action: none; animation: fade 160ms var(--ease); -webkit-backdrop-filter: blur(8px) saturate(1.7) brightness(.38); backdrop-filter: blur(8px) saturate(1.7) brightness(.38); }
-:root[data-look='light'] .pause { background: rgb(255 255 255 / .88); -webkit-backdrop-filter: blur(8px) saturate(1.7); backdrop-filter: blur(8px) saturate(1.7); }
+.pause { position: absolute; inset: 0; z-index: 20; overscroll-behavior: contain; touch-action: none; animation: fade 160ms var(--ease); }
+.pause::before, .pause::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.pause::before { opacity: .8; -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); }
+.pause::after { background: rgb(0 0 0 / .62); }
+:root[data-look='light'] .pause::after { background: rgb(255 255 255 / .88); }
 .pause button { position: absolute; display: grid; place-items: center; border-radius: var(--r-full); touch-action: manipulation; }
-.pause button i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: inherit; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); transition: transform 420ms var(--spring); }
+.pause button i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: inherit; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); transition: scale 160ms var(--ease); }
 :root[data-look='light'] .pause button i { color: #161614; background: rgb(255 255 255 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
-.pause button:active i { transform: scale(1.12); transition-duration: 140ms; }
-.pause button i svg { width: 36%; height: 36%; }
+.pause button:active i { scale: .97; transition-duration: 90ms; }
+.pause button i svg { width: 24px; height: 24px; }
 .pause-play i svg { width: 28%; height: 28%; }
-.pause-leave i svg { width: 42%; height: 42%; }
 .app:has(.pause) .focus-more i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
 :root[data-look='light'] .app:has(.pause) .focus-more i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
 .pause-play { left: 12px; bottom: calc(var(--foot) - 4px); width: 64px; height: 64px; }
@@ -2301,16 +2303,22 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 :root[data-look='light'] .lead-play::before { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
 :root[data-look='light'] .slot[data-glass-plain] .lead-play, :root[data-look='light'] .slot:not([data-glass]) .lead-play { color: #161614; }
 
-/* The work screen (WorkView.tsx): the work plays in its frame, and the rest stands around it. */
-.app[data-view] .cube { visibility: hidden; }
-.app[data-view] .card-live[data-focus] { visibility: visible; }
+/* On a wide screen a work stands upright: it fills the height, four fifths of it wide, and its colour goes on to both sides. Its marks keep the screen's corners, in white. A button turns it to take the whole screen. */
+.focus-turn { display: none; }
+@media (min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  .focus-turn { display: grid; top: var(--head-y); right: 108px; width: 56px; height: 56px; }
+  .app[data-small]:not([data-back]) .focus-turn { translate: 70px 0; scale: .5; }
+  .app:not([data-view], [data-flat]) .reel, .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
+  .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
+  .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say { opacity: 0; pointer-events: none; }
+  .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-turn, .focus-pause, .focus-hand) i { color: #fff !important; }
+  .app:not([data-view], [data-flat]) .reel-name { color: #fff !important; right: calc(50% + 40dvh + 24px); }
+  .app:not([data-view], [data-flat]) .reel-name::before { display: none; }
+}
+/* The work screen (WorkView.tsx): the reel stands in a frame, turns there as it does over the whole screen, and the rest stands around it. */
 .app[data-view] .face { background: var(--deep) !important; }
-.app[data-view] .strip .slot { background: none !important; box-shadow: none !important; }
-.app[data-view] .strip .slot:has(> .card-live[data-focus]) > .card { visibility: hidden; }
-.app[data-view] .strip .work:not(:has(.card-live[data-focus])), .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
-/* The card's own frame, taken by Focus (InPlace.tsx), stands in the same box as the stage's. */
-.app[data-view] .work .card-live[data-focus] { left: calc(12px - var(--x, 0px)); top: calc(var(--head-y) + 60px - var(--y, 0px)); width: calc(var(--w) - 24px); height: calc(var(--h) - var(--head-y) - 60px - var(--foot) - 156px); border-radius: var(--r-card); }
-.app[data-view] .player-stage { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); overflow: hidden; isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+.app[data-view] .strip .work, .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
+.app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
 .app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .vers, .phone-lit) { display: none; }
 .app[data-view] .focus-say { opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
 .view { position: absolute; inset: 0; z-index: 12; pointer-events: none; color: var(--t1); animation: fade 200ms var(--ease); }
@@ -2330,8 +2338,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .view-acts button { min-width: 61px; height: 56px; padding: 0 9px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .view-acts b { font-size: var(--fs-8); font-weight: 500; line-height: 22px; font-variant-numeric: tabular-nums; }
 @media (min-width: 1100px) {
-  .app[data-view] .work .card-live[data-focus] { left: calc(var(--w) / 2 - 544px - var(--x, 0px)); top: calc(50px - var(--y, 0px)); width: 640px; height: calc(var(--h) - 100px); border-radius: var(--r-stage); }
-  .app[data-view] .player-stage { top: 50px; bottom: 50px; left: calc(50% - 544px); right: auto; width: 640px; border-radius: var(--r-stage); }
+  .app[data-view] .reel { top: 50px; bottom: 50px; left: calc(50% - 544px); right: auto; width: 640px; border-radius: var(--r-stage); }
   .view-back { left: 40px; width: 56px; height: 56px; }
   .view-more { right: 40px; width: 56px; height: 56px; }
   .view-head { left: calc(50% + 176px); right: auto; width: 440px; top: 104px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px; }
@@ -2341,6 +2348,6 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .view-said { left: calc(50% + 176px); right: auto; width: 440px; top: 220px; font-size: var(--fs-5); line-height: 28px; -webkit-line-clamp: 6; }
   .view-acts { left: calc(50% + 176px); bottom: 50px; height: 60px; }
   .view-acts button { height: 60px; min-width: 68px; }
-  .app[data-view] .focus-say { left: calc(50% + 326px); right: auto; width: 236px; height: 60px; bottom: 50px; }
+  .app[data-view] .focus-say { left: calc(50% + 476px); right: auto; width: 140px; height: 60px; bottom: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { .view { animation: none; } }

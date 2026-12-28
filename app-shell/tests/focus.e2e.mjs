@@ -83,7 +83,7 @@ try {
   if (!(await headerShown())) fail('the header is away over the grid');
   // A press on a work's picture opens its own screen, a slow one too; Back leads to the grid, and Play gives it the whole screen.
   await touch('touchStart', 195, 300); await app.waitForTimeout(1000); await touch('touchEnd'); await app.waitForTimeout(900);
-  if (!(await app.locator('.view').count()) || await app.locator('.reel').count() || await app.locator('.rail').count()) fail('a press on a picture does not open the work\'s own screen');
+  if (!(await app.locator('.view').count()) || await app.locator('.rail').count()) fail('a press on a picture does not open the work\'s own screen');
   await app.locator('.view-back').click(); await app.waitForTimeout(700);
   if (await focused() || !(await headerShown())) fail('Back from the work\'s screen does not lead to the grid');
   await app.locator('.lead-play').click();

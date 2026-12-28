@@ -119,3 +119,5 @@ export const Chapters = (): JSX.Element => <I><rect x="4" y="7" width="12" heigh
 export const Ribbon = ({ on }: { on?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" /></svg>;
 /** A kind of screen a page is looked at on (ais.ts). */
 export const Screen = ({ kind }: { kind: keyof typeof SCREEN_PATHS }): JSX.Element => <I size={18}><path d={SCREEN_PATHS[kind]} /></I>;
+/** A work turned to lie across the screen. */
+export const Wide = (): JSX.Element => <I><rect x="4" y="7" width="16" height="10" rx="2.5" /></I>;
