@@ -60,11 +60,20 @@ describe('the translations of a work', () => {
     w.page('pg_link', { html: `<html><body>${many}</body></html>` }); w.box.said = [];
     const says = w.engine.says; let n = 0;
     w.engine.says = (s, into) => { if (++n === 80) w.engine.down = true; return says(s, into); };
-    await expect(w.make('pg_link', 'ja')).rejects.toThrow('529');
+    expect(await w.make('pg_link', 'ja')).toBe('later');
     expect([w.row('pg_link')!.state, Object.keys(w.dictionary('pg_link', 'ja')!).length]).toEqual(['waiting', 80]);
     w.engine.down = false; w.calls.length = 0;
     expect(await w.make('pg_link', 'ja', NOW + 1000)).toBe('ready');
     expect([w.calls.flatMap((c) => c.words).length, w.heard.length]).toEqual([21, 1]);
+  });
+
+  it('go on ten minutes after the engine answers nobody, however long that was, and nothing asked in vain is counted', async () => {
+    const w = world(); w.page('pg_a', { lounge: true }); w.engine.down = true;
+    const spent = () => (w.raw.prepare("SELECT n FROM spend WHERE key = 'words'").get() as { n: number }).n;
+    for (let i = 0; i < 12; i++) expect(await w.make('pg_a', undefined, NOW + i * 10 * 60_000)).toBe('later');
+    expect([w.row('pg_a')!.state, w.row('pg_a')!.goes, w.row('pg_a')!.next_at, spent()]).toEqual(['waiting', 0, NOW + 12 * 10 * 60_000, 0]);
+    w.engine.down = false;
+    expect([await wordsDue(w.env, NOW + 12 * 10 * 60_000), await w.make('pg_a', undefined, NOW + 12 * 10 * 60_000), w.heard.length]).toEqual([['pg_a'], 'ready', 1]);
   });
 
   it('are asked for once more where a reader could not read them, and the better of the two is kept', async () => {

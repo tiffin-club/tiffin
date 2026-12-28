@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keysOf, spoken, textsIn, wordsIn, wordsInScript, MOST_LETTERS } from '../src/tongue/gather.js';
 import { filled, keyOf, sameNumbers } from '../src/tongue/key.js';
-import { calls, CALL_LETTERS, CALL_STRINGS, kept, translate } from '../src/tongue/translate.js';
+import { calls, CALL_LETTERS, CALL_STRINGS, kept, NoAnswer, translate } from '../src/tongue/translate.js';
 import { needs, speechOf, tongueOf, type Speech } from '../src/tongue/which.js';
 
 /*
@@ -145,6 +145,11 @@ describe('a translation', () => {
     expect(JSON.parse(n.sent[0]!.messages[0].content).words).toEqual([{ i: 0, s: 'Jan {0}, {1}', eg: 'Jan 27, 2024' }, { i: 1, s: 'Speed' }]);
     expect((await translate(env, { title: '', to: 'en', words: ['시작'] }, answers({ stop_reason: 'refusal', content: [] }).get)).said.size).toBe(0);
     await expect(translate(env, { title: '', to: 'en', words: ['시작'] }, answers({ status: 529 }).get)).rejects.toThrow('529');
+    // Nobody is answered, or this work alone is not.
+    for (const [status, body, is] of [[529, 'busy', true], [429, '', true], [401, '', true], [400, 'Your credit balance is too low', true], [400, 'prompt is too long', false], [413, '', false]] as const) {
+      const e = await translate(env, { title: '', to: 'en', words: ['시작'] }, (async () => new Response(body, { status })) as unknown as typeof fetch).catch((x: unknown) => x);
+      expect([status, e instanceof NoAnswer]).toEqual([status, is]);
+    }
   });
   it('is asked for a call\'s worth at a time, in order', () => {
     const words = [...Array.from({ length: 200 }, (_, i) => `줄 ${i}`), 'x'.repeat(CALL_LETTERS + 1), '끝'], c = calls(words);

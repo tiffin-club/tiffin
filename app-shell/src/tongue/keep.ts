@@ -7,7 +7,7 @@ import type { MeterEnv } from '../make/meter.js';
 import { keysOf, linesOf, wordsIn } from './gather.js';
 import { hear, LINE } from './hear.js';
 import { filled, keyOf } from './key.js';
-import { calls, ENGINE, translate, unread, type EngineEnv } from './translate.js';
+import { calls, ENGINE, NoAnswer, translate, unread, type EngineEnv } from './translate.js';
 import { isTongue, needs, speechOf, TONGUES, type Speech, type Tongue } from './which.js';
 
 /*
@@ -41,6 +41,8 @@ export interface Made { n: number; title?: string; subtitle?: string }
 
 /** How long one go holds its page, the waits before a page is tried again, and how often one is played that no box could play. */
 export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6 * 3600_000, 24 * 3600_000] as const, PLAYS = 4;
+/** The wait where the engine answers nobody: it is not the page's doing, and the clock takes the page up again. */
+const NOBODY_MS = 10 * 60_000;
 /** The most translations asked for in a day, by everyone together. */
 export const CALLS_A_DAY = 8000;
 /** The most pages one tick of the clock sends to the queue. */
@@ -79,7 +81,7 @@ async function read(env: WordsEnv, page: Page): Promise<{ g: Gathered; play: () 
   return { g: of(null), play: async () => { const heard = await hear(env, withInitialData(html, data), files); return heard && of(heard); } };
 }
 
-/** Takes from the day's translations, all that one go will ask for or nothing. */
+/** Takes from the day's translations, all that one go will ask for or nothing; less than none gives back. */
 async function spend(db: D1Database, n: number, now: number): Promise<boolean> {
   const r = await db.prepare("INSERT INTO spend (key, day, n) VALUES ('words', ?1, ?2) ON CONFLICT(key, day) DO UPDATE SET n = n + ?2 RETURNING n").bind(day(now), n).first<{ n: number }>();
   return (r?.n ?? 0) <= CALLS_A_DAY;
@@ -107,7 +109,7 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
   for (const k of need) if (had?.engine === ENGINE && had.words[k] !== undefined) words[k] = had.words[k];
   const asks = calls(need.filter((k) => words[k] === undefined));
   if (asks.length && !await spend(env.DB!, asks.length, now)) throw new DaySpent('words: the day is spent');
-  for (const ask of asks) {
+  for (const [i, ask] of asks.entries()) try {
     const known = namesIn(page.title, ask, words), a = await translate(env, { title: page.title, to, words: ask, nums: g.nums, known }, get), left = ask.filter((k) => !a.said.has(k) || unread(k, a.said.get(k)!, to));
     // What did not come back, or came back unread, is asked for once more, without the numbers it was seen with: they may have been written where their places stand. What is still not there stands as it is.
     const b = left.length ? await translate(env, { title: page.title, to, words: left, known, again: true }, get) : null;
@@ -116,7 +118,7 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
     for (const k of ask) if (words[k] && ofItsName(k, own, words[own] || own)) words[k] = '';
     console.log(JSON.stringify({ event: 'words.translated', page: page.id, to, strings: ask.length, said: a.said.size + (b?.said.size ?? 0), calls: a.calls + (b?.calls ?? 0), tokens_in: a.in + (b?.in ?? 0), tokens_out: a.out + (b?.out ?? 0) }));
     await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
-  }
+  } catch (e) { if (e instanceof NoAnswer) await spend(env.DB!, i - asks.length, now); throw e; }
   if (had && !asks.length && Object.keys(had.words).length !== need.length) await r2.put(tongueAt(page.id, to), JSON.stringify({ engine: ENGINE, words } satisfies Dictionary), { httpMetadata: { contentType: 'application/json' } });
   const named = (s: string | null): string | null => { const k = keyOf(s ?? ''), w = k && words[k.key]; return w ? filled(w, k.nums, to) : null; }, title = named(page.title), subtitle = named(page.subtitle);
   return { n: Object.values(words).filter(Boolean).length, ...(title ? { title } : {}), ...(subtitle ? { subtitle } : {}) };
@@ -125,8 +127,8 @@ async function into(env: WordsEnv, page: Page, g: Gathered, to: Tongue, now: num
 /** What one go came to: done, or nothing to do (no such page for others, or one already being made). */
 export type Went = 'ready' | 'idle' | 'later';
 /**
- * Makes a page's translations, one go at a time. Throws where the engine did not answer, with what was made kept and the
- * row waiting, so that going again costs only what is left.
+ * Makes a page's translations, one go at a time. Throws where a call failed, with what was made kept and the row waiting,
+ * so that going again asks only for what is left; `later` where the engine answers nobody.
  */
 export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Date.now(), get: typeof fetch = fetch): Promise<Went> {
   if (!wordsOn(env)) return 'idle';
@@ -143,8 +145,8 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
   // Being made: the tongue is written down, and whoever makes it sees it at the end.
   if (!row) { if (to) await ask(db, id, to); return 'idle'; }
   const made = JSON.parse(row.made) as MadeBy;
-  /** Lets go of the page: ready, or to be taken up again at `next`. */
-  const leave = (next: number | null) => db.prepare("UPDATE page_words SET state = ?2, made = ?3, next_at = ?4, goes = CASE WHEN ?4 IS NULL THEN 0 ELSE goes END WHERE page_id = ?1 AND at = ?5 RETURNING asked").bind(id, next === null ? 'ready' : 'waiting', JSON.stringify(made), next, now).first<{ asked: string }>();
+  /** Lets go of the page: ready, or to be taken up again at `next`; what was not the page's doing is no go of its. */
+  const leave = (next: number | null, goes = row.goes) => db.prepare("UPDATE page_words SET state = ?2, made = ?3, next_at = ?4, goes = ?6 WHERE page_id = ?1 AND at = ?5 RETURNING asked").bind(id, next === null ? 'ready' : 'waiting', JSON.stringify(made), next, now, next === null ? 0 : goes).first<{ asked: string }>();
   const again = now + RETRY_MS[Math.min(row.goes, RETRY_MS.length) - 1]!;
   try {
     const asked = [...new Set([...JSON.parse(row.asked) as unknown[], to])].filter(isTongue), want = page.lounge ? TONGUES : asked;
@@ -177,7 +179,8 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
     console.log(JSON.stringify({ event: 'words.made', page: id, version: page.version, heard: g.heard, strings: g.keys.length, made: Object.fromEntries(Object.entries(made).map(([t, m]) => [t, m.n])), ms: Date.now() - now }));
     return unheard ? 'later' : 'ready';
   } catch (e) {
-    if (e instanceof DaySpent) { await leave(Date.parse(day(now)) + 86_400_000); return 'later'; }
+    if (e instanceof DaySpent) { await leave(Date.parse(day(now)) + 86_400_000, row.goes - 1); return 'later'; }
+    if (e instanceof NoAnswer) { console.error(JSON.stringify({ level: 'warn', event: 'words.no_answer', page: id, message: e.message })); await leave(now + NOBODY_MS, row.goes - 1); return 'later'; }
     await leave(again); throw e;
   }
 }
