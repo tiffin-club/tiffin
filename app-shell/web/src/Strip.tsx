@@ -1,8 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { leadGlass } from './leadglass.js';
+import { tintOf } from './initial.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { isShot } from './ready.js';
-import { Dots } from './icons.js';
+import { Bubble, Dots, Heart, LeadMore, LeadPlay } from './icons.js';
 import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
@@ -12,6 +14,14 @@ import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
 import { Named } from './Named.js';
+import { jellied } from './jelly.js';
+
+/** Play gives under a finger, and has the bending glass under it. */
+export const pressed = (el: HTMLButtonElement | null): (() => void) | void => {
+  if (!el) return;
+  const give = jellied(el), glass = leadGlass(el);
+  return () => { give?.(); glass?.(); };
+};
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };
@@ -37,8 +47,13 @@ export const Strip = forwardRef<HTMLDivElement, {
   news: (p: PageInfo) => boolean;
   /** What the Lounge shows while it holds nothing (First.tsx). */
   empty?: ReactNode;
+  /** The first card's own row (the lead): its heart and its comments, as the person has them. */
+  lead?: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void };
   /** The dots by a name: what can be done with the work. */
   onMenu: (id: string) => void;
+  /** A press on a work's picture: it opens in its own frame (WorkView.tsx). Play goes straight to the whole screen. */
+  /** A press on a picture: the work's screen, by the card's key (a work stands once a round). */
+  onView?: (key: string) => void;
   /** The work the reel stands on, by its key; none, the grid. */
   reel: string | null;
   onReel: (key: string) => void;
@@ -60,7 +75,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   onStage: (id: string) => void;
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, onMenu, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -151,13 +166,18 @@ export const Strip = forwardRef<HTMLDivElement, {
     return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
       <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
         <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-          onClick={(e) => open(m.key, e.currentTarget.parentElement!)}></button>
+          onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
+        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
         <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
       </div>
       {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
-        <div className="work-words"><b><Named t={p.title} /></b>{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}>{p.maker.name}</button>}</div>
-        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><Dots /></button>
+        <div className="work-words"><b><Named t={p.title} /></b>{i === 0 && p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{i === 0 && (p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
+        <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}>{i === 0 ? <LeadMore /> : <Dots />}</button>
+        {i === 0 && lead && <div className="work-counts">
+          <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>
+          <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Comments" onClick={() => lead.onComments(p)}><Bubble size={22} />{lead.comments(p) > 0 && <b>{lead.comments(p)}</b>}</button>
+        </div>}
       </div>
     </article>;
   };

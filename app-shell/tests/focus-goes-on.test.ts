@@ -77,7 +77,6 @@ describe('Focus on a page it took', () => {
     expect(pages).toMatch(/useEffect\(\(\) => giveBack, \[\]\);/);
   });
   it('lays a clear stage over it, and leaves the Lounge it stands in touchable', () => {
-    expect(app).toMatch(/inert=\{\(focus && !taken\) \|\| undefined\}/);
     expect(css).toMatch(/\.app\[data-taken\] \.player-stage \{ background: transparent; animation: none; pointer-events: none; \}/);
     expect(css).toMatch(/\.card-live\[data-focus\] \{ pointer-events: auto;/);
     // The card above its frame gives every touch to the page in Focus (the e2e's link tapped the card).

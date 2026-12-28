@@ -17,13 +17,14 @@ export interface Version {
   html: string; sent: string | null; data: string | null; files: Files;
   by: string; via: Via; message: string | null; at: number;
   /** Marked by its maker. */ kept: boolean; /** tiffin's picture of the page as it then was, by content; '' where none could be shot. */ shot: string | null;
+  /** The model that made it, and its level, as its agent said (meta.ts). */ model?: string; thinking?: string;
 }
 /** What a version is made of: the page as it now stands, and who changed it. */
-export type Next = Omit<Version, 'version' | 'at' | 'kept' | 'shot'>;
+export type Next = Omit<Version, 'version' | 'at' | 'kept' | 'shot' | 'model' | 'thinking'>;
 
-type Row = { version: number; title: string; subtitle: string | null; cover: string | null; color: string; html_sha: string; sent_sha: string | null; data_sha: string | null; files: string; by: string; via: Via; message: string | null; at: number; kept: number; shot: string | null };
-const COLS = 'version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, kept, shot';
-const fromRow = (r: Row): Version => ({ version: r.version, title: r.title, subtitle: r.subtitle, cover: r.cover, color: r.color, html: r.html_sha, sent: r.sent_sha, data: r.data_sha, files: JSON.parse(r.files) as Files, by: r.by, via: r.via, message: r.message, at: r.at, kept: r.kept === 1, shot: r.shot });
+type Row = { version: number; title: string; subtitle: string | null; cover: string | null; color: string; html_sha: string; sent_sha: string | null; data_sha: string | null; files: string; by: string; via: Via; message: string | null; at: number; kept: number; shot: string | null; model?: string | null; thinking?: string | null };
+const COLS = 'version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, kept, shot, model, thinking';
+const fromRow = (r: Row): Version => ({ version: r.version, title: r.title, subtitle: r.subtitle, cover: r.cover, color: r.color, html: r.html_sha, sent: r.sent_sha, data: r.data_sha, files: JSON.parse(r.files) as Files, by: r.by, via: r.via, message: r.message, at: r.at, kept: r.kept === 1, shot: r.shot, ...(r.model ? { model: r.model, ...(r.thinking ? { thinking: r.thinking } : {}) } : {}) });
 
 export const shaOf = async (b: Uint8Array | string): Promise<string> =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', typeof b === 'string' ? new TextEncoder().encode(b) : b)), (x) => x.toString(16).padStart(2, '0')).join('');
@@ -54,10 +55,12 @@ export async function versionsOf(db: D1Database, page: string): Promise<Version[
   return ((await db.prepare(`SELECT ${COLS} FROM page_versions WHERE page_id = ? ORDER BY version DESC`).bind(page).all<Row>()).results ?? []).map(fromRow);
 }
 
+/** A version of the same html, brought back or with other data, is still that model's work until another says it is theirs (meta.ts). */
+const same = (col: 'model' | 'thinking'): string => `SELECT s.${col} FROM page_versions s WHERE s.page_id = ?1 AND s.html_sha = ?6 AND s.model IS NOT NULL ORDER BY s.version DESC LIMIT 1`;
 /** Keeps the page as it now stands as its next version, with the change that made it (changes.ts), both or neither. */
 export async function record(db: D1Database, page: string, v: Next, at = Date.now(), change?: Omit<Change, 'at' | 'by'>): Promise<{ version: number; change: number | null }> {
-  const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at)
-    SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 FROM page_versions WHERE page_id = ?1 RETURNING version`)
+  const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, model, thinking)
+    SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, (${same('model')}), (${same('thinking')}) FROM page_versions WHERE page_id = ?1 RETURNING version`)
     .bind(page, v.title, v.subtitle, v.cover, v.color, v.html, v.sent, v.data, JSON.stringify(v.files), v.by, v.via, v.message, at);
   const [r, c] = await db.batch<{ version?: number; id?: number }>([made, ...(change ? [changeRow(db, page, { ...change, at, by: v.by }, true)] : [])]);
   return { version: r?.results?.[0]?.version ?? 0, change: c?.results?.[0]?.id ?? null };

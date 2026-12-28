@@ -59,7 +59,7 @@ describe('the place in Focus', () => {
   });
   it('stays while the person goes from work to work, and shows on another tiffin', () => {
     expect(app).toMatch(/\}, \[around, more, said, sheetOf, page\?\.id, up\]\);/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
+    expect(app).toMatch(/if \(focus && !came\.current && !\(reel !== null && matchMedia\('\(max-width: 599px\)'\)\.matches\)\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
   });
 });
 
@@ -80,15 +80,3 @@ describe('the tiffins beside', () => {
   });
 });
 
-// Owner 12-26: the line lay in a window of its own over the work ("디테일하고는 따로놀고"). It stands where the name does, under the work playing.
-describe('the line of the work, in the same place', () => {
-  it('scrolls in its own box, both ways, and its words keep one height so that the work over them does not jump', () => {
-    expect(css).toMatch(/\.vers-map \{[^}]*overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;/);
-    expect(css).toMatch(/\.vers-says > p \{ height: 40px;/); expect(css).toMatch(/\.vers-says > div \{ height: 32px;/);
-    expect(css).toMatch(/\.vers-says button \{[^}]*width: 44px; height: 44px;/);
-  });
-  it('is put away by the cards that brought it, by Escape and by the step back, and the work set back stays', () => {
-    expect(app).toMatch(/onSpread=\{\(\) => \(lineUp \? lineAway\(\) : lineUnder\(page\)\)\}/);
-    expect(app).toMatch(/backCloses\(\(\) => foldNow\.current\?\.\(\)\)/);
-  });
-});

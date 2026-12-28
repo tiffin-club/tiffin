@@ -2,7 +2,7 @@
 (function () {
   var k = localStorage.getItem('tiffin.look'), l = k === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.look = l;
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', l === 'light' ? '#f2f2f7' : '#0f0f10');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', l === 'light' ? '#f6f6f4' : '#111112');
 })();
 /* The tone of the dark look (src/tone.ts), set the same way. */
 try { var t = localStorage.getItem('tiffin.tone'); if (t) document.documentElement.dataset.tone = t; } catch (e) {}

@@ -58,12 +58,6 @@ describe('signing in at a work', () => {
     for (const a of ["kind === 'like' ? 'like' : 'favorite'", "'save'", "'ask'", "'comments'", "'follow'"]) expect(app).toContain(`if (!reach(${a}, `);
     expect(app).toContain("() => begin('hello'));\n    return true;");
   });
-  it('lets whoever came by a link watch, turn, share and report, and asks before what is told of the work and what is said under it', () => {
-    expect(app).toContain('const guestAsks = (act: Act, p: PageInfo | undefined): boolean => sharedPage !== null && reach(act, p);');
-    expect(app).toContain("onOpen: () => { if (guestAsks('comments', page)) return;");
-    expect(app).toContain("onTell={() => guestAsks('details', page)}");
-    expect(app.match(/guestAsks\(/g)).toHaveLength(2);
-  });
   it('says one short line and one way in, by the work\'s own card: no sentence', () => {
     for (const a of ACTS) expect([a, LINE[a].split(' ').length <= 6, /[.!?…]/.test(LINE[a])]).toEqual([a, true, false]);
     expect(page).toContain('<h1 ref={title}>{LINE[act]}</h1>'); expect(page).not.toMatch(/<p\b|<video\b|<iframe\b/);

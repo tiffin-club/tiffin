@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { GLASS_CLIENT } from './glass.gen.js';
 import { LENS_CLIENT } from './lens.gen.js';
 import { STORE_CLIENT } from './store.gen.js';
 
@@ -104,7 +105,7 @@ import { STORE_CLIENT } from './store.gen.js';
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
-const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script>`;
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script><script>${GLASS_CLIENT}</script>`;
 
 /** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
 export function atHead(html: string, tags: string): string {

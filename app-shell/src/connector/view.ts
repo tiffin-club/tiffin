@@ -11,6 +11,9 @@ import { SCRIPT_HOSTS } from '../play/serve.js';
 /** What the card may load: the page's libraries and typefaces, and tiffin's own files. It calls no server itself. */
 export const domains = (origin: string): string[] => [origin, ...SCRIPT_HOSTS.map((h) => 'https://' + h), 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
+/** The view with the app's typeface linked from its origin, one of the domains above. */
+export const typed = (html: string, origin: string): string => html.replace('<style>', `<link rel="stylesheet" href="${origin}/assets/fonts/pretendard-1.3.9.css"><style>`);
+
 /** The app the view stands in: what it says of itself, and what it is asked. */
 export const HOST = `  function ai() { return window.openai || null; }
   function send(m) { host.postMessage(m, '*'); }
@@ -381,7 +384,7 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 .close::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:50%;${GLASS}}
 .type label{flex:1;min-width:0;height:48px;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;border-radius:24px;color:#fff;${GLASS}}
 .type .face{width:28px;height:28px;background:rgba(255,255,255,.14);color:#fff}
-.type input{flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:none;color:inherit;font:400 16px/20px -apple-system,system-ui,sans-serif;text-overflow:ellipsis}
+.type input{flex:1;min-width:0;height:44px;padding:0;border:0;outline:0;background:none;color:inherit;font:400 16px/20px Pretendard,-apple-system,system-ui,sans-serif;text-overflow:ellipsis}
 .type input::placeholder{color:rgba(255,255,255,.64)}
 #foot .send{color:#1c1c1e}
 .send::before{content:"";position:absolute;z-index:-1;inset:4px;border-radius:50%;background:#f4f4f5}
@@ -500,8 +503,8 @@ export const LINE = `  function lineLay(ns, W, H) {
   }
   function atLine() { return over ? ' They have its line open, at ' + step.handle + '.' : was ? ' They have turned back to it as it was before the last change.' : ''; }
 `;
-export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minmax(0,1fr) auto clamp(clamp(132px,34%,248px),var(--map,0px),100% - 300px) auto/minmax(0,1fr);background:light-dark(#fafafa,#141415);color:var(--ink)}
-.shot{position:relative;overflow:hidden;background:light-dark(#f4f4f5,#19191b)}
+export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minmax(0,1fr) auto clamp(clamp(132px,34%,248px),var(--map,0px),100% - 300px) auto/minmax(0,1fr);background:light-dark(#f6f6f4,#111112);color:var(--ink)}
+.shot{position:relative;overflow:hidden;background:light-dark(#ececea,#1c1c1e)}
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
 .shot img:nth-child(2){animation:come .2s var(--ease)}
 @keyframes come{from{opacity:0}}
@@ -518,14 +521,14 @@ export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minma
 .step{position:absolute;left:0;top:0;border-radius:8px;background:light-dark(#ececee,#232325)}
 .step::after{content:"";position:absolute;inset:-6px -6px -20px}
 .step img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;border-radius:inherit;pointer-events:none}
-.step b{position:absolute;left:calc(-1*var(--over));right:calc(-1*var(--over));top:calc(100% + 4px);background:light-dark(#fafafa,#141415);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12px;line-height:16px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
+.step b{position:absolute;left:calc(-1*var(--over));right:calc(-1*var(--over));top:calc(100% + 4px);background:light-dark(#f6f6f4,#111112);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12px;line-height:16px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}
 .step[data-current] b{color:var(--ink);font-weight:500}
 .step[data-gone]{background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}
-.step[aria-checked=true]{box-shadow:0 0 0 2px light-dark(#fafafa,#141415),0 0 0 4px var(--ink)}
+.step[aria-checked=true]{box-shadow:0 0 0 2px light-dark(#f6f6f4,#111112),0 0 0 4px var(--ink)}
 .step:focus-visible{outline-offset:6px}
 .do{display:flex;gap:8px;min-height:64px;padding:8px 16px 12px}
 .do button{min-height:44px;padding:0 20px;border-radius:10px;font-weight:500;background:light-dark(#ececee,#232325)}
-.do .off{flex:1;background:var(--ink);color:light-dark(#fafafa,#141415)}
+.do .off{flex:1;background:var(--ink);color:light-dark(#f6f6f4,#111112)}
 .do .off[data-did=take]{padding:8px 12px;font-weight:400;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;cursor:text}
 #bar #way[aria-expanded=true]{color:var(--ink)}
 @media (min-width:900px){#stage .line{grid-template:auto minmax(0,1fr) auto/minmax(280px,38%) minmax(0,1fr)}.shot{grid-row:1/4}.told{padding:40px 32px 0}.map{margin:16px 24px 0}.do{padding:12px 32px 32px}.do .off{flex:0 1 240px}}

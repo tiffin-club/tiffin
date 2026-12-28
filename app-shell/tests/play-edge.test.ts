@@ -82,7 +82,7 @@ describe('the foot of a game is the game\'s', () => {
     expect(css).not.toMatch(/place-says/);
   });
   it('and the page is told no box at its foot', () => {
-    expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);/);
+    expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
   });
 });
 

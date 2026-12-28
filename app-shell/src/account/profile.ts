@@ -2,6 +2,7 @@ import { stripGps } from '../make/gps.js';
 import { bake, personOf, SESS } from './auth.js';
 import { randomId } from './google.js';
 import { dropTerms } from '../page/terms.js';
+import { forgetGiven } from '../ask/says.js';
 import { forgetPages } from '../page/bundle.js';
 import { setOnlyMe } from '../page/byitself.js';
 import { UNDECIDED_CHILD } from '../page/report.js';
@@ -90,6 +91,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
     if (await db.prepare(`SELECT 1 FROM pages WHERE made_by = ? AND id IN (${UNDECIDED_CHILD})`).bind(p.id).first()) return json({ error: 'UNDER_REVIEW' }, 409);
     await dropOwn();
     // The pages made for them, bundles and all (src/page/bundle.ts), then what their tiffins hold.
+    if (env.R2) await forgetGiven({ DB: db, R2: env.R2 }, 'person_id = ?1 OR page_id IN (SELECT id FROM pages WHERE made_by = ?1)', p.id);
     if (env.R2) await forgetPages({ DB: db, R2: env.R2 }, p.id);
     // What they dropped in for their journal, files and rows (src/squirrel/forget.ts).
     await forgetSquirrel({ DB: db, R2: env.R2 }, p.id);

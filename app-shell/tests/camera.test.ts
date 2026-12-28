@@ -43,9 +43,9 @@ describe('the hand', () => {
 });
 
 describe('where it is', () => {
-  const rows = (onCamera?: () => void): (string | undefined)[] => [...renderToStaticMarkup(createElement(Pause, { title: 'T', onResume: () => {}, onCamera, onRestart: () => {}, onLeave: () => {} })).matchAll(/<button[^>]*>(?:<i[^>]*><\/i>)?([^<]*)/g)].map((m) => m[1]);
-  it('a row of the menu, only where the work can be looked round', () => {
-    expect(rows(() => {})).toEqual(['Resume', 'Camera', 'Restart', 'Leave']); expect(rows()).toEqual(['Resume', 'Restart', 'Leave']);
+  const rows = (onCamera?: () => void): (string | undefined)[] => [...renderToStaticMarkup(createElement(Pause, { onResume: () => {}, onCamera, onRestart: () => {}, onLeave: () => {} })).matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+  it('a button of the pause screen, only where the work can be looked round', () => {
+    expect(rows(() => {})).toEqual(['Play', 'From the start', 'Camera', 'Back']); expect(rows()).toEqual(['Play', 'From the start', 'Back']);
   });
   it('every page played carries the lens after the bridge, as built from its source', () => {
     expect(read('../src/play/lens.gen.ts')).toBe(lensModule());

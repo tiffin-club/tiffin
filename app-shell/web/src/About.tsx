@@ -1,0 +1,69 @@
+/**
+ * What a work is, on a phone: the ⋯ of any place opens it. The work melts into its own colour, and on it stand its name, who can open it
+ * or who made it, what made it, its versions and what people say; Like, Save, Share and one more at the foot. On a wide screen this is
+ * the work screen itself (Beside.tsx), and the two columns are the same.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
+import { api, type Line, type PageInfo } from './api.js';
+import { Facts, groundFrom, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Reach } from './Beside.js';
+import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Share } from './icons.js';
+import { kinOf, type Ground } from './sidework.js';
+import { titleParts } from './titleparts.js';
+
+const FAN = 3, FOOT = 136, HEAD = 88, PULLED = 72;
+export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments }: {
+  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
+  onBack: () => void; onPlay: () => void; onMaker?: () => void; onLine: () => void; /** Everything else that is told of it or done with it: a press on its name. */ onDetails: () => void;
+  reach?: Reach; onReach: (at: 0 | 1 | 2, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
+}): JSX.Element {
+  const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(null), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | null>(null), [sure, setSure] = useState(false);
+  const [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
+  useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
+  useEffect(() => { let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color]);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
+  // Escape puts away what is open here, then this; what lies over it hears it first.
+  const leave = useRef(onBack); leave.current = onBack;
+  useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.share')) { e.stopPropagation(); if (open || sure) { setOpen(null); setSure(false); } else leave.current(); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open, sure]);
+  // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
+  useEffect(() => { const was = document.activeElement; box.current?.focus({ preventScroll: true }); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus({ preventScroll: true }); }; }, []);
+  // What does not fit goes in this order: its maker's words, then the list turns inside itself, its last row half seen.
+  useLayoutEffect(() => {
+    const e = box.current; if (!e) return;
+    const lay = (): void => {
+      const list = e.querySelector<HTMLElement>('.beside-list'), top = parseFloat(getComputedStyle(e).getPropertyValue('--head')) || HEAD, room = (): number => innerHeight - FOOT - top - 40 - e.offsetHeight + (list?.offsetHeight ?? 0);
+      readWhole(e); e.removeAttribute('data-tight');
+      if (list) {
+        list.style.height = ''; const full = list.scrollHeight, r = list.dataset.of ? 32 : 44; if (room() < Math.min(full, 110)) e.dataset.tight = '';
+        const lim = Math.min(200, Math.max(66, room())), long = full > lim + 1; list.style.height = `${long ? Math.max(1, Math.floor((lim - r / 2) / r)) * r + r / 2 : full}px`; list.toggleAttribute('data-long', long);
+      } else if (room() < 0) e.dataset.tight = '';
+      setY(e.offsetTop);
+    };
+    lay(); const o = new ResizeObserver(lay); o.observe(e); addEventListener('resize', lay); return () => { o.disconnect(); removeEventListener('resize', lay); };
+  });
+  const kin = kinOf(line, page.id), mine = own || (!kin.made && !kin.org), n = mine ? kin.versions.length : kin.made, fan = (mine ? kin.versions.slice(-FAN) : kin.spins.slice(0, FAN).reverse().map((s) => s.n)).map((v) => v.picture);
+  const tall = Math.max(innerHeight * .5, y + 60), from = Math.max(.06 * innerHeight, y - 260), smooth = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(from var(--ground) r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${(from + (y + 6 - from) * t).toFixed(1)}px`; }).join(', ');
+  const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number): CSSProperties => { const l = ground ? lightOn(page.cover, innerWidth, tall, x, 68) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
+  const toggle = (what: 'reach' | 'models' | 'built' | 'say') => (): void => setOpen((o) => (o === what ? null : what));
+  const four: [string, JSX.Element, string, (() => void) | undefined, boolean?][] = [['Like', <Heart on={liked} size={22} />, likes > 0 ? num(likes) : 'Like', onLike, liked], ['Save', <Bookmark on={saved} />, saved ? 'Saved' : 'Save', onSave, saved], ['Share', shared ? <Check /> : <Share size={22} />, 'Share', onShare],
+    own ? [sure ? 'Move to Trash' : 'Trash', <Bin />, sure ? 'Move to Trash' : 'Trash', onTrash && (() => (sure ? onTrash() : setSure(true)))] : [reported ? 'Reported' : 'Report', reported ? <Check /> : <Flag />, reported ? 'Reported' : 'Report', reported ? undefined : onReport]];
+  return <div className="beside about" role="dialog" aria-label={name} data-ready={ground ? '' : undefined} style={{ '--ground': ground?.c ?? page.color, '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614' } as CSSProperties}
+    onPointerDown={(e) => { down.current = (e.target as Element).closest('.beside-list[data-long]') ? null : [e.clientX, e.clientY]; }} onPointerUp={(e) => { const d = down.current; down.current = null; if (d && e.clientY - d[1] > PULLED && e.clientY - d[1] > 2 * Math.abs(e.clientX - d[0])) onBack(); }}>
+    <i className="about-work" aria-hidden="true" style={{ height: tall, backgroundImage: `linear-gradient(180deg, ${smooth})${page.cover ? `, url("${page.cover}")` : ''}` }} />
+    <button className="about-held" type="button" tabIndex={-1} aria-hidden="true" style={{ height: Math.max(0, y - 16) }} onClick={onBack} />
+    <button className="beside-back about-back tap" type="button" aria-label="Back" style={inkAt(40)} onClick={onBack}><Back /></button>
+    <button className="beside-play about-play tap" type="button" aria-label={`Play ${name}`} style={inkAt(innerWidth - 68)} onClick={onPlay}><LeadPlay />Play</button>
+    <div ref={box} className="beside-words about-words" tabIndex={-1}>
+      <h1 data-long={[...name].length > 26 ? '' : undefined}><button type="button" aria-label={`${name}, details`} onClick={onDetails}>{name}</button></h1>
+      {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}
+      {words && <p>{words}</p>}
+      <Facts page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} />
+      <Opened f={f} open={open} reach={reach} />
+      <div className="about-foot">
+        {fan.length > 1 || n > 1 || (!mine && fan.length > 0) ? <button type="button" onClick={onLine}><span className="about-fan">{fan.map((p, i) => <i key={i} style={{ '--n': i, '--i': i - (fan.length - 1) / 2, backgroundColor: page.color, ...(p ? { backgroundImage: `url("${p}")` } : {}) } as CSSProperties} />)}</span><span className="about-says">{mine ? 'Versions' : 'Made from it'} <b>{num(n)}</b></span></button>
+          : kin.org ? <button type="button" onClick={onLine}><span className="about-fan"><i style={{ '--i': 0, ...(kin.org.picture ? { backgroundImage: `url("${kin.org.picture}")` } : {}) } as CSSProperties} /></span><span className="about-says">From {kin.org.maker ?? titleParts(kin.org.title).name}</span></button> : null}
+        {comments && <button type="button" onClick={comments.onOpen}><span className="about-remark" data-none={remark ? undefined : ''}>{remark?.text ?? 'Say something'}</span><span className="about-says">{remark && <Who name={remark.name} picture={remark.picture} />}Comments{comments.count > 0 && <> <b>{comments.count}</b></>}</span></button>}
+      </div>
+    </div>
+    <div className="about-four">{four.map(([label, icon, says, go, on], i) => <span key={i}><button type="button" className="tap" aria-label={label} aria-pressed={on} disabled={!go} data-sure={label === 'Move to Trash' ? '' : undefined} onClick={go}>{icon}</button><span aria-hidden="true">{says}</span></span>)}</div>
+  </div>;
+}

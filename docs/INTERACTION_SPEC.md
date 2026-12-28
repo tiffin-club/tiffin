@@ -51,6 +51,11 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
+**Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`
+top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
+pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
+name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
    `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
    its place as it happens, in one line (`AskLine.tsx`), and goes once it is read (6 s; what waits for their word stays until it is answered or the work is called back);

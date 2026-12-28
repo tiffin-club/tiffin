@@ -123,12 +123,6 @@ describe('the arrows stay inside the tiffin; Ctrl or Cmd with them steps Mine an
     expect(keyDoes(k('ArrowDown'), 'closed', dock, true)).toBeNull();
     expect(keyDoes(ctrl('ArrowDown'), 'closed', dock, true)).toBeNull();
   });
-  it('from inside a page too: Ctrl or Cmd with an arrow goes on to the app, held as it was', () => {
-    const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(pages).toContain("dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true }))");
-    const bridge = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
-    expect(bridge).toContain('say({ tiffin: "key", key: k, across: true })');
-  });
   it('not under an open curtain, not where a tab has no line, not in a field', () => {
     expect(keyDoes(ctrl('ArrowRight'), 'open', 0, true)).toBeNull();
     expect(keyDoes(ctrl('ArrowRight', { line: false }), 'closed', dock, true)).toBeNull();

@@ -28,7 +28,7 @@ export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(markFo
 export const CONNECTED = 'tiffin:connected';
 
 /** `still`: the marks in a row at rest, one tap each, where something else turns (opening/Room.tsx). */
-export function Connect({ still = false }: { still?: boolean } = {}): JSX.Element {
+export function Connect({ still = false, bare = false }: { still?: boolean; /** Beside the line to paste (PasteAgent), no address stands: the marks copy it. */ bare?: boolean } = {}): JSX.Element {
   const url = location.origin + '/mcp';
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef(0);
@@ -64,7 +64,7 @@ export function Connect({ still = false }: { still?: boolean } = {}): JSX.Elemen
         if (!on && a.copy) copy(a.id, url, `Copied · paste it in ${a.name}`);
         window.open(on ? a.chat : a.add(url), '_blank', 'noopener');
       }} />
-    {!still && <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
+    {!still && !bare && <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
       <McpLogo size={14} /><code>{url.replace(/^https?:\/\//, '')}</code>{said?.id === 'url' ? DONE : COPY}</button>}
     <div className="mcp-said" role="status">{said && said.id !== 'url' ? said.text : ''}</div>
   </div>;

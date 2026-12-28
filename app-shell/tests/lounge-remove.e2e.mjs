@@ -48,8 +48,8 @@ try {
   const open = async (id) => { await app.goto(`${BASE}/?p=${id}`); await app.waitForFunction(() => document.querySelector('.app')?.hasAttribute('data-focus'), null, { timeout: 8000 }); await app.waitForTimeout(500); await more(); };
   // The rail and ✕ are away in Focus until the mouse moves over the page.
   const more = async () => {
-    for (let i = 0; i < 12 && await app.evaluate(() => document.querySelector('.app')?.getAttribute('data-chrome') === 'off'); i++) { await app.mouse.move(150 + i * 7, 300); await app.mouse.move(160 + i * 7, 310); await app.waitForTimeout(400); }
-    await app.locator('.rail [aria-label="More"]').click(); await row('Details').waitFor(); await app.waitForTimeout(500);
+    if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click(); await app.waitForTimeout(500);
+    await app.locator('.rail [aria-label="More"]').click(); await app.locator('.about h1 button, .more-menu').first().waitFor(); if (await app.locator('.about').count()) await app.locator('.about h1 button').click(); await row('Details').waitFor(); await app.waitForTimeout(500);
   };
   const twice = async (name) => { await row(name).click(); await app.waitForTimeout(150); await row(name).click(); await app.waitForTimeout(900); };
 
@@ -102,7 +102,8 @@ try {
   check(await app.evaluate(() => document.querySelector('.face[data-face="profile"]').hasAttribute('data-on')), 'the header leads from the Lounge to Mine');
 
   // 5. Signed out it is someone else's page: neither row.
-  await ctx.clearCookies(); await open(dune); await row('Report').waitFor();
-  check(await row('Move to Mine').count() === 0 && await row('Delete').count() === 0, 'someone else\'s page offers neither');
+  await ctx.clearCookies(); await app.goto(`${BASE}/?p=${dune}`); await app.locator('.app[data-focus]').waitFor({ timeout: 8000 }); await app.waitForTimeout(500);
+  if (!(await app.locator('.app[data-back]').count())) await app.locator('.focus-more').click(); await app.locator('.rail [aria-label="More"]').click(); await app.locator('.about [aria-label="Report"]').waitFor();
+  check(await app.locator('.about [aria-label="Trash"]').count() === 0 && await row('Move to Mine').count() === 0 && await row('Delete').count() === 0, 'someone else\'s page offers neither');
   console.log('lounge-remove: done');
 } finally { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } }

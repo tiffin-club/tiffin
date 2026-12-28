@@ -1,6 +1,8 @@
 /** The worker module for the bridge source as it stands. */
 export function bridgeModule(): string;
 export function lensModule(): string;
+export function glassModule(): string;
+export function painterModule(): string;
 /** The worker module for the store source (src/play/store.client.js) as it stands. */
 export function storeModule(): string;
 /** The worker module for HTML-in-Canvas where the browser lacks it (src/play/canvas.client.js) as it stands. */

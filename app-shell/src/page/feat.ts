@@ -5,6 +5,17 @@
  */
 import { categoryOf, type About, type Category } from './tags.js';
 
+/** What a work holds, as Mine is narrowed by it: read from its html's own calls. */
+export type Kind = 'sound' | 'touch' | 'film' | 'solid' | 'camera';
+const HAS: Record<Kind, RegExp> = {
+  sound: /AudioContext|<audio\b|new Audio\(/,
+  touch: /\b(?:pointer|touch|mouse)(?:down|start|move)\b|\bonclick\b|['"]click['"]/i,
+  film: /<video\b/i,
+  solid: /\bthree\b|webgl|THREE\./i,
+  camera: /getUserMedia/,
+};
+export const kindsOf = (html: string): Kind[] => (Object.keys(HAS) as Kind[]).filter((k) => HAS[k].test(html));
+
 export interface Feat {
   /** scene: 3D (WebGL or three); canvas: drawn on a 2D canvas; svg: drawn in SVG; text: set in type. */
   kind: 'scene' | 'canvas' | 'svg' | 'text';
@@ -13,12 +24,14 @@ export interface Feat {
   dark: boolean;
   /** 0 stands still, 1 moves by CSS (an animation or a transition), 2 draws every frame. */
   motion: 0 | 1 | 2;
+  /** What there is to do or meet in it, as its html says; absent where it was read before this was. */
+  has?: Kind[];
   /** Its category, the one shown on its card, and its own tags and audiences, as its upload said (tags.ts). */
   cat?: Category; tags?: string[]; aud?: string[];
 }
 
 export function featOf(html: string, color: string, about?: About): Feat {
-  const kind = /\bthree\b|webgl|THREE\./i.test(html) ? 'scene' : /<canvas\b/i.test(html) ? 'canvas' : /<svg\b/i.test(html) ? 'svg' : 'text';
+  const kind = HAS.solid.test(html) ? 'scene' : /<canvas\b/i.test(html) ? 'canvas' : /<svg\b/i.test(html) ? 'svg' : 'text';
   const motion = /requestAnimationFrame|tk\.scrub\(/.test(html) ? 2 : /@keyframes|animation\s*:|transition\s*:|\.animate\(/.test(html) ? 1 : 0;
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
   let hue = -1, dark = true;
@@ -32,7 +45,7 @@ export function featOf(html: string, color: string, about?: About): Feat {
       hue = Math.round(h * 2) % 12;
     }
   }
-  return { kind, hue, dark, motion, ...(about ?? {}) };
+  return { kind, hue, dark, motion, has: kindsOf(html), ...(about ?? {}) };
 }
 
 /** A feat as kept, or null where it was kept badly or never. */
@@ -54,4 +67,15 @@ export async function fillFeats(env: { DB: D1Database; R2?: R2Bucket }, pages: {
     p.feat = featOf(html, p.color, { cat: categoryOf(p.title, p.tiffin) });
     await env.DB.prepare('UPDATE pages SET feat = ? WHERE id = ?').bind(JSON.stringify(p.feat), p.id).run();
   }
+}
+
+/** A person's own works kept before what they hold was, read once, the newest first, a few a time. */
+export async function fillKinds(env: { DB: D1Database; R2?: R2Bucket }, person: string, place: string): Promise<void> {
+  if (!env.R2) return;
+  const { R2, DB } = env, old = (await DB.prepare(`SELECT id, title, color, feat FROM pages WHERE made_by = ? AND place = ? AND deleted_at IS NULL AND (feat IS NULL OR json_extract(feat, '$.has') IS NULL) ORDER BY made_at DESC LIMIT 12`)
+    .bind(person, place).all<{ id: string; title: string; color: string | null; feat: string | null }>()).results;
+  await Promise.all(old.map(async (p) => {
+    const html = await R2.get(`pages/${p.id}/index.html`).then((o) => (o ? o.text() : null)).catch(() => null), was = featRead(p.feat);
+    if (html !== null) await DB.prepare('UPDATE pages SET feat = ? WHERE id = ?').bind(JSON.stringify(was ? { ...was, has: kindsOf(html) } : featOf(html, p.color ?? '', { cat: categoryOf(p.title) })), p.id).run();
+  }));
 }

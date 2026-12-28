@@ -16,8 +16,8 @@ describe('the rail in Focus', () => {
   it('never comes over the page: it is there once the work is set back, beside it (setback.test.ts)', () => {
     const css = read('web/src/styles.css');
     expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\]\) \.rail \{ opacity: 0; visibility: hidden; pointer-events: none;/);
-    expect(css).toMatch(/\.app\[data-back\] \.focus-pause\[data-on\], \.focus-pause\[data-on\]:focus-visible \{ opacity: 1;/);
-    expect(css).toMatch(/^\.focus-pause \{[^}]*opacity: 0;/m);
+    expect(css).toMatch(/\.app\[data-back\] \.focus-pause\[data-on\] \{ bottom: auto;/);
+    expect(css).toMatch(/^\.held \{[^}]*opacity: 0;/m);
   });
 });
 

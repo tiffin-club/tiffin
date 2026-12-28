@@ -48,14 +48,14 @@ describe('the colour at the foot of a page', () => {
 
 describe('the marks at the foot', () => {
   it('follow the light there, and none of them the light at the top', () => {
-    const rules = css.split('\n').filter((l) => /^:root\[data-light-(page|foot|more)\]/.test(l) && /\.(focus-(exit|more|say)|ask-bar|place|camera)/.test(l) && /color:/.test(l));
+    const rules = css.split('\n').filter((l) => /^:root\[data-light-(page|foot|more)\]/.test(l) && /\.(focus-(say|pause|hand)|ask-bar|place|camera)/.test(l) && /color:/.test(l));
     expect(rules.length).toBeGreaterThanOrEqual(4); expect(rules.join('\n')).toMatch(/focus-say/);
     for (const r of rules) expect(r).not.toMatch(/data-light-page/);
   });
   it('wear the glass of that light, the dark one over a dark foot under a light sky', () => {
-    const at = ':is(.focus-exit, .focus-say, .focus-ask, .camera)';
-    expect(css).toContain(`:root[data-light-page]:not([data-light-foot]) ${at}, :root[data-light-page]:not([data-light-more]) .focus-more,\n:root {\n  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .15)`);
-    expect(css).toContain(`:root[data-light-foot] ${at}, :root[data-light-more] .focus-more, :root[data-floor][data-look='light'], :root[data-light-page] {`);
+    const at = ':is(.focus-ask, .camera)';
+    expect(css).toContain(`:root[data-light-page]:not([data-light-foot]) ${at},\n:root {\n  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, .15)`);
+    expect(css).toContain(`:root[data-light-foot] ${at}, :root[data-floor][data-look='light'], :root[data-light-page] {`);
   });
   it('take the top’s light until the page says its foot’s, and again with the next page', () => {
     expect(app).toContain("if (isSolid(c) && (at || !footed.current)) { footed.current = Boolean(at); for (const k of at ? [at] : ['foot', 'more']) document.documentElement.toggleAttribute('data-light-' + k, isLight(c)); }");

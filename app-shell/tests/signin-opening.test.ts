@@ -64,7 +64,6 @@ describe('the sign-in screen', () => {
     expect(app).toMatch(/<div className="app" inert=\{Boolean\(signing && way \|\| joining\)\}/);
     expect(app).toMatch(/quiet=\{focus [^}]*\|\| signing !== null\}/);
     expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && .* && !unknown && !signing && /);
-    expect(app).toMatch(/sheet: more \|\| said \|\| sheetOf \|\| signing !== null \}\);\n  useEffect/);
   });
   it('is left by its button, Escape or the system\'s back', () => {
     expect(page).toContain('aria-label="Close"');

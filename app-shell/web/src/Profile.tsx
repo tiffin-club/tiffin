@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { tintOf } from './initial.js';
 import { chooseLook, currentLook, type Look } from './look.js';
 import { api, feed, type Cover, type HermesView, type Marks, type Me, type PageInfo } from './api.js';
 import { faceOf } from './badge.js';
@@ -285,7 +286,7 @@ function Account({ me, onChanged, onSay }: { me: NonNullable<Me['person']>; onCh
   const name = shown ?? me.name;
   return <div className="pf-me">
     <label className={'tap pf-photo' + (photo ? ' pulse' : '')} aria-label="Change photo" aria-busy={photo}>
-      {me.picture ? <img src={me.picture} alt="" width={56} height={56} referrerPolicy="no-referrer" /> : <span aria-hidden="true">{name.slice(0, 1)}</span>}
+      {me.picture ? <img src={me.picture} alt="" width={56} height={56} referrerPolicy="no-referrer" /> : <span aria-hidden="true" style={{ background: tintOf(name) }}>{name.slice(0, 1)}</span>}
       <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pick(f); }} /></label>
     {edit === null
       ? <button className="tap pf-name" type="button" aria-label={`Name shown as ${name}. Change it`} onClick={() => setEdit(name)}>

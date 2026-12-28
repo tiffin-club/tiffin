@@ -52,7 +52,7 @@ export interface Details {
   saved: number; likes: number; comments: number;
   files: { n: number; bytes: number };
   /** Who uploaded it: the app or agent that sent it, and the models it said it used (src/page/meta.ts). */
-  by: { source: string; models: string[]; thinking?: (string | null)[] } | null;
+  by: { source: string; models: string[]; thinking?: (string | null)[]; /** The one that made the version it plays, where that is known. */ now?: { model: string; thinking?: string } } | null;
   /** Its owner's alone. */
   views?: number; people?: number; byLink?: number; byLounge?: number;
   link?: { on: boolean; key: string | null };
@@ -81,7 +81,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
   const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
   const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   // Nothing here waits for anything else here, so all of it is asked at once.
-  const [saved, likes, comments, meta, from, others, original, files, terms, open, first, v, key] = await Promise.all([
+  const [saved, likes, comments, meta, from, others, original, files, terms, open, first, v, key, now] = await Promise.all([
     n("SELECT COUNT(*) AS n FROM kept_pages k JOIN pages p ON p.id = k.page_id WHERE k.page_id IN (?, ?) AND (p.lounge_at IS NOT NULL OR (k.gen = p.link_gen AND p.link_gen > 0))"),
     n("SELECT COUNT(*) AS n FROM marks WHERE page_id IN (?, ?) AND kind = 'like'"),
     n('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)'),
@@ -96,8 +96,10 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     db.prepare(`SELECT ${shownName('a')} AS name, p.made_at AS at FROM pages p JOIN people a ON a.id = p.made_by WHERE p.id = ?`).bind(ids[0]).first<{ name: string | null; at: number }>(),
     own ? db.prepare("SELECT COUNT(*) AS views, COUNT(DISTINCT viewer) AS people, SUM(via = 'link') AS byLink, SUM(via = 'lounge') AS byLounge FROM (SELECT viewer, MIN(via) AS via FROM page_views WHERE page_id IN (?, ?) GROUP BY viewer, day)").bind(...ids).first<{ views: number; people: number; byLink: number | null; byLounge: number | null }>() : null,
     own ? linkKey(env, page.id, page.link_gen) : null,
+    // A Lounge copy plays the version of its original that has its html.
+    db.prepare('SELECT v.model, v.thinking FROM page_versions v WHERE v.page_id = ?1 AND v.model IS NOT NULL AND v.html_sha = (SELECT html_sha FROM page_versions WHERE page_id = ?2 ORDER BY version DESC LIMIT 1) ORDER BY v.version DESC LIMIT 1').bind(ids[0], page.id).first<{ model: string; thinking: string | null }>(),
   ]);
-  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(others.length ? { with: others } : {}), ...(original ? { original } : {}), ...terms };
+  const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}), ...(meta.reported && now ? { now: { model: now.model, ...(now.thinking ? { thinking: now.thinking } : {}) } } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(others.length ? { with: others } : {}), ...(original ? { original } : {}), ...terms };
   if (first?.name) out.first = { name: first.name, at: first.at };
   if (!own) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
   return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key } };

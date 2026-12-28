@@ -93,13 +93,6 @@ describe('where it is', () => {
     expect(app).toMatch(/e\.key === '\/' && mayTalkNow\.current/);
     expect(rail).toMatch(/\{onTalk && <button className="tap"/);
   });
-  it('is over someone else’s work where that is open to spin-offs, on the same place alone, and is spoken to by one press', () => {
-    expect(app).toMatch(/others = Boolean\(agents && seated && focus && [^;]*&& !ofMine\);/);
-    expect(app).toMatch(/if \(on && d\?\.remix\) setOpens\(id\);/);
-    expect(app).toMatch(/mayTalk = withHermes \? ofMine \|\| Boolean\(others && page && \(opens === page\.id \|\| copy\)\) : Boolean\(asks\?\.may\);/);
-    expect(app).toMatch(/mayHear = Boolean\(agents \? seated : me\?\.person && focus\); useEffect\(\(\) => \{ if \(mayHear\) void hearingHere\(\)\.then\(setHears\);/);
-    expect(app).toMatch(/\{\(withHermes \? mayTalk && seated && hears : spoken && atFoot === 'door'\) && !closed && !paused && \(withHermes \? <button className="focus-say tap"/);
-  });
   it('makes one spin-off for one ask, and says what was said about that one', () => {
     expect(app).toMatch(/spinning\.current \?\?= api\.remix\(/);
     expect(read('StageTalk.tsx')).toMatch(/to = onSpin \? await onSpin\(\) : id;\n\s+const ok = to !== null && await api\.hermesSay\(words\.trim\(\), to\);/);

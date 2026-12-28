@@ -66,6 +66,14 @@ describe('the line of a work', () => {
     expect(await up(a)).not.toHaveProperty('made_from');
   });
 
+  it('names the model that made each version, and Details the one of the version that stands', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm', { model: 'claude-opus-5-6', thinking: 'high' });
+    const up = async (more: object): Promise<void> => { const r = await w.says('p1', 'update_page', { id: a, html: floorPage(`<p>${JSON.stringify(more)}</p>`), change_description: 'again', ...stated, ...more }); expect(r.isError).toBeFalsy(); await pressKeep(w.env, a); };
+    await up({ model: 'claude-sonnet-5-6', thinking: 'medium' });
+    const read = async (): Promise<unknown> => [(await w.app('p1', a + '/line')).body.nodes.map((n) => [n.version, n.model, n.thinking]), ((await w.app('p1', a + '/details')).body as unknown as { by: { now?: unknown } }).by.now];
+    expect(await read()).toEqual([[[1, 'claude-opus-5-6', 'high'], [2, 'claude-sonnet-5-6', 'medium']], { model: 'claude-sonnet-5-6', thinking: 'medium' }]);
+  });
+
   it('is every version of a page and what was made from it, from the version it came from', async () => {
     const w = await world(), a = await w.make('p1', 'Storm');
     await w.change('p1', a, 'thinner'); await w.change('p1', a, 'louder');

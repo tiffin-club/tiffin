@@ -33,7 +33,7 @@ describe('the Lounge, living', () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{ \.slot\[data-breath\] \.card \{ animation: none; \} \}/);
   });
   it("opens a maker's page from their name, asked by the work and not by an id", () => {
-    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}>\{p\.maker\.name\}/);
+    expect(read('../web/src/Strip.tsx')).toMatch(/className="work-maker tap"[^>]*onClick=\{\(\) => onMaker\(p\.id\)\}><span>\{p\.maker\.name\}/);
     expect(read('../src/page/feed.ts')).toMatch(/path === '\/api\/maker'[\s\S]*?makerOf\(near\(request, env\.DB\), id, placeOf\(env\), loungeSince\(env\), \(await personOf\(request, env\.DB\)\)\?\.id \?\? null\)/);
     const maker = read('../src/page/maker.ts');
     expect(maker).not.toMatch(/made_by:\s*who/);
