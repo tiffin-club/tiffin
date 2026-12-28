@@ -546,7 +546,7 @@ export function App(): JSX.Element {
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
       // Signed in, an agent the dial does not name joins here too, by a pasted line. Signed out there is no one to make a code for.
       // Under the Profile it is out of sight as when folded: a code made there takes the place of the one here (src/connector/pair.ts makePair).
-      home: { lines: [], body: me?.person && !noLine ? <PasteAgent on={curtain === 'open' && !profile}><Connect /></PasteAgent> : <Connect /> },
+      home: { lines: [], body: me?.person && !noLine ? <PasteAgent on={curtain === 'open' && !profile}><Connect bare /></PasteAgent> : <Connect /> },
     };
   }, [me, bring, curtain, profile]);
   // What the person's account runs on is asked once someone is signed in (Profile's plan).
