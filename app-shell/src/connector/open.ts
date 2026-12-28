@@ -77,7 +77,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - longer than the screen: scroll inside one scroll box in the page
 
 ## 5. TOOLS — call contract
-- find_capabilities({about, kind}): frame | quality | craft | motion | design | 3d | data | pictures | sound | reading | brand | guide | tools -> rules, recipes, every tool as data
+- find_capabilities({about, kind}): frame | quality | craft | motion | design | glossary | 3d | data | pictures | sound | reading | brand | guide | tools -> rules, recipes, tools
 - preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames, words, touch, errors, devices, quality, advice; keeps nothing
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes
