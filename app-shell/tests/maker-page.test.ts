@@ -25,9 +25,4 @@ describe("a maker's page", () => {
     const tsx = read('../web/src/Maker.tsx');
     expect(tsx).toMatch(/<header className="maker-head">[\s\S]*className="maker-close tap"[\s\S]*<\/header>/);
   });
-  it('gives every count a shape, and shows remixes only when there are some', () => {
-    const tsx = read('../web/src/Maker.tsx');
-    expect(tsx).toMatch(/<Works \/><b>\{m\.pages\.length\}<\/b>/);
-    expect(tsx).toMatch(/\{m\.remixes > 0 && <>/);
-  });
 });

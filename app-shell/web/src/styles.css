@@ -2308,17 +2308,20 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
   .focus-turn { display: grid; top: var(--head-y); right: 108px; width: 56px; height: 56px; }
   .app[data-small]:not([data-back]) .focus-turn { translate: 70px 0; scale: .5; }
+  /* Small, it still answers where it stood whole, and More's reach stops short of it. */
+  .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
+  .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
   .app:not([data-view], [data-flat]) .reel, .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
   .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say { opacity: 0; pointer-events: none; }
-  .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-turn, .focus-pause, .focus-hand) i { color: #fff !important; }
+  .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-turn, .focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #fff !important; }
   .app:not([data-view], [data-flat]) .reel-name { color: #fff !important; right: calc(50% + 40dvh + 24px); }
   .app:not([data-view], [data-flat]) .reel-name::before { display: none; }
 }
 /* The work screen (WorkView.tsx): the reel stands in a frame, turns there as it does over the whole screen, and the rest stands around it. */
 .app[data-view] { background: radial-gradient(130% 70% at 50% 38%, color-mix(in srgb, var(--wash, transparent) 26%, var(--deep)), var(--deep)); }
 .app[data-view] :is(.scene, .face) { background: transparent !important; }
-.app[data-view] .strip::before { opacity: 0; }
+.app:is([data-view], [data-reel]) .strip::before { opacity: 0; }
 .app[data-view] .strip .work, .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
 .app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
 .app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .vers, .phone-lit) { display: none; }
@@ -2361,7 +2364,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .ix[aria-pressed='true'] { background: var(--t1); color: var(--deep); }
 .ix svg { width: 24px; height: 24px; }
 .app:is([data-focus], [data-reel]) .ix { display: none; }
-.app:has(.index) .header > :is(.mark, .end) { visibility: hidden; }
+.app:has(.index:not([data-hidden])) .header > :is(.mark, .end) { visibility: hidden; }
+.index[data-hidden] { visibility: hidden; }
 .index { position: absolute; inset: 0; z-index: 9; background: var(--deep); color: var(--t1); animation: fade 200ms var(--ease); }
 .index-back { position: absolute; z-index: 1; left: 16px; top: var(--head-y); width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .06); box-shadow: inset 0 0 0 .75px rgb(var(--ink) / .14); }
 .index-back svg, .index-find svg { width: 24px; height: 24px; flex: none; }
@@ -2371,12 +2375,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .index-find input { flex: 1; min-width: 0; font-size: var(--fs-4); color: var(--t1); background: none; border: 0; outline: 0; }
 .index-find input::-webkit-search-cancel-button { display: none; }
 .index-find:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--ink) / .4); }
-.index-which { display: grid; grid-template-columns: repeat(3, 1fr); width: 288px; padding: 4px; margin-bottom: 24px; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
+.index-which { display: grid; grid-template-columns: repeat(3, 1fr); width: 288px; padding: 4px; margin-bottom: 24px; border-radius: var(--r-full); background: rgb(var(--ink) / .09); }
 .index-which button { min-height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; }
-.index-which button[aria-pressed='true'] { background: rgb(var(--ink) / .16); }
+.index-which button[aria-pressed='true'] { background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+:root[data-look='dark'] .index-which button[aria-pressed='true'] { background: rgb(255 255 255 / .18); }
+@media (prefers-color-scheme: dark) { :root:not([data-look='light']) .index-which button[aria-pressed='true'] { background: rgb(255 255 255 / .18); } }
 .index-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 12px; margin: 0; padding: 0; list-style: none; }
 .index-pic { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-pic); background-size: cover !important; background-position: center !important; }
-.index-grid span { display: -webkit-box; margin-top: 8px; font-size: var(--fs-2); line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.index-grid span { display: -webkit-box; margin-top: 8px; font-size: var(--fs-2); line-height: 18px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 @media (min-width: 600px) {
   .ix { top: max(var(--safe-top), 28px); bottom: auto; width: 52px; height: 52px; }
   .index-grid { grid-template-columns: repeat(5, 1fr); gap: 28px 20px; }
@@ -2386,7 +2392,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (min-width: 1200px) {
   .index-back { left: 40px; width: 56px; height: 56px; }
   .index-scroll { padding: 0 64px 96px; }
-  .index h2 { height: 84px; line-height: 56px; padding: 28px 0 0 64px; margin-bottom: 28px; font-size: var(--fs-7); }
+  .index h2 { height: 84px; line-height: 56px; padding: 28px 0 0 64px; margin-bottom: 28px; font-size: var(--fs-14); }
   .index-find { position: absolute; right: 64px; top: 28px; width: 368px; margin: 0; }
   .index-grid { grid-template-columns: repeat(6, 1fr); gap: 36px 28px; }
 }
@@ -2402,11 +2408,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-face { width: 72px; height: 72px; font-size: var(--fs-7); }
 .maker-head h2 { font-size: var(--fs-14); line-height: 32px; }
 .maker-count { flex-wrap: wrap; font-size: var(--fs-8); line-height: 20px; }
-.maker-works { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; align-items: start; }
+.maker-works { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; align-items: start; }
 .maker-works .card { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-m); }
 .maker-works .slot { gap: 0; }
 .maker-works .card-name { display: block; margin-top: 8px; padding: 0; font-size: var(--fs-4); line-height: 22px; }
-.maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.maker-follow { min-width: 84px; }
+.maker-follow:not([aria-pressed='true']) { color: var(--deep); }
+.maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
 .maker-nums { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; min-height: 44px; font-size: var(--fs-2); color: var(--t2); font-variant-numeric: tabular-nums; }
 .maker-nums b { font-weight: 400; }
 @media (max-width: 599px) { .app:has(.maker):not([data-focus], [data-reel]) .header .tabs { top: calc(var(--safe-top) - 4px); bottom: auto; } }

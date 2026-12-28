@@ -2,7 +2,7 @@ import { useEffect, useState, type JSX } from 'react';
 import { tintOf } from './initial.js';
 import { api, type Maker as Made, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
-import { Back, Eye, Followers, Fork, Heart, Pin, Works } from './icons.js';
+import { Back, Eye, Followers, Fork, Heart, Pin } from './icons.js';
 import { Loop } from './Loop.js';
 import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
@@ -47,7 +47,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [] }: { page: str
         {m.picture ? <img className="maker-face" src={m.picture} alt="" referrerPolicy="no-referrer" /> : <span className="maker-face" aria-hidden="true" style={{ background: tintOf(m.name) }}>{m.name.slice(0, 1)}</span>}
         <div className="maker-who">
           <h2>@{m.name}</h2>
-          <p className="maker-count" aria-label={`${m.pages.length} works, ${liked === null ? '' : `${liked} likes, `}${m.views} views, ${m.remixes} spin-offs, ${m.followers} followers`}><Works /><b>{m.pages.length}</b>{liked !== null && <><Heart size={14} /><b>{liked}</b></>}<Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
+          <p className="maker-count" aria-label={`${m.pages.length} works, ${liked === null ? '' : `${liked} likes, `}${m.views} views, ${m.remixes} spin-offs, ${m.followers} followers`}><span>{m.pages.length} works</span>{liked !== null && <><Heart size={14} /><b>{liked}</b></>}<Eye /><b>{m.views}</b>{m.remixes > 0 && <><Fork size={14} /><b>{m.remixes}</b></>}{m.followers > 0 && <><Followers /><b>{m.followers}</b></>}</p>
         </div>
       </>}
       {m && !m.own && signIn !== undefined && <button className="maker-follow tap" type="button" aria-pressed={Boolean(m.following)} onClick={follow}>{m.following ? 'Following' : 'Follow'}</button>}

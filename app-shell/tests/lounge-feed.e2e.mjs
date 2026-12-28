@@ -168,6 +168,10 @@ async function run(W, H, look) {
   const all = await app.locator('.index-grid li').count();
   if (!all) fail('Index shows no work');
   await app.locator('.index-find input').fill('zzz-no-such-work'); if (await app.locator('.index-grid li').count()) fail('Find did not narrow the index');
+  await app.locator('.index-find input').fill('');
+  await app.locator('.index-pic').first().click(); await sleep(1200);
+  await app.locator('.view-back').click(); await sleep(700);
+  if (!(await app.locator('.index:not([data-hidden])').count())) fail('Back from a work opened in the index did not return to the index');
   await app.locator('.index-back').click(); await sleep(500);
   if (await app.locator('.index').count()) fail('Back did not close the index');
 
