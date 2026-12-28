@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 368" width="1200" height="368" role="img" aria-labelledby="ttl dsc">
+  <title id="ttl">Tiffin — how the loop works</title>
+  <desc id="dsc">Your AI makes a page and publishes it through MCP (preview_page, publish_page, update_page; open_source names what it stands on). Tiffin keeps it, plays it at one link, and lets others spin it off. A viewer taps tiffin.ask() and the words go to their own AI, which updates the page or spins it off, credits carried on.</desc>
+  <style>
+    :root { --paper:#111112; --hair:#2A2A2D; --ink:#F2F2EF; --soft:#C7C4BC; --muted:#939089; --accent:#A6BBDC; }
+    text { font-family: ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .kick { font-size: 12.5px; font-weight: 600; letter-spacing: 1.7px; fill: var(--muted); }
+    .title { font-size: 27px; font-weight: 600; letter-spacing: -0.4px; fill: var(--ink); }
+    .title.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 24px; font-weight: 600; letter-spacing: -0.3px; }
+    .line { font-size: 15px; font-weight: 500; fill: var(--soft); }
+    .line.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 500; letter-spacing: -0.1px; }
+    .sub { font-size: 14.5px; font-weight: 400; fill: var(--muted); }
+    .loop-label { font-size: 14.5px; font-weight: 500; fill: var(--ink); }
+  </style>
+  <rect x="0.75" y="0.75" width="1198.5" height="366.5" rx="20" fill="var(--paper)" stroke="var(--hair)" stroke-width="1.5"/>
+  <text x="162" y="64" text-anchor="middle" class="kick">01 · YOUR AI</text>
+  <text x="162" y="108" text-anchor="middle" class="title">Your AI</text>
+  <text x="162" y="152" text-anchor="middle" class="line">Claude Code · Codex · Pickle · Muse</text>
+  <text x="162" y="174" text-anchor="middle" class="sub">writes one HTML file</text>
+  <text x="454" y="64" text-anchor="middle" class="kick">02 · MCP</text>
+  <text x="454" y="108" text-anchor="middle" class="title">MCP</text>
+  <text x="454" y="152" text-anchor="middle" class="line mono">preview_page · publish_page</text>
+  <text x="454" y="174" text-anchor="middle" class="sub">update_page · open_source</text>
+  <text x="746" y="64" text-anchor="middle" class="kick">03 · TIFFIN</text>
+  <text x="746" y="108" text-anchor="middle" class="title">Tiffin</text>
+  <rect x="730" y="122" width="32" height="2.5" rx="1.25" fill="var(--accent)"/>
+  <text x="746" y="152" text-anchor="middle" class="line">Keep · Play · Spin-off</text>
+  <text x="746" y="174" text-anchor="middle" class="sub">one link plays for anyone</text>
+  <text x="1038" y="64" text-anchor="middle" class="kick">04 · TIFFIN.ASK()</text>
+  <text x="1038" y="108" text-anchor="middle" class="title mono">tiffin.ask()</text>
+  <text x="1038" y="152" text-anchor="middle" class="line">the viewer's own AI</text>
+  <text x="1038" y="174" text-anchor="middle" class="sub">one tap — no copy-paste</text>
+  <path d="M300 132 H313" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M320 132 L312 127.4 L312 136.6 Z" fill="var(--ink)"/>
+  <path d="M592 132 H605" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M612 132 L604 127.4 L604 136.6 Z" fill="var(--ink)"/>
+  <path d="M884 132 H897" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" fill="none"/><path d="M904 132 L896 127.4 L896 136.6 Z" fill="var(--ink)"/>
+  <path d="M1038 198 V276 Q1038 294 1020 294 H180 Q162 294 162 276 V212" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M162 200 L156.4 211 L167.6 211 Z" fill="var(--accent)"/>
+  <rect x="346.0" y="277" width="508" height="34" rx="17" fill="var(--paper)" stroke="var(--accent)" stroke-opacity="0.45" stroke-width="1.2"/>
+  <text x="600" y="298.8" text-anchor="middle" class="loop-label">Their AI updates the page or spins it off — credits carried on</text>
+</svg>
