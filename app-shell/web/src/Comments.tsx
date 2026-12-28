@@ -125,7 +125,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     onPointerDown={(e) => { const t = e.currentTarget; letGo(); if (e.pointerType !== 'mouse' && !(e.target as Element).closest('button')) held.current = window.setTimeout(() => ask(r.id, t), 450); }} onPointerMove={(e) => { if (e.movementX || e.movementY) letGo(); }} onPointerUp={letGo} onPointerCancel={letGo}>
     <Face name={r.name} picture={r.picture} size={reply ? 24 : 32} />
     <div className="c-body">
-      <div className="c-meta"><b>{r.name}</b>{r.maker && <span>Maker</span>}</div>
+      <div className="c-meta"><b>{r.name}</b>{r.maker && <span>Maker</span>}{r.answeredIn && <span className="c-in">In v{r.answeredIn}</span>}</div>
       <p className="c-text">{r.text}</p>
       <div className="c-actions">
         <button type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><Heart on={r.liked} size={17} />{r.likes > 0 && <span>{r.likes}</span>}</button>

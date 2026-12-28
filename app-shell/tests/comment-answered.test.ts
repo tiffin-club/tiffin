@@ -72,6 +72,17 @@ describe('a comment that a change answers', () => {
     expect(await seen(w, id)).toMatchObject({ night: 2, brake: undefined });
   });
 
+  it('goes back with a change its owner turns to themself alone, and is marked again as they show it', async () => {
+    const { w, id } = await talked();
+    await send(w, id, 'Night', { answers: ['night'], hold: true }); await w.rest();
+    await press(w, id, 'keep'); await w.rest();
+    expect((await seen(w, id)).night).toBe(2);
+    expect((await w.timed(() => w.web(`/api/pages/${id}/change`, { method: 'POST', body: JSON.stringify({ do: 'only', version: 2, before: 1 }) }))).out.status).toBe(200);
+    expect((await seen(w, id)).night).toBeUndefined();
+    await press(w, id, 'keep'); await w.rest();
+    expect((await seen(w, id)).night).toBe(4);
+  });
+
   it('is told of a Lounge copy only once the copy plays that version', async () => {
     const { w, id } = await talked(), copy = await copyIdOf(id), env = w.env as Parameters<typeof shareCopy>[0];
     await shareCopy(env, 'g_1', id);
