@@ -135,6 +135,7 @@ try {
     const c = await opened({ page: { ...DAY, html: DAY.html.replace('<button id="b"', draws + '<button id="b"'), picture: PICTURE } }), v = c.view, bends = () => v.locator('#stage').evaluate((s) => s.hasAttribute('data-lens'));
     await until('the page there', async () => (await is(v)) === 'day'); await until('glass over its picture', bends);
     await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('the plain glass', async () => !(await bends()), 8000); await new Promise((r) => setTimeout(r, 1500)); same(await bends(), false, 'and it stays so');
+    same(await v.locator('#stage canvas.glass').isVisible(), false, 'and nothing it drew is left behind the buttons');
     await c.ctx.close();
   }
   console.log('card: ok');

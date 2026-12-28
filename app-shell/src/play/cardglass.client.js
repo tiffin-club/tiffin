@@ -11,12 +11,13 @@ window.tiffinGlass = function (stage, buttons, light, ink) {
   var c = document.createElement('canvas'), live = document.createElement('canvas'), lens = null, still = null, url = '', work = null, wait = 0, n = 0, inked = -1e3, dark = new Map(), going = 0;
   var plain = false, slow = false, meter = 0, since = 0, count = 0, windows = 0, below = 0;
   c.className = 'glass'; c.setAttribute('aria-hidden', 'true');
-  function off() { plain = true; stage.removeAttribute('data-lens'); buttons().forEach(function (b) { ink(b, false); }); dark.clear(); }
+  /** Plain again: what the glass drew last goes too, or it would stand behind buttons that have moved on. */
+  function off() { plain = true; c.style.visibility = 'hidden'; stage.removeAttribute('data-lens'); buttons().forEach(function (b) { ink(b, false); }); dark.clear(); }
   function draw() {
     if (plain || !lens || !lens.img || !c.clientWidth) return;
     var o = c.getBoundingClientRect(), on = buttons();
     lens.lenses = on.map(function (b) { var r = b.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; });
-    lens.light = light() ? 1 : 0; lens.v.U = 0; lens.draw(); stage.setAttribute('data-lens', '');
+    lens.light = light() ? 1 : 0; lens.v.U = 0; lens.draw(); c.style.visibility = ''; stage.setAttribute('data-lens', '');
     if (performance.now() - inked < 260) return;
     inked = performance.now();
     on.forEach(function (b, i) { var l = lens.lenses[i], k = under(lens.lightAt(l.x + l.w / 2, l.y + l.h / 2), Boolean(lens.light)), d = dark.get(b) ? k > .46 : k > .56; dark.set(b, d); ink(b, d); });
