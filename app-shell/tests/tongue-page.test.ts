@@ -68,6 +68,17 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // The screen turned, it has its own size again.
     expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
   });
+  it('is set smaller where its own box would cut it and the page\'s own would not', async () => {
+    const words = { '다시 시작': 'Start it again', 시점: 'Point of view', 흐름: 'A line that goes by and goes by and goes by and goes by' }, box = 'overflow:hidden;white-space:nowrap;font-size:16px;padding:0;border:0';
+    const at = (body: string): Promise<number[][]> => lines(words, body);
+    const [button] = await at(`<button data-t style="${box};width:84px;height:44px;position:absolute;left:40px;top:40px">다시 시작</button>`);
+    expect(button![0]).toBeGreaterThanOrEqual(39); expect(button![1]).toBeLessThanOrEqual(125); expect(button![2]).toBeLessThan(16); expect(button![2]).toBeGreaterThanOrEqual(9.6);
+    // A box around it that cuts, and one that has the room.
+    const [inner, roomy] = await at(`<div style="${box};width:70px;margin:40px"><span data-t>시점</span></div><div style="${box};width:200px;margin:40px"><span data-t>시점</span></div>`);
+    expect(inner![1]).toBeLessThanOrEqual(111); expect(inner![2]).toBeLessThan(16); expect(roomy![2]).toBe(16);
+    // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
+    expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
+  });
   it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
     const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
     const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>';

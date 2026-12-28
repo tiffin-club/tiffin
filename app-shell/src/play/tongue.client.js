@@ -161,8 +161,8 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (out === null) was.delete(n); else write(n, t, out);
   }
   /**
-   * A line that leaves the screen to a side in this tongue, where the page's own would not, is set smaller with the lines
-   * beside it, down to SMALL. It is looked at once it stands still, and again from its own size where it has come to stand
+   * A line that leaves the screen to a side in this tongue, or that its own box cuts, where the page's own would not, is set
+   * smaller with the lines beside it, down to SMALL. It is looked at once it stands still, and again from its own size where it has come to stand
    * otherwise: a page lays itself out late, and moves.
    */
   const SMALL = 0.6, due = new Map(), sized = new Map(), goes = new WeakMap();
@@ -170,7 +170,14 @@ import { filled, keyOf } from '../tongue/key.ts';
   /** How far a box is off the screen, to either side. */
   const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
   function box(e) { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }
-  const textOff = (e) => off(box(e));
+  /** How far a line is past the box around it that cuts it, to either side. */
+  function past(e, r) {
+    for (let up = e, n = 0; r.width && up && up !== document.body && n < 4; up = up.parentElement, n++) {
+      if (up.scrollWidth > up.clientWidth && /hidden|clip/.test(getComputedStyle(up).overflowX)) { const b = up.getBoundingClientRect(); return Math.max(r.right - b.right, b.left - r.left); }
+    }
+    return -Infinity;
+  }
+  function textOff(e) { const r = box(e); return Math.max(off(r), past(e, r)); }
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
@@ -214,7 +221,7 @@ import { filled, keyOf } from '../tongue/key.ts';
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    const lines = beside(e), full = textOff(e), puts = [];
+    const lines = beside(e), full = textOff(e), at = box(e), left = off(at) >= past(e, at), puts = [];
     lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
     puts.forEach(([n, p]) => { n.data = p.was; });
     const own = lines.map(textOff);
@@ -227,8 +234,8 @@ import { filled, keyOf } from '../tongue/key.ts';
       for (let s = 0.95; s >= SMALL - 0.01 && over(); s -= 0.05) lines.forEach((l, i) => { l.style.setProperty('font-size', px[i] * s + 'px', 'important'); held[i][3] = l.style.getPropertyValue('font-size'); });
       sized.set(e, { lines: held, size: px[0] + 'px' });
     });
-    // Not one that a smaller size would bring back either.
-    const back = own[0] <= 1 && textOff(e) < full - 1;
+    // Not one that a smaller size would bring back either, nor one that its box cuts all the same.
+    const now = textOff(e), back = own[0] <= 1 && now < full - 1 && (left || now <= 1);
     if (sized.has(e) && !back) undo(e);
     if (back) sized.get(e).at = stands(e); else goes.set(e, (goes.get(e) || 0) + 1);
     eye.takeRecords();
