@@ -49,6 +49,13 @@ describe('Privacy-First context gathering', () => {
     for (const line of [...SPIN_OFF_SWAP.split('\n'), ...GATHER_CRAFT_PUBLISH.split('\n')]) expect(line.length).toBeLessThan(320);
   });
 
+  it('leaves room for what tiffin itself asks for: the credits a work names, and the rows it shows', () => {
+    // A name is PII in the line's own list, and a source's author, a maker and a licence are names a page has to carry.
+    expect(PRIVACY_CRAFT_DIRECTIVE).toMatch(/Credits stay: sources, authors, licences\.$/);
+    // Read by itself, "store zero" forbade set_page_data, which every work brought again is told to call.
+    expect(PRIVACY_PUBLISH_DIRECTIVE).toMatch(/The rows it shows go in data\.$/);
+  });
+
   it('is said wherever an agent reads: initialize, /mcp/skill, /llms.txt and the model guide', async () => {
     const { instructions } = await server();
     expect(instructions).toContain(PRIVACY_INIT_DIRECTIVE);

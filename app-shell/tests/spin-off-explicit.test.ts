@@ -57,6 +57,26 @@ describe('spin_off, the second question', () => {
     expect([await other(w, id), await said(w, 'page_status', { id })]).toEqual([true, expect.stringContaining('spin-offs: on')]);
   });
 
+  it('is asked until the person has answered for this work, and never again after', async () => {
+    const w = world({ phone: 1000, rest: 1000 }, { LOUNGE_BY_ITSELF: 'on' }), id = ((await w.put()).out[0] as { id: string }).id;
+    await w.rest();
+    const asks = 'Everyone, or Spin-offs too?', done = 'do not ask them again';
+    w.raw.prepare('UPDATE pages SET lounge_at = 5 WHERE id = ?').run(id); // there from before, and nobody asked
+    expect(await said(w, 'page_status', { id })).toContain(asks);
+    for (const on of [false, true]) {
+      await said(w, 'update_page', { id, spin_off: on });
+      const r = await said(w, 'page_status', { id });
+      expect(r, String(on)).toContain(`spin-offs: ${on ? 'on' : 'off'}`);
+      expect(r, String(on)).not.toContain(asks);
+      expect(r, String(on)).toContain(`spin_off ${!on}`); // and how to turn it, where they change their mind
+      // Sent to the Lounge again: the agent tells them how it stands, and asks nothing.
+      await post(w, id, 'lounge', { on: false });
+      const again = await said(w, 'update_page', { id, lounge: true });
+      expect(again, String(on)).not.toContain(asks);
+      expect(again, String(on)).toContain(done);
+    }
+  });
+
   it('a publish answer asks the question as it tells the person', async () => {
     const w = world({ phone: 1000, rest: 1000 });
     const r = await said(w, 'publish_page', { subject: 'Banff', title: 'Banff', html: html(), personal: [], lounge: true });
