@@ -10,16 +10,17 @@ import { GL } from './glass.js';
 export const sideOf = (w: number, h: number): boolean => w >= 700 && w > h;
 export const SIDE = '(min-width: 700px) and (min-aspect-ratio: 1001/1000)';
 
-export interface Seat { big: boolean; /** From the edge. */ e: number; /** The round buttons, and the ones at the foot. */ b: number; h: number; /** Where the words begin, and how wide they are. */ x: number; w: number; /** The least they stand from the top. */ head: number; /** Where the buttons at the foot begin. */ foot: number }
-export function seatOf(W: number, H: number): Seat {
+export interface Seat { big: boolean; /** From the edge. */ e: number; /** The round buttons, and the ones at the foot. */ b: number; h: number; /** Where the words begin, and how wide they are. */ x: number; w: number; /** The least they stand from the top. */ head: number; /** How wide the slides of a work stand. */ sheet: number; /** Where the buttons at the foot begin. */ foot: number }
+export function seatOf(W: number, H: number, /** A work of slides: it has more of the width. */ slides = false): Seat {
   const big = W >= 1200, e = big ? 40 : 24, b = Math.round((big ? 56 : 48) * GL.q), h = Math.round((big ? 60 : 56) * GL.q), tall = H - 2 * (big ? 50 : 40), cut = Math.round(Math.round(Math.min(tall * .8, W * .46)) * .81);
   const x = (big ? 224 : e + b + 60) + cut;
-  return { big, e, b, h, x, w: Math.min(568, W - x - (big ? 120 : e)), head: big ? 48 : 28, foot: H - 28 - h };
+  const sheet = Math.min(W - 2 * e - 48 - Math.round(Math.min(400, W * .33)), Math.round((H - 28 - b - 20 - 28) / 1.72 * 16 / 9)); if (slides) return { big, e, b, h, sheet, x: e + sheet + 48, w: Math.min(568, W - 2 * e - sheet - 48), head: big ? 48 : 28, foot: H - 28 - h };
+  return { big, e, b, h, sheet, x, w: Math.min(568, W - x - (big ? 120 : e)), head: big ? 48 : 28, foot: H - 28 - h };
 }
 
 /** Where the picture gives way to the colour, in parts of the picture's width. */
 const FROM = .727, TO = .935, STEPS = 8;
-export const meltOf = (ground: string): string => `linear-gradient(90deg, ${Array.from({ length: STEPS + 1 }, (_, i) => { const t = i / STEPS; return `rgb(from ${ground} r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${+((FROM + (TO - FROM) * t) * 100).toFixed(2)}%`; }).join(', ')})`;
+export const meltOf = (ground: string, from = FROM, to = TO): string => `linear-gradient(90deg, ${Array.from({ length: STEPS + 1 }, (_, i) => { const t = i / STEPS; return `rgb(from ${ground} r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${+((from + (to - from) * t) * 100).toFixed(2)}%`; }).join(', ')})`;
 
 const lum = (c: readonly number[]): number => { const [r, g, b] = c.map((x) => (x / 255 <= .03928 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) as [number, number, number]; return .2126 * r + .7152 * g + .0722 * b; };
 export interface Ground { c: string; ink: '#161614' | '#fff' }

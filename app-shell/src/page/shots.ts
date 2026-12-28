@@ -6,4 +6,4 @@ export const DARK_NAME = 'tiffin-front-dark.jpg';
 /** The moving cover (loop.ts). */
 export const LOOP_FILE = '~loop.webp';
 /** A picture tiffin shot of the page: never one of the maker's files. */
-export const houseShot = (name: string): boolean => name === COVER_NAME || name === DARK_NAME;
+export const houseShot = (name: string): boolean => name === COVER_NAME || name === DARK_NAME || /^tiffin-slide-\d+\.jpg$/.test(name);

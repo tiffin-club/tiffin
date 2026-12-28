@@ -7,6 +7,7 @@ import { isShot } from './ready.js';
 import { Bubble, Dots, Heart, LeadMore, LeadPlay } from './icons.js';
 import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
+import { DeckFace } from './Deck.js';
 import { InPlace, useNear } from './InPlace.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
@@ -172,9 +173,9 @@ export const Strip = forwardRef<HTMLDivElement, {
     const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
     const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-        onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
+        onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
       {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
-      <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
+      {!p.slides && <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>}
     </div>;
     return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
       {next.length ? <div className="work-run">{next.map(({ c, n }) => <i key={c.id} aria-hidden="true" style={{ '--n': n, backgroundColor: c.color, ...(c.cover ? { backgroundImage: `url("${c.cover}")` } : {}) } as CSSProperties} />)}{slot}</div> : slot}

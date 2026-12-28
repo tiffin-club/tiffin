@@ -4,7 +4,7 @@ import type { Lie } from './gestures.js';
 import { useTwain } from './useTwain.js';
 
 /** The page's own frame, in the reel or in Focus: it is turned where it stands, never put elsewhere, or it would load again. */
-const frameOf = (): HTMLElement | null => document.querySelector('.reel .leaf[data-rel="0"] .card-live') ?? document.querySelector('.player-stage iframe[aria-hidden="false"]');
+const frameOf = (): HTMLElement | null => document.querySelector('.reel .leaf[data-rel="0"] :is(.deck, .slot > .card-live)') ?? document.querySelector('.player-stage iframe[aria-hidden="false"]');
 
 /**
  * A work on its side (gestures.ts): over a phone's or an upright tablet's whole screen, a quarter turn to either side. It follows

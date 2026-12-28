@@ -12,6 +12,7 @@ import { forgetGiven } from '../ask/says.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
 import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
+import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
@@ -63,7 +64,7 @@ import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { loadsOf, unnamed } from './loads.js';
 import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
-import { dropTerms, keepTerms, paidFor, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
+import { dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, termsOf, type Terms } from './terms.js';
 import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
@@ -535,6 +536,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
     terms.open_source = list.length ? list : null;
   }
+  // A spin-off of a work of slides is one too, until its own upload says otherwise.
+  if (!was && parent && terms.slides === undefined) { const of = await saysSlides(env.DB, parent.id); if (of) terms.slides = of; }
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -748,6 +751,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (!pic && !shot && !asks && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (terms.slides && wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], id).catch(() => null));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model, b.thinking), now).catch(() => undefined);
   // Kept on the static gate alone (no eyes, or the day's looks spent): said so on its meta, never passed as played.
@@ -825,6 +829,8 @@ async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, w
   // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
   if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
+  const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+  if (wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], was.id).catch(() => null));
   return { ...out, ...(kinds.length ? { asks: kinds } : {}) };
 }
 
@@ -1690,14 +1696,15 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Who made it is told where it is already public, in the Lounge (loungePages): a link sent by itself names no one.
     // What it was made with is said to whoever it plays for, a copy's by its original.
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
-    const [track, maker, madeWith, out, paid] = await Promise.all([
+    const [track, maker, madeWith, out, paid, slid] = await Promise.all([
       env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>(),
       row.lounge_at ? env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null,
       originalOf(env.DB, id).then((o) => madeWithOf(env.DB!, o)),
       viewer?.id === row.made_by ? env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null,
       originalOf(env.DB, id).then((o) => paidFor(env.DB!, new Map([[id, [o]]]))),
+      slidesFor(env.DB, [id]),
     ]);
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}) };
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}), ...(slid.has(id) ? { slides: slid.get(id)! } : {}) };
     // Its maker is told its name as they gave it; anyone else, in the tongue they ask in.
     const own = viewer?.id === row.made_by, seen = own ? look : (await inTongue(env.DB, [{ id, ...look }], tongueOf(url.searchParams.get('hl') ?? '')))[0]!;
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });

@@ -4,8 +4,9 @@ import type { LineNode } from '../web/src/api.js';
 import { bandsOf, clearestOf, handOf, partedAt, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
 
 it('stands the work left and its words right, where the design has them', () => {
-  expect(seatOf(1440, 900)).toEqual({ big: true, e: 40, b: 56, h: 60, x: 742, w: 568, head: 48, foot: 812 });
+  expect(seatOf(1440, 900)).toMatchObject({ big: true, e: 40, b: 56, h: 60, x: 742, w: 568, head: 48, foot: 812 });
   expect(seatOf(1194, 834)).toMatchObject({ big: false, x: 577, w: 568 });
+  expect(seatOf(1440, 900, true)).toMatchObject({ e: 40, sheet: 794, x: 882, w: 518 });
   expect([sideOf(1440, 900), sideOf(951, 669), sideOf(669, 951), sideOf(844, 390), sideOf(390, 844)]).toEqual([true, true, false, true, false]);
 });
 it('takes the clearest colour, moved until words on it read 7 to 1', () => {

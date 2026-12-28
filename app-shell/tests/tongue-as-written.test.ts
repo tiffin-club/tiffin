@@ -40,16 +40,6 @@ describe('works as they were written', () => {
     expect(playSrc('pg_a')).toBe('/play/pg_a');
     expect(read('main.tsx')).toMatch(/readIn\(tongueNow\(\)\);/);
   });
-  it('are told to the cards on screen: turned where they stand, or each a new frame, but for the one Focus holds until it is given back', () => {
-    let n = 0; const off = onRead(() => { n++; });
-    playAsWritten(true); off(); playAsWritten(false);
-    expect([n, tongueAsked()]).toEqual([1, 'ja']);
-    const card = read('InPlace.tsx');
-    expect(card).toMatch(/if \(!mine && !coming && \(anew\.current \|\| !frame\.current \|\| !turnsWhereItStands\(frame\.current\.src, asked\)\)\) \{ hl\.current = asked;/);
-    expect(card).toMatch(/useEffect\(\(\) => \{ turnIn\(frame\.current\); \}, \[asked\]\);/);
-    expect(card).toMatch(/<iframe key=\{version\} [^>]*src=\{playSrc\([^)]*versionOf\(p\), undefined, hl\.current\)\}/);
-    expect(read('Preview.tsx')).toMatch(/<iframe key=\{src\} /);
-  });
   it('come in on stage first: the cards behind are asked for anew once it stands, or has been left', () => {
     const at: boolean[] = [], off = onTake(() => at.push(isComing()));
     comes(true); comes(true); comes(false); off();

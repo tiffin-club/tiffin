@@ -41,6 +41,7 @@ import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { backfillPrints, movePrints } from './page/origin.js';
 import { wrote } from './page/near.js';
 import { weighDue } from './page/weight.js';
+import { slidesDue } from './page/slides.js';
 import { coverMissing, firstMissing, widen } from './page/covers.js';
 import { SHARE_TARGET } from './connector/filein.js';
 import type { BellEnv } from './connector/bell.js';
@@ -193,6 +194,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.CSIDE) ctx.waitUntil(once(db, 'covers', async () => { const c = await coverMissing(env); return { covers: c, ...(!c.left && !c.down ? { wide: await widen(env), firsts: await firstMissing(env) } : {}) }; }).then((done) => {
         for (const [event, c] of Object.entries(done ?? {})) if (c.shot.length || c.failed.length || c.down) console.log(JSON.stringify({ event, shot: c.shot.length, failed: c.failed, left: c.left, ...(c.down ? { down: c.down } : {}) }));
       }));
+      if (db && env.CSIDE) ctx.waitUntil(once(db, 'slides', () => slidesDue(env)).then((d) => { if (d && (d.shot.length || d.failed.length || d.down)) console.log(JSON.stringify({ event: 'slides', ...d, shot: d.shot.length })); }));
       // Pages that wait for a look are played, oldest first (src/page/checks.ts).
       if (db && env.CSIDE && env.R2) ctx.waitUntil(once(db, 'looks-due', () => checksDue(env)).then((d) => { if (d?.looked.length) console.log(JSON.stringify({ event: 'looks_due', looked: d.looked, left: d.left })); }));
       // Works whose ten minutes are over and whose message was lost go to the Lounge (src/page/byitself.ts).

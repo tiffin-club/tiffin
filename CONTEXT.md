@@ -453,6 +453,11 @@ from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
+**Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
+there are and the size each is drawn at (`slides`). Slide n stands alone at the page's address with `#n`. The one in the middle is the page
+itself, playing; its neighbours are pictures shot once it is up. Sideways is the next slide, up and down stays the next work. A page whose
+numbers bring up nothing of their own is played as any other.
+
 **Ask**:
 What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
 (src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
