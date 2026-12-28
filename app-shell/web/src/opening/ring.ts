@@ -1,5 +1,6 @@
 import { arc, lin, Studio, V, type Card, type Line, type M4, type Mesh, type Thing, type V3 } from './draw.js';
-import { HIDDEN, opened, placed, ROUND, STAND } from './stand.js';
+import { far, frame as framed, off, spot, type Frame, type Spot } from './aisle.js';
+import { EYE, HIDDEN, opened, placed, ROUND, STAND } from './stand.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
 import { GRADES, gradeFor, pace } from './pace.js';
@@ -9,10 +10,11 @@ import { Water } from './water.js';
 import { within } from './within.js';
 
 /*
- * How the sign-in moves. The arc of the name leaves it again and again, and each arc becomes something made; they stand in one
- * ring, and go on being made for as long as the page is open: the one that comes to the front is made anew, in another stone,
- * another metal. The ring turns by itself, by a hand, or by the arrow keys; a tap on what is at the front has it do what it is
- * for. Drawn on WebGL 2 (draw.ts); where there is none, or with less motion asked for, the page stands whole and still.
+ * How the sign-in moves. The arc of the name leaves it again and again, and each arc becomes something made; they stand on one
+ * floor in two rows (aisle.ts), or in a ring round a card (stand.ts), and whoever looks goes along them as somebody with a camera
+ * does: by itself, by a hand, or by the arrow keys. The one that comes to the front by itself is made
+ * anew, in another stone, another metal; a tap on what is at the front has it do what it is for. Drawn on WebGL 2 (draw.ts); where
+ * there is none, or with less motion asked for, the page stands whole and still.
  */
 /** The circle the canopy over the double f of the name is a part of, in the mark's own units (name.ts). */
 const ARC = { x: 423.4, y: 170.8, r: 150.6 };
@@ -32,7 +34,7 @@ const BEATS_ROUND = [{ i: 1, at: .24, pace: 1.25 }, { i: 4, at: .50, pace: 1.3 }
 const WHOLE = 3;
 /** How long the whole ring takes from lines to made (s). */
 export const MADE_S = 1.4;
-const HOLD = 3.9, STEP = .82, STEP_ROUND = 1.2, NAME_GOES = 3.16, NAME_COMES = .6;
+const HOLD = 3.9, STEP = 1.5, STEP_ROUND = 1.2, NAME_GOES = 3.16, NAME_COMES = .6;
 
 export interface Parts { page: HTMLElement; canvas: HTMLCanvasElement; name: SVGElement; copy: HTMLElement; title: HTMLElement }
 export interface Opts {
@@ -90,7 +92,7 @@ function thread(P: V3[]): Mesh {
 
 /** One of the ring: what it is, the look it has now, and how long ago it was made. */
 class Objet {
-  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null; /** Has been given its next look, behind the card. */ anew = false; /** 0 its line alone, 1 made. */ real = 1; /** How it floats, and where it stood last. */ float: Float; stood: { x: number; z: number } | null = null;
+  o: Made; line: V3[]; look = 0; age = -9; fade = -1; pace = 1; w = 1; h = 1; t: number; start: V3[] | null = null; play: number | null = null; /** Has been given its next look, behind the card. */ anew = false; /** It stands in the far row; null, not seen to yet. */ back: boolean | null = null; /** 0 its line alone, 1 made. */ real = 1; /** How it floats, and where it stood last. */ float: Float; stood: { x: number; z: number } | null = null;
   constructor(k: (typeof ORDER)[number], readonly i: number, S: Studio, lean?: number) { this.float = new Float(lean); this.o = OBJETS[k](S); this.line = even(this.o.line()); this.t = i * 1.7; }
   /** Made again: another stone, another metal, a little taller or wider. Never the same one twice running. */
   make(look = this.look + 1): void {
@@ -106,13 +108,13 @@ class Objet {
   }
 }
 
-interface Cam { D: number; F: number; cx: number; cy: number; rx: number; rz: number; tilt: number; small: number; rest: Place; top: Place; eye: V3; f: V3; s: V3; u: V3; vp: M4 }
+interface Cam extends Frame { F: number; cx: number; cy: number; rest: Place; top: Place; eye: V3; f: V3; s: V3; u: V3; vp: M4 }
 
 /** Runs the sign-in on its parts until `stop`. */
 export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, top, calm, round, tint, onRound, made = () => true, onReady, onCue }: Opts): { stop: () => void; still: () => void; isWhole: () => boolean } {
   const order = round ? ROUND : ORDER, N = order.length, beats = round ? BEATS_ROUND : BEATS, whenSet = round ? SET_ROUND : SET, step = round ? STEP_ROUND : STEP;
   /** How many steps it is from the front, the nearer way round. */
-  const near = (d: number): number => { d = ((d % N) + N) % N; return d > N / 2 ? d - N : d; };
+  const near = (d: number): number => off(d, N);
   let S: Studio | null = null, items: Objet[] = [];
   try { const s = S = new Studio(canvas); items = order.map((k, i) => new Objet(k, i, s, round ? LEAN_CARD : undefined)); } catch { S = null; canvas.hidden = true; }
 
@@ -125,11 +127,14 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   const spin = new Spin();
   /** How fast the ring goes by itself (steps a second). */
   let goes = 0;
-  let sway = 0, lean = 0, leanTo = 0, bar = 0, drag: { x: number; at: number; id: number; moved: boolean; /** How fast it goes (steps a second), when that was seen, and how far the finger went in all. */ v: number; t: number; far: number } | null = null;
+  let bar = 0, /** The one at the front was brought there by hand: its tune is still to come. */ due = false, drag: { x: number; at: number; id: number; moved: boolean; /** How fast it goes (steps a second), when that was seen, and how far the finger went in all. */ v: number; t: number; far: number } | null = null;
+  /** The eye: to the side for the mouse, and where that is going; and ahead of the ring while it goes. */
+  const look = { side: 0, sideTo: 0, ahead: 0 };
+  let sway = 0, roll = 0, went = 0;
 
   /* ---------- where things stand ---------- */
   /** Where the ring goes when only the words under it have changed their height. */
-  let to: Pick<Cam, 'F' | 'cy' | 'rx'> | null = null;
+  let to: Pick<Cam, 'F' | 'cy' | 'step'> | null = null;
   let card: Card & { x: number; y: number; wide: number; tall: number; s: number } | null = null;
   function size(): void {
     const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
@@ -139,27 +144,27 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const safe = parseFloat(getComputedStyle(page).paddingTop) || 0, text = copy.offsetHeight + parseFloat(getComputedStyle(copy).bottom);
     // The floor line of the one in front, and the room above it.
     const base = H - text - (wide ? 48 : 84) * Math.min(1, H / 844), room = base - (wide ? 96 : 84) - safe;
-    const unit = Math.min(room * (wide ? .54 : .42), W * (wide ? .28 : .53)), D = wide ? 6.4 : 5.2;
+    const see = framed(W, room, wide), { unit, D } = see;
     const big = wide ? Math.min(340, W * .26) : Math.min(248, W * .60), tall = big * BOX.h / BOX.w, hw = 55;
-    cam = { ...cam, D, F: unit * D, cx: W / 2, cy: base, rx: wide ? Math.min(3.3, W / unit * .40) : W / unit * .425, rz: wide ? 2.4 : 3.1, tilt: wide ? .25 : .47, small: wide ? .84 : .70,
+    cam = { ...cam, ...see, F: unit * D, cx: W / 2, cy: base,
       rest: { s: big / BOX.w, x: W / 2 - big / 2, y: base - (wide ? .52 * unit + tall / 2 : .02 * unit + tall) },
       top: top?.() ?? { s: hw / BOX.w, x: 24, y: Math.max(8, safe) + 26 - hw * BOX.h / BOX.w / 2 } };
     if (round) about(round, base, safe);
     to = null;
-    if (was) { to = { F: cam.F, cy: cam.cy, rx: cam.rx }; cam = { ...cam, F: was.F, cy: was.cy, rx: was.rx }; }
+    if (was) { to = { F: cam.F, cy: cam.cy, step: cam.step }; cam = { ...cam, F: was.F, cy: was.cy, step: was.step }; }
     // Too little room over the words for things to be seen: they are left out.
     canvas.style.visibility = room < 100 && !round ? 'hidden' : '';
-    if (!calm && S && (!water || water.on.w !== (wide ? 4.6 : 3.4))) water = new Water({ x: 0, z: round ? .3 : -cam.rz * .8, w: wide ? 4.6 : 3.4, d: round ? 3.4 : 4.2 }, card ? { from: -card.w / 2, to: card.w / 2, z: 0 } : undefined);
+    if (!calm && S && (!water || water.on.w !== (wide ? 4.6 : 3.4))) water = new Water({ x: 0, z: round ? .3 : -cam.deep * .4, w: wide ? 4.6 : 3.4, d: round ? 3.4 : 4.2 }, card ? { from: -card.w / 2, to: card.w / 2, z: 0 } : undefined);
     aim(); dirty = true;
   }
   /** The card where there is the most room for it and what stands round it, and the eye that sees both. */
   function about(el: HTMLElement, base: number, safe: number): void {
-    const low = H <= 560 && W > H, cx = low ? W * .27 : W / 2, over = safe + (low ? 20 : wide ? 56 : 76), under = (low ? H - 24 : base + (wide ? 16 : 44) * Math.min(1, H / 844)), { D, tilt, R, w, h, drop, side } = STAND;
+    const low = H <= 560 && W > H, cx = low ? W * .27 : W / 2, over = safe + (low ? 20 : wide ? 56 : 76), under = (low ? H - 24 : base + (wide ? 16 : 44) * Math.min(1, H / 844)), { D, tilt, w, h, drop, side } = STAND;
     // Pixels for one of the room's own size, at the card.
     const s = Math.max(24, Math.min((under - over) / (h + drop), Math.min(cx, W - cx) / side, 112)), foot = over + (under - over - (h + drop) * s) * .56 + h * s, k = w * s / 208, x = cx - w * s / 2, y = foot - h * s;
     const at: Place = { s: 14 * k / BOX.h, x: x + w * s - 14 * k - 14 * k * BOX.w / BOX.h, y: y + h * s - 27 * k };
     el.style.setProperty('--w', w * s + 'px'); el.style.left = x + 'px'; el.style.top = y + 'px';
-    cam = { ...cam, D, F: s * D, cx, cy: foot, rx: R, rz: R, tilt, small: 1, rest: at, top: at };
+    cam = { ...cam, D, F: s * D, cx, cy: foot, tilt, rest: at, top: at };
     const c = lin(/^#[0-9a-f]{6}$/i.test(tint ?? '') ? tint! : '#d8d8d4');
     card = { x, y, wide: w * s, tall: h * s, s, w, h, lean: tilt, c: [mix(.62, c[0], .62), mix(.62, c[1], .62), mix(.62, c[2], .62)], shape: { v: [], ix: [], lathe: 0 } };
   }
@@ -179,14 +184,14 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /** The eye, a little to one side or the other: the room has depth, and it is never quite still. */
   function aim(): void {
     const { D, F, tilt, cx, cy } = cam, n = 1, r = 24, eye: V3 = [Math.sin(sway) * Math.cos(tilt) * D, Math.sin(tilt) * D, Math.cos(sway) * Math.cos(tilt) * D];
-    const f = V.norm([-eye[0], -eye[1], -eye[2]]), s = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(s, f);
+    const f = V.norm([-eye[0], -eye[1], -eye[2]]), a = V.norm(V.cross(f, [0, 1, 0])), b = V.cross(a, f), c = Math.cos(roll), q = Math.sin(roll), s = [0, 1, 2].map((i) => a[i]! * c + b[i]! * q) as V3, u = V.cross(s, f);
     const view = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -V.dot(s, eye), -V.dot(u, eye), V.dot(f, eye), 1];
     cam = { ...cam, eye, f, s, u, vp: V.mul([2 * F / W, 0, 0, 0, 0, 2 * F / H, 0, 0, 1 - 2 * cx / W, 2 * cy / H - 1, -(r + n) / (r - n), -1, 0, 0, -2 * r * n / (r - n), 0], view) };
   }
   /** A point of the screen, on the sheet that faces the eye at a depth of k. */
   const lift = (x: number, y: number, k: number): V3 => { const { eye, f, s, u, F, D, cx, cy } = cam, a = (x - cx) / F * D * k, b = -(y - cy) / F * D * k, at = (i: 0 | 1 | 2): number => eye[i] + f[i] * D * k + s[i] * a + u[i] * b; return [at(0), at(1), at(2)]; };
   /** Its place on the ring: d is how many steps it is from the front. */
-  const slot = (d: number): { x: number; z: number; fog: number; turn: number; k: number } => { const a = d / N * 2 * PI; return round ? { ...placed(d), fog: .10 * (1 - Math.cos(a)), k: 1 } : { x: cam.rx * Math.sin(a), z: -cam.rz * (1 - Math.cos(a)), fog: .36 * Math.pow((1 - Math.cos(a)) / 2, 1.2), turn: -Math.sin(a) * .34, k: cam.small + (1 - cam.small) * Math.pow((1 + Math.cos(a)) / 2, 2) }; };
+  const slot = (d: number): Spot => (round ? { ...placed(d), fog: .10 * (1 - Math.cos(d / N * 2 * PI)), k: 1, there: 1, open: opened(d) } : spot(d, cam));
 
   /* ---------- the name ---------- */
   let now: Place = { x: 0, y: 0, s: 1 };
@@ -205,7 +210,8 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     for (const it of items) {
       const st = it.state(); if (!st) continue;
       if (it.real < 1) { st.made *= sm(seg(it.real, .25, 1)); st.line = Math.max(st.line, 1 - sm(seg(it.real, .45, 1))); }
-      const f = it.float, d = near(it.i - pos - f.slip), p = slot(d), o = it.o, k = o.size ?? 1, act = (it.play === null ? st.act : st.act * foldOf(it.play)) * (round && order[it.i] === 'fan' ? opened(d) : 1), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
+      const f = it.float, d = near(it.i - pos - f.slip), p = slot(d); st.made *= p.there; st.line *= p.there;
+      const o = it.o, k = o.size ?? 1, act = (it.play === null ? st.act : st.act * foldOf(it.play)) * (order[it.i] === 'fan' ? p.open : 1), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
       const M = V.mul(V.at(p.x, f.up, p.z), V.size(p.k)), R = V.all(V.rz(-(o.lean ?? 0) - f.leanX), V.rx(f.leanZ), V.ry(o.face + p.turn), V.size(it.w * k, it.h * k, it.w * k));
       if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, /* Whole behind the card, only its light on the floor is seen. */ parts: round && Math.abs(d) >= HIDDEN ? [] : o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
       if (st.line <= .004) continue;
@@ -229,22 +235,24 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /** The page as it stands once the ring is whole. */
   function set(): void { live = true; T = whenSet; for (const it of items) { it.make(it.look); it.age = 9; } mark(S ? 1 : 0); say(1); }
   const front = (n: number): Objet | undefined => items[((n % N) + N) % N];
-  /** The ring goes to its nth step; the one that comes to the front goes back to a line on the way, and is made again (round a card it only comes). */
-  function turnTo(n: number): void { again(n); was = pos; goal = n; stepAt = heldAt = T; spin.held(pos); }
-  const again = (n: number): void => { const it = front(n); if (n !== goal && it && it.fade < 0 && !round) it.fade = 0; };
+  /** To the nth of them. By itself, the one that comes to the front goes back to a line on the way and is made again; brought there by hand it only comes, and so it does round a card. */
+  function turnTo(n: number, hand = true): void { if (hand) due ||= n !== goal; else { const it = front(n); if (it && it.fade < 0 && !round) it.fade = 0; } was = pos; goal = n; stepAt = heldAt = T; spin.held(pos); }
   function tick(dt: number): void {
     const t0 = T; T += dt; clock += dt;
-    lean += (leanTo - lean) * Math.min(1, dt * 4);
-    if (to) { const k = Math.min(1, dt * 9), n = { F: mix(cam.F, to.F, k), cy: mix(cam.cy, to.cy, k), rx: mix(cam.rx, to.rx, k) }, there = Math.abs(n.cy - to.cy) < .5; cam = { ...cam, ...(there ? to : n) }; if (there) to = null; dirty = true; }
-    sway = Math.sin(clock * .42) * (round ? .012 : .028) + lean * (round ? .04 : .07); aim();
-    flow(dt);
+    if (to) { const k = Math.min(1, dt * 9), n = { F: mix(cam.F, to.F, k), cy: mix(cam.cy, to.cy, k), step: mix(cam.step, to.step, k) }, there = Math.abs(n.cy - to.cy) < .5; cam = { ...cam, ...(there ? to : n) }; if (there) to = null; dirty = true; }
+    // Whoever goes along looks a little ahead, leans into it, and comes to rest after it does.
+    look.side += (look.sideTo - look.side) * Math.min(1, dt * 3); look.ahead += (Math.max(-1, Math.min(1, (pos - went) / Math.max(dt, .001) / 2)) - look.ahead) * Math.min(1, dt * 3.2);
+    sway = Math.sin(clock * .42) * (round ? .012 : .022) + look.side * (round ? .04 : .07) + look.ahead * (round ? .07 : .05); if (round) sway = Math.max(-EYE.side, Math.min(EYE.side, sway)); roll = round ? 0 : look.ahead * -.012; aim();
+    flow(dt); went = pos;
     for (const it of items) {
       if (it.age >= 0) it.age += dt * (!live && it.age < 1.2 ? it.pace : 1);
       if (it.fade >= 0) it.fade += dt;
       if (it.play !== null) { it.play += dt / 1.5; if (it.play >= 1) it.play = null; }
       it.t += dt;
       // Round a card each stays what it is for as long as it is seen, and has its next stone or metal while the card hides it.
-      if (round && live) { const far = Math.abs(near(it.i - pos)); if (far > 2.2 && !it.anew) { it.make(); it.age = 9; it.anew = true; } else if (far < 1) it.anew = false; }
+      if (live && round) { const far = Math.abs(near(it.i - pos)); if (far > 2.2 && !it.anew) { it.make(); it.age = 9; it.anew = true; } else if (far < 1) it.anew = false; }
+      // In the rows, while it goes from one to the other in the dark at their ends.
+      if (live && !round) { const back = far(it.i - pos); if (it.back !== null && back !== it.back) { it.make(); it.age = 9; } it.back = back; }
       // The one at the front first, then the others, further and further round.
       if (T - madeAt > Math.abs(near(it.i - pos)) * .16) it.real = cl(it.real + (asMade ? dt / .9 : -dt / .7));
     }
@@ -256,13 +264,13 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       if (T >= whenSet + .32) { live = true; mark(1); say(1); }
       return;
     }
-    if (!drag && !calm && !spin.on && T - heldAt > HOLD) turnTo(goal + 1);
+    if (!drag && !calm && !spin.on && T - heldAt > HOLD) turnTo(goal + 1, false);
     if (spin.on && !drag?.moved) {
       const end = spin.tick(dt); pos = spin.at; heldAt = T;
-      // It knows where it will stand: that one is made again on the way there.
-      if (spin.to !== null && spin.to !== goal) { again(spin.to); goal = spin.to; }
+      if (spin.to !== null && spin.to !== goal) { goal = spin.to; due = true; }
       if (end) { was = pos = goal; stepAt = T - step; }
-    } else if (!drag?.moved) { const at = mix(was, goal, (round ? heavy : ease)((T - stepAt) / step)); goes = dt > 0 ? (at - pos) / dt : 0; pos = at; }
+    } else if (!drag?.moved) { const at = mix(was, goal, heavy((T - stepAt) / step)); goes = dt > 0 ? (at - pos) / dt : 0; pos = at; }
+    if (due && !drag && Math.abs(pos - goal) < .3) { due = false; if (!round) onCue(`b${bar++ % 6}` as Cue, .62); }
     for (const it of items) if (it.fade >= step * .4) { it.make(); it.age = .24; if (it === front(goal)) onCue(`b${bar++ % 6}` as Cue, .62); }
   }
 
@@ -283,7 +291,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const { eye, F, D, cx, tilt } = cam, it = seen(x, y);
     if (it) { const p = slot(near(it.i - pos)); return { x: p.x, z: p.z + .12, k: 1 }; }
     if (onCard(x, y)) return { x: (x - cx) / F * D, z: .25, k: .6 };
-    const end = round ? -STAND.Z : -2 * cam.rz, q = lift(x, y, 1), dy = q[1] - eye[1], t = dy < -1e-3 ? -eye[1] / dy : 1e9, z = eye[2] + (q[2] - eye[2]) * t;
+    const end = round ? -STAND.Z : -cam.deep, q = lift(x, y, 1), dy = q[1] - eye[1], t = dy < -1e-3 ? -eye[1] / dy : 1e9, z = eye[2] + (q[2] - eye[2]) * t;
     if (z > end && t < 1e8) return { x: eye[0] + (q[0] - eye[0]) * t, z, k: 1 };
     // How far off that end is, and where it is seen.
     const off = Math.cos(tilt) * (eye[2] - end) + Math.sin(tilt) * eye[1], line = cam.cy - (Math.sin(tilt) * -end) / off * F;
@@ -292,32 +300,38 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /** The hand goes through the water, the ring goes with it, and each of them is carried by what comes to it; as they go, they stir it too. */
   function flow(dt: number): void {
     if (!water || dt <= 0) return;
-    const mid = round ? 0 : -cam.rz, rx = round ? STAND.R : cam.rx, rz = round ? STAND.Z : cam.rz, turns = N / (2 * PI);
+    const turns = N / (2 * PI);
+    // The floor goes by with all that stands on it.
+    if (!round) water.slide(-(pos - went) * cam.step);
     /** So fast over the floor at a place of it is so many steps of the ring a second. */
-    const steps = (x: number, z: number, vx: number, vz: number): [number, number] => { const p = x / rx, q = (z - mid) / rz, far = Math.hypot(p, q), r = Math.max(.7, far); return [-(vx / rx * q - vz / rz * p) / (r * r) * turns, far]; };
+    const steps = (x: number, z: number, vx: number, vz: number): [number, number] => { if (!round) return [-vx / cam.step, 1]; const { R, Z } = STAND, p = x / R, q = z / Z, far = Math.hypot(p, q), r = Math.max(.7, far); return [-(vx / R * q - vz / Z * p) / (r * r) * turns, far]; };
     let by: { x: number; z: number; vx: number; vz: number; k: number } | null = null;
     if (hand && (hand.dx || hand.dy)) {
       const to = floor(hand.x, hand.y), { eye, f, F, tilt } = cam, off = V.dot(V.sub([to.x, 0, to.z], eye), f) / F, most = 7, vx = hand.dx * off / dt, vz = hand.dy * off / Math.max(.5, Math.sin(tilt)) / dt, over = Math.max(1, Math.hypot(vx, vz) / most);
       hand.dx = hand.dy = 0; by = { ...to, vx: vx / over, vz: vz / over };
       water.wake(by.x - by.vx * dt, by.z - by.vz * dt, by.x, by.z, dt, .12, by.k * .5);
       const [speed, far] = steps(by.x, by.z, by.vx, by.vz);
-      if (live && !drag) { if (!spin.on) spin.held(pos, goes, T - stepAt < step ? goal : null); spin.take(speed, 4.2 * by.k * Math.exp(-(((far - 1) / .7) ** 2)), dt); }
+      // Only a sweep takes them along, and none that goes by under them, where the words are.
+      if (live && !drag && Math.abs(speed) > .5 && hand.y < cam.cy + 24) { if (!spin.on) spin.held(pos, goes, T - stepAt < step ? goal : null); spin.take(speed, 2.6 * by.k * Math.exp(-(((far - 1) / .7) ** 2)), dt); }
     }
     for (const it of items) {
       if (it.age < 0) { it.stood = null; continue; }
       const fl = it.float, d = near(it.i - pos - fl.slip), p = slot(d), n = slot(d - .02), l = Math.hypot(n.x - p.x, n.z - p.z) || 1, [sx, sz, h] = water.here(p.x, p.z);
       if (by) { const g = Math.exp(-((by.x - p.x) ** 2 + (by.z - p.z) ** 2) / .3) * by.k; if (g > .02) fl.push(steps(p.x, p.z, by.vx, by.vz)[0], by.vx * .16, by.vz * .16, 9 * g, dt); }
       fl.tick(dt, sx, sz, h, -(sx * (n.x - p.x) + sz * (n.z - p.z)) / l * 14);
-      if (it.stood) water.wake(it.stood.x, it.stood.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16);
+      // What it stirs is its going over the floor; along the rows it is the floor that goes by, and only its being pushed is seen there.
+      if (round) { if (it.stood) water.wake(it.stood.x, it.stood.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16); }
+      else if (it.stood) water.wake(p.x + (fl.slip - it.stood.x) * cam.step, p.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16);
       // One that has just been made comes to stand in it.
       if (it.age >= .5 && it.age - dt < .5 && it.fade < 0) water.drop(p.x, p.z, Math.max(.16, it.o.foot * .8), .5);
-      it.stood = { x: p.x, z: p.z };
+      it.stood = round ? { x: p.x, z: p.z } : { x: fl.slip, z: 0 };
     }
     water.tick(dt);
   }
 
   /* ---------- by hand ---------- */
-  const reach = (): number => (wide ? 420 : 210);
+  /** So many points of the screen are one step: along the rows, what is at the front stays under the finger. */
+  const reach = (): number => (!round ? cam.step * cam.F / cam.D : wide ? 420 : 210);
   const down = (e: PointerEvent): void => {
     if (round ? !S : !live || calm || !S) return;
     drag = { x: e.clientX, at: pos, id: e.pointerId, moved: false, v: 0, t: e.timeStamp, far: 0 }; canvas.setPointerCapture(e.pointerId);
@@ -326,7 +340,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     if (water) { const p = floor(e.clientX, e.clientY); water.drop(p.x, p.z, .13, 1.7 * p.k); }
   };
   const move = (e: PointerEvent): void => {
-    if (e.pointerType === 'mouse') leanTo = e.clientX / W * 2 - 1;
+    if (e.pointerType === 'mouse') look.sideTo = e.clientX / W * 2 - 1;
     const mine = drag?.id === e.pointerId;
     // A mouse stirs wherever it goes; a finger, where it is down.
     if (e.pointerType === 'mouse' || mine) {
@@ -346,9 +360,9 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const g = drag; drag = null;
     if (e.pointerType !== 'mouse') hand = null;
     if (g.moved) {
-      // Thrown, it goes on by itself; else to the next, or back.
-      if (e.timeStamp - g.t < 80 && Math.abs(g.v) > 1.1) { spin.loose(pos, g.v); return; }
-      turnTo(Math.abs(pos - g.at) > .18 ? (pos > g.at ? Math.ceil(pos - .18) : Math.floor(pos + .18)) : Math.round(g.at)); return;
+      // Let go while it goes, it goes on by itself; held still first, to the next or back.
+      const v = e.timeStamp - g.t < 80 ? g.v : 0;
+      spin.loose(pos, v, Math.abs(v) > .3 ? null : Math.abs(pos - g.at) > .18 ? (pos > g.at ? Math.ceil(pos - .18) : Math.floor(pos + .18)) : Math.round(g.at)); return;
     }
     // One that only stirred the water touched nothing.
     if (e.type === 'pointercancel' || g.far > 12) return;
@@ -357,7 +371,9 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     const d = Math.round(near(it.i - pos)); heldAt = T;
     if (d) turnTo(Math.round(pos + near(it.i - pos))); else if (it.play === null && it.age > 2) { it.play = 0; onCue(2, .5); }
   };
-  const key = (e: KeyboardEvent): void => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!live || !d || !S) return; turnTo((spin.on ? Math.round(pos) : goal) + d); if (calm) { pos = was = goal; const it = front(goal); if (it) { it.make(); it.age = 9; } dirty = true; } };
+  const key = (e: KeyboardEvent): void => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!live || !d || !S) return; turnTo((spin.on ? Math.round(pos) : goal) + d); if (calm) { pos = was = goal; const it = front(goal); if (it) { it.make(); it.age = 9; } dirty = true; }
+  };
 
   /* ---------- the frames ---------- */
   let raf = 0, last = 0, warm = 0, odd = false, keep = pace();
@@ -388,8 +404,8 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   const fit = (): void => { size(); if (live) mark(S ? 1 : 0); };
   /** The graphics are gone (the system took them): the page stands without its ring. */
   const lost = (): void => { S = null; canvas.hidden = true; set(); };
-  const look = new MutationObserver(() => { dirty = true; });
-  look.observe(document.documentElement, { attributeFilter: ['data-look'] });
+  const tone = new MutationObserver(() => { dirty = true; });
+  tone.observe(document.documentElement, { attributeFilter: ['data-look'] });
   const fits = new ResizeObserver(fit); fits.observe(page); fits.observe(copy);
   const at: [EventTarget, string, (e: never) => void][] = [[canvas, 'pointerdown', down], [window, 'pointermove', move], [canvas, 'pointerup', drop], [canvas, 'pointercancel', drop], [page, 'keydown', key], [canvas, 'webglcontextlost', lost]];
   for (const [t, k, f] of at) t.addEventListener(k, f as (e: Event) => void);
@@ -399,5 +415,5 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   if (round) for (const it of items) if (!beats.some((b) => b.i === it.i)) { it.make(it.look); it.age = 9; }
   if (whole || calm || !S) set(); else { if (from) put(from); else mark(0); say(round ? 1 : 0); }
   raf = requestAnimationFrame(frame);
-  return { isWhole: () => live, /** No more frames: what is seen stays as it is while the page goes. */ still: () => cancelAnimationFrame(raf), stop: () => { cancelAnimationFrame(raf); look.disconnect(); fits.disconnect(); for (const [t, k, f] of at) t.removeEventListener(k, f as (e: Event) => void); const s = S; S = null; s?.end(); } };
+  return { isWhole: () => live, /** No more frames: what is seen stays as it is while the page goes. */ still: () => cancelAnimationFrame(raf), stop: () => { cancelAnimationFrame(raf); tone.disconnect(); fits.disconnect(); for (const [t, k, f] of at) t.removeEventListener(k, f as (e: Event) => void); const s = S; S = null; s?.end(); } };
 }

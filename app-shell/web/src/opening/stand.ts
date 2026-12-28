@@ -11,6 +11,9 @@ export const ROUND = ['fan', 'sphere', 'jar', 'lamp', 'clock'] as const;
 export const HIDDEN = 1.98;
 export const STAND = { D: 6.5, tilt: .56, R: 1.97, Z: 2.2, w: 2.8, h: 2.8 * 300 / 208, drop: 2.08, side: 3.04 };
 
+/** How far the eye that sees it goes to either side (rad): the two behind the card are never seen from there. */
+export const EYE = { side: .08 };
+
 /**
  * Where the one so many steps from the front stands on that floor, and how far it is turned away. The way round is a square's with its
  * corners well rounded: wide of the card's own corners, so that nothing goes over it in front or through it at its edge, and close behind it,

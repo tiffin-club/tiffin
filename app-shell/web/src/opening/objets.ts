@@ -527,6 +527,7 @@ export const OBJETS = {
     return made({
       foot: 0.27,
       h: 1.03,
+      size: 0.9,
       face: 0.12,
       line: () => flat(arc(0, 0, r1, PI / 2 + W / 2, PI / 2 - W / 2, 60), Y),
       looks: [

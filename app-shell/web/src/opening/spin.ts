@@ -3,9 +3,9 @@
  * alone the ring slows in the water, and comes to stand with one of them at the front. In steps of the ring, and steps a second.
  */
 /** No faster than this: each of them can still be followed. */
-export const MOST = 3;
-/** Slower than this it goes to stand; how soon it slows, and how firmly it stands. */
-const SLOW = .42, LOST = 1.15, FIRM = 3.4;
+export const MOST = 2;
+/** Slower than this it goes to stand; a hand slower than `STRAY` only strays over it; how soon it slows, and how firmly it comes to stand at least. */
+const SLOW = 1.1, STRAY = .42, LOST = 1.15, FIRM = 1.9;
 
 export class Spin {
   /** How fast it goes. */
@@ -14,6 +14,7 @@ export class Spin {
   to: number | null = null;
   /** It goes by itself: nothing else says where the ring is. */
   on = false;
+  private firm = 0;
   constructor(public at = 0) {}
   /** Something goes by at so many steps a second, and has so much hold of it, for `dt`. */
   take(speed: number, hold: number, dt: number): void {
@@ -22,10 +23,11 @@ export class Spin {
     if (k < 1e-4 || Math.abs(v) < .02 || (v * this.v > 0 && Math.abs(v) < Math.abs(this.v))) return;
     this.v += (v - this.v) * k; this.on = true;
     // A slow hand leaves it on its way to where it was going.
-    if (Math.abs(v) > SLOW) this.to = null;
+    if (Math.abs(v) > STRAY) this.to = null;
+    this.firm = 0;
   }
   /** Something else moves the ring: it is here, goes this fast, and to there, if anywhere. */
-  held(at: number, v = 0, to: number | null = null): void { this.at = at; this.v = Math.max(-MOST, Math.min(MOST, v)); this.to = to; this.on = false; }
+  held(at: number, v = 0, to: number | null = null): void { this.at = at; this.v = Math.max(-MOST, Math.min(MOST, v)); this.to = to; this.firm = 0; this.on = false; }
   /** Let go at this speed, from where it is; `to`, where it was going. */
   loose(at: number, v: number, to: number | null = null): void { this.held(at, v, to); this.on = true; }
   /** Time goes on. True as it comes to stand. */
@@ -36,10 +38,11 @@ export class Spin {
       this.at += this.v * (1 - k) / LOST; this.v *= k;
       return false;
     }
-    // The nearest to where it would stop by itself, and rather on the way it goes than back.
-    if (this.to === null) { const end = this.at + this.v / FIRM, near = Math.round(end), bias = Math.min(.2, Math.abs(this.v) * .5); this.to = this.v > .1 ? Math.floor(end + .5 + bias) : this.v < -.1 ? Math.ceil(end - .5 - bias) : near; }
-    const a = this.at - this.to, b = this.v + FIRM * a, e = Math.exp(-FIRM * dt);
-    this.at = this.to + (a + b * dt) * e; this.v = (b - FIRM * (a + b * dt)) * e;
+    // The nearest to where it would stop by itself, and always on the way it goes.
+    if (this.to === null) { const way = Math.abs(this.v) > .1 ? Math.sign(this.v) : 0; this.to = Math.round(this.at + this.v / LOST); if (way && (this.to - this.at) * way < .08) this.to += way; this.firm = 0; }
+    // Just as firmly as brings it there without going past.
+    const a = this.at - this.to, f = this.firm ||= Math.max(FIRM, a * this.v < 0 ? this.v / -a : 0), b = this.v + f * a, e = Math.exp(-f * dt);
+    this.at = this.to + (a + b * dt) * e; this.v = (b - f * (a + b * dt)) * e;
     if (Math.abs(this.at - this.to) > .0015 || Math.abs(this.v) > .01) return false;
     this.held(this.to);
     return true;

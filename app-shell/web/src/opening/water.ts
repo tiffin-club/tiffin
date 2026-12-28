@@ -27,8 +27,9 @@ export class Water {
   private falls: { x: number; z: number; r: number; force: number; age: number }[] = [];
   private cx: number;
   private cz: number;
+  private mid: number;
   constructor(readonly on: Sheet, /** Something stands on the floor that no wave goes through: from here to there across, at this depth. */ foot?: { from: number; to: number; z: number }) {
-    this.cx = 2 * on.w / NX; this.cz = 2 * on.d / NZ;
+    this.mid = on.x; this.cx = 2 * on.w / NX; this.cz = 2 * on.d / NZ;
     for (let j = 0, i = 0; j < NZ; j++) for (let k = 0; k < NX; k++, i++) {
       const e = Math.min(k, NX - 1 - k, j, NZ - 1 - j) / 18;
       this.keep[i] = Math.exp(-STEP * (LOST + (e < 1 ? 14 * (1 - e) ** 2 : 0)));
@@ -56,6 +57,18 @@ export class Water {
   }
   /** Something touched it here: it goes down and up again a few times, less and less, as much up round about as down in the middle, and each time sends out a ring. */
   drop(x: number, z: number, r: number, force = 1): void { this.falls.push({ x, z, r, force, age: 0 }); this.still = false; }
+  /** The floor goes by under whoever looks, so far to the right, and all that moves on it goes along. */
+  slide(dx: number): void {
+    if (this.still || !dx) return;
+    this.on.x += dx; for (const f of this.falls) f.x += dx;
+    const n = Math.round((this.on.x - this.mid) / this.cx);
+    if (!n) return;
+    this.on.x -= n * this.cx;
+    for (const f of [this.h, this.v]) for (let j = 0; j < NZ; j++) {
+      const a = j * NX, b = a + NX;
+      if (Math.abs(n) >= NX) f.fill(0, a, b); else if (n > 0) { f.copyWithin(a + n, a, b - n); f.fill(0, a, a + n); } else { f.copyWithin(a, a - n, b); f.fill(0, b + n, b); }
+    }
+  }
   /** Time goes on. */
   tick(dt: number): void {
     if (this.still) return;
