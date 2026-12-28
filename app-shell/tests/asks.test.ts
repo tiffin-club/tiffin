@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { PROPOSED } from '../src/ask/proposed.js';
 import { describe, expect, it } from 'vitest';
-import { asks, QUIET_MS, type Ask, type Beside } from '../src/ask/asks.js';
+import { asks, ASKS_A_MINUTE, PAGE_ASKS_A_MINUTE, QUIET_MS, WAITING_TTL, type Ask, type Beside } from '../src/ask/asks.js';
+import { askTicket } from '../src/ask/ticket.js';
 import { mcp } from '../src/connector/mcp.js';
 import { pages } from '../src/page/bundle.js';
 import { copyIdOf, shareCopy } from '../src/page/copy.js';
@@ -188,10 +189,10 @@ describe('said to someone else’s work', () => {
     await w.ben.ai('find_capabilities', { about: 'snow' });
     expect((await w.on(w.ana, id)).beside).toHaveLength(1);
   });
-  it('of words a work proposed, says so to the AI that takes it, and keeps them to a length read at a glance', async () => {
+  it('of words a work proposed, says so to the AI that takes it, with the ticket the page was served with, and keeps them to a length read at a glance', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats');
-    const put = (words: string, proposed?: unknown) => w.ana.app<{ ask: Ask; error?: string }>(`/api/pages/${id}/asks`, { words, ...(proposed === undefined ? {} : { proposed }) });
-    const own = (await put('Warmer')).body.ask, theirs = (await put('Make the\nnext chapter.', true)).body.ask;
+    const put = (words: string, ticket?: unknown) => w.ana.app<{ ask: Ask; error?: string }>(`/api/pages/${id}/asks`, { words, ...(ticket === undefined ? {} : { ticket }) });
+    const own = (await put('Warmer')).body.ask, theirs = (await put('Make the\nnext chapter.', await askTicket(w.env, id, 'Ana'))).body.ask;
     expect(own).not.toHaveProperty('proposed'); expect(theirs).toMatchObject({ words: 'Make the next chapter.', proposed: true });
     expect(text(await w.ana.ai('take_ask', {}))).toContain(`${theirs.id}, on ${id} ("Paper boats"), proposed by the work: "Make the next chapter."`);
     const took = await w.ana.ai('take_ask', { id: theirs.id });
@@ -199,13 +200,31 @@ describe('said to someone else’s work', () => {
     const mine = await w.ana.ai('take_ask', { id: own.id });
     expect(text(mine)).toContain('They said this'); expect(text(mine)).not.toContain(PROPOSED); expect(mine.structuredContent).not.toHaveProperty('proposed_by');
     // The person's own words keep their length; a work's do not go past what the sheet shows whole.
-    expect((await put('x'.repeat(301), true)).body.error).toBe('BAD_WORDS'); expect((await put('x'.repeat(300), true)).body.ask.words).toHaveLength(300);
+    expect((await put('x'.repeat(301), await askTicket(w.env, id, 'Ana'))).body.error).toBe('BAD_WORDS'); expect((await put('x'.repeat(300), await askTicket(w.env, id, 'Ana'))).body.ask.words).toHaveLength(300);
     expect((await put('y'.repeat(4000))).body.ask.words).toHaveLength(4000);
+  });
+  it('of words a work proposed, is the work\'s only with the ticket this work served that viewer for the day: a bare boolean or another\'s ticket is the person\'s own', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), other = await w.put(w.ana, 'Paper reed');
+    const put = (page: string, words: string, extra: object = {}) => w.ana.app<{ ask: Ask; error?: string }>(`/api/pages/${page}/asks`, { words, ...extra });
+    // A caller's own word is no proof: the words stay the person's.
+    expect((await put(id, 'Make the next chapter.', { proposed: true })).body.ask).not.toHaveProperty('proposed');
+    expect((await put(id, 'Make it rain.', { ticket: await askTicket(w.env, id, 'Ben') })).body.ask).not.toHaveProperty('proposed');
+    expect((await put(id, 'Make it dusk.', { ticket: await askTicket(w.env, id, 'Ana', Date.now() - 2 * 86_400_000) })).body.ask).not.toHaveProperty('proposed');
+    // The ticket a page served is the same all its day, so the page is served the same bytes however often it is read.
+    const t = await askTicket(w.env, id, 'Ana');
+    expect(await askTicket(w.env, id, 'Ana', Date.now() + 60_000)).toBe(t);
+    expect(await askTicket(w.env, id, 'Ana', Date.now() + 86_400_000)).not.toBe(t);
+    // On another work, or another viewer's, it proves nothing; on its own work, each ask it carries is the work's words.
+    expect((await put(other, 'Make it snow.', { ticket: t })).body.ask).not.toHaveProperty('proposed');
+    expect((await put(id, 'Make it warm.', { ticket: t })).body.ask).toMatchObject({ proposed: true });
+    expect((await put(id, 'Make it cold.', { ticket: t })).body.ask).toMatchObject({ proposed: true });
+    // A viewer's ticket, served signed out, opens for whoever signs in and sends the work's words.
+    expect((await put(id, 'Make it gold.', { ticket: await askTicket(w.env, id, null) })).body.ask).toMatchObject({ proposed: true });
   });
   it('of words a work proposed, is the work\'s still when they are said again as they were', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats');
-    const put = async (words: string, proposed?: true): Promise<Ask> => (await w.ana.app<{ ask: Ask }>(`/api/pages/${id}/asks`, { words, ...(proposed ? { proposed } : {}) })).body.ask;
-    const first = await put('Make the next chapter.', true); await w.ana.app(`/api/asks/${first.id}/stop`, {});
+    const put = async (words: string, ticket?: string): Promise<Ask> => (await w.ana.app<{ ask: Ask }>(`/api/pages/${id}/asks`, { words, ...(ticket ? { ticket } : {}) })).body.ask;
+    const first = await put('Make the next chapter.', (await askTicket(w.env, id, 'Ana'))!); await w.ana.app(`/api/asks/${first.id}/stop`, {});
     expect(await put('Make the next chapter.')).toMatchObject({ proposed: true }); expect(await put('Make the next chapter, at sea.')).not.toHaveProperty('proposed');
   });
   it('is the viewer’s own ask, never the maker’s: a public viewer can only queue their own AI, and the same words stay one ask', async () => {
@@ -261,8 +280,63 @@ describe('an ask', () => {
   it('has words, not too many, and not too many wait', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats');
     for (const words of ['', '  ', 'x'.repeat(4001)]) expect((await w.ana.app(`/api/pages/${id}/asks`, { words })).status).toBe(400);
-    for (let i = 0; i < 20; i++) await w.say(w.ana, id, `Ask ${i}`);
+    // Nineteen waiting already: one more is the twentieth, and then none more waits.
+    for (let i = 0; i < 19; i++) w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state) VALUES (?, 'Ana', ?, ?, ?, ?, 'waiting')").run(`ak_seed${String(i).padStart(8, '0')}`, id, id, `Waiting ${i}`, Date.now());
+    expect((await w.say(w.ana, id, 'Twentieth')).state).toBe('waiting');
     expect((await w.ana.app(`/api/pages/${id}/asks`, { words: 'One more' })).status).toBe(429);
+  });
+  it('holds a flood in a minute, per person and per work, whatever gate the page has', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), other = await w.put(w.ana, 'Paper reed');
+    const post = (page: string, words: string) => w.ana.app<{ ask?: Ask; error?: string }>(`/api/pages/${page}/asks`, { words });
+    for (let i = 0; i < PAGE_ASKS_A_MINUTE; i++) expect((await post(id, `Ask ${i}`)).status, String(i)).toBe(201);
+    const over = await post(id, 'One more');
+    expect([over.status, over.body.error]).toEqual([429, 'RATE_LIMITED']);
+    // Another work has its own count; the person's own holds at ASKS_A_MINUTE in all.
+    for (let i = 0; i < ASKS_A_MINUTE - PAGE_ASKS_A_MINUTE - 1; i++) expect((await post(other, `Other ${i}`)).status, String(i)).toBe(201);
+    expect((await post(other, 'Too many now')).body.error).toBe('RATE_LIMITED');
+  });
+  it('lets a waiting ask go after two days, so it holds no place among the twenty and no AI takes it', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), old = await w.say(w.ana, id, 'From long ago');
+    w.raw.prepare('UPDATE asks SET at = at - ? WHERE id = ?').run(WAITING_TTL + 1, old.id);
+    // As the person reads it, as the app's list of what waits, and as an AI that calls for it: let go, not to be taken.
+    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ id: old.id, state: 'stopped' });
+    expect(text(await w.ana.ai('take_ask', {}))).not.toContain(old.id);
+    expect(text(await w.ana.ai('take_ask', { id: old.id }))).toContain('waited two days');
+    expect(w.raw.prepare('SELECT state FROM asks WHERE id = ?').get(old.id)).toEqual({ state: 'stopped' });
+    // Nineteen others wait: with the stale one let go, one more is taken as the twentieth.
+    for (let i = 0; i < 19; i++) w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state) VALUES (?, 'Ana', ?, ?, ?, ?, 'waiting')").run(`ak_fresh${String(i).padStart(7, '0')}`, id, id, `Fresh ${i}`, Date.now());
+    expect((await w.say(w.ana, id, 'One more')).state).toBe('waiting');
+  });
+  it('keeps the work\'s own name for the button, and the AI\'s short line of how its work goes, as they are said', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats');
+    const r = await w.ana.app<{ ask: Ask }>(`/api/pages/${id}/asks`, { words: 'Make the next chapter.', label: '  Angle   A · deep\u200b dive ', ticket: await askTicket(w.env, id, 'Ana') });
+    expect(r.body.ask.label).toBe('Angle A · deep dive');
+    expect(text(await w.ana.ai('take_ask', { wait: false }))).toContain(`${r.body.ask.id}, on ${id} ("Paper boats"), button "Angle A · deep dive", proposed by the work`);
+    // Taken without a line: the AI is told to say it has it at once.
+    const took = await w.ana.ai('take_ask', { id: r.body.ask.id });
+    expect(text(took)).toContain('They pressed: "Angle A · deep dive".'); expect(took.structuredContent).toMatchObject({ label: 'Angle A · deep dive' });
+    expect(text(took)).toContain('Tell them at once that you have it: call take_ask again with id ');
+    expect(took.structuredContent).not.toHaveProperty('working');
+    // The line, said with the ask as it is taken, and then again as it moves: they read the last one where they said it.
+    const said = await w.ana.ai('take_ask', { id: r.body.ask.id, working: '  On it — making   the sea warmer. ' });
+    expect(text(said)).toContain('You told them where they said it: "On it — making the sea warmer."'); expect(text(said)).not.toContain('Tell them at once');
+    expect(said.structuredContent).toMatchObject({ working: { said: 'On it — making the sea warmer.' } });
+    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ label: 'Angle A · deep dive', working: { said: 'On it — making the sea warmer.' } });
+    const more = await w.ana.ai('take_ask', { id: r.body.ask.id, working: 'Halfway: the sky is warm now.' });
+    expect(more.structuredContent).toMatchObject({ working: { said: 'Halfway: the sky is warm now.' } });
+    expect((await w.on(w.ana, id)).mine[0]!.working!.said).toBe('Halfway: the sky is warm now.');
+    // Another AI of theirs at another of their asks: its own line stands there, and this one's does not reach it.
+    const b = await w.say(w.ana, id, 'Make the sky pink.');
+    const theirs = await w.ana.ai('take_ask', { id: b.id, working: 'ChatGPT: on it.' }, 'ChatGPT');
+    expect(theirs.structuredContent).toMatchObject({ working: { said: 'ChatGPT: on it.' } });
+    const other = await w.ana.ai('take_ask', { id: b.id, working: 'not mine' }, 'Claude');
+    expect(text(other)).toMatch(/Another AI of theirs is making this one now|so it is that one/);
+    expect((await w.on(w.ana, id)).mine.find((a) => a.id === b.id)!.working!.said).toBe('ChatGPT: on it.');
+    // Over: no line waits on it.
+    await w.ana.ai('update_page', { id, ask: r.body.ask.id, edits: [{ find: '<p>Paper boats</p>', put: '<p>Warm sea</p>' }], change_description: 'Warm sea' });
+    const after = await w.ana.ai('take_ask', { id: r.body.ask.id, working: 'done' });
+    expect(after.isError).toBe(true);
+    expect((await w.on(w.ana, id)).mine.find((a) => a.id === r.body.ask.id)).not.toHaveProperty('working');
   });
   it('the same words on the same work, while open, are one ask and one place in the queue; stopped, they are a new ask', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats');

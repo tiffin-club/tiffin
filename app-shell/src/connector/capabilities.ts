@@ -16,7 +16,7 @@ import { QUALITY_CHAPTER, QUALITY_LINE } from './quality.js';
 import { GRAMMAR } from './grammar.js';
 import { SPEC, SPEC_LINE } from '../make/blocks.js';
 import { KIT_CSS_PATH, KIT_JS_PATH, KIT_NOTE } from '../play/microkit.js';
-import { BRAND_KIT, BRAND_KIT_LINE } from './brand.js';
+import { BRAND_KIT, BRAND_KIT_LINE, BRAND_READ } from './brand.js';
 import { GUIDE_LINE, modelGuide, type ModelGuide } from './guide.js';
 
 /*
@@ -59,6 +59,22 @@ export function askedOf(args: { about?: unknown; kind?: unknown }): { subject: s
   const at = about.indexOf(':'), opens = at > 0 ? known(about.slice(0, at)) : undefined;
   return opens && (!named || named === opens) ? { subject: about.slice(at + 1).trim(), kind: opens } : { subject: about, kind: named };
 }
+
+/**
+ * The connector's own tools asked beside the page material (2026-12-28, token economy): kind "tools" (or an about that
+ * opens "tools:") is the tool catalogue — no subject names every tool and what each is for, and a tool's name (or
+ * "all") gives its description and input schema. null where neither word is there, so askedOf answers it as before.
+ * It is kept out of KINDS, which are what tiffin can give a page and answer every whole request together.
+ */
+export function askedTools(args: { about?: unknown; kind?: unknown }): string | null {
+  const k = String(args.kind ?? '').trim().toLowerCase(), about = String(args.about ?? '').trim();
+  const at = about.indexOf(':'), head = at > 0 ? about.slice(0, at).trim().toLowerCase() : '';
+  if (k !== 'tools' && k !== 'tool' && head !== 'tools' && head !== 'tool') return null;
+  return head === 'tools' || head === 'tool' ? about.slice(at + 1).trim() : about;
+}
+
+/** Said of the tools in every whole answer (kind omitted): the list carries the core alone, and the rest are named on demand. */
+export const TOOLS_LINE = 'Every tool answers tools/call by name, whether or not it is in your list: find_capabilities kind tools names the rest, with a line each, and about "tools: <name>" gives a tool\'s description and input schema.';
 
 /** At most this many APIs come back for a subject. */
 export const MOST = 5;
@@ -234,6 +250,7 @@ const GIVES_READING: Record<string, string> = {
 
 export interface Capabilities {
   subject: string;
+  /** Where the tools left off tools/list are named (kind tools), one line in every whole answer. */ tools?: string;
   /** The grammar this was read from (grammar.ts), with the frame and the quality chapter. */ grammar?: string;
   frame?: typeof FRAME | string;
   quality?: typeof QUALITY_CHAPTER | string;
@@ -244,7 +261,7 @@ export interface Capabilities {
   sound?: typeof SOUNDS | string;
   design?: typeof DESIGN | string;
   craft?: ReturnType<typeof craftFor> | string;
-  brand?: typeof BRAND_KIT | string;
+  brand?: (typeof BRAND_KIT & { read?: string }) | string;
   guide?: ModelGuide | string;
   rendering?: {
     three: { version: string; import: string; addons: readonly string[] };
@@ -314,11 +331,12 @@ export function capabilitiesFor(subject: string, kind: Kind | undefined, eyes: b
   if (!kind || kind === 'design' || kind === 'motion') out.design = kind ? DESIGN : DESIGN_LINE;
   // Kind sound brings the recipes for sound with it: where a recording is and what plays it are one question.
   if (!kind || kind === 'craft' || kind === 'sound') out.craft = kind ? craftFor(kind === 'sound' ? 'sound' : s) : CRAFT_LINE;
-  if (!kind || kind === 'brand') out.brand = kind ? BRAND_KIT : BRAND_KIT_LINE;
+  if (!kind || kind === 'brand') out.brand = kind ? (eyes ? { ...BRAND_KIT, read: BRAND_READ } : BRAND_KIT) : BRAND_KIT_LINE;
   if (!kind || kind === 'guide') out.guide = kind ? modelGuide() : GUIDE_LINE;
   if (kind === 'quality' || kind === 'frame') out.grammar = GRAMMAR;
   if (!kind || kind === 'quality') out.quality = kind ? QUALITY_CHAPTER : QUALITY_LINE;
   if (!kind || kind === 'components') out.components = kind ? SPEC : SPEC_LINE;
   if (!kind || kind === 'frame') out.frame = kind ? FRAME : FRAME_LINE;
+  if (!kind) out.tools = TOOLS_LINE;
   return out;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SESS } from '../src/account/auth.js';
 import { pages } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
+import { wordsDue } from '../src/tongue/keep.js';
 import { world, put } from './tongue-world.js';
 
 /*
@@ -80,6 +81,23 @@ describe('a play in another tongue', () => {
     expect(w.sent).toEqual([]);
     // In the Lounge they see it as everyone there does.
     expect(await w.given('/play/pg_bbbbbbbbbbbb?hl=ja', true)).toMatchObject({ to: 'ja' });
+  });
+  it('is made by no model unless tiffin is told to, whatever keys there are: what was made is still given, and nobody waits for more', async () => {
+    const w = await open({ TRANSLATES: undefined, OPENROUTER_API_KEY: 'k' }); w.page('pg_aaaaaaaaaaaa', { lounge: true }); w.page('pg_bbbbbbbbbbbb', { lounge: true });
+    // One nobody translated is the page as it was sent, which a viewer's own browser can translate.
+    expect(await w.text('/play/pg_aaaaaaaaaaaa?hl=ja')).toBe(await w.text('/play/pg_aaaaaaaaaaaa'));
+    expect(await (await w.get('/api/pages/pg_aaaaaaaaaaaa/words?hl=ja')).json()).toEqual({ words: {}, wait: false });
+    // One translated before keeps its words.
+    w.env.TRANSLATES = 'on'; await w.make('pg_bbbbbbbbbbbb', 'ja'); w.env.TRANSLATES = undefined;
+    const asked = w.calls.length;
+    expect(await w.given('/play/pg_bbbbbbbbbbbb?hl=ja')).toMatchObject({ wait: false, words: { '다시 시작': put('Ja', '다시 시작') } });
+    // Changed since, it would play half in one tongue and half in another, for good: it is the page as it was sent, whole, which a browser can translate whole.
+    w.version('pg_bbbbbbbbbbbb', 2);
+    expect(await w.text('/play/pg_bbbbbbbbbbbb?hl=ja')).toBe(await w.text('/play/pg_bbbbbbbbbbbb'));
+    expect(await (await w.get('/api/pages/pg_bbbbbbbbbbbb/words?hl=ja')).json()).toEqual({ words: {}, wait: false });
+    // Nothing is sent for, and what waits from before is let go of.
+    w.raw.prepare("INSERT INTO page_words (page_id, version, engine, state, asked, next_at, at) VALUES ('pg_aaaaaaaaaaaa', 1, 'x', 'waiting', '[\"ja\"]', 1, 1)").run();
+    expect([await w.make('pg_aaaaaaaaaaaa', 'ja'), await wordsDue(w.env), w.sent, w.calls.length - asked]).toEqual(['idle', [], [], 0]);
   });
   it('is the page as it was sent where there is no key', async () => {
     const w = await open({ ANTHROPIC_API_KEY: undefined }); w.page('pg_aaaaaaaaaaaa', { lounge: true });

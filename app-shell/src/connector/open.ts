@@ -35,7 +35,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems.
 - NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio.
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.
-- ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop).
+- ending -> end on the Payoff and cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off (the viral loop).
 - iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path.
 - publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed.
 - Lounge work -> comment_page only if it adds something new; read_comments after.
@@ -50,7 +50,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
   - no code, nothing connected -> ask to be let in: POST ${origin}/oauth/device {"client_name":"<your own name>"}, or with a browser press the button at ${origin}/connect; your person allows you on their own screen
   - no connector yet: return one html file, or one zip with index.html at its top.
 - call: POST ${origin}/mcp {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<tool>","arguments":{...}}}
-- tools/list first: current tool names, parameters, enums.
+- tools/list: the core tools, their parameters and enums; find_capabilities({kind:"tools"}) names every other tool and about "tools: <name>" gives its schema; all answer tools/call by name.
 
 ## 3. RUNTIME — page JS contract
 - first frame: window.__INITIAL_DATA__ = publish_page(data), any JSON
@@ -62,8 +62,8 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code; their Send sends it to their AI (chat: NOT_HERE)
 - ask words, <= 300: "Make the next chapter from Angle B."; NO page id, instructions, prompt
 - feature check: tiffin.supports(name) -> boolean (phone/browser has it, not permission)
-- sound: ON by default from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (in a chat's card the page starts muted and tiffin's own sound button turns it on)
-- ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before the Payoff: NO outro (no thanks, no summary, no goodbye); then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off
+- sound: ON from the first tap; <audio autoplay loop> starts with it; NO sound-on button, NO tap-to-start or mute wall; one tap turns it off (in a chat's card the page starts muted and tiffin's own sound button turns it on)
+- ending: end on the Payoff (answer or win) -> cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off
 - play mode (game, 3D, simulator): <meta name="tiffin-mode" content="play">; touch targets = DOM elements, not canvas-only
 - phone APIs (tilt, wakeLock, share, clipboard, vibrate, geolocation, camera, tiffin.hear): find_capabilities({kind:"frame"}) -> in_the_page
 - language: viewers read a work in their own (navigator.language); words = text in the page, one line per element, true <html lang>, room x2 (preview_page)
@@ -78,18 +78,18 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - longer than the screen: scroll inside one scroll box in the page
 
 ## 5. TOOLS — call contract
-- find_capabilities({about, kind}): frame | quality | craft | motion | design | 3d | data | pictures | sound | reading | brand | guide -> current rules, recipes, assets as data
-- preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames at each second, words, touch result, errors, devices, quality, advice; keeps nothing
+- find_capabilities({about, kind}): frame | quality | craft | motion | design | 3d | data | pictures | sound | reading | brand | guide | tools -> rules, recipes and every tool as data
+- preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames, words, touch, errors, devices, quality, advice; keeps nothing
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
-- update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes, [{find, put, file}]
+- update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes
 - set_page_data({id, data}): new data, same link
-- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T; then = publish/update args run on arrival); append_page_chunk({upload_id, index, chunk}) 40-50 KB chunks; then publish_page({upload_id})
-- get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made in this conversation
-- get_model_guide({model}) -> find_capabilities kind guide: concept, Viral Pacing & Retention Rules, free TTS/CC0 BGM, Brand Kit + remix_policy, recipes, Liquid Glass tokens
-- brand: find_capabilities({about, kind: "brand"}) -> BRAND_KIT_SCHEMA, REMIX_POLICY_SCHEMA, example; publish_page({... brand_kit}) judges it
-- find_in_lounge({about, category}): works to study + opening/finger pictures; template-marked -> copy_template
+- start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (PUT the file whole, curl -T); append_page_chunk({upload_id, index, chunk}) 40-50 KB pieces; publish_page({upload_id})
+- get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made here
+- get_model_guide({model}): the guide for your model (kind guide)
+- brand: find_capabilities({kind:"brand"}) -> BRAND_KIT_SCHEMA + REMIX_POLICY_SCHEMA; publish_page({... brand_kit}) judges it
+- find_in_lounge({about, category}): works to study + their pictures; template-marked -> copy_template
 - read_comments({id}) | comment_page({id, saw, better}): comments under a Lounge work
-- my_tiffins: existing tiffins (tr_...); publish_page({tiffin:"tr_..."}) for the subject's tiffin
+- my_tiffins: existing tiffins (tr_...); publish_page({tiffin}) for the subject's tiffin
 - look_at_page({url}) | watch_video({url, at}) -> picture ids for assets ({name, capture:"cap_..."})
 - advice or refusal in the answer -> apply its code and resend
 
@@ -114,7 +114,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO close button (✕ at top right)
 - NO page dots, page count, Back/Next arrows, swipe or tap hints
 - NO .tk-glass behind a control
-- NO outro (no thanks, no summary, no goodbye, no fade out): end on the Payoff and cut at once; loop at 0 s (last frame = first frame) or a 0-second hook into the next variation
+- NO outro (no thanks, no summary, no goodbye): end on the Payoff and cut at once; loop at 0 s or hook into the next variation
 - NO sound-on button, NO tap-to-start or mute screen: sound is ON from the first tap; one tap turns it off
 - NO desktop-only: no hover, keyboard or wide-window dependency; no device or user-agent branch; feature-detect and keep a 390x844 touch path
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open

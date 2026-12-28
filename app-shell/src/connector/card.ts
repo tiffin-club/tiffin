@@ -11,6 +11,7 @@ import { SEEN } from '../../web/src/seen-in.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 import { idsOf, madeFrom } from '../page/copy.js';
+import { shownTerms, type OpenSource } from '../page/terms.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -249,7 +250,7 @@ export interface Door extends Stands { spins?: boolean; /** What stands at its f
 export interface Counts { likes: number; views: number; spin_offs: number }
 /** What the person can press on the card here, by the words they read: Show everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
 export interface Controls { /** The name of the change that waits for their word: Show everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
-export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** What the person can press here. */ controls?: Controls }
+export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 /** A page's hearts, views and spin-offs, in three reads beside the card's own; never one of the page's own views, as in the app (views.ts). */
 const countsOf = async (db: D1Database, id: string): Promise<Counts> => {
@@ -288,10 +289,10 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
   if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door };
-  const [line, mine, last, counts] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
+  const [line, mine, last, counts, sources] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
-    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env.DB, row.id)]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), counts, controls: controlsOf(foot, spins, stands), ...door };
+    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env.DB, row.id), shownTerms(env.DB, row.id).then((t) => t.openSource ?? [])]);
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), counts, ...(sources.length ? { open_source: sources } : {}), controls: controlsOf(foot, spins, stands), ...door };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

@@ -36,9 +36,19 @@ export function standIn(keys: readonly string[]): Record<string, string> {
 export interface Wider {
   /** A page made ready for them, before anything else in it. */
   page: (html: string) => string;
-  /** The step that sets them on the page as it stands, and the one that puts its own back: true once they are there. */
-  set: string; back: string;
+  /** The step that sets them on the page as it stands: the lines that had to be set smaller to fit (Smaller), null where they did not come. */
+  set: string;
+  /** The one that puts its own back: true once they are there. */
+  back: string;
 }
+/** A line the box around it, or the screen, has no room for at the size it is set. */
+export interface Smaller { where: string; measured: string; css: string }
+/** Every line's own size, and then those the script has since set under it by a tenth or more. */
+const SIZES = `var had=new Map();for(var w=document.createTreeWalker(e,4),n;n=w.nextNode();){var p=n.parentElement;if(p&&n.data.trim()&&!had.has(p))had.set(p,parseFloat(getComputedStyle(p).fontSize))}`;
+const SMALLER = `var out=[],px=function(v){return Math.round(v*10)/10+'px'};had.forEach(function(own,p){var now=parseFloat(getComputedStyle(p).fontSize);
+if(!p.isConnected||p.style.getPropertyPriority('font-size')!=='important'||now>own*0.9||out.length>5)return;
+var b=p;for(var u=p,k=0;u&&u!==document.body&&k<4;u=u.parentElement,k++)if(/hidden|clip/.test(getComputedStyle(u).overflowX)){b=u;break}
+var s=getComputedStyle(b);out.push({where:p.tagName.toLowerCase()+(p.id?'#'+p.id:p.classList[0]?'.'+p.classList[0]:'')+' "'+p.textContent.trim().slice(0,24)+'"',measured:px(own)+' type set at '+px(now)+' to fit',css:['overflow','white-space','width'].map(function(c){return c+':'+s.getPropertyValue(c)}).join('; ')})});`;
 /** Null for a page with no words to be read in another tongue. */
 export function longer(src: Source): Wider | null {
   const { shown, carried } = wordsIn(src), speech = speechOf([...shown, ...carried]), to: Tongue = speech.main === 'de' ? 'es' : 'de';
@@ -47,10 +57,10 @@ export function longer(src: Source): Wider | null {
   if (!keys.length) return null;
   // The time a line that leaves the screen takes to be set smaller, as it is for a reader (play/tongue.client.js fit).
   // As the app gives a play the words that come after it has begun (web/src/tongue.ts): here the page is its own parent.
-  const step = (words: Record<string, string>, then = ''): string => `(async function(){var e=document.documentElement,wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};e.lang='';postMessage(${JSON.stringify({ tiffin: 'tongue', words })},'*');${then}await wait(900);return e.lang==='${to}'})()`;
+  const step = (words: Record<string, string>, then = '', first = '', says = 'true'): string => `(async function(){var e=document.documentElement,wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};${first}e.lang='';postMessage(${JSON.stringify({ tiffin: 'tongue', words })},'*');${then}await wait(900);${says === 'true' ? '' : SMALLER}return e.lang==='${to}'?${says}:null})()`;
   return {
     page: (html) => withTongue(html, { to, words: {}, wait: true }),
-    set: step(standIn(keys)), // Each word for itself first, so what is written back stays as it is written.
+    set: step(standIn(keys), '', SIZES, 'out'), // Each word for itself first, so what is written back stays as it is written.
     back: step(Object.fromEntries(keys.map((k) => [k, k])), 'await wait(60);for(var w=document.createTreeWalker(e,4),n;n=w.nextNode();){var t=__tiffinWritten(n);if(t!==n.data)n.data=t}'),
   };
 }

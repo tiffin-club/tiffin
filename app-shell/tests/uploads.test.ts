@@ -48,8 +48,11 @@ describe('a page sent in chunks', () => {
   it('lists the two tools beside publish_page, and publish_page no longer requires html', async () => {
     const w = await world();
     const tools = await w.list();
-    expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['start_page_upload', 'append_page_chunk']));
+    expect(tools.map((t) => t.name)).toContain('start_page_upload');
     expect(tools.find((t) => t.name === 'publish_page')!.inputSchema.required).toEqual(['title']);
+    // The tool that sends the pieces is off the list (2026-12-28): find_capabilities kind tools names it, with its schema on ask.
+    const cat = await w.mine('find_capabilities', { kind: 'tools' }) as unknown as { content: { text: string }[] };
+    expect(JSON.parse(cat.content[0]!.text).on_demand.map((t: { name: string }) => t.name)).toContain('append_page_chunk');
   });
 
   it('answers each piece with its own sha256 and the sha256 of all pieces so far, and keeps a newline that ends a piece', async () => {

@@ -20,7 +20,7 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, Focus stays on it once the strip has it again.
-    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); setBring\([^;]*\); begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
+    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); if \(!reach\('save', page\)\) begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
     expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine/);
     // The grid's menu has it too, for no rail stands there.
     expect(app).toMatch(/<CardRows [\s\S]*?onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
@@ -42,22 +42,19 @@ describe('making a Lounge tiffin yours, from the rail', () => {
 
   // Owner 12-18 (S3): signed out, the tap signs in once and comes back with the page made theirs.
   it('signed out, signs in once and comes back to make that page theirs', async () => {
-    const { bringing, bringBack, googleStart } = await import('../web/src/fork.js');
+    const { bringing, bringBack } = await import('../web/src/fork.js');
     expect(bringBack('pg_471e0h6h5o6b0u2k4v')).toBe('/?p=pg_471e0h6h5o6b0u2k4v&mine=1');
     expect(bringing('?p=pg_471e0h6h5o6b0u2k4v&mine=1')).toBe('pg_471e0h6h5o6b0u2k4v');
     // A store tiffin's page comes back the same way (VC Lounge D1: bring the store page into Mine).
     expect(bringing('?p=t-mejuri-com.1&mine=1')).toBe('t-mejuri-com.1');
     expect(bringing('?p=t-mejuri-com&mine=1')).toBe('t-mejuri-com');
-    expect(googleStart('t-mejuri-com.1')).toBe('/auth/google/start?then=%2F%3Fp%3Dt-mejuri-com.1%26mine%3D1');
     for (const q of ['?p=pg_471e0h6h5o6b0u2k4v', '?p=t-yarn-a-com', '?p=f-abc.1&mine=1', '?p=weather&mine=1', '?mine=1', '?p=pg_x&mine=1']) expect([q, bringing(q)]).toEqual([q, null]);
-    expect(googleStart(null)).toBe('/auth/google/start');
-    expect(googleStart('pg_471e0h6h5o6b0u2k4v')).toBe('/auth/google/start?then=%2F%3Fp%3Dpg_471e0h6h5o6b0u2k4v%26mine%3D1');
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); setBring\(bringable\(page\.id\) \? page\.id : null\); begin\('hello'\); return; \}/);
+    expect(app).toMatch(/if \(!me\?\.person\) \{ setMore\(false\); if \(!reach\('save', page\)\) begin\('hello'\); return; \}/);
     // A page opened by its link comes back with its key, so it is saved by that link (the upload pivot, D5).
     expect(bringBack('pg_471e0h6h5o6b0u2k4v', 'g1.abc')).toBe('/?p=pg_471e0h6h5o6b0u2k4v&mine=1&k=g1.abc');
-    expect(app).toMatch(/href: googleStart\(bring, bring === sharedPage \? sharedKey : null\)/);
+    expect(app).toMatch(/wayTo\(act, p\.id, p\.key \?\? \(p\.id === sharedPage \? sharedKey : null\)\)/);
     // A store page comes back as a fork, under another id: the link's own page is no longer wanted, or the next load
     // would take them back to it in the Lounge (VC Lounge D1, found on staging).
     expect(app).toMatch(/void api\.fork\(broughtIn, broughtIn === sharedPage \? sharedKey : null\)\.then\(\(r\) => \{ if \(!\('error' in r\)\) \{ wanted\.current = r\.page; setLoaded\(false\); setFresh\(\(f\) => f \+ 1\); \} \}\)/);

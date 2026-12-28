@@ -79,6 +79,38 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
     expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is set anew in one go, and only where it has come to stand otherwise, so it is never seen going back and forth', async () => {
+    const seen = async (then: string): Promise<number[]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><h1 style="font-size:40px;white-space:nowrap;margin:20px;width:max-content">검은 수확</h1>
+      <script>const h=document.querySelector('h1');window.seen=[];(function on(){const px=Math.round(parseFloat(getComputedStyle(h).fontSize)*10)/10;if(seen[seen.length-1]!==px)seen.push(px);requestAnimationFrame(on)})();setTimeout(()=>{${then}},500)</script>`,
+    'JSON.stringify(window.seen)', { words: { '검은 수확': 'The black harvest of sand' } }, { ms: 2200 }) as string);
+    const [first, small, ...more] = await seen('');
+    expect(first).toBe(40); expect(small).toBeLessThan(40); expect(more).toEqual([]);
+    // A hair wider: as it was. Wider: once more, straight to the size that fits.
+    expect(await seen("h.style.letterSpacing='.01px'")).toEqual([first, small]);
+    expect((await seen("h.style.letterSpacing='3px'")).slice(1).every((px) => px < 40)).toBe(true);
+  });
+  it('is set smaller, with its row, where it is a control\'s and runs into the one beside it', async () => {
+    const words = { 시점: 'Point of view', '흰 돌': 'White casing', 빈방: 'Empty space', '두 줄': 'Two' }, one = 'flex:0 0 72px;min-width:0;white-space:nowrap;font-size:16px;padding:0;border:0;display:flex;justify-content:center';
+    const row = (...t: string[]): string => `<div style="display:flex;margin:40px 20px">${t.map((x) => `<button data-t style="${one}">${x}</button>`).join('')}</div>`, at = (body: string): Promise<number[][]> => lines(words, body);
+    const [a, b, c] = await at(row('시점', '흰 돌', '빈방'));
+    expect(a![1]!).toBeLessThan(b![0]!); expect(b![1]!).toBeLessThan(c![0]!);
+    expect(a![2]).toBeLessThan(16); expect(a![2]).toBeGreaterThanOrEqual(9.6); expect([b![2], c![2]]).toEqual([a![2], a![2]]);
+    // Labels hung over the points of a line, each as wide as its words.
+    const hung = await at(`<div style="position:relative;margin:40px 20px">${['시점', '흰 돌', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${40 + i * 72}px;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div>`);
+    expect(hung[0]![1]!).toBeLessThan(hung[1]![0]!); expect(hung[1]![1]!).toBeLessThan(hung[2]![0]!);
+    // One that runs out into nothing, one that is no control's, and words the page itself has over each other, stand as they are.
+    expect((await at(`<p data-t style="width:40px;white-space:nowrap;font-size:16px;margin:40px 20px">시점</p>`))[0]![2]).toBe(16);
+    expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
+    expect((await at(row('두 줄', '두 줄').replace(/72px/g, '12px'))).map((r) => r[2])).toEqual([16, 16]);
+  });
+  it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
+    const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
+    const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;
+    // One that was made to fit the typeface before it, and one that fitted it as it was.
+    const at = async (px: number, ms: number): Promise<number[]> => (await lines(words, `<style>p{font-family:W,sans-serif;white-space:nowrap;margin:20px}</style><p data-t style="font-size:${px}px">다시 시작</p>${come}`, { ms }))[0]!;
+    expect((await at(70, 500))[2]).toBeLessThan(70); expect((await at(50, 500))[2]).toBe(50);
+    for (const px of [70, 50]) { const line = await at(px, 1600); expect(line[1]).toBeLessThanOrEqual(391); expect(line[2]).toBeLessThan(px); }
+  });
   it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
     const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
     const TITLE = '<h1 data-t style="font-size:40px;white-space:nowrap;margin:20px">검은 수확</h1>';

@@ -40,6 +40,7 @@ import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
 import { withBridge } from '../play/bridge.js';
+import { askTicket } from '../ask/ticket.js';
 import { withCanvas } from '../play/canvas.js';
 import { withFonts } from '../play/fonts.js';
 import { withGoogleHome, withPresets } from '../play/googlefonts.js';
@@ -59,7 +60,10 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
-import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf } from './terms.js';
+import { loadsOf, unnamed } from './loads.js';
+import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
+import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
+import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -420,6 +424,22 @@ export async function spendPage(env: Required<Pick<PageEnv, 'DB'>> & PageEnv, pe
 }
 
 /**
+ * The libraries an upload loads that its list of open source does not name (src/page/loads.ts), told to its agent and
+ * never a reason to refuse it. Of a change that says no list, only what the page did not load before.
+ */
+async function leftOut(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, html: string, assets: readonly Asset[], said: Terms['open_source'], was: Row | null): Promise<{ unnamed?: string[] }> {
+  const code = assets.filter((a) => /\.m?js$/i.test(a.name));
+  const left = unnamed(loadsOf(html, code.map((a) => new TextDecoder().decode(a.bytes))), (said === undefined && was ? (await shownTerms(env.DB, was.id)).openSource : said) ?? []);
+  if (!left.length) return {};
+  if (was && said === undefined) for (const name of ['index.html', ...code.map((a) => 'assets/' + a.name)]) {
+    const had = loadsOf(await (await env.R2.get(key(was.id, name)))?.text() ?? '');
+    left.splice(0, left.length, ...left.filter((l) => !had.includes(l)));
+    if (!left.length) return {};
+  }
+  return { unnamed: left };
+}
+
+/**
  * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of the
  * same person's latest page with this very html is the picture, as base64. Twenty of their pages at most are read.
  */
@@ -461,6 +481,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (!was) return [{ error: 'NOT_FOUND' }, 404];
     if (was.made_by !== personId || was.origin === SHARED) return [{ error: 'NOT_YOURS' }, 403];
   }
+  // An app's upload is told of its craft and held to a little of it; a Featured account's is finished, and is not (src/page/featured.ts).
+  const byApp = by.startsWith('app:'), finished = byApp && await isFeatured(env.DB, personId), craft = byApp && !finished;
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
   let from: string | null = null, takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
   // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
@@ -496,9 +518,22 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
-  // A spin-off starts from its original's page, so it stands on what that one stands on, until its own maker says otherwise.
-  const stands = parent && terms.open_source === undefined ? (await shownTerms(env.DB, parent.id)).openSource : undefined;
-  if (stands) terms.open_source = stands;
+  if (finished) {
+    // What the work said before stays with who paid for it: a credit is not lost to the word its first update is asked for.
+    const waits = prior?.change.terms.provenance, all = saidOver(waits !== undefined ? waits : was ? (await shownTerms(env.DB, was.id)).provenance : null, terms.provenance);
+    if (!saysWhoPaid(all)) return [{ error: 'PAID_UNSAID' }, 400];
+    if (terms.provenance) terms.provenance = all;
+  }
+  // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
+  // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
+  if (!was && parent && terms.open_source !== null) {
+    const list = mergeOpenSource((await shownTerms(env.DB, parent.id)).openSource ?? [], terms.open_source ?? []);
+    terms.open_source = list.length ? list : null;
+  } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
+    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has.
+    const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
+    terms.open_source = list.length ? list : null;
+  }
   const opened = await openSent(env, personId, b, get);
   if ('error' in opened) return [opened, 400];
   const { html, list, names, secure, fonts } = opened;
@@ -531,7 +566,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // A long scroll of prose alone, with no scene and nothing that moves, is refused before the look (src/make/slop.ts):
   // the AI-slop essay a connected agent drops as a page. It is told the one line to fix first, never kept as it is.
-  if (!was && by.startsWith('app:')) {
+  if (!was && craft) {
     const slop = slopOf(html, assets);
     if (slop) return [{ error: 'CHECK_FAILED', faults: [{ code: 'AI_SLOP_ESSAY', at: 'html', says: slop.says }], repair: { line: slopFix(slop) } }, 422];
   }
@@ -571,7 +606,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
+  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' && !finished ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
   let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
@@ -591,6 +626,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
     if (env.CSIDE && (rest || !seen.looked || seen.partial)) asks = { seen: got.seen };
     else if (seen.looked && !seen.faults.length) over = foundOf(seen);
+    // A finished work is told what stopped it, and nothing else that was seen.
+    if (seen.faults.length && look === 'block' && finished) return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.stops ?? seen.faults }, 422]);
     if (seen.faults.length && look === 'block') return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.faults, gates: seen.gates, ...(seen.gates.repair ? { repair: { line: seen.gates.repair.line } } : {}), ...(seen.devices ? { devices: seen.devices } : {}) }, 422]);
     devices = seen.devices;
     measured = seen.seen;
@@ -605,7 +642,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // agent once, with its frames and what the phone measured, before anything is kept or counted; with no look, never.
   // The same title in the same tiffin sent again within a day, or sent with keep_as_is, is kept as it is, with advice.
   const polish = polished ?? [];
-  if (!was && by.startsWith('app:') && polish.length) {
+  if (!was && craft && polish.length) {
     const once = 'polish:' + personId + ':' + (await shaOf(tiffin.id + '\n' + title)).slice(0, 32);
     if (b.keep_as_is === undefined && !(await held(env.DB, once))) {
       await holdFor(env.DB, once, 1, POLISH_S);
@@ -614,21 +651,24 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     advice = [...advice, ...polish.map((p) => p.says)];
   }
   // A page with no audio asset at all: a mechanical code the agent that made it can act on (src/make/audio.ts).
-  const noAudio = genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
+  const noAudio = !finished && genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
   if (noAudio) advice.push(noAudio);
+  const line = finished ? inShort(devices) : null;
+  if (line) advice.push(line);
   // Changing a page spends none of the day's new pages: a work is made better by being changed often.
   if (was) { if (!(await spendChange(env, was.id))) return (await drop(), [{ error: 'CHANGE_LIMIT' }, 429]); }
   else if (by === 'person' && !(await spendUpload(env, personId))) return (await drop(), [{ error: 'UPLOAD_LIMIT' }, 429]);
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = by.startsWith('app:') ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {};
+  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
+  const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
     const change: Change = { title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
       b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
-    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
+    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
     // Until then the page plays as it was, for all but its maker. A change lands by itself once it passes (2026-12-28,
     // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`) or where it names
@@ -718,7 +758,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await drop();
   await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}), ...quality }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
@@ -1165,7 +1205,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string; VAULT_SECRET?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
   const [html, kept] = await Promise.all([was ?? nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
   if (!html) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
@@ -1174,7 +1214,9 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const data = withKit(viewer ? freshFor(kept, known ? known.seen : await seenOf(env.DB, id, viewer)) : kept, kit);
   const named = row?.datasets && datasetsOn(env) ? JSON.parse(row.datasets) as string[] : [];
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets))))), data };
+  // The work's ticket for an ask it proposes with tiffin.ask() (src/ask/ticket.ts), signed for this page and viewer.
+  const ticket = await askTicket(env, id, viewer);
+  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), data };
 }
 
 /**
@@ -1369,7 +1411,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM spend WHERE key = 'change:' || ?").bind(id),
     ...dropPrints(env.DB, '?', id),
-    dropTerms(env.DB, '?', id),
+    ...dropTerms(env.DB, '?', id),
     env.DB.prepare("DELETE FROM hermes_lines WHERE page_id = ? AND text = ''").bind(id),
     env.DB.prepare('DELETE FROM pages WHERE id = ?').bind(id),
     // A subject's first page gone, its next take stands first and the rest are takes of it (src/page/takes.ts).
@@ -1387,7 +1429,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare("DELETE FROM spend WHERE key IN (SELECT 'change:' || id FROM pages WHERE made_by = ?)").bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
-    dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
+    ...dropTerms(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
     env.DB.prepare('DELETE FROM pages WHERE made_by = ?').bind(personId),
   ]);
   return ids.length;
@@ -1524,7 +1566,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
     const [shown, given] = await Promise.all([
-      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
+      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
       was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? '')),
     ]);

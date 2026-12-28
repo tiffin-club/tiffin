@@ -98,7 +98,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
       db.prepare('DELETE FROM page_state WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM page_seen WHERE person_id = ?').bind(p.id),
       db.prepare('DELETE FROM page_views WHERE viewer = ?').bind(p.id),
-      dropTerms(db, 'SELECT id FROM pages WHERE made_by = ?', p.id),
+      ...dropTerms(db, 'SELECT id FROM pages WHERE made_by = ?', p.id),
       db.prepare('DELETE FROM pages WHERE made_by = ?').bind(p.id),
       db.prepare('DELETE FROM dataset_rows WHERE dataset_id IN (SELECT id FROM datasets WHERE person_id = ?)').bind(p.id),
       db.prepare('DELETE FROM hook_runs WHERE hook_id IN (SELECT id FROM hooks WHERE person_id = ?)').bind(p.id),

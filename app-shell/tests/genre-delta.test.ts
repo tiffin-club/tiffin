@@ -72,10 +72,10 @@ describe('the genre of a work', () => {
   });
 
   it('keeps every editorial check for a page that is not interactive', () => {
-    expect(failed(heard)).toEqual([]);
+    expect(failed(heard, [{ name: 'rain.mp3' }])).toEqual([]);
     expect(failed(quiet)).toEqual(['sound']);
-    expect(failed(heard.replace('<img src="a.jpg">', '<canvas></canvas>'))).toEqual(['media']);
-    expect(failed(heard.replace(/<a .*<\/a>/, ''))).toEqual(['leads_on']);
+    expect(failed(heard.replace('<img src="a.jpg">', '<canvas></canvas>'), [{ name: 'rain.mp3' }])).toEqual(['media']);
+    expect(failed(heard.replace(/<a .*<\/a>/, ''), [{ name: 'rain.mp3' }])).toEqual(['leads_on']);
   });
 
   it('leaves out the silent-audio advice for an interactive world in preview_page', () => {
@@ -114,7 +114,8 @@ describe('sound defaults: opt-out on an editorial work, and never asked of an in
     expect(hasAudio(beep)).toBe(false);
     expect(audioAdvice(beep)).toBe(NO_AUDIO_ASSET);
     expect(NO_AUDIO_ASSET).toMatch(/a Web Audio synth is not counted as audio/);
-    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>')).toBeNull();
+    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>')).toBe(NO_AUDIO_ASSET);
+    expect(audioAdvice(beep + '<audio src="voice.mp3"></audio>', [{ name: 'voice.mp3' }])).toBeNull();
     expect(audioAdvice(beep, [{ name: 'bgm.m4a' }])).toBeNull();
     // The editorial quality check says the same: an invented sound is not a recording.
     expect(qualityOf(beep, [], null, seen()).checks.find((c) => c.name === 'sound')).toMatchObject({ ok: false });
@@ -174,6 +175,8 @@ async function world() {
 const text = (r: Said): string => r.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 const A = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p></body></html>';
 const B = '<!doctype html><html><head><title>Tide table</title></head><body><h1 style="font-size:40px">Tide</h1><p>The shortest day</p><img src="a.jpg"><a href="https://example.org/tide">Source</a><audio src="rain.mp3"></audio></body></html>';
+/** A real recording as the file's bytes: an ID3 header and past the wake-clip length (the gate reads the bytes, G3f/G3g). */
+const RECORDING = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
 
 describe('preview_page against its last preview (in the tool answer)', () => {
   it('keeps the numbers of the first preview and reports the change on the next one of the same work', async () => {
@@ -186,7 +189,7 @@ describe('preview_page against its last preview (in the tool answer)', () => {
     expect((one.structuredContent!.quality as { genre: string; not_counted?: string[] }).genre).toBe('editorial');
 
     w.state.frames = 5.8;
-    const two = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: btoa('x') }] });
+    const two = await w.call({ html: B, assets: [{ name: 'a.jpg', base64: btoa('x') }, { name: 'rain.mp3', base64: RECORDING }] });
     expect(two.isError, text(two)).toBeUndefined();
     const d = two.structuredContent!.delta as { frame_ms: { before: number; after: number; change: number }; checks: { passed: number; of: number; resolved: string[] }; direction: string; said: string };
     expect(d.frame_ms).toMatchObject({ before: 18.4, after: 5.8, change: -12.6 });

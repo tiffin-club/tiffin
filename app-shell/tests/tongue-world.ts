@@ -19,7 +19,7 @@ export function world(over: Partial<WordsEnv> = {}) {
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
   } as unknown as R2Bucket;
   const CSIDE = { fetch: async (_u: string, init: RequestInit) => { heard.push(new Headers(init.headers).get('x-box')!); return box.said ? Response.json({ outs: [{ ok: true, outputs: [box.said] }] }) : new Response('', { status: 504 }); } } as unknown as Fetcher;
-  const env: WordsEnv = { DB: db, R2, CSIDE, ANTHROPIC_API_KEY: 'k', WORDS: { send: async (m: WordsMsg) => { sent.push(m); } } as unknown as Queue<WordsMsg>, ...over };
+  const env: WordsEnv = { DB: db, R2, CSIDE, TRANSLATES: 'on', ANTHROPIC_API_KEY: 'k', WORDS: { send: async (m: WordsMsg) => { sent.push(m); } } as unknown as Queue<WordsMsg>, ...over };
   const get = (async (_u: string, init: RequestInit) => {
     if (engine.down) return new Response('busy', { status: 529 });
     const { into, words, again, known } = JSON.parse((JSON.parse(String(init.body)) as { messages: { content: string }[] }).messages[0]!.content) as Omit<Call, 'words' | 'eg'> & { words: { i: number; s: string; eg?: string }[] };

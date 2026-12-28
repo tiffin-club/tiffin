@@ -109,14 +109,19 @@ try {
   await press(ana, 'Send');
   await gone(ana, 'the sheet gone after Send');
   await until(() => posts.length === 1, 'one POST of A');
-  check(eq(posts[0], { words: A, to: 'Claude', proposed: true }), 'it carries the words, the AI on the sheet, and that the work proposed them: ' + JSON.stringify(posts[0]));
+  check(eq({ words: posts[0].words, to: posts[0].to, proposed: posts[0].proposed, label: posts[0].label }, { words: A, to: 'Claude', proposed: true, label: 'Angle A' }) && typeof posts[0].ticket === 'string' && posts[0].ticket.length > 20, 'it carries the words, the AI on the sheet, that the work proposed them, the name of the control pressed, and the ticket the page was served with: ' + JSON.stringify(posts[0]));
   const sentA = /sent A (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(f); return /sent A ak_/.test(t) ? t : null; }, 'the page sees tiffin.ask resolve'));
   const mineA = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
-  check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].proposed === true && mineA[0].for === 'Claude', 'it waits in Ana’s own queue, for that AI, as the work’s words');
+  check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].proposed === true && mineA[0].for === 'Claude' && mineA[0].label === 'Angle A', 'it waits in Ana’s own queue, for that AI, as the work’s words, with the label it was pressed by');
   check(Boolean(await until(() => ana.says(), 'how it stands, over the same work')), 'how it stands is said on the same screen: ' + await ana.says());
   await shot(ana.app, 'mobile-A-sent');
   const told = await ana.ai('take_ask', { id: sentA?.[1] });
-  check(told.includes('The work proposed this') && told.includes('ask the person') && !told.includes('They said this'), 'her AI is told the work wrote the words, and what they are for');
+  check(told.includes('The work proposed this') && told.includes('ask the person') && told.includes('They pressed: "Angle A"') && !told.includes('They said this'), 'her AI is told the work wrote the words, the control they pressed, and what they are for');
+  // The AI that has it says at once how its work goes (take_ask with working): the line on the work says that, not that it is on it.
+  const going = await ana.ai('take_ask', { id: sentA?.[1], working: 'On it — making the next chapter.' });
+  check(going.includes('You told them where they said it: "On it — making the next chapter."'), 'her AI is told where its line is read: ' + going.slice(0, 120));
+  check(Boolean(await until(async () => (await ana.says()) === 'On it — making the next chapter.', 'the working line on the work')), 'the line says what her AI said of how its work goes: ' + await ana.says());
+  await shot(ana.app, 'mobile-A-working');
 
   // The longest a work may propose, in wide letters: whole, with nothing to scroll, on every size it may stand on.
   await ana.app.waitForTimeout(2200);

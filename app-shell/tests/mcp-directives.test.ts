@@ -94,12 +94,13 @@ describe('IF / THEN directives', () => {
   it('NO_AUDIO_ASSET: what a page with no audio asset is told, and not one that has it', () => {
     expect(hasAudio('<p>High 06:12</p>')).toBe(false);
     expect(hasAudio('<audio id="silence"></audio>')).toBe(false);
-    expect(hasAudio('<audio src="voice.mp3" autoplay loop></audio>')).toBe(true);
-    expect(hasAudio('<audio><source src="voice.wav" type="audio/wav"></audio>')).toBe(true);
+    expect(hasAudio('<audio src="voice.mp3" autoplay loop></audio>', [{ name: 'voice.mp3' }])).toBe(true);
+    expect(hasAudio('<audio><source src="voice.wav" type="audio/wav"></audio>', [{ name: 'voice.wav' }])).toBe(true);
     expect(hasAudio('<p>High 06:12</p>', [{ name: 'narration.m4a' }])).toBe(true);
-    expect(hasAudio('<script>const a = new Audio("voice.ogg")</script>')).toBe(true);
+    expect(hasAudio('<script>const a = new Audio("voice.ogg")</script>', [{ name: 'voice.ogg' }])).toBe(true);
     expect(audioAdvice('<p>High 06:12</p>')).toBe(NO_AUDIO_ASSET);
-    expect(audioAdvice('<audio src="voice.mp3"></audio>')).toBeNull();
+    expect(audioAdvice('<audio src="voice.mp3"></audio>')).toBe(NO_AUDIO_ASSET);
+    expect(audioAdvice('<audio src="voice.mp3"></audio>', [{ name: 'voice.mp3' }])).toBeNull();
     expect(NO_AUDIO_ASSET).toMatch(/^NO_AUDIO_ASSET: If this work benefits from narration\/podcast\/sound.*zero-key open-source TTS.*Kokoro 82M.*\.mp3\/\.wav\/\.m4a\/\.ogg.*bundle\/update_page.*NO house TTS key/);
 
     const ask = { at: [1.5], touch: [] as [number, number][][] }, { names } = previewLoad(ask);
@@ -123,7 +124,9 @@ describe('IF / THEN directives', () => {
     expect(up.text).toContain('NO_AUDIO_ASSET:');
     expect(up.structured!.advice as string[]).toContain(NO_AUDIO_ASSET);
     const id = up.text.match(/id: (pg_[a-z0-9]+)/)![1]!;
-    const changed = await w.tool('staging', 'update_page', { id, html: page('<audio src="voice.mp3" autoplay loop></audio>'), assets: [{ name: 'voice.mp3', base64: Buffer.from('ID3fake-voice').toString('base64') }], change_description: 'Narration added' });
+    // A real recording as the file's bytes (ID3 header, past the wake-clip length): the gate reads the bytes (G3f/G3g).
+    const recording = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(1200, 0x21)]).toString('base64');
+    const changed = await w.tool('staging', 'update_page', { id, html: page('<audio src="voice.mp3" autoplay loop></audio>'), assets: [{ name: 'voice.mp3', base64: recording }], change_description: 'Narration added' });
     expect(changed.error, changed.text).toBe(false);
     expect(((changed.structured?.advice as string[] | undefined) ?? [])).not.toContain(NO_AUDIO_ASSET);
     expect(changed.text).not.toContain('NO_AUDIO_ASSET:');

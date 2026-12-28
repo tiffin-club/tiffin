@@ -4,8 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { EXEMPLARS } from '../src/connector/exemplars.js';
+import { copyIdOf } from '../src/page/copy.js';
 import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
 import { wasPreviewed } from '../src/page/previewed.js';
+import { APART } from '../src/tongue/apart.js';
 import { d1 } from './d1.js';
 import { sentTo } from './box.js';
 
@@ -25,14 +27,15 @@ async function world(fetchBox: (body: Sent, raw: string) => Promise<Response> | 
     put: async (k: string, v: unknown) => { kept.set(k, bytes(v)); return {}; },
     get: async (k: string) => { const o = kept.get(k); return o ? { size: o.length, httpMetadata: {}, arrayBuffer: async () => o.slice().buffer, text: async () => new TextDecoder().decode(o) } : null; },
     list: async (o: { prefix: string }) => ({ objects: [...kept].filter(([k]) => k.startsWith(o.prefix)).map(([key, v]) => ({ key, size: v.length })), truncated: false }),
-    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); }, head: async () => null,
+    delete: async (ks: string | string[]) => { for (const k of [ks].flat()) kept.delete(k); }, head: async (k: string) => (kept.has(k) ? { etag: 'e1' } : null),
   };
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
   raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
   raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'p1', 'c_1', ?)").run(await sha(T), Date.now() + 3_600_000);
   const CSIDE = { fetch: async (_: string, init: RequestInit) => { const j = await sentTo(init) as unknown as Sent, b = JSON.stringify(j); sent.push(j); boxes.push(new Headers(init.headers).get('x-box')!); return fetchBox(j, b); } };
   const ASSETS = { fetch: async (r: Request) => new Response(readFileSync(new URL('../web/public' + new URL(r.url).pathname, import.meta.url)), { headers: { 'content-type': 'image/jpeg' } }) };
-  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS };
+  const IMAGES = { input: () => ({ transform() { return this; }, output: async () => ({ response: () => new Response('FACE') }) }) };
+  const env = { DB: db, R2: r2, CSIDE, APP_ORIGIN: ORIGIN, ASSETS, IMAGES };
   const rpc = async (method: string, params: unknown) => ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }), env as never)).json()) as { result: Said & { instructions?: string } }).result;
   const n = (t: string): number => (raw.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n;
   return { raw, db, kept, sent, boxes, rpc, n, call: (args: object) => rpc('tools/call', { name: 'preview_page', arguments: args }) };
@@ -146,11 +149,33 @@ describe('preview_page', () => {
     expect(against.structuredContent.next).toMatch(/^Fix the first thing.*which would a person keep/);
   });
 
+  it('stands beside any work of the Lounge it was made against, and says so where it cannot', async () => {
+    const w = await world(answers()), put = (id: string, i: number, over = ''): void => {
+      w.raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES (?, 'p1', ?, 'x', 1, 1)").run('tr_' + i, 'k' + i);
+      w.raw.prepare("INSERT INTO pages (id, track_id, made_by, title, cover, color, origin, made_at, updated_at, lounge_at, place, feat) VALUES (?, ?, 'p1', ?, 'cover.jpg', '#123456', 'person', 1, 1, ?, '', '{}')").run(id, 'tr_' + i, 'Work ' + i, 1000 + i);
+      if (over) w.raw.exec(`UPDATE pages SET ${over} WHERE id = '${id}'`);
+    };
+    const own = 'pg_abcdefghijkl', copy = await copyIdOf(own);
+    put(EXEMPLARS[0]!.page, 1); put(copy, 2); put('pg_hidden000000', 3, 'lounge_at = NULL');
+    w.kept.set(`pages/${copy}/assets/cover.jpg`, new TextEncoder().encode('COVER'));
+    const against = async (id: string) => await w.call({ html: HTML, against: id }) as Said & { structuredContent: { pictures: string[]; beside?: { page: string; why?: string }; against?: string } };
+    // By the id of the work in Mine too: its Lounge copy is the same work.
+    for (const id of [copy, own]) {
+      const r = await against(id);
+      expect(r.structuredContent.beside).toMatchObject({ page: copy }); expect(r.structuredContent.beside).not.toHaveProperty('why');
+      expect(r.structuredContent.pictures.at(-1)).toMatch(/^not yours: Work 2, from the Lounge, its cover$/);
+      expect(r.structuredContent).not.toHaveProperty('against');
+    }
+    const r = await against('pg_hidden000000');
+    expect(r.structuredContent.beside!.page).toBe(EXEMPLARS[0]!.page);
+    expect(r.structuredContent.against).toMatch(/is not one tiffin can show/); expect(text(r)).toMatch(/is not one tiffin can show/);
+  });
+
   it('says what words as wide as another tongue\'s cut, under the screen with them, and is a whole look when the time runs out there', async () => {
     const cut = { kind: 'TEXT_CLIPPED', selector: 'b.t "Über größere"', px: '64px cut at the end', css: 'white-space:nowrap' }, own = { ...cut, kind: 'TEXT_OVERLAP', selector: 'i "The"' };
-    const seen = (then: object[], over: object = {}, after: object[] = []) => async (b: Sent): Promise<Response> => {
+    const seen = (then: object[], over: object = {}, after: object[] = [], small: unknown = []) => async (b: Sent): Promise<Response> => {
       const r = (await answers()(b).json()) as { outs: { outputs: unknown[] }[] }, steps = b.loads[0]!.steps, at = steps.findIndex((s) => String(s.eval ?? '').includes("tiffin\":\"tongue"));
-      if (at > 0) r.outs[0]!.outputs.splice(at - 1, 6, [own], true, [own, ...then], JPG, true, [own, ...after]);
+      if (at > 0) r.outs[0]!.outputs.splice(at - 1, 6, [own], small, [own, ...then], JPG, true, [own, ...after]);
       return Response.json({ outs: [{ ...r.outs[0], ...over }] });
     };
     const w = await world(seen([cut])), r = await w.call({ html: HTML }) as Said & { structuredContent: Record<string, unknown> & { pictures: string[] } };
@@ -158,6 +183,9 @@ describe('preview_page', () => {
     expect(r.content.filter((c) => c.type === 'image')).toHaveLength(4);
     expect(r.structuredContent.pictures.at(-1)).toMatch(/^yours, its words as wide as German/);
     expect(r.structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }]);
+    // A line that was set smaller to fit is one that did not.
+    const small = { where: 'button.go "Möglich"', measured: '17px type set at 11px to fit', css: 'width:120px' };
+    expect((await (await world(seen([cut], {}, [], [small]))).call({ html: HTML }) as typeof r).structuredContent.abroad).toEqual([{ where: 'b.t "Über größere"', measured: '64px cut at the end', css: 'white-space:nowrap' }, small]);
     // It is told, and holds nothing back.
     expect(r.structuredContent.kept).toBe(true);
     const fits = await (await world(seen([]))).call({ html: HTML }) as typeof r;
@@ -168,6 +196,9 @@ describe('preview_page', () => {
     const steps = w.sent[0]!.loads[0]!.steps.length, late = await world(seen([cut], { cut: true, cutAt: steps - 1 })), l = await late.call({ html: HTML }) as typeof r;
     expect(text(l)).not.toMatch(/time ran out/);
     expect(late.sent.map((s) => s.loads.length)).toEqual([1, 2]);
+    // So does a page whose time runs out as what a browser reads apart is looked for.
+    const apart = (w.sent[0]!.loads[0]!.steps as { eval?: string }[]).findIndex((s) => s.eval === APART), then = await (await world(seen([], { cut: true, cutAt: apart }))).call({ html: HTML }) as typeof r;
+    expect(apart).toBeGreaterThan(0); expect(text(then)).not.toMatch(/time ran out/);
   });
 
   it('plays the page in its own typefaces, from where they come from, and waits for them', async () => {

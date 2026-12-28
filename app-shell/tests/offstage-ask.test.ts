@@ -26,7 +26,8 @@ describe('an ask from a page off the stage', () => {
   it('from the page a turn brings on waits for it at most 3 s, and one taken off is answered LEFT', () => {
     expect(pages).toMatch(/export const ASK_WAIT = 3000;/);
     expect(pages).toMatch(/if \(current\) settleAsks\(current\.id, 'answer'\);/);
-    expect(pages).toMatch(/settleAsks\(p\.id, 'LEFT'\)/);
+    // A frame taken off the stage is let go by its ref (askframe.ts), which tells what waited on its page LEFT.
+    expect(pages).toMatch(/frameGone\.current = \(id: string\): void => \{ settleAsks\(id, 'LEFT'\); delete srcs\.current\[id\]; \};/);
   });
 });
 

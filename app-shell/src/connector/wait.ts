@@ -18,12 +18,12 @@ import { appMay, sha, WAITS_MS } from './oauth.js';
 const DAY = 24 * 60 * 60_000, MOST = 30 * DAY, WAITS_MOST = 10;
 /** How long one answer is held, and how often a line that is only quiet says it is there, so nothing between takes it for dead. */
 export const HELD_MS = 10 * 60_000, BEAT_MS = 25_000;
-const PATH = /^\/mcp\/hear\/([0-9a-f]{64})$/, BEFORE = /^\/mcp\/wait\/[0-9a-f]{64}$/;
+const PATH = /^\/mcp\/hear\/([0-9a-f]{64})$/;
 const OVER = 'This address no longer opens. take_ask gives another, while the person has you connected to tiffin.';
 
 /** The asks an app may take, as it reads them: a long one by how it begins, and whole once it is taken. */
 const BEGINS = 400, begins = (words: string): string => { const all = [...words]; return all.length > BEGINS ? all.slice(0, BEGINS).join('') + '… (the rest as you take it)' : words; };
-export const waits = (all: readonly Waiting[]): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}")${a.proposed ? `, proposed by the work: ${JSON.stringify(a.words)}` : `: "${begins(a.words)}"`}`), ...(all.some((a) => a.proposed) ? [`Proposed by the work: ${PROPOSED}`] : [])].join('\n');
+export const waits = (all: readonly Waiting[]): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}")${a.label ? `, button "${quoted(a.label, 60)}"` : ''}${a.proposed ? `, proposed by the work: ${JSON.stringify(a.words)}` : `: "${begins(a.words)}"`}`), ...(all.some((a) => a.proposed) ? [`Proposed by the work: ${PROPOSED}`] : [])].join('\n');
 
 /** An address for this app to wait at, and how. */
 export async function startWait(db: D1Database, who: { person: string; app: string }, origin: string, now = Date.now()): Promise<string> {
@@ -43,9 +43,8 @@ type Env = { DB?: D1Database; PLACE?: string } & BellEnv;
 /** The address an app waits at: held open, quiet, and ended with what they said; ended empty after a while, for it to come again. Null for any other address. */
 export async function waitFor(request: Request, env: Env, nap?: (ms: number) => Promise<unknown>, held = HELD_MS): Promise<Response | null> {
   const { pathname } = new URL(request.url), key = PATH.exec(pathname)?.[1];
-  if ((!key && !BEFORE.test(pathname)) || !env.DB || request.method !== 'GET') return null;
+  if (!key || !env.DB || request.method !== 'GET') return null;
   const say = (body: ReadableStream | string): Response => new Response(body, { headers: { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8', 'x-accel-buffering': 'no' } });
-  if (!key) return say(OVER + '\n');
   const db = env.DB, now = Date.now(), hash = await sha(key);
   // Held for so long from now, unless it is let go before (below).
   const w = await db.prepare('UPDATE ask_waits SET seen_at = ?2 + ?3, until = MIN(made_at + ?5, ?2 + ?4) WHERE hash = ?1 AND until > ?2 RETURNING person_id, app_id, told, (SELECT name FROM apps WHERE id = app_id) AS app').bind(hash, now, held, DAY, MOST).first<{ person_id: string; app_id: string; told: string | null; app: string }>();
