@@ -2,7 +2,7 @@ import type { ReportReason } from './report.js';
 import { tintOf } from './initial.js';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { flushSync } from 'react-dom';
-import { onTake, takenNow, versionOf } from './inplace.js';
+import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
 import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
 import { usePosture, useViewportHeal } from './viewport.js';
@@ -249,7 +249,12 @@ export function App(): JSX.Element {
   const goneBy = useRef<(Focused | null)[]>([]);
   /** Escape from the whole screen leads back to where it was opened from; a work a link opened has its menu there. */
   const outNow = useRef(false); outNow.current = focused?.view === 'full' || Boolean(focused?.direct);
-  const outOfFocus = (): void => setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null));
+  const outOfFocus = (): void => { restWork(); wakeWork(); setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null)); };
+  // From the press on Back the work stands, not from the change it brings.
+  useEffect(() => {
+    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
+    addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true);
+  }, []);
   /** The work screen: the work in its frame, with what is said and counted around it. */
   /** The work's own screen: the reel in a frame, with the work's words around it (WorkView.tsx). */
   const [viewing, setViewing] = useState(false), viewed = useRef(false), reelBox = useRef<HTMLDivElement>(null);
@@ -1303,7 +1308,7 @@ export function App(): JSX.Element {
   useEffect(() => { setBySame([]); if (!seatedId || own || !beheld?.maker) return; let is = true; void api.maker(seatedId).then((m) => { if (is && m) setBySame(m.pages.filter((p) => p.id !== seatedId).map((p) => lounge.find((x) => x.id === p.id) ?? ({ ...beheld!, ...p, likes: 0 }))); }, () => undefined); return () => { is = false; }; }, [seatedId]);
   useEffect(() => { if (framedFocus) return backCloses(() => backNow.current()); }, [framedFocus, focused?.id]);
   const backNow = useRef(backFromSeat); backNow.current = backFromSeat;
-  const leaveReel = (): void => { if (viewed.current && !viewing) { viewed.current = false; setViewing(true); return; } setViewing(false); setReel(null); }, leaveReelNow = useRef(leaveReel); leaveReelNow.current = leaveReel;
+  const leaveReel = (): void => { restWork(); wakeWork(); if (viewed.current && !viewing) { viewed.current = false; setViewing(true); return; } setViewing(false); setReel(null); }, leaveReelNow = useRef(leaveReel); leaveReelNow.current = leaveReel;
   useReelTone(reeling && !focus, reel, tone);
   // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus, or in the reel (InPlace.tsx), gives the ground behind it its colour.
   const showing = focus || reeling;
@@ -1659,7 +1664,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
-            <Strip key={home} opening={opening} quiet={focus || row !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || Boolean(more) || Boolean(said) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={home} opening={opening} quiet={focus || row !== null || indexed || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1675,10 +1680,10 @@ export function App(): JSX.Element {
           </div>
         </div>
         {/* Opened from any other list, the reel stands over that one: the same reel, along its works. */}
-        {reeling && row && <div className="reel-over" inert={(focus && !taken) || undefined}><Reel {...reelIs} onMenu={reelIs.onRail} magazines={reelMags} start={reel!} quiet={focus || (curtain !== 'closed' && !panel) || Boolean(profile) || Boolean(more) || Boolean(said) || paused || signing !== null} news={() => false} onAt={reelAt} onStage={setStand} box={reelBox} /></div>}
+        {reeling && row && <div className="reel-over" inert={(focus && !taken) || undefined}><Reel {...reelIs} onMenu={reelIs.onRail} magazines={reelMags} start={reel!} quiet={focus || (maker !== null && !makerUnder) || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || signing !== null} news={() => false} onAt={reelAt} onStage={setStand} box={reelBox} /></div>}
         {focus && !framed && page?.cover && !closed && <Wings key={page.cover} picture={page.cover} />}
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || sharing !== null || Boolean(more) || Boolean(said) || Boolean(profile) || noneIn} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || signing || treeUp) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || sharing !== null || Boolean(more) || Boolean(said) || Boolean(profile) || noneIn} goes={!game && Boolean(more || said) && !((stage === 'pushed' && !talking) || sharing !== null || profile || noneIn)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || signing || treeUp) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={outOfFocus} onMoved={(id, yes) => setMoved((s) => { if (s.has(id) === yes) return s; const n = new Set(s); if (yes) n.add(id); else n.delete(id); return n; })} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => { if (withHermes) call(); else if (!reeling) { setSmall((v) => !v); setTitled((n) => n + 1); } }} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around} ${atFoot}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} onPageAsk={onPageAsk} />

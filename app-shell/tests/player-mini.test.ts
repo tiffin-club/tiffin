@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerOf, DOUBLE_MS, hangs, isDouble, small, stillPress, tuckOf, whole, type Place } from '../web/src/mini.js';
+import { cornerOf, DOUBLE_MS, hangs, isDouble, pulledTo, small, stillPress, tuckOf, whole, type Place } from '../web/src/mini.js';
 import { hem, lifted, restOf, swell } from '../web/src/cloth-shape.js';
 
 /*
@@ -67,6 +67,10 @@ describe('the cloth', () => {
   });
   it('is let go up past 72 px or faster than 500 px a second, and by no pull down', () => {
     expect(lifted(-73, 0)).toBe(true); expect(lifted(-20, -501)).toBe(true); expect(lifted(-70, -100)).toBe(false); expect(lifted(0, 900)).toBe(false);
+  });
+  it('a film pulled further down has the whole screen, pushed up its small window; from the whole screen either way is back', () => {
+    expect([pulledTo(57, 0, false), pulledTo(10, 401, false), pulledTo(-71, 0, false), pulledTo(-10, -451, false), pulledTo(50, 100, false), pulledTo(-60, -400, false)]).toEqual(['full', 'full', 'small', 'small', null, null]);
+    expect([pulledTo(61, 0, true), pulledTo(-61, 0, true), pulledTo(0, 460, true), pulledTo(40, 100, true)]).toEqual(['down', 'down', 'down', null]);
   });
   it('is flat under a film on a phone at rest, and bows elsewhere', () => {
     expect([restOf('film', 'small', 390), restOf('paste', 'small', 390), restOf('paste', 'side', 1440), restOf('film', 'side', 1440)]).toEqual([0, 14, 112, 44]);
