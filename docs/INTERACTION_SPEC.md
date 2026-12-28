@@ -196,7 +196,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
   goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
-  front. A drag holds the near row 1:1, `←/→` and a tap go one further. With less motion there is no water.
+  front. A drag holds the near row 1:1, `←/→` and a tap go one further. A drag up or down, or `↑/↓`, looks at them
+  from just over the floor to high above, and it stays so (before a card it comes back). With less motion there is no water.
 - **Overscroll**: modals, drawers and sheets `overscroll-behavior: contain` (Vercel MUST).
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a

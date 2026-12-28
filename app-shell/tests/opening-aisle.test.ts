@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { V, type Mesh, type Studio } from '../web/src/opening/draw.js';
 import { OBJETS } from '../web/src/opening/objets.js';
-import { END, frame, SIX, spot, type Frame, type Spot } from '../web/src/opening/aisle.js';
+import { END, frame, high, LOW, SIX, spot, type Frame, type Spot } from '../web/src/opening/aisle.js';
 import { NX, Water } from '../web/src/opening/water.js';
 
 /** Each screen: how wide, how much room there is over the words, and whether it is a wide one. */
@@ -43,6 +43,14 @@ describe('the two rows of the sign-in, and the eye that goes along them (opening
     for (const s of [1, -1]) { expect(spot(s * (END - .01), f).there).toBeLessThan(.01); expect(spot(s * (END + .01), f).there).toBeLessThan(.01); }
     for (let d = 1 - SIX / 2; d <= SIX / 2; d++) expect(spot(d, f).there, 'at rest each is whole').toBe(1);
     for (let d = -3; d < 3; d += .01) { const a = spot(d, f), b = spot(d + .01, f); if (Math.min(a.there, b.there) > .02) expect(Math.hypot(b.x - a.x, b.z - a.z), `from ${d.toFixed(2)}`).toBeLessThan(.05); }
+  });
+
+  it('may be looked at from just over the floor to as high as the furthest still stands under what is at the top', () => {
+    for (const [name, [W, room, wide]] of Object.entries(SCREENS)) {
+      const f = frame(W, room, wide), over = room + 28, top = high(f, over);
+      expect(top - LOW, `on ${name}`).toBeGreaterThan(.35);
+      for (const s of shapes) { const p = spot(SIX / 2, f); expect(Math.max(...s.at(p).map(([x, y, z]) => seen(f, top, [p.x + x * p.k, y * p.k, p.z + z * p.k])[1])), `${s.kind} on ${name}`).toBeLessThan(over + 12); }
+    }
   });
 
   it('carries the waves with the floor that goes by', () => {

@@ -34,15 +34,15 @@ describe('the ring round a work\'s card (opening/Reach.tsx)', () => {
     }
   });
 
-  it('never shows that nothing is drawn behind the card, however far the eye goes to the side', { timeout: 60000 }, () => {
+  it('never shows that nothing is drawn behind the card, however far the eye goes to the side, up or down', { timeout: 60000 }, () => {
     const { D, tilt, w, h } = STAND, face = [0, Math.sin(tilt), Math.cos(tilt)] as const;
     const studio = { mesh: (m: Mesh) => ({ ...m }), pour: (o: Mesh, m: Mesh) => { Object.assign(o, m); } } as unknown as Studio;
     for (const kind of ROUND) for (const d of [HIDDEN, 2.2, 2.5, -2.2, -HIDDEN]) {
       const o = OBJETS[kind](studio), q = o.size ?? 1, p = placed(d), room = V.mul(V.at(p.x, 0, p.z), V.all(V.rz(-(o.lean ?? 0)), V.ry(o.face + p.turn), V.size(q * 1.06, q * 1.05, q * 1.06)));
       for (const part of o.parts(0, { now: new Date(2026, 0, 1, 10, 10), act: kind === 'fan' ? opened(d) : 1, grow: 1, t: 2 })) {
         const m = part.m as unknown as Mesh, at = V.mul(room, part.O);
-        for (const yaw of [-EYE.side, 0, EYE.side]) {
-          const t = tilt, eye = [Math.sin(yaw) * Math.cos(t) * D, Math.sin(t) * D, Math.cos(yaw) * Math.cos(t) * D] as const, from = face[1] * eye[1] + face[2] * eye[2];
+        for (const yaw of [-EYE.side, 0, EYE.side]) for (const t of [tilt - EYE.down, tilt + EYE.up]) {
+          const eye = [Math.sin(yaw) * Math.cos(t) * D, Math.sin(t) * D, Math.cos(yaw) * Math.cos(t) * D] as const, from = face[1] * eye[1] + face[2] * eye[2];
           let aside = 0, high = 0, low = 9;
           for (let i = 0; i < m.v.length; i += 16) {
             let [a, b, c] = [m.v[i]!, m.v[i + 1]!, m.v[i + 2]!];
@@ -52,7 +52,7 @@ describe('the ring round a work\'s card (opening/Reach.tsx)', () => {
             const u = from / (from - face[1] * y - face[2] * z), up = Math.cos(tilt) * (eye[1] + (y - eye[1]) * u) - Math.sin(tilt) * (eye[2] + (z - eye[2]) * u);
             aside = Math.max(aside, Math.abs(eye[0] + (x - eye[0]) * u)); high = Math.max(high, up); low = Math.min(low, up);
           }
-          const says = `${kind}, ${d} from the front, seen from ${yaw}`;
+          const says = `${kind}, ${d} from the front, seen from ${yaw}, ${t.toFixed(2)}`;
           expect(aside, says).toBeLessThan(w / 2 - .06); expect(high, says).toBeLessThan(h - .3); expect(low, says).toBeGreaterThan(.3);
         }
       }
