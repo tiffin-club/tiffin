@@ -35,7 +35,7 @@ test('has a Korean section, the privacy contact and the date', async () => {
   assert.match(html, /개인정보 처리방침/);
   assert.match(html, /개인정보 보호책임자/);
   assert.match(html, /mailto:ckiwon7@gmail\.com/);
-  assert.match(text(html), /Last updated: 2026-12-27/);
+  assert.match(text(html), /Last updated: 2026-12-28/);
 });
 
 test('a deleted page waits 30 days in the Trash, said in both languages', async () => {
@@ -52,4 +52,22 @@ test('says a page is translated for its readers, by whom, and that one only in M
   assert.match(t, /그 페이지의 제목과 글만 받고, 계정 정보는 받지 않습니다/);
   const terms = text(await (await worker.fetch(new Request('https://tiffin.club/terms'))).text());
   assert.match(terms, /host, display and translate it/);
+});
+
+test('says where a voice goes when the microphone is used, and what ElevenLabs may do with it, in both languages', async () => {
+  const t = text(await page());
+  assert.match(t, /Your voice, if you use the microphone\..*straight to ElevenLabs.*tiffin does not receive or keep the sound/);
+  assert.match(t, /Eleven Labs Inc\. \(USA\)\. Only if you use the microphone/);
+  assert.match(t, /The sound of your voice.*is apart from this.*ElevenLabs may use it to improve its AI models/);
+  assert.match(t, /마이크로 보낸 목소리는 예외입니다\. ElevenLabs는 자사 방침에 따라 이를 AI 모델 개선에 쓸 수 있습니다/);
+  assert.match(t, /마이크를 쓸 때의 목소리\..*ElevenLabs로 바로 가서.*tiffin은 소리를 받거나 보관하지 않으며/);
+  assert.match(t, /Eleven Labs Inc\. ?\(미국\)\. 마이크를 쓴 경우에만/);
+});
+
+test('says what is kept of someone who opens a page signed out, in both languages', async () => {
+  const t = text(await page());
+  assert.match(t, /Pages you open without signing in\. A cookie with a random number, kept for a year/);
+  assert.match(t, /a hash of your network address/);
+  assert.match(t, /네트워크 주소의 해시/);
+  assert.match(t, /로그인하지 않고 연 페이지\. 무작위 번호가 든 쿠키를 1년 동안/);
 });
