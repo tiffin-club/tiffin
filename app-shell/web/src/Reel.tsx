@@ -52,7 +52,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
     if (quiet) return;
     const on = (e: KeyboardEvent): void => {
       const leaves = box.current?.querySelector<HTMLElement>('.leaves');
-      if (!leaves || e.target !== document.body || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !/^(Arrow|Page)/.test(e.key)) return;
+      if (!leaves || !(e.target === document.body || (e.target instanceof Element && e.target.closest('.held'))) || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !/^(Arrow|Page)/.test(e.key)) return;
       e.preventDefault(); leaves.focus({ preventScroll: true }); leaves.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true }));
     };
     addEventListener('keydown', on);

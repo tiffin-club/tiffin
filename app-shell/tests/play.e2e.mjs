@@ -9,9 +9,8 @@ import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
-/** In Focus the rail and the page's place stand around the page once it is set back, by the ⋯; a press on it gives it the screen again. */
-const reveal = async (p) => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(500); };
-const whole = async (p) => { if (await p.locator('.back-to').count()) await p.locator('.back-to').click(); await p.waitForTimeout(500); };
+/** What the work in Focus is, by its ⋯, and from its name there everything else that may be done with it. */
+const rest = async (p, row) => { await p.locator('.focus-more').click({ timeout: 6000 }); const name = p.locator('.about h1 button'); await name.or(p.locator('.more-menu')).first().waitFor({ timeout: 6000 }); if (await name.count()) await name.click(); await p.locator('.more-menu').getByRole('button', { name: row, exact: true }).click({ timeout: 6000 }); await p.waitForTimeout(500); };
 // The page runtime keeps pages in local D1/R2 and needs a signed-in person: the staging test sign-in (STAGING_PASS).
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -168,16 +167,14 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
-  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, on the rail beside it (owner 2026-12-20), turns it: on the back it comes to the
+  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, under its ⋯, turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
-  const over = async () => { await reveal(app); await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await whole(app); };
-  // In Focus the rail and ✕ are away until a short tap on the page brings them, and go again 3 s later (owner 12-21).
-  await app.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail('the rail stayed over the page in Focus'));
+  const over = () => rest(app, 'Turn over');
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(500);
   if (!(await turned())) fail('a tap on the page turned it');
-  if (!(await app.locator('.app[data-back]').count())) fail('a tap on the page\'s ground did not set it back');
+  if (await app.locator('.app[data-back]').count()) fail('a tap on the page set it back');
   await over();
   if (await turned()) fail('Turn over on the back did not bring the front');
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('Turn over led out of Focus');
@@ -213,16 +210,14 @@ try {
   await app.waitForTimeout(500);
   await app.keyboard.press('Control+ArrowLeft');
   await named('ridge').catch(() => fail('Ctrl+← did not go back: ' + app.url()));
-  // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own. A tap on the page brings the rail first.
-  await reveal(app);
-  await app.locator('.rail').getByRole('button', { name: 'More' }).click();
+  // ⋯ opens what the work is.
+  await app.locator('.focus-more').click();
   await app.locator('.about, .more-menu').first().waitFor({ timeout: 4000 }).catch(() => fail('⋯ did not open what the work is'));
   await app.keyboard.press('Escape');
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
   // 4. ✕ leads back to the reel, and from there to the grid, and the address is the home's.
-  await reveal(app);
   await app.locator('.focus-exit').click();
   await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead out of Focus'));
   if (!(await app.locator('.reel').count())) fail('✕ in Focus led past the reel');
@@ -277,7 +272,6 @@ try {
   const kyoto = await app.evaluate(async () => (await fetch('/api/pages', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ title: 'Kyoto, slowly', subject: 'Kyoto', html: '<!doctype html><html><body><h1>Kyoto</h1></body></html>' }) })).json().catch(() => null));
   if (!kyoto?.id) fail('second tiffin: ' + JSON.stringify(kyoto));
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
-  await reveal(app);
   await app.locator('.focus-exit').click();
   // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
   await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
@@ -294,30 +288,24 @@ try {
   await laid.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('the tiffin did not lay its chapters out'));
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
   await laid.filter({ hasText: 'Banff, next week' }).click();
-  await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
+  await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
   await app.locator('.view-back, .beside-back').first().click();
   await laid.filter({ hasText: 'Banff, next week' }).and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
   await laid.first().click();
-  await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
-  await app.locator('.view-play, .beside-play').first().click(); await app.locator('.app[data-focus]').waitFor({ timeout: 4000 });
-  await reveal(app);
-  await app.getByRole('button', { name: 'Chapters', exact: true }).click();
+  await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
+  await app.locator('.view-play').click(); await app.locator('.focus-hand').click(); await app.locator('.app[data-focus]').waitFor({ timeout: 4000 });
+  await rest(app, 'Chapters');
   const all = app.locator('.chapters .mgrid-page .cover');
   await all.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not lay the tiffin out'));
   if ((await all.first().locator('.cover-name').textContent()) !== 'Banff, this week') fail('the tiffin\'s chapters do not hold the published page');
   if ((await app.locator('.chapters [aria-current] .cover-name').first().textContent()) !== 'Banff, this week') fail('the chapter on stage is not marked');
   await app.keyboard.press('Escape');
   await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
-  // Where it stands and the ways on (Place.tsx): next goes to its second chapter and back; before its first, the tiffin on the
-  // shelf beside (Today) is named on the way before it is taken, and the turn straight back is to the very chapter left.
-  const place = app.locator('.place'), on = place.locator('b');
-  const stands = (t) => on.filter({ hasText: t }).waitFor({ timeout: 5000 }).catch(async () => fail(`${t} is not on stage: ` + (await place.textContent())));
-  await stands('Banff, this week'); await reveal(app);
-  await place.getByRole('button', { name: 'Next: Banff, next week' }).click(); await stands('Banff, next week');
-  await reveal(app); await place.getByRole('button', { name: 'Previous: Banff, this week' }).click(); await stands('Banff, this week');
-  await reveal(app); await place.getByRole('button', { name: 'Previous tiffin: Kyoto' }).click(); await stands('Kyoto, slowly');
-  await reveal(app); await place.getByRole('button', { name: 'Next tiffin: Banff trip' }).click(); await stands('Banff, this week');
-  await reveal(app);
+  // Out of the work's hands, up and down go along the chapters it was opened from: to the second, and back.
+  await app.locator('.focus-hand').click(); await app.waitForTimeout(500);
+  const leaf = (id) => app.locator(`.reel .leaf[data-rel="0"] [data-page="${id}"]`).waitFor({ timeout: 5000 });
+  await app.keyboard.press('ArrowDown'); await leaf(next.id).catch(() => fail('↓ did not go to the next chapter')); await app.waitForTimeout(700);
+  await app.keyboard.press('ArrowUp'); await leaf(made.id).catch(() => fail('↑ did not go back to the chapter')); await app.waitForTimeout(500);
   await app.locator('.focus-exit').click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
@@ -353,12 +341,15 @@ try {
   const pageTone = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
   if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(pageTone)) fail('the ground behind the page is not its colour: ' + pageTone);
-  await reveal(ph); for (let i = 0; i < 2; i++) { await ph.locator('.focus-exit').click(); await ph.waitForTimeout(500); }
+  for (let i = 0; i < 2; i++) { await ph.locator('.focus-exit').click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(28, 28, 30)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });
   console.log('e2e ok', JSON.stringify(probe));
+} catch (e) {
+  if (process.env.SHOTS) for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.SHOTS}/failed-${i}.png` }).catch(() => undefined);
+  throw e;
 } finally {
   await browser.close();
   // npx starts wrangler, which starts workerd: end the whole group, or the run never exits.
