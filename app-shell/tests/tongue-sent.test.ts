@@ -90,6 +90,17 @@ describe('translations sent with a work', () => {
     expect((await w.given(id, 'en'))!['물 밖으로']).toBe('Up for air');
   });
 
+  it('are known line by line where the work\'s own string breaks, sent apart or as the string is written', async () => {
+    const script = '<h2 id="h"></h2><script>const t="읽히는 문서 대신,\\n손끝으로 연주";h.innerHTML=t.replace(/\\n/g,"<br>")</script>', html = PAGE.replace('<p>LISTEN</p>', script);
+    const w = await world(), { id, text } = await w.publish({ html });
+    expect(text).toContain('"읽히는 문서 대신,","손끝으로 연주"');
+    for (const [line, said] of [['읽히는 문서 대신,\n손끝으로 연주', 'Not a page to read,\na thing to play'], ['읽히는 문서 대신,\\n손끝으로 연주', 'Not a page to read,\\na thing to play'], ['읽히는 문서 대신,<br>손끝으로 연주', 'Not a page to read,<br>a thing to play']] as const) {
+      await w.call('update_page', { id, translations: { en: null } });
+      await w.call('update_page', { id, translations: { en: { ...EN, [line]: said } } });
+      expect(await w.given(id, 'en'), line).toMatchObject({ '읽히는 문서 대신,': 'Not a page to read,', '손끝으로 연주': 'a thing to play' });
+    }
+  });
+
   it('come with the change they were sent with, and new data keeps them', async () => {
     const w = await world(), { id } = await w.publish({ translations: { en: EN }, data: { wind: '북풍' } });
     await w.call('update_page', { id, change_description: 'Wind', html: PAGE.replace('물 밖으로', '물 위로'), translations: { en: { '물 위로': 'Surface' } } });

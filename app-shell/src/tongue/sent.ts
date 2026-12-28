@@ -43,10 +43,15 @@ export const joined = (was: Sent | undefined, now: Sent): Sent => {
 /** Everything they say, for the checks that read a work's words. */
 export const saidIn = (s: Sent | undefined): string => Object.values(s ?? {}).flatMap((lines) => Object.values(lines ?? {})).join('\n');
 
+const BREAK = /\s*(?:<br\s*\/?>|\\n|\n)\s*/gi;
 /** The lines sent for one tongue, by key: '' where a line stands as it is. One that is no translation of its line (kept) is left out. */
 function byKey(lines: Record<string, string>, to: Tongue): Map<string, string> {
   const out = new Map<string, string>();
-  for (const [line, said] of Object.entries(lines)) {
+  for (const [line, said] of Object.entries(lines).flatMap(([l, w]): [string, string][] => {
+    // A line sent as its string is written, break and all, is each of its lines too.
+    const [ls, ws] = [l, w].map((s) => s.split(BREAK)) as [string[], string[]];
+    return ls.length > 1 && ls.length === ws.length ? [[l.replace(BREAK, ' '), w.replace(BREAK, ' ')], ...ls.map((x, i): [string, string] => [x, ws[i]!])] : [[l, w]];
+  })) {
     const k = keyOf(line), w = said.normalize('NFC').replace(/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim();
     if (!k) continue;
     // With a place for each of its numbers it holds for any other; where one is a word (July), for this line alone.
