@@ -3,7 +3,7 @@
  * what a person can do with it. The AI's button is Focus's own (App.tsx). A press on the work, or Play, gives it the whole screen.
  */
 import type { JSX } from 'react';
-import { Back, Bubble, Check, Heart, More, PlayMark, Share } from './icons.js';
+import { Back, Bubble, Check, Heart, More, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { titleParts } from './titleparts.js';
 import type { PageInfo } from './api.js';
@@ -19,7 +19,7 @@ export function WorkView({ page, liked, onLike, said, onBack, onMore, onPlay, on
     <button className="view-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button>
     <div className="view-head"><h1>{name}</h1>{page.maker && <button type="button" onClick={onMaker}><Face who={page.maker} />{page.maker.name}</button>}</div>
     <button className="view-more tap" type="button" aria-label="More" onClick={onMore}><More /></button>
-    <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><PlayMark />Play</button>
+    <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
     {page.subtitle && <p className="view-said">{page.subtitle}</p>}
     <div className="view-acts">
       <button className="tap" type="button" aria-label="Like" aria-pressed={liked} onClick={onLike}><Heart on={liked} size={22} />{likes > 0 && <b>{likes.toLocaleString('en-US')}</b>}</button>

@@ -269,11 +269,14 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-hand[aria-pressed='true'] i { background: #fff; color: #161614; }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: 16px; width: 100px; height: 56px; display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
-/* The way to say what to change (Door.tsx): their AIs' faces joined to a work, on a disc a little larger than the marks beside it. While one is at it the way between them is amber. */
+/* The way to say what to change (Door.tsx): two of their AIs side by side, or the one and a pen where words wait. While one is at it they breathe. */
 .door { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .app .door i { width: 100%; height: 100%; }
+.app .door i { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .app .door i svg { width: 26px; height: 26px; }
-.door[data-busy] .door-way { stroke: #f0a63c; }
+.app .door i .door-pen { width: 22px; height: 22px; opacity: .8; }
+.door[data-busy] i svg { animation: breathe .8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { .door[data-busy] i svg { animation: none; } }
 .focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .focus-say i svg { width: 26px; height: 26px; }
 :root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
@@ -498,7 +501,7 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app[data-back] :is(.focus-more, .focus-hand) { opacity: 0; visibility: hidden; pointer-events: none; }
 .app[data-back] .focus-pause[data-on] { bottom: auto; left: auto; top: max(var(--safe-top), 12px); right: 16px; width: 48px; height: 48px; }
 /* A turn under way: only Back stays. */
-.app:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-pause, .focus-hand, .reel-name) { opacity: 0; pointer-events: none; transition-duration: 140ms; }
+.app:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-pause, .focus-hand, .focus-turn, .reel-ways, .reel-name) { opacity: 0; pointer-events: none; transition-duration: 140ms; }
 /* Drawn down. */
 @media (max-width: 599px) {
   .app:is([data-small], :has(.reel .leaves[data-turning])):not([data-back]) .focus-exit { translate: -18px 0; scale: .5833; }
@@ -526,9 +529,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 }
 /* Drawn down they are fainter, their marks the mock's 16px as the screen has them, and one AI's mark stands for theirs. */
 .app[data-small]:not([data-back]) :is(.held, .focus-say) i { opacity: .5; }
-.app[data-small]:not([data-back]) .focus-say i svg { width: 76px; height: 76px; }
-.app[data-small]:not([data-back]) .door i svg > :not(:first-child) { display: none; }
-.app[data-small]:not([data-back]) .door i svg > :first-child { translate: 7.5px 7.5px; }
+.app[data-small]:not([data-back]) .focus-say i svg { width: 34px; height: 34px; }
+.app[data-small]:not([data-back]) .door i svg:not(:first-child) { display: none; }
 @media (max-width: 599px) { .app[data-small]:not([data-back]) :is(.focus-exit, .focus-more) i svg { width: 27px; height: 27px; } .app[data-small]:not([data-back]) :is(.focus-pause, .focus-hand) i svg { width: 32px; height: 32px; } }
 /* The name of the work in the reel, and who made it: a press sets the work back, its rail and place around it. */
 .reel-name { position: absolute; z-index: 10; left: 24px; right: 24px; bottom: calc(var(--foot) + 72px); display: grid; justify-items: start; gap: 4px; text-align: left; color: #fff; animation: name-away 300ms var(--ease) 2400ms both; }
@@ -601,17 +603,18 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
    read over the panel, never over the work's own. The row chosen is told by its mark and its white; the rows stand in the thumb's half of a phone. */
 .pause { position: absolute; inset: 0; z-index: 20; overscroll-behavior: contain; touch-action: none; animation: fade 160ms var(--ease); }
 .pause::before, .pause::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.pause::before { opacity: .8; -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7); }
-.pause::after { background: rgb(0 0 0 / .62); }
-:root[data-look='light'] .pause::after { background: rgb(255 255 255 / .88); }
+.pause::before { opacity: .8; -webkit-backdrop-filter: blur(13px); backdrop-filter: blur(13px); }
+.pause::after { -webkit-backdrop-filter: saturate(1.7) brightness(.38); backdrop-filter: saturate(1.7) brightness(.38); }
+@media (min-width: 700px) { .pause::before { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); } }
+:root[data-look='light'] .pause::after { background: rgb(255 255 255 / .88); -webkit-backdrop-filter: saturate(1.7); backdrop-filter: saturate(1.7); }
 .pause button { position: absolute; display: grid; place-items: center; border-radius: var(--r-full); touch-action: manipulation; }
 .pause button i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: inherit; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); transition: scale 160ms var(--ease); }
 :root[data-look='light'] .pause button i { color: #161614; background: rgb(255 255 255 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
 .pause button:active i { scale: .97; transition-duration: 90ms; }
 .pause button i svg { width: 24px; height: 24px; }
 .pause-play i svg { width: 28%; height: 28%; }
-.app:has(.pause) .focus-more i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
-:root[data-look='light'] .app:has(.pause) .focus-more i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
+.app:has(.pause) :is(.focus-more, .focus-say) i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
+:root[data-look='light'] .app:has(.pause) :is(.focus-more, .focus-say) i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
 .pause-play { left: 12px; bottom: calc(var(--foot) - 4px); width: 64px; height: 64px; }
 .pause-again { left: 100px; bottom: var(--foot); width: 56px; height: 56px; }
 .pause-camera { left: 172px; bottom: var(--foot); width: 56px; height: 56px; }
@@ -2311,14 +2314,34 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 :root[data-look='light'] .slot[data-glass-plain] .lead-play, :root[data-look='light'] .slot:not([data-glass]) .lead-play { color: #161614; }
 
 /* On a wide screen a work stands upright: it fills the height, four fifths of it wide, and its colour goes on to both sides. Its marks keep the screen's corners, in white. A button turns it to take the whole screen. */
-.focus-turn { display: none; }
+.focus-turn, .reel-ways { display: none; }
+/* What goes on to both sides of an upright work (Light.tsx): its own picture turned over, softer and darker the farther it is. */
+.wings { display: none; position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: fade 260ms 200ms var(--ease) backwards; }
+.wings > div { position: absolute; top: 0; bottom: 0; width: calc(50% - 40dvh); overflow: hidden; }
+.wings > [data-side='left'] { left: 0; }
+.wings > [data-side='right'] { right: 0; scale: -1 1; }
+.wings :is(canvas, i) { position: absolute; top: 0; right: 0; width: 80dvh; height: 100%; object-fit: cover; background: center / cover; scale: -1 1; }
+.wings { --to: to right; }
+.wings [data-side='right'] { --to: to left; }
+.wings [data-side='right'] :is(canvas, i) { scale: none; }
+.wings canvas:first-child { width: max(100%, 80dvh); }
+.wings canvas:nth-child(2) { mask-image: linear-gradient(var(--to), #000 8px, rgb(0 0 0 / .84) 43px, rgb(0 0 0 / .5) 79px, rgb(0 0 0 / .16) 115px, transparent 150px); }
+.wings i { mask-image: linear-gradient(var(--to), #000, rgb(0 0 0 / .84) 7.5px, rgb(0 0 0 / .5) 15px, rgb(0 0 0 / .16) 22.5px, transparent 30px); }
+.wings > div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to left, transparent, rgb(0 0 0 / .1) 17.5%, rgb(0 0 0 / .32) 35%, rgb(0 0 0 / .54) 52.5%, rgb(0 0 0 / .64) 70%); }
+@media (prefers-reduced-motion: reduce) { .wings { animation: none; } }
 @media (min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  .reel-ways { position: absolute; z-index: 11; right: 40px; top: calc(50% - 56px); display: grid; grid-auto-rows: 56px; width: 48px; border-radius: var(--r-full); color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); transition: scale 360ms var(--ease), translate 360ms var(--ease), opacity 200ms var(--ease); }
+  .reel-ways button { display: grid; place-items: center; border-radius: var(--r-full); color: inherit; touch-action: manipulation; }
+  .reel-ways button:active svg { scale: .9; }
+  .reel-ways button:disabled { opacity: .34; cursor: default; }
+  .app[data-small]:not([data-back]) .reel-ways { opacity: .5; }
   .focus-turn { display: grid; top: var(--head-y); right: 108px; width: 56px; height: 56px; }
   .app[data-small]:not([data-back]) .focus-turn { translate: 70px 0; scale: .5; }
   /* Small, it still answers where it stood whole, and More's reach stops short of it. */
   .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
   .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
-  .app:not([data-view], [data-flat]) .reel, .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
+  .app:not([data-view], [data-flat]) .reel .slot, .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
+  .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
   .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say { opacity: 0; pointer-events: none; }
   .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-turn, .focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #fff !important; }
@@ -2327,13 +2350,17 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 }
 /* The work screen (WorkView.tsx): the reel stands in a frame, turns there as it does over the whole screen, and the rest stands around it. */
 .app[data-view] { background: radial-gradient(130% 70% at 50% 38%, color-mix(in srgb, var(--wash, transparent) 26%, var(--deep)), var(--deep)); }
-.view-wash { position: absolute; inset: -80px; z-index: 0; pointer-events: none; background: center / cover; filter: blur(64px) saturate(2.4); opacity: .1; mask-image: linear-gradient(#000 45%, rgb(0 0 0 / .3)); }
+.view-wash { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 200ms var(--ease); }
+.view-wash[data-here] { opacity: 1; }
 .app[data-view]:has(> .view-wash) { background: var(--deep); }
-:root[data-look='light'] .view-wash { opacity: .16; }
 .app[data-view] :is(.scene, .face) { background: transparent !important; }
 .app:is([data-view], [data-reel]) .strip::before { opacity: 0; }
 .app[data-view] .strip .work, .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
-.app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); isolation: isolate; box-shadow: 0 12px 40px rgb(0 0 0 / .18); }
+.app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + 156px); left: 12px; right: 12px; border-radius: var(--r-card); isolation: isolate; --cast: .34; box-shadow: 0 14px 12px rgb(0 0 0 / calc(.154 * var(--cast))), 0 14px 40px rgb(0 0 0 / calc(.887 * var(--cast))), 0 14px 96px rgb(0 0 0 / calc(.956 * var(--cast))); }
+:root[data-look='light'] .app[data-view] .reel { --cast: .16; }
+/* A turn under way: only the work and the ways round it are looked at. */
+.app[data-view]:has(.reel .leaves[data-turning]) :is(.view-head, .view-said), .app[data-side]:has(.reel .leaves[data-turning]) .beside-words { opacity: .18; transition: opacity .16s; }
+.app:has(.reel .leaves[data-turning]) :is(.view-play, .beside-play) { opacity: 0; pointer-events: none; }
 .app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .vers, .phone-lit) { display: none; }
 .app[data-view] .focus-say i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; }
 .app[data-view] .focus-say { border-radius: var(--r-full); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
@@ -2350,7 +2377,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .view-head h1 { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); font-weight: 500; line-height: 20px; }
 .view-head button { display: flex; align-items: center; gap: 8px; height: 24px; font-size: var(--fs-2); line-height: 18px; color: var(--t1); }
 .view-head :is(img, i) { width: 18px; height: 18px; border-radius: var(--r-full); display: grid; place-items: center; object-fit: cover; background: var(--raised); font: 600 var(--fs-1)/1 var(--font); color: #fff; }
-.view-play { left: 28px; bottom: calc(var(--foot) + 172px); width: 128px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; line-height: 22px; color: #fff; background: rgb(64 64 66 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .4), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+.view-play { left: 28px; bottom: calc(var(--foot) + 172px); width: 128px; height: 64px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; line-height: 22px; color: #fff; background: rgb(64 64 66 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .4), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
 :root[data-look='light'] .view-play { background: rgb(190 188 186 / .3); }
 .view-said { left: 28px; right: 28px; top: calc(100% - var(--foot) - 140px); margin: 0; font-size: var(--fs-3); line-height: 23px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 .view-acts { left: 16px; bottom: var(--foot); width: 196px; height: 56px; display: flex; padding: 0 6px; border-radius: var(--r-full); }

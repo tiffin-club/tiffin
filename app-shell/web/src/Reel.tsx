@@ -10,6 +10,7 @@ import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
 import { pressedOn } from './inplace.js';
+import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
 import type { Turning } from './turning.js';
 
@@ -136,7 +137,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   };
   const card = (m: Magazine<PageInfo>): JSX.Element => {
     const p = workOf(m), shot = isShot(p.cover) ? '' : undefined;
-    return <div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
+    return <>{p.cover && <Wings picture={p.cover} />}<div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" data-page={p.id} aria-label={news(p) ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={(e) => { if (e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
@@ -147,7 +148,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
       <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} />
       <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
-    </div>;
+    </div></>;
   };
   return <div className="reel" ref={box} role="region" aria-label="Lounge, one work at a time">
     <Leaves turn={turn} way="down" axisOnly start={Math.max(0, magazines.findIndex((m) => m.key === start))} covered={quiet} hand={hand} onMove={onMove} onAt={(key) => { at.current = key; onAt(key); }}

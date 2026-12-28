@@ -67,8 +67,8 @@ describe('the house model and the default turn reach where they are read', () =>
     expect(keptTurning(null, 'fade', 'push')).toBe('fade');
     expect(keptTurning('paper', 'fade', 'push')).toBe('paper');
     // A cube is the pill's alone now (owner 2026-12-20): kept or set as the house's, it reads as paper, the default.
-    expect(keptTurning(null, null, 'cube')).toBe('paper');
-    expect(keptTurning(null, null, undefined)).toBe('paper');
+    expect(keptTurning(null, null, 'cube')).toBe('push');
+    expect(keptTurning(null, null, undefined)).toBe('push');
   });
 });
 

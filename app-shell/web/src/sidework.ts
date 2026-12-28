@@ -79,3 +79,17 @@ export function bandsOf(v: Hand, s: Hand, of: readonly number[], ox: number, sx:
     return [{ i, d: `M${x0} 0C${x0} ${G * .6} ${y0} ${G * .4} ${y0} ${G}L${y1} ${G}C${y1} ${G * .4} ${x1} ${G * .6} ${x1} 0Z` }];
   });
 }
+
+/** A picture seen through the veil, in place: its colours made stronger, then nearly white or two thirds darker. */
+export function veilOf(px: Uint8ClampedArray, light: boolean): void {
+  for (let i = 0; i < px.length; i += 4) {
+    const l = px[i]! * .3 + px[i + 1]! * .59 + px[i + 2]! * .11;
+    for (let k = 0; k < 3; k++) { const v = l + (px[i + k]! - l) * 1.7; px[i + k] = light ? v * .12 + 255 * .88 : v * .38; }
+  }
+}
+
+/** The way a work grows from one place to another on the screen: it covers the first as a picture covers a card, cut to it, and ends whole. */
+export function growFrom(from: { x: number; y: number; w: number; h: number; r: number }, to: { x: number; y: number; w: number; h: number }): { transform: string; clipPath: string } {
+  const s = Math.max(from.w / to.w, from.h / to.h), x = from.x + from.w / 2 - (to.x + to.w / 2), y = from.y + from.h / 2 - (to.y + to.h / 2), cx = Math.max(0, (to.w - from.w / s) / 2), cy = Math.max(0, (to.h - from.h / s) / 2), n = (v: number): number => Math.round(v * 100) / 100;
+  return { transform: `translate(${n(x)}px, ${n(y)}px) scale(${Math.round(s * 1e4) / 1e4})`, clipPath: `inset(${n(cy)}px ${n(cx)}px round ${n(from.r / s)}px)` };
+}

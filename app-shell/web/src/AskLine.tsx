@@ -105,6 +105,8 @@ const LINE = 56, LINES = 204;
 /** The most that is said at once. */
 const MOST = 4000;
 /** What was begun and not said, by work: closed and opened again, it is there. */
+/** What was written about a work and not sent, for as long as the app is open. */
+export const draftOf = (page: string): string => drafts.get(page)?.trim() ?? '';
 const drafts = new Map<string, string>(), brought = new Map<string, Second>();
 
 /**

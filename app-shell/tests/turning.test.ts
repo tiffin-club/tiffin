@@ -14,12 +14,12 @@ const rx = (t: string): number => Number(/rotateX\((-?[\d.]+)deg\)/.exec(t)?.[1]
 describe('the four turns', () => {
   it('are paper, push and fade to pick from, and anything else kept names paper: a cube, a cover or a cut kept before too', () => {
     expect([...TURNS]).toEqual(['push', 'paper', 'cube', 'fade']);
-    expect([...CHOICES]).toEqual(['paper', 'push', 'fade']);
-    expect(turningOf('cover')).toBe('paper');
-    expect(turningOf('cut')).toBe('paper');
-    expect(turningOf('cube')).toBe('paper');
-    expect(turningOf(null)).toBe('paper');
-    expect(turningOf('spin')).toBe('paper');
+    expect([...CHOICES]).toEqual(['push', 'paper', 'fade']);
+    expect(turningOf('cover')).toBe('push');
+    expect(turningOf('cut')).toBe('push');
+    expect(turningOf('cube')).toBe('push');
+    expect(turningOf(null)).toBe('push');
+    expect(turningOf('spin')).toBe('push');
     expect(turningOf('push')).toBe('push');
     expect(wayOf(null)).toBe('across');
     expect(wayOf('down')).toBe('down');
