@@ -63,7 +63,7 @@ import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { loadsOf, unnamed } from './loads.js';
 import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
-import { dropTerms, keepTerms, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
+import { dropTerms, keepTerms, paidFor, sayAlone, shownTerms, termsOf, type Terms } from './terms.js';
 import { isSpinOff, mergeOpenSource } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
@@ -1690,13 +1690,14 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Who made it is told where it is already public, in the Lounge (loungePages): a link sent by itself names no one.
     // What it was made with is said to whoever it plays for, a copy's by its original.
     // Its owner is told too when they hid it from Mine (or an older hide took it out), so More offers it back.
-    const [track, maker, madeWith, out] = await Promise.all([
+    const [track, maker, madeWith, out, paid] = await Promise.all([
       env.DB.prepare('SELECT subject FROM tracks WHERE id = ?').bind(row.track_id).first<{ subject: string }>(),
       row.lounge_at ? env.DB.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(row.made_by).first<{ name: string | null; picture: string | null }>() : null,
       originalOf(env.DB, id).then((o) => madeWithOf(env.DB!, o)),
       viewer?.id === row.made_by ? env.DB.prepare('SELECT 1 FROM pages WHERE id = ? AND (mine_hidden_at IS NOT NULL OR hidden_at IS NOT NULL)').bind(id).first() : null,
+      originalOf(env.DB, id).then((o) => paidFor(env.DB!, new Map([[id, [o]]]))),
     ]);
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}) };
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}) };
     // Its maker is told its name as they gave it; anyone else, in the tongue they ask in.
     const own = viewer?.id === row.made_by, seen = own ? look : (await inTongue(env.DB, [{ id, ...look }], tongueOf(url.searchParams.get('hl') ?? '')))[0]!;
     return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });

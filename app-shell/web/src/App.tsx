@@ -49,7 +49,7 @@ import { TreeOf } from './Tree.js';
 import { Pages, type PageAskRequest, type Turner } from './Pages.js';
 import { TURNING_KEY, keptTurning, turningOf, type Turning } from './turning.js';
 import { endless, lineOfMagazines, oneEach, ROUNDS, followedFirst, magazinesOf, tiffinOf, todayFirst, workOf } from './magazine.js';
-import { rowOf, runIn, stoppedAt, throughRun, type Through } from './row.js';
+import { partKey, rowOf, runIn, stoppedAt, throughRun, type Through } from './row.js';
 import { extras, Living, StageTalk } from './later.js';
 import type { Asked } from './StageTalk.js';
 import { aiFor, aisOf, handAt, matesOf, turnOf, wayOf } from './ais.js';
@@ -90,7 +90,8 @@ import { homeOf } from './leave.js';
 import { arrive, namesPage, type Arrived, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { About } from './About.js';
-import { Beside as BesideWork, type Level, type Reach } from './Beside.js';
+import { Beside as BesideWork, type Level, type Reach, type RunOf } from './Beside.js';
+import { Paid } from './Paid.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
 import { SIDE, growFrom } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
@@ -1244,6 +1245,17 @@ export function App(): JSX.Element {
     lineStep(n);
   };
   /** Another work of its family, or of the same hand: Back comes back to this one. */
+  /** Another of the series stands here now, and from here on up and down go through it. Back still goes to where this one was opened from. */
+  const hopped = useRef<string | null>(null);
+  const hopTo = (from: PageInfo, id: string): void => {
+    const tr = tiffinOf(from), p = partsOf(tr).find((x) => x.id === id); if (!p) return;
+    setStops((s) => new Map(s).set(tr, id)); if (pick) setPick({ ...pick, id });
+    if (reeling && reelWork) { const now = run?.tr === tr ? run : { key: reelWork.key, on: from.id, tr }; hopped.current = partKey(now, id); setRun({ ...now }); return; }
+    if (focused) { setStood(null); setFocused({ ...focused, line: [p], id }); }
+  };
+  useLayoutEffect(() => { const k = hopped.current; if (k && reelMags.some((m) => m.key === k)) { hopped.current = null; reelHand.current?.to(k); } }, [reelMags]);
+  /** The series a work is a part of, for its screen: which one it is, and the others. */
+  const runOf = (p: PageInfo): RunOf | undefined => { const works = partsOf(tiffinOf(p)), at = works.findIndex((x) => x.id === p.id); return works.length > 1 && at >= 0 ? { name: p.tiffin, works, at, onHop: (id) => hopTo(p, id) } : undefined; };
   const kinTo = async (id: string): Promise<void> => {
     const from = focused, known = lounge.find((p) => p.id === id) ?? mine.find((p) => p.id === id), r = known ? { page: known, own: mine.some((p) => p.id === id && !p.kept) } : await api.lone(id);
     if (!r) { notify({ title: 'That page is not there now' }); return; }
@@ -1655,7 +1667,7 @@ export function App(): JSX.Element {
         onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
-      {framed && side && beheld && <BesideWork key="beside" page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
+      {framed && side && beheld && <BesideWork key="beside" run={runOf(beheld)} page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
         onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} reported={has('report')} onReport={() => { if (!framedFocus) setPick({ id: beheld.id, shelf: 'lounge' }); setMore('report'); }} onTrash={own ? () => { goneBy.current = []; takeAway(beheld, 'trash'); } : undefined}
         onBack={backFromSeat} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined} others={bySame}
         reach={own && !beheld.journal ? levelOf(beheld) : undefined} onReach={reachOf(beheld)}
@@ -1697,7 +1709,8 @@ export function App(): JSX.Element {
       {reeling && !framed && reelPage && <button className="focus-hand held tap" type="button" aria-label="Touch the work" aria-pressed={focus} onClick={() => { if (focus) return setFocused(null); keepSmall.current = true; setFocused({ line: row ? reelMags.map(workOf) : 'lounge', id: reelPage.id }); }}><i><TouchHand /></i></button>}
       {reeling && !framed && !focus && !railUp && !paused && <div className="reel-ways held" data-on="" role="group" aria-label="Works">{([-1, 1] as const).map((d) => <button key={d} type="button" aria-label={d < 0 ? 'Previous' : 'Next'} title={d < 0 ? 'Previous' : 'Next'} disabled={!reelBeside(d)} onClick={() => { setPausedOn(null); reelHand.current?.go(d); }}><UpDown down={d > 0} /></button>)}</div>}
       {focus && !reeling && !withHermes && !backed && page && !closed && !cameNow && <button key={`${page.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} onClick={() => setMore(true)}><b>{titleParts(toldOf(page).title).name}</b></button>}
-      {reeling && !framed && !focus && !railUp && reelPage && <button key={`${reelPage.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} onClick={() => tapped(reelPage.id)}><b>{titleParts(toldOf(reelPage).title).name}</b>{reelPage.maker && <span>{reelPage.maker.picture ? <img src={reelPage.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(reelPage.maker.name) }}>{reelPage.maker.name.slice(0, 1)}</i>}{reelPage.maker.name}</span>}</button>}
+      {reeling && !framed && !railUp && reelPage && (!focus || reelPage.paid) && (() => { const p = toldOf(reelPage), nth = runOf(reelPage); return <button key={`${p.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} data-paid={p.paid ? '' : undefined} data-gone={focus ? '' : undefined} tabIndex={focus ? -1 : undefined} onClick={() => tapped(p.id)}><b>{titleParts(p.title).name}</b>
+        {(p.maker || nth) && <span>{p.maker && <>{p.maker.picture ? <img src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</i>}{p.maker.name}</>}{nth && <em>{nth.at + 1} / {nth.works.length}</em>}</span>}<Paid by={p.paid} /></button>; })()}
       {cameNow && focus && !framed && !closed && !paused && !saying && <>{cameNow.picture && <><Over picture={cameNow.picture} on={wasOn} className="focus-over" /><Was key={cameNow.of} picture={cameNow.picture} className="focus-was" on={wasOn} onOn={setWasOn} /></>}<Tell key={`tell ${cameNow.of}`} came={cameNow} className="focus-tell" /></>}
       {/* The way to say what to change: their own AIs, joined to the work (Door.tsx), or Hermes, as the curtain comes down (StageTalk.tsx). */}
       {(withHermes ? mayTalk && seated && hears : spoken && atFoot === 'door') && !closed && (withHermes ? <button className="focus-say tap" type="button" aria-label="Say what to change" onClick={() => { setPausedOn(null); talkOver(true); }}><i><Voice size={18} /></i></button> : <Door to={aiNow} ais={ais ?? []} waits={Boolean(!saying && askPage && draftOf(askPage.id))} busy={turn?.is === 'taken'} calls={goesOn} onPress={() => { setPausedOn(null); askOver(); }} onHold={hears ? (y) => { feel('tick'); askOver(null, undefined, true, false, y); } : undefined} />)}
@@ -1718,7 +1731,7 @@ export function App(): JSX.Element {
       onTo={(to) => setSaying((s) => s && { ...s, to })} onSay={sayTo} onMore={sayMore} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })} onGive={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} onCopied={copied} onRefused={(why) => notify({ title: askMiss(why, null) })} onPlay={() => { unsay(); if (framed) playFramed(); }} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
-    {aboutIt && page && <About key={`about ${page.id}`} page={toldOf(page)} viaKey={page.id === sharedPage ? sharedKey : page.key ?? null} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
+    {aboutIt && page && <About key={`about ${page.id}`} run={runOf(page)} page={toldOf(page)} viaKey={page.id === sharedPage ? sharedKey : page.key ?? null} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
       onShare={page.journal || lent ? undefined : () => share()} shared={shared === page.id} reported={has('report')} onReport={() => setMore('report')} onTrash={own ? () => { goneBy.current = []; takeAway(page, 'trash'); } : undefined}
       onBack={() => setMore(false)} onPlay={() => { const q = pick; setMore(false); if (framed && beheld?.id === page.id) playFramed(); else if (!focus && !reeling) { setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); } }}
       onMaker={page.maker ? () => { const id = page.id; setMore(false); setMaker(id); } : undefined} onLine={() => lineUnder(page)} onDetails={() => { if (!guestAsks('details', page)) setMore('rest'); }} plays={page.views}

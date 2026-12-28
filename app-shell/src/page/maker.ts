@@ -1,5 +1,6 @@
 import { groupsOf, madeFrom } from './copy.js';
 import { HELD } from './report.js';
+import { paidFor } from './terms.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { LOOP_FILE } from './shots.js';
 
@@ -16,7 +17,7 @@ export async function madeByOf(db: D1Database, pageId: string): Promise<string |
   return who?.made_by ?? null;
 }
 
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Who paid for it. */ paid?: string; /** Its moving cover, where it has one (loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
 
 /** How many works a maker pins to the top of their page. */
 export const PINS = 3;
@@ -29,13 +30,13 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
   const rows = (await db.prepare(`SELECT id, title, color, cover, loop, pinned_at FROM pages WHERE made_by = ? AND lounge_at IS NOT NULL AND lounge_at >= ? AND place = ? AND hidden_at IS NULL AND disabled_at IS NULL AND deleted_at IS NULL AND take_of IS NULL AND id NOT IN (${HELD}) ORDER BY pinned_at IS NULL, pinned_at DESC, lounge_at DESC LIMIT 60`)
     .bind(who.made_by, since, place).all<{ id: string; title: string; color: string; cover: string | null; loop: string | null; pinned_at: number | null }>()).results;
   // Views are kept on originals, and so is what others made from them (copy.ts).
-  const ids = [...new Set([...(await groupsOf(db, rows.map((r) => r.id))).values()].flat())];
+  const groups = await groupsOf(db, rows.map((r) => r.id)), ids = [...new Set([...groups.values()].flat())], paid = await paidFor(db, groups);
   const viewed = async (): Promise<number> => ids.length
     ? ((await db.prepare(`SELECT COUNT(*) AS n FROM page_views WHERE page_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).first<{ n: number }>())?.n ?? 0) : 0;
   const [views, remixes, followers, following] = await Promise.all([viewed(), madeFrom(db, ids).then((m) => [...m.values()].reduce((a, b) => a + b, 0)),
     db.prepare('SELECT COUNT(*) AS n FROM follows WHERE maker_id = ?').bind(who.made_by).first<{ n: number }>().then((r) => r?.n ?? 0),
     viewer ? db.prepare('SELECT 1 FROM follows WHERE person_id = ? AND maker_id = ?').bind(viewer, who.made_by).first() : null]);
-  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.loop ? { loop: `/play/${r.id}/${LOOP_FILE}?v=${r.loop}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
+  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.loop ? { loop: `/play/${r.id}/${LOOP_FILE}?v=${r.loop}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
 }
 
 /**

@@ -10,7 +10,8 @@ import { Staged } from './Leaves.js';
 import { InPlace, useNear } from './InPlace.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
-import { cardOf } from './row.js';
+import { cardOf, runIn } from './row.js';
+import { Paid } from './Paid.js';
 import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
@@ -168,16 +169,18 @@ export const Strip = forwardRef<HTMLDivElement, {
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
     const p = workOf(m), lit = news(p), breath = since !== undefined && (p.changed ?? 0) > since;
     const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
-    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={p.pile?.of.length}>
-      <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
-        <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-          onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
-        {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
-        <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
-      </div>
-      {p.pile && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
+    const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
+    const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
+      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
+        onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}></button>
+      {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
+      <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>
+    </div>;
+    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
+      {next.length ? <div className="work-run">{next.map(({ c, n }) => <i key={c.id} aria-hidden="true" style={{ '--n': n, backgroundColor: c.color, ...(c.cover ? { backgroundImage: `url("${c.cover}")` } : {}) } as CSSProperties} />)}{slot}</div> : slot}
+      {p.pile && !run.length && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
-        <div className="work-words"><b><Named t={p.title} /></b>{p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{(p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
+        <div className="work-words"><b><Named t={name} /></b><Paid by={p.paid} />{p.subtitle && <p className="work-line">{p.subtitle}</p>}{p.maker && onMaker && <button className="work-maker tap" type="button" tabIndex={quiet ? -1 : undefined} onClick={() => onMaker(p.id)}><span>{p.maker.name}</span>{(p.maker.picture ? <img className="work-face" src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <span className="work-face" aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</span>)}</button>}</div>
         <button className="work-more tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={i === 0 ? `About ${p.title}` : `Actions for ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><LeadMore /></button>
         {lead && <div className="work-counts">
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>

@@ -10,6 +10,7 @@ import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
 import { pilesOf, type Pile } from './line.js';
+import { paidFor } from './terms.js';
 import { inTongue } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
 
@@ -18,7 +19,7 @@ import { tongueOf } from '../tongue/which.js';
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */
@@ -136,7 +137,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
     const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
-    const counted = <T extends PageInfo>(x: T): T => ({ ...x, likes: sum(counts, x.id), comments: sum(said, x.id) });
+    const paid = await paidFor(db, groups);
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), likes: sum(counts, x.id), comments: sum(said, x.id) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)

@@ -34,3 +34,6 @@ export const stoppedAt = <P extends Chapter>(mags: Magazine<P>[], stops: Readonl
   const id = stops.get(m.tr), at = id && workOf(m).id !== id ? m.chapters.findIndex((c) => c.id === id) : -1;
   return at < 0 ? m : { ...m, at };
 });
+
+/** The key a part of the series has while it is gone through. */
+export const partKey = (run: Through, id: string): string => (id === run.on ? run.key : run.key + PART + id);

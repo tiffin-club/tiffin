@@ -130,6 +130,8 @@ export const Lock = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 
 export const Nodes = (): JSX.Element => <I><circle cx="6" cy="7" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.5 7h7M7.3 9.2l3.5 6.6M16.7 9.2l-3.5 6.6" /></I>;
 /** A way up or down the works, on a wide screen. */
 export const UpDown = ({ down }: { down?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d={down ? 'M6 9.5l6 6 6-6' : 'M6 14.5l6-6 6 6'} /></svg>;
+/** Works that go on from one another. */
+export const Layers = (): JSX.Element => <I size={18}><path d="M12 4l8 4.3-8 4.3-8-4.3z" /><path d="M4.5 12.3L12 16.3l7.5-4M4.500 16L12 20l7.5-4" /></I>;
 export const Chev = (): JSX.Element => <I size={16}><path d="M6 9.5l6 6 6-6" /></I>;
 export const Many = (): JSX.Element => <I size={18}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.3-3.2 2.5-5 5.5-5s5.2 1.8 5.5 5M15.5 5.7a3 3 0 0 1 0 5.5M17.2 14.3c2 .7 3.1 2.3 3.3 4.7" /></I>;
 export const ByLink = (): JSX.Element => <I size={18}><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" /></I>;
