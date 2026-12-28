@@ -58,14 +58,14 @@ function pieceOf(whole: string, offset: number): { text: string; from: number; t
  * Another maker's page, as it plays: its html or one of its text files, with the paths of the rest. Never its data, its
  * brief, a change of it that waits, or an address of its files. The caller has checked that its maker allows it (remix.ts).
  */
-export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
+export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0, piece: typeof pieceOf = pieceOf): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
   const path = file ? fileOf(file) : null, o = path ? await nextFile(r2, id, null, `assets/${path}`) : null;
   if (file && !o) return { error: 'NO_FILE' };
   if (file && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
   const whole = o ? await o.text() : await sourceHtml(r2, id);
   if (whole === null) return { error: 'NOT_FOUND' };
-  const piece = pieceOf(plain(whole), offset);
-  return piece ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
+  const part = piece(plain(whole), offset);
+  return part ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...part } : { error: 'BAD_OFFSET' };
 }
 
 /** One piece of a page's html, of one of its text files, or of its data. The caller has checked whose page it is. */
