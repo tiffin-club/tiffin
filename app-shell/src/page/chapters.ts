@@ -7,7 +7,7 @@ import { pilesOf, type Pile } from './line.js';
 import { WAITS_FOR_WORD } from './next.js';
 import { HELD } from './report.js';
 import { featRead, type Feat } from './feat.js';
-import { SHARED } from './copy.js';
+import { madeAt, SHARED } from './copy.js';
 
 /** A chapter as the app lists it (web/src/api.ts PageInfo). */
 export type ChapterOut = { id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; cover?: string; lounge?: true; feat?: Feat; /** The person asking has looked at it (page_seen). */ seen?: true };
@@ -24,9 +24,9 @@ export async function chaptersOf(db: D1Database, tr: string, personId: string | 
   if (!t) return null;
   const own = personId !== null && t.person_id === personId;
   // A maker's Lounge copies (copy.ts) are the same works as their pages: the maker sees each once, the others see the copies.
-  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, t.id AS tr, p.made_at, p.color, p.cover, p.lounge_at, p.feat, (SELECT 1 FROM page_seen s WHERE s.page_id = p.id AND s.person_id = ?) AS seen FROM pages p JOIN tracks t ON t.id = p.track_id
+  const rows = (await db.prepare(`SELECT p.id, p.title, t.subject, t.id AS tr, ${madeAt('p')} AS made_at, p.color, p.cover, p.lounge_at, p.feat, (SELECT 1 FROM page_seen s WHERE s.page_id = p.id AND s.person_id = ?) AS seen FROM pages p JOIN tracks t ON t.id = p.track_id
       WHERE p.track_id = ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
-      AND ${own ? 'p.origin != ? AND p.mine_hidden_at IS NULL' : `p.lounge_at IS NOT NULL AND ? IS NOT NULL AND p.id NOT IN (${HELD})`} ORDER BY p.made_at, p.rowid LIMIT ?`).bind(personId, tr, place, SHARED, CHAPTERS_SHOWN).all<Row>()).results;
+      AND ${own ? 'p.origin != ? AND p.mine_hidden_at IS NULL' : `p.lounge_at IS NOT NULL AND ? IS NOT NULL AND p.id NOT IN (${HELD})`} ORDER BY made_at, p.rowid LIMIT ?`).bind(personId, tr, place, SHARED, CHAPTERS_SHOWN).all<Row>()).results;
   if (!rows.length) return null;
   const saved = personId ? Boolean(await db.prepare('SELECT 1 FROM saved_tiffins WHERE person_id = ? AND track_id = ?').bind(personId, tr).first()) : false;
   return { tiffin: { id: t.id, subject: t.subject, own, saved }, chapters: rows.map(out) };
@@ -57,12 +57,12 @@ const FACES = 4, WAS = 3;
 /** The tiffins in a person's Mine: their own (with any page), then those they saved, latest chapter first. All of them
  * (P2-20, audit 12-21: Mine stopped at 60 without a word); 10,000 chapters only bounds a runaway account. */
 export async function mineTiffins(db: D1Database, personId: string, place = ''): Promise<Cover[]> {
-  const [read, piles, before] = await Promise.all([db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, p.made_at, p.lounge_at, p.remixed_from, (SELECT COUNT(*) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1) > 1 AS changed, (SELECT 1 FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}) AS yours, s.at AS seen_at,
+  const [read, piles, before] = await Promise.all([db.prepare(`SELECT t.id AS tr, t.subject, t.person_id = ?1 AS own, p.id, p.title, p.color, p.cover, ${madeAt('p')} AS made_at, p.lounge_at, p.remixed_from, (SELECT COUNT(*) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1) > 1 AS changed, (SELECT 1 FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}) AS yours, s.at AS seen_at,
       MAX(p.made_at, COALESCE((SELECT MAX(v.at) FROM page_versions v WHERE v.page_id = p.id AND p.made_by = ?1 AND v.by != 'tiffin'), 0), COALESCE((SELECT MAX(k.at) FROM asks k WHERE k.page_id = p.id AND k.person_id = ?1 AND k.state IN ('waiting', 'taken')), 0), COALESCE((SELECT c.at FROM page_checks c WHERE c.page_id = p.id AND p.made_by = ?1 AND ${WAITS_FOR_WORD}), 0)) AS moved, g.name AS grp, g.pos
     FROM tracks t JOIN pages p ON p.track_id = t.id LEFT JOIN page_seen s ON s.page_id = p.id AND s.person_id = ?1 LEFT JOIN mine_groups g ON g.track_id = t.id AND g.person_id = ?1
     WHERE p.place = ?2 AND p.hidden_at IS NULL AND (p.mine_hidden_at IS NULL OR t.person_id != ?1) AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL
       AND ((t.person_id = ?1 AND p.made_by = ?1 AND p.origin != ?3) OR (p.lounge_at IS NOT NULL AND p.id NOT IN (${HELD}) AND (t.id IN (SELECT track_id FROM saved_tiffins WHERE person_id = ?1) OR t.id IN (SELECT q.track_id FROM kept_pages k JOIN pages q ON q.id = k.page_id WHERE k.person_id = ?1))))
-    ORDER BY own DESC, p.made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; moved: number; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId),
+    ORDER BY own DESC, made_at DESC, p.rowid DESC LIMIT 10000`).bind(personId, place, SHARED).all<{ tr: string; subject: string; own: number; id: string; title: string; color: string | null; cover: string | null; made_at: number; lounge_at: number | null; remixed_from: string | null; changed: number; yours: number | null; moved: number; seen_at: number | null; grp: string | null; pos: number | null }>(), pilesOf(db, place, undefined, personId),
     db.prepare(`SELECT page_id, version, color, pictured FROM (SELECT v.page_id, v.version, v.color, v.shot != '' OR EXISTS (SELECT 1 FROM json_each(v.files) f WHERE f.key = v.cover) AS pictured, ROW_NUMBER() OVER (PARTITION BY v.page_id ORDER BY v.version DESC) AS back
       FROM page_versions v JOIN pages p ON p.id = v.page_id WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL) WHERE back BETWEEN 2 AND ${WAS + 1} ORDER BY page_id, version DESC`).bind(personId, place).all<{ page_id: string; version: number; color: string | null; pictured: number | null }>()]), rows = read.results;
   const was = new Map<string, Pile['of']>();
