@@ -47,15 +47,16 @@ try {
   if (!((await page()).y > 40)) fail(`the page under the curtain did not scroll: ${JSON.stringify([await page(), await stage.boundingBox(), await p.evaluate(() => { const e = document.elementFromPoint(200, 700); return e?.outerHTML.slice(0, 160); })])}`);
   if (!(await p.locator('body[data-player-open]').count())) fail('a scroll of the page closed the curtain');
   await slide([200, 500], [200, 800]); await p.waitForTimeout(900);
-  // Every frame of the way up: how far the curtain's foot is, and where the app under it begins.
+  // Every frame of the way up: how far the app under the cloth still is from the top, and how wide what plays is.
   const button = async () => { const o = await stage.boundingBox(), b = (await page()).b; return [o.x + b.x + b.width / 2, o.y + b.y + b.height / 2]; };
   const [bx, by] = await button();
-  await p.evaluate(() => { window.__way = []; const look = () => { const c = document.querySelector('.pcurtain'), s = document.querySelector('.scene'); if (c && c.dataset.mini === 'false') { window.__way.push([c.getBoundingClientRect().bottom, s.getBoundingClientRect().top]); requestAnimationFrame(look); } }; look(); });
+  await p.evaluate(() => { window.__way = []; const t0 = performance.now(), look = () => { const c = document.querySelector('.pcurtain'), a = document.querySelector('.app'); if (c && performance.now() - t0 < 1500) { window.__way.push([a.getBoundingClientRect().top, c.getBoundingClientRect().width]); requestAnimationFrame(look); } }; look(); });
   await tap(bx, by); await p.waitForTimeout(90); await shot('2-closing');
   await is('a press on the page did not close the curtain into the small window', (a) => a?.mini);
-  const way = await p.evaluate(() => window.__way), tall = way[0][0], between = way.filter(([b]) => b > 4 && b < tall - 4);
-  if (between.length < 3) fail(`the curtain did not close by going up: ${JSON.stringify(way.slice(-12))}`);
-  if (between.some(([b, s]) => Math.abs(b - s) > 6)) fail(`the app came away from the curtain on the way up: ${JSON.stringify(between)}`);
+  await p.waitForTimeout(700);
+  const way = await p.evaluate(() => window.__way), tall = way[0][0], between = way.filter(([y, w]) => y > 4 && y < tall - 4 && w > 180 && w < 386);
+  if (between.length < 3) fail(`the app did not rise as what plays drew together: ${JSON.stringify(way.slice(-12))}`);
+  if (way.some(([y, w], n) => n && (y > way[n - 1][0] + 1 || w > way[n - 1][1] + 1))) fail(`it went back on its way: ${JSON.stringify(way)}`);
   if ((await page()).presses) fail('the press that closed the curtain pressed the page\'s button too');
   await p.waitForTimeout(500); await shot('3-small');
   await tap(...await button()); await p.waitForTimeout(300);

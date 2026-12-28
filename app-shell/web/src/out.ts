@@ -66,25 +66,25 @@ export function playerSrc(o: Media, origin: string): string {
 }
 
 /** Where the episode is, from a player's own message: YouTube's info delivery, Spotify's playback update or SoundCloud's widget events. */
-export function playtimeOf(origin: string, data: unknown): { t: number; playing: boolean } | null {
+export function playtimeOf(origin: string, data: unknown): { t: number; playing: boolean; /** How long all of it is, where the player says. */ of?: number } | null {
   if (origin === 'https://www.youtube-nocookie.com' && typeof data === 'string') {
     try {
-      const m = JSON.parse(data) as { event?: string; info?: { currentTime?: number; playerState?: number } };
+      const m = JSON.parse(data) as { event?: string; info?: { currentTime?: number; playerState?: number; duration?: number } };
       const t = m.info?.currentTime;
-      return m.event === 'infoDelivery' && typeof t === 'number' ? { t, playing: m.info?.playerState !== 2 } : null;
+      return m.event === 'infoDelivery' && typeof t === 'number' ? { t, playing: m.info?.playerState !== 2, ...(m.info?.duration ? { of: m.info.duration } : {}) } : null;
     } catch { return null; }
   }
   if (origin === 'https://w.soundcloud.com' && typeof data === 'string') {
     try {
-      const m = JSON.parse(data) as { method?: string; value?: { currentPosition?: number } };
+      const m = JSON.parse(data) as { method?: string; value?: { currentPosition?: number; relativePosition?: number } };
       const t = m.value?.currentPosition;
       return typeof t === 'number' && ['play', 'pause', 'finish', 'playProgress'].includes(m.method ?? '')
-        ? { t: t / 1000, playing: m.method === 'play' || m.method === 'playProgress' } : null;
+        ? { t: t / 1000, playing: m.method === 'play' || m.method === 'playProgress', ...(m.value?.relativePosition ? { of: t / 1000 / m.value.relativePosition } : {}) } : null;
     } catch { return null; }
   }
-  const m = data as { type?: string; payload?: { position?: number; isPaused?: boolean } } | null;
+  const m = data as { type?: string; payload?: { position?: number; isPaused?: boolean; duration?: number } } | null;
   if (origin === 'https://open.spotify.com' && m?.type === 'playback_update' && typeof m.payload?.position === 'number') {
-    return { t: m.payload.position / 1000, playing: m.payload.isPaused !== true };
+    return { t: m.payload.position / 1000, playing: m.payload.isPaused !== true, ...(m.payload.duration ? { of: m.payload.duration / 1000 } : {}) };
   }
   return null;
 }

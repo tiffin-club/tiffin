@@ -3,9 +3,16 @@ import { act, createElement, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The cloth itself is drawn in a browser (tests/paste-agent.e2e.mjs): here it is a place to write on, up at once.
+vi.mock('../web/src/cloth.js', () => {
+  let inner: unknown = null; const doc = (): { createElement(t: string): unknown; body: { append(e: unknown): void } } => (globalThis as unknown as { document: never }).document;
+  return { clothLit: () => undefined, cloth: () => ({ get inner() { if (!inner || (inner as { ownerDocument: unknown }).ownerDocument !== doc()) { inner = doc().createElement('div'); doc().body.append(inner); } return inner; },
+    take: (_: unknown, done?: () => void) => done?.(), fit: () => undefined, drop: (_: unknown, __: number, done?: () => void) => done?.() }) };
+});
+
 /*
  * Paste to any agent (web/src/PasteAgent.tsx), the one component of Profile > AI apps and of Connect your agents. A tap,
- * and only a tap, makes a code; the line stands on screen whole; what it runs is let go when it is out of sight.
+ * and only a tap, makes a code; the line stands on the cloth whole; what it runs is let go when it is out of sight.
  */
 const CODE = 'K7QM-3XWD-9FTR', LINE = `Read https://staging.tiffin.club/mcp/skill first, connect.\nPairing code: ${CODE}`;
 // The tests are typed without a browser's own types: what is used of an element.
@@ -16,12 +23,17 @@ const made = (): number => calls.filter((c) => c === 'POST').length, asked = ():
 const show = (p: Props = {}): Promise<void> => act(async () => root.render(createElement(PasteAgent, p, createElement('i', { id: 'dial' }))));
 const tap = (): Promise<void> => act(async () => { box.querySelector('.pair')!.click(); await vi.advanceTimersByTimeAsync(0); });
 const pass = (ms: number): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const line = (): string | undefined => box.querySelector('.pair-line')?.textContent ?? undefined, status = (): string => box.querySelector('[role=status]')!.textContent!;
+const page = (): El => (globalThis as unknown as { document: El }).document;
+const line = (): string | undefined => { const l = page().querySelector('.cl-line')?.textContent; return l ? `${l}\n${page().querySelector('.cl-code span')!.textContent}: ${page().querySelector('.cl-code b')!.textContent}` : undefined; };
+const says = (): string => page().querySelector('.cl-copy')!.textContent!, status = (): string => box.querySelector('[role=status]')!.textContent!;
 
+// Each on another day: a line is kept while it lives.
+let day = 0;
 beforeEach(async () => {
-  vi.useFakeTimers();
+  vi.useFakeTimers(); vi.setSystemTime(Date.now() + ++day * 86_400_000);
   const { window, document } = parseHTML('<!doctype html><html><body><div id="r"></div></body></html>');
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+  Object.assign(window, { history: { state: null, pushState() {}, replaceState() {}, go() {} } }); vi.stubGlobal('history', (window as unknown as { history: unknown }).history); vi.stubGlobal('addEventListener', () => undefined); vi.stubGlobal('removeEventListener', () => undefined); vi.stubGlobal('innerHeight', 844);
   // The timers are the test's own, wherever the component reaches for them.
   const w = new Proxy(window, { get: (t, k) => (/^(set|clear)(Timeout|Interval)$/.test(String(k)) ? Reflect.get(globalThis, k) : Reflect.get(t, k)) });
   vi.stubGlobal('window', w); vi.stubGlobal('document', document); vi.stubGlobal('HTMLElement', window.HTMLElement); vi.stubGlobal('HTMLIFrameElement', class {});
@@ -48,32 +60,38 @@ describe('paste to any agent', () => {
     await tap(); await tap();
     expect(made()).toBe(1);
   });
-  it('shows the whole line where the copy is refused, in the place of what stood under it, and counts its five minutes down', async () => {
-    await show(); expect(box.querySelector('#dial')).not.toBeNull();
-    await tap();
-    expect(line()).toBe(LINE); expect(status()).toBe('Not copied');
-    expect(box.querySelector('#dial')).toBeNull();
-    expect(box.querySelector('time')!.textContent).toBe('5:00');
-    await pass(61_000); expect(box.querySelector('time')!.textContent).toBe('3:59');
+  it('shows the whole line where the copy is refused, says so on its button for a moment, and counts its five minutes down', async () => {
+    await show(); await tap();
+    expect(line()).toBe(LINE); expect(says()).toBe('Not copied'); expect(box.querySelector('#dial')).not.toBeNull();
+    expect(page().querySelector('time')!.textContent).toBe('5:00');
+    await pass(3000); expect(says()).toBe('Copy');
+    await pass(58_000); expect(page().querySelector('time')!.textContent).toBe('3:59');
   });
-  it('once an agent has taken it, says so, tells its place once, and makes a new one at the next tap', async () => {
+  it('closed and opened again it is the same line: a new code would end the one already pasted', async () => {
+    await show(); await tap();
+    await act(async () => { page().querySelector('.cl-back')!.click(); }); expect(line()).toBeUndefined();
+    await tap(); expect(line()).toBe(LINE); expect(made()).toBe(1);
+  });
+  it('once an agent has taken it, says so, tells its place once, goes by itself, and makes a new one at the next tap', async () => {
     const onPaired = vi.fn();
     await show({ onPaired }); await tap();
     await pass(4000); expect(line()).toBe(LINE); expect(onPaired).not.toHaveBeenCalled();
     waiting = false; await pass(4000);
-    expect(line()).toBeUndefined(); expect(box.querySelector('#dial')).not.toBeNull();
-    expect(onPaired).toHaveBeenCalledTimes(1); expect(status()).toBe('Connected');
-    const n = asked(); await pass(20_000); expect(asked()).toBe(n); expect(status()).toBe('Connected');
+    expect(onPaired).toHaveBeenCalledTimes(1); expect(says()).toBe('Connected');
+    await pass(1700); expect(line()).toBeUndefined();
+    const n = asked(); await pass(20_000); expect(asked()).toBe(n);
     waiting = true; await tap(); expect(made()).toBe(2); expect(line()).toBe(LINE);
   });
-  it('out of time it goes, and is not said to be taken', async () => {
+  it('out of time it offers a new one, and is not said to be taken', async () => {
     const onPaired = vi.fn();
     await show({ onPaired }); await tap(); await pass(299_000); waiting = false;
     // The phone slept through the end: the server's "no longer waits" is about the time, not an agent.
     vi.setSystemTime(Date.now() + 60_000); await pass(8000);
-    expect(line()).toBeUndefined(); expect(onPaired).not.toHaveBeenCalled(); expect(status()).toBe('');
+    expect(onPaired).not.toHaveBeenCalled(); expect(says()).toBe('New code');
+    waiting = true; await act(async () => { page().querySelector('.cl-copy')!.click(); await vi.advanceTimersByTimeAsync(0); });
+    expect(made()).toBe(2); expect(page().querySelector('time')!.textContent).toBe('5:00');
   });
-  it('folded away it lets go of the code and of every timer, though it stays mounted', async () => {
+  it('folded away it goes and lets go of every timer, though it stays mounted', async () => {
     await show({ on: true }); await tap(); expect(vi.getTimerCount()).toBeGreaterThan(0);
     await show({ on: false });
     expect(line()).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);

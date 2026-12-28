@@ -96,6 +96,7 @@ import { Strip, type Shelf as Bay } from './Strip.js';
 import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
 import { Player, playerUp } from './Player.js';
+import { clothOver } from './cloth.js';
 import { OneAgent } from './OneAgent.js';
 import { bringsOne, noneLeft } from './one-agent.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
@@ -1112,7 +1113,9 @@ export function App(): JSX.Element {
   const reeling = reel !== null && tab === 'lounge' && !closed && endlessMags.length > 0, reelWork = reeling ? endlessMags.find((m) => m.key === reel) : undefined;
   const framed = Boolean((reeling && viewing && !focused) || framedFocus);
   /** The work that has the reel. */
-  const reelPage = reelWork && workOf(reelWork), onScreen = focus ? page : reelPage, beheld = framedFocus ? page : reelPage;
+  const reelPage = reelWork && workOf(reelWork), onScreen = focus ? page : reelPage, beheld = framedFocus ? page : reelPage, lit = onScreen ?? featured;
+  // The cloth that comes down over it takes its light (cloth.ts).
+  useEffect(() => { clothOver(lit?.cover, lit?.color); }, [lit?.cover, lit?.color]);
   /* The work's screen is about the work it stands on: its likes, comments, ⋯ and AI are that one's. */
   /* Between its own screen and the whole one the work grows from where it seatWas, and goes back there. */
   const seatWas = useRef<{ framed: boolean; at: { x: number; y: number; w: number; h: number; r: number } } | null>(null);
