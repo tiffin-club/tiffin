@@ -7,8 +7,8 @@ import { idsOf } from '../page/copy.js';
  * holds what that one answered, so those comments are open again.
  */
 export const ANSWERS_MOST = 20;
-/** The ids an agent gave, each once; none for anything else. */
-export const idsSaid = (said: unknown): string[] => (Array.isArray(said) ? [...new Set(said.filter((x): x is string => typeof x === 'string' && /^[a-z0-9]{1,32}$/.test(x)))].slice(0, ANSWERS_MOST) : []);
+/** What an agent gave as ids, each once, in one short line: one that is no comment's is told back to it as it wrote it. */
+export const idsSaid = (said: unknown): string[] => (Array.isArray(said) ? [...new Set(said.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean))].slice(0, ANSWERS_MOST) : []);
 
 /** Those of them that stand under this page. */
 export async function underIt(db: D1Database, page: string, ids: readonly string[]): Promise<string[]> {

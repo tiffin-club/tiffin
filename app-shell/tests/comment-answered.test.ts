@@ -100,6 +100,14 @@ describe('a comment that a change answers', () => {
   });
 });
 
+describe('update_page', () => {
+  it('says which of the ids it was given no comment of the page has, however they are written', async () => {
+    const { w, id } = await talked(), said = (await send(w, id, 'Brake', { answers: ['brake', 'cm_none', 'Comment 2'] })).content[0]!.text;
+    expect(said).toContain('answers: 1 comment, ');
+    expect(said).toContain('answers: no comment of this page has the id cm_none, Comment 2');
+  });
+});
+
 describe('read_comments', () => {
   it('gives what no version has answered first, the most liked of it first, and says the version of the rest', async () => {
     const { w, id } = await talked(), read = async () => (JSON.parse(((await w.call('read_comments', { id })) as { out: Out }).out.content[0]!.text) as { quoted: { id: string; answered_in?: number }[] }).quoted.map((c) => [c.id, c.answered_in]);
