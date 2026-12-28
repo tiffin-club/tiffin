@@ -48,7 +48,7 @@ describe('the agent is asked for its best of today, and told only the frame', ()
       expect(text).toContain(TTS_DIRECTIVE);
       expect(text).toContain(SOUND_DIRECTIVE);
       expect(text).toContain(ENDING_DIRECTIVE);
-      expect(text).toMatch(/IF editorial \(story, chart, radar, guide\) -> TTS \+ BGM ON by default \(opt-out\): zero-key open TTS.*NO house TTS key/);
+      expect(text).toMatch(/IF editorial \(story, chart, radar, guide\) -> sound ON by default \(opt-out\), made for this work, never silent: zero-key open TTS.*NO house TTS key/);
       expect(text).toMatch(/NO sound-on button/);
       expect(text).toMatch(/NO outro/);
       expect(text).toMatch(/iPhone Safari at 390x844/);

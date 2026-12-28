@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { genreOf } from '../src/make/genre.js';
 import { SOUNDS } from '../src/connector/sounds.js';
+import { CRAFT_DIRECTIVE, DIRECTIVES, DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { NO_AUDIO_ASSET, TTS_DIRECTIVE, audioAdvice, hasAudio, hasSynthSound } from '../src/make/audio.js';
 import { qualityOf, qualitySaid, uploadQualityOf, uploadSeen, type Seen as QSeen } from '../src/make/reads.js';
 import { deltaOf, type Seen } from '../src/page/delta.js';
@@ -88,13 +89,24 @@ describe('the genre of a work', () => {
 
 describe('sound defaults: opt-out on an editorial work, and never asked of an interactive one', () => {
   it('TTS_DIRECTIVE makes narration and CC0 music the default of an editorial work (opt-out), with no house key', () => {
-    expect(TTS_DIRECTIVE).toMatch(/^IF editorial \(story, chart, radar, guide\) -> TTS \+ BGM ON by default \(opt-out\):/);
+    expect(TTS_DIRECTIVE).toMatch(/^IF editorial \(story, chart, radar, guide\) -> sound ON by default \(opt-out\), made for this work, never silent:/);
     expect(TTS_DIRECTIVE).toMatch(/zero-key open TTS \(Kokoro 82M: EN\/JA\/ZH; Qwen3-TTS or Piper: Korean \+ 10\+ languages\)/);
-    expect(TTS_DIRECTIVE).toMatch(/CC0 BGM .* as \.mp3\/\.wav\/\.m4a\/\.ogg in assets/);
+    expect(TTS_DIRECTIVE).toMatch(/CC0 BGM .* as \.mp3\/\.wav\/\.m4a\/\.ogg/);
     expect(TTS_DIRECTIVE).toMatch(/NO house TTS key/);
     expect(TTS_DIRECTIVE.length).toBeLessThan(320);
     expect(SOUNDS.default_sound).toMatch(/^Opt-out by default/);
     expect(SOUNDS.default_sound).toMatch(/never asked for a recording/);
+    expect(SOUNDS.default_sound).toMatch(/chosen for this work/);
+  });
+  it('keeps one short line on craftsman self-consciousness: no reference, past hit or recipe is a template, and sound is chosen for this work', () => {
+    expect(DIRECTIVES).toContain(CRAFT_DIRECTIVE);
+    expect(CRAFT_DIRECTIVE).toMatch(/^IF you make a work -> no reference, past hit or recipe is a template: craft it anew for its subject, mood and reader\.$/);
+    expect(CRAFT_DIRECTIVE.length).toBeLessThan(140);
+    for (const line of DIRECTIVES) expect(line.length).toBeLessThan(320);
+    expect(DIRECTIVES_TEXT).toContain(CRAFT_DIRECTIVE);
+    // The sound default is open: what this work itself asks for, never left silent, and no fixed format such as an alternating two-voice script.
+    expect(TTS_DIRECTIVE).toMatch(/made for this work, never silent/);
+    expect(TTS_DIRECTIVE).not.toMatch(/alternat|two voices|by turns|always/i);
   });
   it('a Web Audio synth is a sound in code and no audio asset: an editorial page with only a beep is still NO_AUDIO_ASSET', () => {
     const beep = '<script>const c = new AudioContext(); const o = c.createOscillator(); o.connect(c.destination); o.start();</script>';

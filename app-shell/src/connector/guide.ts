@@ -2,7 +2,7 @@ import { FREE_AUDIO, SOUND_DIRECTIVE, SYNTH_DIRECTIVE, TTS_DIRECTIVE } from '../
 import { ENDING_DIRECTIVE } from '../make/ending.js';
 import { BRAND_KIT } from './brand.js';
 import { CONCEPT, GLASS } from './concept.js';
-import { GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES } from './directives.js';
+import { CRAFT_DIRECTIVE, GATHER_CRAFT_PUBLISH, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES } from './directives.js';
 import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
@@ -42,7 +42,7 @@ const ORDER = [
   { do: 'Leave a note under another work', with: 'comment_page({id, saw, better}) once you have played it; read_comments({id}) after' },
 ];
 
-const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
+const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nCraft: ${CRAFT_DIRECTIVE}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
 
 /** The guide in one line, for the whole find_capabilities answer (kind guide or the get_model_guide tool gives it whole). */
 export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edition is (touchable, one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, the Brand Kit and remix_policy schema, Gather → Craft → Publish, the Spin-off input swap, and the order of calls.';
