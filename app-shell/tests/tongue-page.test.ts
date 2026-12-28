@@ -89,6 +89,20 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await seen("h.style.letterSpacing='.01px'")).toEqual([first, small]);
     expect((await seen("h.style.letterSpacing='3px'")).slice(1).every((px) => px < 40)).toBe(true);
   });
+  it('is set smaller, with its row, where it is a control\'s and runs into the one beside it', async () => {
+    const words = { 시점: 'Point of view', '흰 돌': 'White casing', 빈방: 'Empty space', '두 줄': 'Two' }, one = 'flex:0 0 72px;min-width:0;white-space:nowrap;font-size:16px;padding:0;border:0;display:flex;justify-content:center';
+    const row = (...t: string[]): string => `<div style="display:flex;margin:40px 20px">${t.map((x) => `<button data-t style="${one}">${x}</button>`).join('')}</div>`, at = (body: string): Promise<number[][]> => lines(words, body);
+    const [a, b, c] = await at(row('시점', '흰 돌', '빈방'));
+    expect(a![1]!).toBeLessThan(b![0]!); expect(b![1]!).toBeLessThan(c![0]!);
+    expect(a![2]).toBeLessThan(16); expect(a![2]).toBeGreaterThanOrEqual(9.6); expect([b![2], c![2]]).toEqual([a![2], a![2]]);
+    // Labels hung over the points of a line, each as wide as its words.
+    const hung = await at(`<div style="position:relative;margin:40px 20px">${['시점', '흰 돌', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${40 + i * 72}px;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div>`);
+    expect(hung[0]![1]!).toBeLessThan(hung[1]![0]!); expect(hung[1]![1]!).toBeLessThan(hung[2]![0]!);
+    // One that runs out into nothing, one that is no control's, and words the page itself has over each other, stand as they are.
+    expect((await at(`<p data-t style="width:40px;white-space:nowrap;font-size:16px;margin:40px 20px">시점</p>`))[0]![2]).toBe(16);
+    expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
+    expect((await at(row('두 줄', '두 줄').replace(/72px/g, '12px'))).map((r) => r[2])).toEqual([16, 16]);
+  });
   it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
     const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
     const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;

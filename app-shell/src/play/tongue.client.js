@@ -161,11 +161,11 @@ import { filled, keyOf } from '../tongue/key.ts';
     if (out === null) was.delete(n); else write(n, t, out);
   }
   /**
-   * A line that leaves the screen to a side in this tongue, or that its own box cuts, where the page's own would not, is set
-   * smaller with the lines beside it, down to SMALL. It is looked at once it stands still, and again from its own size where it has come to stand
-   * otherwise: a page lays itself out late, and moves.
+   * A line that leaves the screen to a side in this tongue, that its own box cuts, or that runs into the control
+   * beside its own, where the page's own would not, is set smaller with the lines beside it, down to SMALL. It is looked at once
+   * it stands still, and again from its own size where it has come to stand otherwise: a page lays itself out late, and moves.
    */
-  const SMALL = 0.6, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
+  const SMALL = 0.6, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
   let looks = 0;
   /** How far a box is off the screen, to either side. */
   const off = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
@@ -177,7 +177,17 @@ import { filled, keyOf } from '../tongue/key.ts';
     }
     return -Infinity;
   }
-  function textOff(e) { const r = box(e); return Math.max(off(r), past(e, r)); }
+  /** The control beside a line's own, of its kind, whose words it runs into or comes nearer to than `room`: how far, and the row of them. */
+  function into(e, r, room) {
+    const own = r.width && e.closest('button,a,li,[role=tab]');
+    for (const s of own ? [own.previousElementSibling, own.nextElementSibling] : []) {
+      if (!s || s.tagName !== own.tagName || !s.checkVisibility || !s.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const q = box(s), far = Math.min(r.right, q.right) - Math.max(r.left, q.left) + room;
+      if (q.width && far > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 2) return { far, row: own.parentElement };
+    }
+    return null;
+  }
+  function textOff(e, room = 0) { const r = box(e), i = into(e, r, room); return Math.max(off(r), past(e, r), i ? i.far : -Infinity); }
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
@@ -188,7 +198,9 @@ import { filled, keyOf } from '../tongue/key.ts';
   function beside(e) {
     let row = e;
     while (off(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
-    const at = box(e), all = new Set([e]), w = document.createTreeWalker(row, 4);
+    const at = box(e), met = into(e, at, 0), all = new Set([e]);
+    if (met) row = met.row;
+    const w = document.createTreeWalker(row, 4);
     for (let n; (n = w.nextNode()); ) {
       const p = was.get(n), l = n.parentElement;
       if (!p || p.says !== n.data || p.says === p.was || all.has(l)) continue;
@@ -223,20 +235,20 @@ import { filled, keyOf } from '../tongue/key.ts';
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    const lines = beside(e), full = textOff(e), at = box(e), left = off(at) >= past(e, at), puts = [];
+    const lines = beside(e), full = textOff(e), left = off(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : 0)), puts = [];
     lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
     puts.forEach(([n, p]) => { n.data = p.was; });
-    const own = lines.map(textOff);
+    const own = lines.map((l, i) => textOff(l, room[i]));
     puts.forEach(([n, p]) => { n.data = p.says; });
     // As near the edge as the page's own came, or a little from it. What the page itself sends past the edge is let go.
-    const most = Math.max(own[0], -innerWidth * EDGE / 2), over = () => lines.some((l, i) => own[i] <= 1 && textOff(l) > (i ? 1 : most));
+    const most = Math.max(own[0], -innerWidth * EDGE / 2), over = () => lines.some((l, i) => own[i] <= 1 && textOff(l, room[i]) > (i ? 1 : most));
     const held = lines.map((l) => [l, l.style.getPropertyValue('font-size'), l.style.getPropertyPriority('font-size'), '']);
     if (own[0] <= 1) set(lines, () => {
       const px = lines.map((l) => parseFloat(getComputedStyle(l).fontSize));
       for (let s = 0.95; s >= SMALL - 0.01 && over(); s -= 0.05) lines.forEach((l, i) => { l.style.setProperty('font-size', px[i] * s + 'px', 'important'); held[i][3] = l.style.getPropertyValue('font-size'); });
       sized.set(e, { lines: held, size: px[0] + 'px' });
     });
-    // Not one that a smaller size would bring back either, nor one that its box cuts all the same.
+    // Not one that a smaller size would bring back either, nor one that is cut or crossed all the same.
     const now = textOff(e), back = own[0] <= 1 && now < full - 1 && (left || now <= 1);
     if (sized.has(e) && !back) undo(e);
     if (back) sized.get(e).at = stands(e); else goes.set(e, (goes.get(e) || 0) + 1);
