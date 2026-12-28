@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { askFrames } from '../web/src/askframe.js';
+import { lineOf, QUIET_MS } from '../web/src/asking.js';
 
 /*
  * tiffin.ask(words, {label}) in the bridge (src/play/bridge.client.js): a button in a page proposes words for the person to
@@ -88,9 +90,57 @@ describe('what the app takes an ask from', () => {
     expect(pages).toMatch(/typeof m\.nonce === 'string' && \/\^\[0-9a-f\]\{32\}\$\/\.test\(m\.nonce\) && !bridgeAsk\.current\.has\(id\)\) bridgeAsk\.current\.set\(id, m\.nonce\)/);
     expect(pages).toMatch(/if \(typeof m\.nonce !== 'string' \|\| m\.nonce !== bridgeAsk\.current\.get\(id\)\) \{ refuse\(m, e\.source as Window, 'NO_GESTURE'\); return; \}/);
     // A frame made anew, taken from a card, or loaded again by the app is asked for its name again, never keeping the old one.
-    expect(pages).toMatch(/frames\.current\[p\.id\] = el; bridgeAsk\.current\.delete\(p\.id\);/);
+    // Its frame ref is made once for the page's id (askframe.ts): React 19 calls an inline ref with null and the element again
+    // on every render, which forgot the name a moment after the bridge gave it.
+    expect(pages).toMatch(/ref=\{frameOf\(p\.id\)\}/);
+    expect(pages).not.toMatch(/ref=\{\(el\) => \{ if \(el\) \{ frames\.current\[p\.id\] = el/);
     expect(pages).toMatch(/frames\.current\[id\] = el; take\(id, el\); drewIn\(id, el\); bridgeAsk\.current\.delete\(id\);/);
     expect(pages).toMatch(/letGo\.current\[current\.id\] = Date\.now\(\); bridgeAsk\.current\.delete\(current\.id\);/);
+  });
+  it('reads the work\'s ticket from the body the bridge sent it in (body.ticket), not only from the top of the message', () => {
+    expect(pages).toContain('const b = m.body && typeof m.body === \'object\' ? m.body as { ticket?: unknown } : null, ticket = b?.ticket ?? m.ticket;');
+    expect(pages).toMatch(/typeof ticket === 'string' \? \{ ticket \} : \{\}/);
+    expect(pages).not.toMatch(/typeof m\.ticket === 'string' \? \{ ticket: m\.ticket \}/);
+  });
+  it('keeps the name of a page\'s bridge across a React re-render of the stage, and forgets it only when its frame is gone or another took its place', async () => {
+    const frames: { current: Record<string, unknown> } = { current: {} }, names = { current: new Map<string, string>() }, gone: string[] = [];
+    const frameOf = askFrames(frames, names, (id) => gone.push(id)), el = { of: 'first' }, next = { of: 'next' };
+    // The same callback for a page's id each render: React leaves a ref whose function did not change alone.
+    expect(frameOf('pg_a')).toBe(frameOf('pg_a'));
+    frameOf('pg_a')(el); names.current.set('pg_a', 'a'.repeat(32));
+    frameOf('pg_a')(el);
+    expect(names.current.get('pg_a')).toBe('a'.repeat(32));
+    // Another frame in its place (a newer version of the page): its bridge is asked for its name again.
+    frameOf('pg_a')(null); frameOf('pg_a')(next);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(frames.current['pg_a']).toBe(next); expect(names.current.has('pg_a')).toBe(false); expect(gone).toEqual([]);
+    // Gone: the name goes, and what waited on the page is told LEFT.
+    names.current.set('pg_a', 'b'.repeat(32)); frameOf('pg_a')(null);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(gone).toEqual(['pg_a']); expect(names.current.has('pg_a')).toBe(false);
+  });
+  it('keeps the bridge\'s name through a real React 19 re-render where an inline ref loses it', async () => {
+    const { parseHTML } = await import('linkedom'), { createElement, act } = await import('react'), { createRoot } = await import('react-dom/client');
+    const { window, document } = parseHTML('<!doctype html><html><body><div id="r"></div></body></html>');
+    vi.stubGlobal('window', window); vi.stubGlobal('document', document); vi.stubGlobal('HTMLElement', window.HTMLElement); vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const frames: { current: Record<string, unknown> } = { current: {} }, names = { current: new Map<string, string>() };
+    const frameOf = askFrames(frames, names, () => undefined);
+    // A stage that renders as a page does: a new element of the same page on each render.
+    const Stage = ({ tick, inline }: { tick: number; inline?: boolean }) => createElement('div', {
+      ...(inline ? { ref: (el: unknown) => { if (el) { frames.current['inline'] = el; names.current.delete('inline'); } else { delete frames.current['inline']; names.current.delete('inline'); } } } : { ref: frameOf('pg_a') as never }), 'data-tick': tick,
+    });
+    const root = createRoot(document.getElementById('r') as never);
+    try {
+      await act(async () => root.render(createElement(Stage, { tick: 0 })));
+      expect(frames.current['pg_a']).toBeTruthy(); names.current.set('pg_a', 'a'.repeat(32));
+      await act(async () => root.render(createElement(Stage, { tick: 1 })));
+      expect(names.current.get('pg_a')).toBe('a'.repeat(32));
+      // The same stage with an inline ref: React 19 hands it null and the element again, and the name is lost at once.
+      await act(async () => root.render(createElement(Stage, { tick: 0, inline: true })));
+      names.current.set('inline', 'c'.repeat(32));
+      await act(async () => root.render(createElement(Stage, { tick: 1, inline: true })));
+      expect(names.current.has('inline')).toBe(false);
+    } finally { await act(async () => root.unmount()); vi.unstubAllGlobals(); }
   });
   it('the worker puts the ticket in the page as it serves it, and the bridge reads it there (src/play/bridge.ts)', async () => {
     const { withBridge } = await import('../src/play/bridge.js');
@@ -100,6 +150,18 @@ describe('what the app takes an ask from', () => {
     expect(html.indexOf('__tiffinAskTicket')).toBeLessThan(html.indexOf('NO_GESTURE'));
     expect(html.indexOf('__tiffinAskTicket')).toBeLessThan(html.indexOf('window.__x'));
     expect(withBridge('<!doctype html><html><head></head><body></body></html>')).not.toContain('<script>window.__tiffinAskTicket=');
+  });
+});
+
+describe('what the ask line says while an AI has it', () => {
+  const T = 1_000_000_000, taken = { id: 'ak_000000000001', page: 'pg_1', as: 'pg_1', words: 'Warmer', at: T, state: 'taken' as const, app: 'Claude', taken: T, heard: T };
+  it('says what the AI that took it last said of how its work goes (take_ask with working), and that it is on it where it said nothing', () => {
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T + 1000 } }, [], T + 60_000)).toBe('Making the sea warmer.');
+    expect(lineOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium', working: { said: '  Halfway: the sky is warm now.  ', at: T + 1000 } }, [], T + 60_000)).toBe('Halfway: the sky is warm now.');
+    expect(lineOf({ ...taken, working: { said: '   ', at: T + 1000 } }, [], T + 60_000)).toBe('Claude is on it');
+    expect(lineOf(taken, [], T + 60_000)).toBe('Claude is on it');
+    // Gone quiet, it is said so whatever it last said it was doing.
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T } }, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
   });
 });
 

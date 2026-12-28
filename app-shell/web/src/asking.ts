@@ -63,7 +63,8 @@ export function lineOf(a: Ask, ais: readonly Hears[] | null = null, now = Date.n
   const app = a.app ? nameOf(a.app) : 'Your AI', to = a.told?.app ?? a.for ?? (ais?.length === 1 ? ais[0]!.name : undefined), is = standOf(a, ais, now);
   switch (a.state) {
     case 'waiting': return a.told ? `${is === 'asked' ? 'Sent to' : 'No answer from'} ${nameOf(a.told.app)}` : is === 'asked' ? `Sending to ${to ? nameOf(to) : 'your AI'}` : to ? `Not with ${nameOf(to)} yet` : ais && !ais.length ? 'No AI connected yet' : 'Not with an AI yet';
-    case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${(a.model && modelName(a.model)) || app} is on it`;
+    // What the AI that took it last said of how its work goes (take_ask with working), where it said one; else that it is on it.
+    case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : a.working?.said?.trim() || `${(a.model && modelName(a.model)) || app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
     case 'stopped': return 'Stopped';

@@ -26,5 +26,15 @@ describe('what the app says when the send does not go through', () => {
       expect(await api.pageAsk('pg_aaaaaaaaaaaa', 'Make it snow.', null, 'Claude')).toEqual({ error: 'OFFLINE' });
     } finally { globalThis.fetch = real; }
   });
+  it('sends the work\'s own name for the control the person pressed with the words, where the page gave one', async () => {
+    const calls: { url: string; init?: RequestInit }[] = [], real = globalThis.fetch;
+    globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return new Response(JSON.stringify({ ask: { id: 'ak_000000000001' } }), { status: 201, headers: { 'content-type': 'application/json' } }); };
+    try {
+      await api.pageAsk('pg_aaaaaaaaaaaa', 'Make it snow.', null, 'Claude', 'zz1.abcd0123abcd0123.sig', 'Angle A');
+      expect(JSON.parse(String(calls[0]!.init!.body))).toEqual({ words: 'Make it snow.', to: 'Claude', proposed: true, ticket: 'zz1.abcd0123abcd0123.sig', label: 'Angle A' });
+      await api.pageAsk('pg_aaaaaaaaaaaa', 'Make it snow.', null, 'Claude', undefined, '');
+      expect(JSON.parse(String(calls[1]!.init!.body))).toEqual({ words: 'Make it snow.', to: 'Claude', proposed: true });
+    } finally { globalThis.fetch = real; }
+  });
 });
 
