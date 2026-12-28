@@ -91,7 +91,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 
 ## 6. MAKE
 before design:
-1. find_in_lounge({about: subject}) -> works to study + opening/finger pictures; no picture -> look_at_page({url})
+1. find_in_lounge({about: subject}) -> works to study + their pictures; no picture -> look_at_page({url})
 2. read_comments({id}) -> what people made of it; tell your person in one line which of it yours matches or goes past
 3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; copy_template -> your person's spin-off
 4. find_capabilities({about, kind: "frame"}) then kind: "quality": rules as data (grammar changes; read each session)

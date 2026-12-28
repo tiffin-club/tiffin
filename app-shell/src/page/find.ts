@@ -1,10 +1,11 @@
 import { quoted } from '../safety/outside.js';
 import { LOUNGE_SEARCHED, loungePages, loungeSince } from './bundle.js';
 import { placeOf } from './place.js';
-import { exemplarsFor, type Exemplar } from '../connector/exemplars.js';
+import { copyIdOf } from './copy.js';
+import { exemplarsFor, isExemplar, nearTo, STUDY_MOST, type Exemplar } from '../connector/exemplars.js';
 import { pilesOf } from './line.js';
 import { isEverydaySource } from './opensource.js';
-import { CATEGORIES, type Category } from './tags.js';
+import { CATEGORIES, categoryOf, type Category } from './tags.js';
 
 /*
  * The Lounge, searched for an agent (find_in_lounge, src/connector/mcp.ts): only the pages the Lounge lists here and now,
@@ -18,6 +19,15 @@ import { CATEGORIES, type Category } from './tags.js';
  * counted by the original work of its line, so a spin-off that carries its original's list on adds nothing to the count.
  */
 export interface Found { page: string; title: string; line?: string; maker?: string; category?: Category; tags?: string[]; url: string; cover?: string; color: string; /** Its maker lets others remix it (remix.ts): it can be copied. */ template?: true; /** Others of its line in the Lounge (line.ts): how many, and the latest of them, each a picture or its colour. */ line_of?: { n: number; pile: string[] } }
+
+/**
+ * A work to study before a page is designed: one tiffin picked by hand and wrote of (`exemplar`), or any other of the Lounge.
+ * `near`: how it stands to what was asked. On the `subject`, by its own words; of its `kind`, the category the ask reads as;
+ * or there as the `bar` alone. Not said where nothing was asked.
+ */
+export interface StudyWork { found: Found; exemplar?: Exemplar; near?: Near }
+export type Near = (typeof NEAR)[number];
+const NEAR = ['subject', 'kind', 'bar'] as const;
 
 /** An open source project the found works' makers said their works stand on: their words, not tiffin's advice. */
 export interface FoundSource {
@@ -42,6 +52,31 @@ const wordsIn = (about: string): string[] => [...new Set(about.normalize('NFKC')
 
 /** An English word is met where a word begins ("ring" is not in "string"); Korean and the like are written without that gap. */
 const has = (texts: readonly (string | null | undefined)[], w: string): boolean => texts.some((t) => t && (/^[\x00-\x7f]+$/.test(w) ? new RegExp(`(?<![a-z0-9])${w}`, 'i').test(t) : t.toLowerCase().includes(w)));
+
+/** Words that name no subject, and words that name only what a work is made as: "a recipe in 3d" is about a recipe. */
+const PLAIN = new Set('the and for with from into that this these your our its my how what why who when where are is was be it in on of to an at by as or not no all one new about page web app site work'.split(' '));
+const MEDIUM = new Set('3d 2d webgl webgl2 webgpu three js gsap css svg html canvas shader code video film clip motion graphic animation animated interactive realtime render demo short'.split(' '));
+/** How many of the Lounge's own works stand among the works to study; the rest are tiffin's picks. */
+const OWN_MOST = STUDY_MOST - 1;
+
+/** The category an ask reads as: the one it names, else by the words that point to one (tags.ts); none where nothing does. */
+const kindOf = (subject: readonly string[]): Category | undefined => {
+  const named = (Object.keys(CATEGORIES) as Category[]).find((c) => subject.includes(wordsIn(c)[0]!)), read = categoryOf(subject.join(' '));
+  return named ?? (read === 'life' ? undefined : read);
+};
+/** What an ask is about, of its words: the medium only where it names nothing else. */
+const subjectOf = (words: readonly string[]): string[] => { const said = words.filter((w) => !PLAIN.has(w)), of = said.filter((w) => !MEDIUM.has(w)); return of.length ? of : said; };
+
+/**
+ * How many words of the subject a work meets, where it is on it: a whole tag of its is one of them, or its title holds more
+ * than half. A word inside a longer tag is not enough ("world" in "open world"), nor is its category (that is its kind): 0.
+ */
+function onSubject(p: LoungePage, words: readonly string[], subject: readonly string[]): number {
+  const tags = p.feat?.tags ?? [], title = wordsIn(p.title), whole = new Set(tags.map(wordsIn).filter((t) => t.every((w) => words.includes(w))).flat());
+  const named = subject.filter((w) => title.includes(w) || (/[^\x00-\x7f]/.test(w) && has([p.title], w)));
+  if (named.length * 2 <= subject.length && !subject.some((w) => whole.has(w))) return 0;
+  return subject.filter((w) => named.includes(w) || has([...tags, p.feat?.cat, p.tiffin, p.subtitle, ...(p.feat?.aud ?? [])], w)).length;
+}
 
 type LoungePage = Awaited<ReturnType<typeof loungePages>>[number];
 interface Scored { p: LoungePage; n: number; /** Its place in the Lounge list: the newest first. */ i: number }
@@ -156,7 +191,7 @@ export function sourcesText(sources: readonly FoundSource[]): string {
     ...sources.map((s) => `- ${quoted(s.name, 60)}${s.license ? ` (${quoted(s.license, 30)})` : ''} ${quoted(s.url, 200)} — ${s.uses} work${s.uses === 1 ? '' : 's'}: ${s.works.map((w) => `${w.page} "${quoted(w.title, 40)}"`).join(', ')}${s.uses > s.works.length ? `, +${s.uses - s.works.length} more` : ''}`)].join('\n');
 }
 
-export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE_SINCE?: string }, person: string, origin: string, about: string, category?: Category): Promise<{ works: Found[]; /** The works to measure a new page against, in rank (connector/exemplars.ts). */ study: { found: Found; exemplar: Exemplar }[]; /** The open source the found works' makers said they stand on, fit to the words asked first (empty with nothing asked). */ sources: FoundSource[] }> {
+export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE_SINCE?: string }, person: string, origin: string, about: string, category?: Category): Promise<{ works: Found[]; /** The works to study before a page is designed, the nearest the subject first: the Lounge's own by their fit alone (never by likes or views), and tiffin's picks. */ study: StudyWork[]; /** tiffin's picks alone, the nearest first. */ picks: StudyWork[]; /** A work the Lounge lists here, by its id or by its original's. */ at: (page: string) => Promise<StudyWork | undefined>; /** The open source the found works' makers said they stand on, fit to the words asked first (empty with nothing asked). */ sources: FoundSource[] }> {
   const [pages, starters, reported] = await Promise.all([
     loungePages(env.DB, placeOf(env), loungeSince(env), LOUNGE_SEARCHED),
     // A template is a work its maker lets others remix (remix.ts): its original, or the Lounge copy of one.
@@ -180,8 +215,25 @@ export async function findInLounge(env: { DB: D1Database; PLACE?: string; LOUNGE
   // The sort is stable, so works that match alike stay newest first.
   const pool = open.filter((p) => !category || p.feat?.cat === category).map((p, i) => ({ p, n: score(p), i }));
   const works = pool.filter((x) => !words.length || x.n > 0).sort((a, b) => b.n - a.n).slice(0, FOUND_MOST).map(({ p }) => shown(p));
-  const piles = await pilesOf(env.DB, placeOf(env), works.map((w) => w.page));
+  // Beside them, the Lounge's own to study, each one an agent can be shown: on the subject first, then of its kind.
+  const subject = subjectOf(words), kind = category ?? kindOf(subject);
+  // Asked for by its category alone, that is the subject.
+  const whole: Near = subject.every((w) => kind !== undefined && wordsIn(kind)[0] === w) ? 'subject' : 'kind';
+  const close = pool.filter(({ p }) => p.cover).map((x) => ({ ...x, on: onSubject(x.p, words, subject) })).filter((x) => x.on || (kind && x.p.feat?.cat === kind)).sort((a, b) => b.on - a.on || (a.on ? b.n - a.n : 0)).slice(0, FOUND_MOST);
+  const piles = await pilesOf(env.DB, placeOf(env), [...new Set([...works.map((w) => w.page), ...close.map((x) => x.p.id)])]);
   for (const w of works) { const p = piles.get(w.page); if (p) w.line_of = { n: p.n, pile: p.of.map((o) => (o.cover ? origin + encodeURI(o.cover) : o.color)) }; }
   const sources = await loungeSources(env.DB, pool, words, origin);
-  return { works, sources, study: exemplarsFor(about, new Set(byId.keys()), category).map((exemplar) => ({ exemplar, found: shown(byId.get(exemplar.page)!) })) };
+  const work = (p: LoungePage, near?: Near): StudyWork => { const exemplar = isExemplar(p.id); return { found: shown(p), ...(exemplar ? { exemplar } : {}), ...(near ? { near } : {}) }; };
+  const fits = nearTo(subject.join(' '), category), asked = subject.length > 0 || category !== undefined;
+  const picks = exemplarsFor(about, new Set(byId.keys()), category).map((e) => work(byId.get(e.page)!, !asked ? undefined : fits(e) ? 'subject' : 'bar'));
+  // One of a line of spin-offs and one of a tiffin, so two works of one thing do not stand for the subject.
+  const own: StudyWork[] = [], had = new Set<string>();
+  for (const { p, on } of close) {
+    const line = piles.get(p.id)?.root ?? p.id;
+    if (own.length < OWN_MOST && !had.has(line) && !had.has(p.tr)) own.push(work(p, on ? 'subject' : whole));
+    had.add(line).add(p.tr);
+  }
+  const study = [...own, ...picks].sort((a, b) => (asked ? NEAR.indexOf(a.near!) - NEAR.indexOf(b.near!) : 0)).filter((x, i, all) => all.findIndex((y) => y.found.page === x.found.page) === i).slice(0, STUDY_MOST);
+  const at = async (page: string): Promise<StudyWork | undefined> => { const p = byId.get(page) ?? byId.get(await copyIdOf(page)); return p && work(p); };
+  return { works, sources, study, picks, at };
 }

@@ -9,8 +9,9 @@ import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, TAG_LEN, aboutLine, isCategory } fr
 import { keepSeen, lastSeen, rememberPreview, seenTitleOf, wasPreviewed } from '../page/previewed.js';
 import { deltaOf, loopOf, seenOf } from '../page/delta.js';
 import { faultLines, worstLines, worstOfDevices, worstOfFault, worstRows } from '../make/director.js';
-import { findInLounge, sourcesText, type Found } from '../page/find.js';
-import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyLines, type Exemplar } from './exemplars.js';
+import { faceOf } from '../page/card.js';
+import { findInLounge, sourcesText, type StudyWork } from '../page/find.js';
+import { BESIDE_NEXT, STUDY_NEXT, STUDY_PICTURES, STUDY_UNSEEN, isExemplar, seenAt, studyHead, studyLines } from './exemplars.js';
 import { copyIdOf } from '../page/copy.js';
 import { besideIt, cameFrom, joinsLine } from '../page/line.js';
 import { autoOf, byItselfOn, kindsSaid, resay, saidOf, WHERE, whereSaid, type Held } from '../page/byitself.js';
@@ -101,7 +102,7 @@ import { startWait, waits } from './wait.js';
  * person keeps coming back to, and tiffin keeps it (that is tiffin's core). Making a tiffin from a store
  * is the add-on. No more than the consent screen promised.
  */
-export interface McpEnv extends StoreEnv, CSideEnv, SquirrelEnv { /** What this place adds to the tools here (more.ts). */ MORE?: readonly MoreTools[]; DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** 'hermes' on hermes.tiffin.club, which alone serves the Claude Code plugin (pluginNotice). */ PLACE?: string; /** The built app's static files, which hold the exemplars' frames (exemplars.ts). */ ASSETS?: Fetcher }
+export interface McpEnv extends StoreEnv, CSideEnv, SquirrelEnv { /** What this place adds to the tools here (more.ts). */ MORE?: readonly MoreTools[]; DB?: D1Database; R2?: R2Bucket; APP_ORIGIN?: string; /** 'hermes' on hermes.tiffin.club, which alone serves the Claude Code plugin (pluginNotice). */ PLACE?: string; /** The built app's static files, which hold the exemplars' frames (exemplars.ts). */ ASSETS?: Fetcher; /** Makes a cover small enough to stand beside others in an answer (page/card.ts). */ IMAGES?: ImagesBinding }
 
 const VERSION = '2025-06-18';
 /** The one rule on a tiffin's name (subjectOf, src/track/track.ts), told to the app before it names one. */
@@ -400,7 +401,7 @@ const TOOLS = [
   },
   {
     name: 'find_in_lounge',
-    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, each in a picture (as it opens, and after a finger), with why it clears the bar, what a finger does, what its motion carries and what it leaves to go past. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make. With the works, up to eight open source projects their makers said the works stand on (open_sources: self-reported, unverified, never a recommendation), each with the works built with it.',
+    description: 'Works people posted to tiffin\'s Lounge, found by what they are about, each with who made it, where it plays and its cover. Call it first, before you design a page: beside the works it names up to three to study, each in a picture: the Lounge\'s nearest to the subject, and tiffin\'s own picks as the bar, those with why each clears it, what a finger does, what its motion carries and what it leaves to go past. Where nothing is near, it says so. Also to show the person what others made, or to give them something to choose from. In the message they see a row of covers: a tap plays one beside the chat while you go on working, and you are told which is on, so what they say next is about it; its + picks it and tells you its number and id. One marked template can be made their own with copy_template; any other plays at its address, and a page of the person\'s own in that spirit is yours to make. With the works, up to eight open source projects their makers said the works stand on (open_sources: self-reported, unverified, never a recommendation), each with the works built with it.',
     inputSchema: { type: 'object', properties: {
       about: { type: 'string', maxLength: 200, description: 'What to look for, in a few words, such as "lamp shop 3d"; most works describe themselves in English. Leave it out for the newest' },
       category: { type: 'string', enum: Object.keys(CATEGORIES), description: 'Optional: only this category' },
@@ -728,7 +729,7 @@ const EYES = [
       data: { description: 'Its data, any JSON, as publish_page takes it' },
       at: { type: 'array', minItems: 1, maxItems: AT_MOST, items: { type: 'number', minimum: 0, maximum: 3600 }, description: `The seconds to see it at; 1.5 and 6 when left out. A page that listens for tiffinseek (tk.scrub does) is sent to each at once, however late; any other is played for real, up to ${PLAY_MOST} s` },
       touch: { type: 'array', maxItems: TOUCHES_MOST, items: { type: 'array', minItems: 1, maxItems: 24, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' } } }, description: `What a finger does after the last second, in order, each seen after it: a path of [x, y] points on the ${SHOT.width} by ${SHOT.height} screen, one point a tap ([[195, 420]]), more a drag ([[80, 500], [300, 520]]). Left out, one drag across the largest thing that takes touch; [] for none` },
-      against: { type: 'string', maxLength: 40, description: 'Optional: the work you studied that yours is to match or go past, by its page (pg_...) as find_in_lounge named it for study. It comes beside your frames; left out, the one nearest your page does' },
+      against: { type: 'string', maxLength: 40, description: 'Optional: the work you studied that yours is to match or go past, by its page (pg_...): any work in the Lounge. It comes beside your frames; left out, one of tiffin\'s own picks does' },
       brand_kit: PUBLISH_PROPS.brand_kit,
     }, additionalProperties: false },
     annotations: { title: 'Preview a page', readOnlyHint: true, openWorldHint: false },
@@ -1119,13 +1120,15 @@ const frameAt = (f: Frame): string => {
   return `${what}${f.moved === null ? '' : `: ${Math.round(f.moved * 1000) / 10}% of the screen changed`}${f.flat ? '; the screen is one colour' : ''}`;
 };
 const frameLine = (f: Frame): string => `${frameAt(f)}. Words: ${f.words ? `"${quoted(f.words, 600)}"` : 'none'}`;
-/** The work a page stands beside: the one it was made against, or the nearest the Lounge lists; none where its picture is not here. */
-type Beside = { exemplar: Exemplar; found: Found; shot: { type: 'image'; data: string; mimeType: string } };
-async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin: string, against: unknown, about: string): Promise<Beside | null> {
-  const named = typeof against === 'string' ? isExemplar(against.trim()) : undefined;
-  const { study } = await findInLounge(env, person, origin, (named ? named.fits.join(' ') : about).slice(0, 400));
-  const x = (named && study.find((s) => s.exemplar.page === named.page)) ?? study[0], [shot] = x ? await framesOf(env, origin, x.exemplar.page) : [];
-  return x && shot ? { ...x, shot } : null;
+/** The work a page stands beside: the one it was made against, or tiffin's pick nearest its words; none where its picture is not here. */
+type Beside = StudyWork & { shot: Shot };
+/** `missed`: a work was named, and it is not one that can be shown. */
+async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin: string, against: unknown, about: string): Promise<{ beside: Beside | null; missed: boolean }> {
+  const asked = typeof against === 'string' ? against.trim() : '', { picks, at } = await findInLounge(env, person, origin, about.slice(0, 400));
+  const named = asked ? await at(asked) : undefined, shown = named && await shotOf(env, origin, named);
+  if (named && shown) return { beside: { ...named, shot: shown }, missed: false };
+  const shot = picks[0] && await shotOf(env, origin, picks[0]);
+  return { beside: shot ? { ...picks[0]!, shot } : null, missed: asked !== '' };
 }
 /** How the page holds its words where it is read in another tongue (src/page/preview.ts Abroad). */
 const ABROAD_SHOT = 'yours, its words as wide as German, Spanish or French ones';
@@ -1133,7 +1136,7 @@ const abroadSaid = ({ cut }: Abroad): string => (cut.length
   ? `Read in another language: a work is shown in its viewer's own, and in German, Spanish or French its words come out wider. With words that wide in place of yours, ${cut.length === 1 ? 'this' : `these ${cut.length}`} did not fit:\n${cut.map((c) => `- ${c.where}: ${c.measured}${c.css ? ` (${c.css})` : ''}`).join('\n')}`
   : 'Read in another language: with words as wide as German, Spanish or French ones in place of yours, everything on this screen still fits.');
 /** What a preview says, each picture under its line: the picky art director's worst-first rows, what was seen, and the work it stands beside. */
-export const previewSaid = (v: Preview, beside: Beside | null = null): { content: unknown[]; structuredContent: Record<string, unknown> } => {
+export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | null; missed: boolean } = { beside: null, missed: false }): { content: unknown[]; structuredContent: Record<string, unknown> } => {
   // A row that repeated unchanged since the last preview is not told its exact fix again (src/page/delta.ts loopOf): the
   // loop guard says in one line to change the approach or go on as it is. The first line steps aside for it too.
   const repeated = new Set(v.loop?.repeated_worst ?? []);
@@ -1146,11 +1149,13 @@ export const previewSaid = (v: Preview, beside: Beside | null = null): { content
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
   ...(v.abroad ? [{ type: 'text', text: abroadSaid(v.abroad) }, ...(v.abroad.shot ? [{ type: 'image', data: v.abroad.shot, mimeType: 'image/jpeg' }] : [])] : []),
-  ...(beside ? [{ type: 'text', text: `Beside yours, as it opens and after a finger, not to use as an asset:\n${studyLines(beside.exemplar, beside.found)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
+  ...(missed ? [{ type: 'text', text: againstMissed(beside !== null) }] : []),
+  ...(beside ? [{ type: 'text', text: `Beside yours, ${facesOf(beside)}, not to use as an asset:\n${studyLines(beside)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
 ], structuredContent: { first: v.first, ...(v.pacing ? { pacing: v.pacing.issues } : {}), ...(beside ? { next: BESIDE_NEXT(Boolean(v.first)) } : {}),
   // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
-  pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, as it opens and after a finger`] : [])],
-  ...(beside ? { beside: { page: beside.exemplar.page, url: beside.found.url, title: beside.found.title, why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } } : {}),
+  pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, ${facesOf(beside)}`] : [])],
+  ...(missed ? { against: againstMissed(beside !== null) } : {}),
+  ...(beside ? { beside: { page: beside.found.page, url: beside.found.url, title: beside.found.title, ...(beside.exemplar ? { why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } : {}) } } : {}),
   kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
 };
 
@@ -1172,11 +1177,17 @@ export const finishWith = (all: McpEnv, get: Fetch = fetch): Finish => async (pe
  */
 export const mayStill = (env: McpEnv): May => async (person, app, tool) => appMay(env.DB!, person, app, needOf(env, NEED, tool) ?? []);
 
-/** An exemplar's two kept frames, as a picture in an answer; none where they are not here. No browser runs. */
-async function framesOf(env: McpEnv, origin: string, page: string): Promise<{ type: 'image'; data: string; mimeType: string }[]> {
-  const r = await env.ASSETS?.fetch(new Request(origin + seenAt(page))).catch(() => null);
-  return r?.ok && /^image\//.test(r.headers.get('content-type') ?? '') ? [{ type: 'image', data: base64Of(new Uint8Array(await r.arrayBuffer())), mimeType: 'image/jpeg' }] : [];
+type Shot = { type: 'image'; data: string; mimeType: string };
+/** A work to study as a picture in an answer: an exemplar's two kept frames, any other's cover; none where it is not here. No browser runs. */
+async function shotOf(env: McpEnv, origin: string, { found, exemplar }: StudyWork): Promise<Shot | null> {
+  const shot = (b: ArrayBuffer): Shot => ({ type: 'image', data: base64Of(new Uint8Array(b)), mimeType: 'image/jpeg' });
+  if (!exemplar) { const cover = found.cover?.split('/assets/')[1], face = cover && env.R2 ? await faceOf({ ...env, R2: env.R2 }, found.page, decodeURI(cover)) : null; return face && shot(face); }
+  const r = await env.ASSETS?.fetch(new Request(origin + seenAt(exemplar.page))).catch(() => null);
+  return r?.ok && /^image\//.test(r.headers.get('content-type') ?? '') ? shot(await r.arrayBuffer()) : null;
 }
+/** What the picture of a work to study shows. */
+const facesOf = (x: StudyWork): string => (x.exemplar ? 'as it opens and after a finger' : 'its cover');
+const againstMissed = (other: boolean): string => `The work named in against is not one tiffin can show: it is not in the Lounge now, or has no picture.${other ? ' Another of the Lounge\'s stands beside yours in its place.' : ''}`;
 
 /** The exemplar a tiffin address plays, where it is one of this host's; undefined for any other page. */
 const exemplarAt = (origin: string, url: unknown): ReturnType<typeof isExemplar> => {
@@ -1408,10 +1419,11 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const { works, study, sources } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, about, category);
           // For the agent, in tiffin's own words and in pictures, beside the works it asked for (exemplars.ts): a work told and
           // not seen was built from the words alone. The person's row of covers is the works alone.
-          const shots = await Promise.all(study.map((x) => framesOf(env, origin, x.exemplar.page))), seen = shots.every((x) => x.length > 0), next = seen ? STUDY_NEXT : STUDY_UNSEEN;
-          const studied = study.length ? [{ type: 'text', text: `For you, before you design a page: the works to study, the nearest and strongest first. ${next}` }, ...study.flatMap((x, i) => [{ type: 'text', text: studyLines(x.exemplar, x.found) }, ...shots[i]!])] : [];
+          const all = await Promise.all(study.map(async (x) => ({ ...x, shot: await shotOf(env, origin, x) }))), seen = all.some((x) => x.shot), next = seen ? STUDY_NEXT : STUDY_UNSEEN;
+          const learn = all.filter((x) => (seen ? x.shot : x.exemplar)), head = studyHead(learn);
+          const studied = learn.length ? [{ type: 'text', text: `${head} ${next}` }, ...learn.flatMap((x) => [{ type: 'text', text: studyLines(x) }, ...(x.shot ? [x.shot] : [])])] : [];
           // The open source the works' makers said they stand on (find.ts loungeSources): quoted as their word, never a recommendation.
-          const structuredContent = { works, ...(sources.length ? { open_sources: sources } : {}), ...(study.length ? { study: study.map(({ exemplar: { page, why, touch, motion, media, past }, found }) => ({ page, url: found.url, title: found.title, why, touch, motion, media, past, frames: origin + seenAt(page) })), ...(seen ? { study_pictures: STUDY_PICTURES } : {}), study_next: next } : {}) };
+          const structuredContent = { works, ...(sources.length ? { open_sources: sources } : {}), ...(learn.length ? { study: learn.map(({ exemplar: e, found: f, near }) => ({ page: f.page, url: f.url, title: f.title, ...(near ? { near } : {}), ...(e ? { why: e.why, touch: e.touch, motion: e.motion, media: e.media, past: e.past, frames: origin + seenAt(e.page) } : { ...(f.line ? { line: f.line } : {}), ...(f.tags ? { tags: f.tags } : {}), cover: f.cover }) })), study_head: head, ...(seen ? { study_pictures: STUDY_PICTURES } : {}), study_next: next } : {}) };
           const found = (said: string): unknown => ({ content: [{ type: 'text', text: said }, ...studied], structuredContent });
           const beside = sources.length ? `\n\n${sourcesText(sources)}` : '';
           if (!works.length) return ok(m.id, found((about.trim() || category ? sources.length ? 'No work in the Lounge is about that in its words.' : 'Nothing in the Lounge is about that. Other words may find something; with nothing given, the newest works come.' : 'Nothing in the Lounge yet.') + beside));
@@ -1644,11 +1656,9 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         // An exemplar is seen from its two kept frames: no browser runs, and none of the person's looks is spent (exemplars.ts).
         const studied = name === 'look_at_page' ? exemplarAt(origin, args.url) : undefined;
         if (studied && env.ASSETS) {
-          // Asked by its own words, so it is the nearest there is wherever the Lounge still lists it.
-          const { study } = await findInLounge({ ...env, DB: env.DB! }, who.person, origin, studied.fits.join(' '));
-          const here = study.find((x) => x.exemplar.page === studied.page), shot = here ? await framesOf(env, origin, studied.page) : [];
-          if (here && shot.length) return ok(m.id, { content: [
-            { type: 'text', text: `A work to study, on a phone: as it opens, and after a finger. To learn from, not to use as an asset.\n${studyLines(here.exemplar, here.found)}` }, ...shot,
+          const here = await (await findInLounge({ ...env, DB: env.DB! }, who.person, origin, '')).at(studied.page), shot = here && await shotOf(env, origin, here);
+          if (here && shot) return ok(m.id, { content: [
+            { type: 'text', text: `A work to study, on a phone: as it opens, and after a finger. To learn from, not to use as an asset.\n${studyLines(here)}` }, shot,
           ] });
         }
         if ((name === 'look_at_page' || name === 'watch_video') && env.CSIDE && env.R2) {
