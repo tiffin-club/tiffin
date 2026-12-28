@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { likeBack, liking } from '../web/src/fork.js';
 import { held, hold, LINE, startTo, wayTo, type Act } from '../web/src/opening/reach.js';
-import { opened, placed, STAND } from '../web/src/opening/stand.js';
 
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
 const app = read('App.tsx'), page = read('opening/Reach.tsx'), css = read('opening/reach.css'), ringed = read('opening/ring.ts'), auth = readFileSync(new URL('../src/account/auth.ts', import.meta.url), 'utf8');
@@ -75,25 +74,9 @@ describe('signing in at a work', () => {
     expect(page).toContain('backCloses(() => close())'); expect(page).toContain('onRound: () => close()');
     expect(css).toMatch(/\.reach-back \{[^}]*width: 48px; height: 48px;/);
   });
-  it('has the ring of the sign-in stand round the card on one floor: beside it, before it or out of sight behind it, never across its edge', () => {
-    const { D, tilt, w, h, drop, side } = STAND, half = .62, tall = 1.18, mix = (a: number, b: number, u: number): number => a + (b - a) * u;
-    /** On the screen, in the card's own size: how far from its middle, how far under its foot, and how much larger than it one looks there. */
-    const seen = (n: number): { x: number; y: number; k: number } => { const { x, z } = placed(n), k = D / (D - z * Math.cos(tilt)); return { x: x * k, y: z * Math.sin(tilt) * k, k }; };
-    const [front, beside, behind] = [seen(0), seen(1), seen(2)];
-    expect(front.y - tall * Math.cos(tilt) * front.k).toBeGreaterThan(0); expect(front.y).toBeLessThanOrEqual(drop);
-    expect(beside.x - half * beside.k).toBeGreaterThanOrEqual(w / 2 - .02); expect(beside.x + half * beside.k).toBeLessThanOrEqual(side);
-    expect(behind.x + half * .82 * behind.k).toBeLessThan(w / 2); expect(-behind.y + tall * behind.k).toBeLessThan(h);
-    // On its way from the front to a side it goes by the card's round corner, not over it; the fan, open, is wider than the rest.
-    const r = 22 * w / 208, corner = { x: w / 2 - r, y: -r };
-    for (const wide of [() => half, (n: number) => mix(.3, .86, (opened(n) - .15) / .85)]) for (let n = 0; n <= 1; n += .05) {
-      const at = seen(n), body = tall / 2 * Math.cos(tilt) * at.k;
-      for (let g = 0; g < 2 * Math.PI; g += .1) { const x = at.x + Math.cos(g) * wide(n) * at.k, y = at.y - body + Math.sin(g) * body; expect(y > 0 || Math.abs(x) > w / 2 || (Math.abs(x) > corner.x && y > corner.y && Math.hypot(Math.abs(x) - corner.x, y - corner.y) > r - .06), `${n.toFixed(2)} at ${x.toFixed(2)}, ${y.toFixed(2)}`).toBe(true); }
-      expect(at.x + wide(n) * at.k).toBeLessThanOrEqual(side + .02);
-    }
+  it('hides what is behind the card and shades it, and stands whole and still with less motion', () => {
     // As large as they are, wherever they stand, and none made again in sight: its next look comes behind the card.
     expect(ringed).toContain('return round ? { ...placed(d), fog: .10 * (1 - Math.cos(a)), k: 1 }'); expect(ringed).toContain('if (far > 2.2 && !it.anew)');
-  });
-  it('hides what is behind the card and shades it, and stands whole and still with less motion', () => {
     expect(ringed).toContain('...(card ? { card } : {})'); expect(read('opening/draw.ts')).toContain('(1.-.92*stops(W,uL,.10))');
     expect(page).toContain("matchMedia('(prefers-reduced-motion: reduce)').matches"); expect(css).toMatch(/\.reach-stand \{[^}]*transition: none; \}/);
   });

@@ -143,7 +143,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   }
   /** The card where there is the most room for it and what stands round it, and the eye that sees both. */
   function about(el: HTMLElement, base: number, safe: number): void {
-    const low = H <= 560 && W > H, cx = low ? W * .27 : W / 2, over = safe + (low ? 20 : wide ? 56 : 76), under = (low ? H - 24 : base + (wide ? -16 : 40)), { D, tilt, R, w, h, drop, side } = STAND;
+    const low = H <= 560 && W > H, cx = low ? W * .27 : W / 2, over = safe + (low ? 20 : wide ? 56 : 76), under = (low ? H - 24 : base + (wide ? 16 : 44) * Math.min(1, H / 844)), { D, tilt, R, w, h, drop, side } = STAND;
     // Pixels for one of the room's own size, at the card.
     const s = Math.max(24, Math.min((under - over) / (h + drop), Math.min(cx, W - cx) / side, 112)), foot = over + (under - over - (h + drop) * s) * .56 + h * s, k = w * s / 208, x = cx - w * s / 2, y = foot - h * s;
     const at: Place = { s: 14 * k / BOX.h, x: x + w * s - 14 * k - 14 * k * BOX.w / BOX.h, y: y + h * s - 27 * k };
