@@ -63,7 +63,7 @@ import type { Asked } from './StageTalk.js';
 import { aiFor, aisOf, handAt, matesOf, turnOf, wayOf } from './ais.js';
 import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
-import { askMiss, draftOf, TalkOver } from './Talk.js';
+import { askMiss, draftBack, draftOf, takeDraft, TalkOver } from './Talk.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
 import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
@@ -1039,7 +1039,11 @@ export function App(): JSX.Element {
   const pageAskTo = whoHears(pageAsk?.to_ai, aiNow, ais ?? [], pageAsk?.refused);
   useEffect(() => { if (pageAsk && !pageAsk.to_ai && pageAskTo.to) setPageAsk({ ...pageAsk, to_ai: pageAskTo.to }); }, [pageAsk, pageAskTo.to]);
   const noneIn = noneLeft({ bringing, person: Boolean(me?.person), ais, withHermes }), wasOut = useRef(false);
-  useEffect(() => { if (noneIn) wasOut.current = true; else if (bringing && ais?.length) { setBringing(false); if (wasOut.current) notify({ title: 'Connected' }); wasOut.current = false; } }, [noneIn, bringing, ais?.length]);
+  useEffect(() => { if (noneIn) wasOut.current = true; else if (bringing && ais?.length) {
+    setBringing(false); if (wasOut.current) notify({ title: 'Connected' }); wasOut.current = false;
+    // What they were writing as they went to connect is in the line again, to be sent.
+    if (askPage && draftOf(askPage.id)) window.setTimeout(() => askOver(), 0);
+  } }, [noneIn, bringing, ais?.length]);
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
   useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
@@ -1129,7 +1133,12 @@ export function App(): JSX.Element {
     void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); setAround('called'); setBringing(true); });
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
-  const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
+  const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
+  const connectAi = (): void => {
+    // Signed out, nothing can be connected yet: one sign-in over the work, and back at it with the way to connect.
+    if (me && !me.person) { if (askPage) takeDraft(askPage.id); if (!reach('connect', askPage ?? undefined)) begin('hello'); return; }
+    if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home');
+  };
   /** Replies to a page's tiffin.ask() call, as the bridge waits for. */
   const answerPageAsk = (r: Pick<PageAskRequest, 'n' | 'to'>, m: { ok: boolean; body: unknown } | { held: true }): void => { try { r.to?.postMessage({ tiffin: 'answer', n: r.n, ...m }, '*'); } catch { /* the frame is gone */ } };
   /** Its words wait while they go to sign in, or for an AI: the sheet comes back with them. */
@@ -1569,6 +1578,7 @@ export function App(): JSX.Element {
     if (act === 'favorite') mark('favorite', true);
     else if (act === 'comments') talk?.onOpen();
     else if (act === 'details') { setTells(true); setMore(true); }
+    else if (act === 'connect') { draftBack(page.id); setBringing(true); }
     else if (act === 'follow') { const id = page.id; void api.follow(id, true).then(() => setMaker(id), () => notify({ title: 'That did not go through' })); }
   }, [me?.person?.email, marksIn, focus, page?.id]);
   // Back from signing in to like a page (P1-17): the like is kept now, on the page they asked for.
