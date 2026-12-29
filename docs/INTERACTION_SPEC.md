@@ -264,6 +264,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Performance**: batch layout reads and writes, no reflow loops (Vercel); lists over 50 items are virtualized
   (Vercel); a page off stage asking `tiffin.action` is answered `OFF_STAGE` at once.
 
+**Mine on a wide window (1200 px and more, lying).** One work lies on the bench and stays; the shelf goes by (`app-shell/web/src/bench.ts`). A mouse that rests 110 ms on a work of the shelf, or a key that reaches it, lays it on the bench; the same on a version in the strip shows it in the frame until it leaves. A press opens, as everywhere.
+
 ## 5. PR checklist (merge blocks on any box)
 
 - [ ] A phone control under 44×44 px.

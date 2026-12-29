@@ -18,7 +18,7 @@ const copies = new WeakMap<HTMLImageElement, Map<number, HTMLCanvasElement>>();
 const copyOf = (img: HTMLImageElement, n: number): HTMLCanvasElement => { const m = copies.get(img) ?? new Map<number, HTMLCanvasElement>(); copies.set(img, m); let c = m.get(n); if (!c) m.set(n, c = softOf(img, n) as HTMLCanvasElement); return c; };
 
 /** The picture out of focus, by `n` (3 a little, 8 far), and through the veil where it is a ground to read on. */
-function Soft({ picture, n, veil, className }: { picture: string; n: 3 | 8; veil?: 'light' | 'dark'; className?: string }): JSX.Element {
+export function Soft({ picture, n, veil, className }: { picture: string; n: 3 | 8; veil?: 'light' | 'dark'; className?: string }): JSX.Element {
   const at = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let is = true;

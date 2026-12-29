@@ -15,7 +15,7 @@ try {
   await where.waitFor(); const first = await hero(), id = first === 'Low tide' ? one : next, other = id === one ? next : one;
   check(/^Lounge ?in \d+ min$/.test(await says()) && await where.getAttribute('data-st') === 'goes', 'the one on its way stands first and says when'); await a.waitForTimeout(400); await ana.shot('goes');
   // One press holds it, and one more lets it go on with what it had left: its link stays as it was.
-  const box = await where.boundingBox(), was = await says(); check(box.height === 48, `it is a finger high ${box.height}`);
+  const box = await where.boundingBox(), was = await says(); check(box.height >= 44, `it is a finger high ${box.height}`);
   await where.click(); await until(async () => (await its(id)).rest > 0, 'the server holds it'); check(await says() === 'Held' && !(await its(id)).goes && await plays(id), 'held, its link as it was'); await a.waitForTimeout(400); await ana.shot('held');
   await where.click(); await until(async () => (await its(id)).goes > 0, 'it goes on'); check(await says() === was && await hero() === first, `with what it had left ${await says()}`);
   // The same is said in what it is, in the place of who can open it, where everyone else is kept from it.

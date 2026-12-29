@@ -7,7 +7,7 @@ import type { Cover } from '../web/src/api.js';
 const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
 const num = (re: RegExp): number => Number(re.exec(css)?.[1] ?? NaN);
 const PIVOT = num(/transform-origin: 50% (\d+)%; transform: translateY/) / 100, LIFT = num(/transform: translateY\(calc\(max\(0, var\(--j, 0\) - 1\) \* -([\d.]+)%\)\)/) / 100;
-const HOVER = num(/\.pile-hand:hover \{ --open: ([\d.]+); \}/), GAP = num(/^\.pile-hand \{[^}]*margin-bottom: (\d+)px/m), GAP_HERO = num(/^\.pile\[data-hero\] \.pile-hand \{ margin-bottom: (\d+)px/m);
+const HOVER = num(/\.pile-hand:hover \{ --open: ([\d.]+); \}/), GAP = num(/^\.pile-hand \{[^}]*margin-bottom: (\d+)px/m), GAP_HERO = num(/^\.pile\[data-hero\] \.pile-hand \{ margin-bottom: (\d+)px/m), GAP_HERO_UP = num(/\.mfan \.pile\[data-hero\] \.pile-hand \{ margin-bottom: (\d+)px/), GAP_UP = num(/\.mfan \.piles \.pile-hand \{ margin-bottom: (\d+)px/);
 /** The card furthest back of `n`, 4 by 5 and `w` wide: how far it comes under the front card's foot, and over its top. */
 const past = (n: number, w: number, open: number): { under: number; over: number } => {
   const h = w * 1.25, j = n - 1, turn = (j * lean(n) * open * Math.PI) / 180, small = 1 - j * .03, lift = Math.max(0, j - 1) * LIFT * h;
@@ -23,8 +23,11 @@ describe('a hand of cards in Mine', () => {
       expect(falls(n, W * .58, open), `${n} cards in ${W} px, open ${open}`).toBeLessThan(room(W * .58, W * .8, GAP));
     }
     for (const n of [2, 3, 4, 5]) for (const open of [1, HOVER]) for (const W of [342, 480]) expect(falls(n, W * .7, open), `the first, ${n} cards in ${W} px`).toBeLessThan(room(W * .7, W, GAP_HERO));
-    // Every fifth stands across a phone.
-    for (const n of [2, 3, 4, 5]) expect(falls(n, 342 * .62, 1), `across, ${n} cards`).toBeLessThan(room(342 * .62, 342 * .86, GAP));
+    // Upright: the first is 64% of the width and nine tenths as tall, the others stand three across.
+    for (const n of [2, 3, 4, 5]) for (const W of [312, 342, 392]) {
+      expect(falls(n, W * .64, 1), `the first upright, ${n} cards in ${W} px`).toBeLessThan(room(W * .64, W * .9, GAP_HERO_UP));
+      const w = (W - 28) / 3; expect(falls(n, w * .78, 1), `three across, ${n} cards in ${W} px`).toBeLessThan(room(w * .78, w * 1.06, GAP_UP));
+    }
   });
 
   it('shows no corner of a card over the front one', () => {
