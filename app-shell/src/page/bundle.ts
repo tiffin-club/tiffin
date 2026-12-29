@@ -63,6 +63,7 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
+import { besides, listable, type LeftOut } from './listed.js';
 import { loadsOf, unnamed } from './loads.js';
 import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
 import { carriedFrom, dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, standsOn, termsOf, type Terms } from './terms.js';
@@ -534,6 +535,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (!saysWhoPaid(all)) return [{ error: 'PAID_UNSAID' }, 400];
     if (terms.provenance) terms.provenance = all;
   }
+  // Only what is a public repository on GitHub is named (listed.ts).
+  const stands = was && Array.isArray(terms.open_source) ? await standsOn(env, was.id, apart?.name ?? null) ?? [] : [];
+  let unlisted: LeftOut[] = [];
+  if (Array.isArray(terms.open_source)) { const may = await listable(env.DB, terms.open_source, stands, get); terms.open_source = may.list; unlisted = may.out; }
   // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
   // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
   if (!was && parent && terms.open_source !== null) {
@@ -541,9 +546,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     terms.open_source = list.length ? list : null;
   } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
     // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has, that of the change this one is made upon.
-    const list = mergeOpenSource(await standsOn(env, was.id, apart?.name ?? null) ?? [], terms.open_source);
-    terms.open_source = list.length ? list : null;
+    terms.open_source = mergeOpenSource(stands, terms.open_source);
   }
+  if (terms.open_source) { unlisted = besides(unlisted, terms.open_source); if (!terms.open_source.length) terms.open_source = null; }
   // A spin-off of a work of slides is one too, until its own upload says otherwise.
   if (!was && parent && terms.slides === undefined) { const of = await saysSlides(env.DB, parent.id); if (of) terms.slides = of; }
   const opened = await openSent(env, personId, b, get);
@@ -674,7 +679,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source === undefined ? prior?.change.terms.open_source : terms.open_source, was).catch(() => ({}))) } : {};
+  const quality = { ...(unlisted.length ? { unlisted } : {}), ...(byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source === undefined ? prior?.change.terms.open_source : terms.open_source, was).catch(() => ({}))) } : {}) };
   const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;

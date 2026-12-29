@@ -460,6 +460,8 @@ from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on
 words people make things with, never those of code.
 The open source is of a version of the page, as its files are: what is told is that of the version that plays. One said while a change waits is told once the
 change is up, and a version brought back brings its own.
+An open source is a public repository that is on GitHub (`src/page/listed.ts`): one that is not there, and tiffin's own, which only keeps files, are left out of the
+list, and the agent that sent it is told.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
 **Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
