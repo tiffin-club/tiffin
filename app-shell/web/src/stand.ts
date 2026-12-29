@@ -11,6 +11,12 @@ export const addressOf = (page: string | undefined, floor: 'page' | 'gallery' | 
  * person has turned to it. It opens the Lounge there, never Focus, so it is no link to a page (`p`) and carries no key.
  */
 export const loungeAddress = (work: string | null, turned: boolean): string => (work && turned ? `/?at=${encodeURIComponent(work)}` : '/');
+/**
+ * The address of the work on the Lounge's screen, or on a row's: its place in the Lounge where the Lounge has it (`placed`). Any
+ * other stands under its own, with the key of its link where that is open: under a Lounge place it opened, for whoever was
+ * given the address, on another work (12-30).
+ */
+export const standAddress = (work: string | null, turned: boolean, placed: boolean, key: string | null): string => (work && !placed && /^pg_/.test(work) ? addressOf(work, 'page', key) : loungeAddress(work, turned));
 /** The work such an address names. */
 export const loungeAt = (search: string): string | null => { const at = new URLSearchParams(search).get('at'); return at && /^[\w-]{1,64}$/.test(at) ? at : null; };
 

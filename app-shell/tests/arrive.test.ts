@@ -94,13 +94,14 @@ describe('the shut stage\'s sign-in', async () => {
   });
 });
 
-// Owner 12-18: a key in the address is a link anyone can open. The address carries only the key its own link brought;
-// the person's own page opens by their session, so its key is never written there (Share still hands one out, #647).
+// Owner 12-18: a key in the address is a link anyone can open, so a page only its maker may see carries none. 12-30: a work
+// anyone with its link can play carries the key of that link, so that what is copied from the address opens as Share's does.
 describe('the address of the page on stage', async () => {
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-  it('carries no key but the one the link came with', () => {
-    expect(app).toMatch(/addressOf\(page\.id, 'page', page\.id === sharedPage \? sharedKey : null\)/);
+  it('carries the key of a link that is open, the one it came with or its maker\'s own, and none for a draft, a work of the Lounge or one whose link is closed', () => {
+    expect(app).toMatch(/addressOf\(page\.id, 'page', keyIn\(page\.id\)\)/);
+    expect(app).toMatch(/const keyIn = \(id: string \| null\): string \| null => \{ if \(id === sharedPage && sharedKey\) return sharedKey; const its = mine\.find\(\(x\) => x\.id === id\); return !its \|\| its\.draft \|\| placed\(id\) \? null : its\.key \?\? null; \};/);
     expect(app).not.toMatch(/addressOf\(page\.id, 'page', page\.key/);
   });
 });
