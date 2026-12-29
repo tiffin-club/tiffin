@@ -1,7 +1,7 @@
 /* Signing in at a work (Reach.tsx), on the sign-in's floor (signin.css). The card is the one a work is sent as; its width is the ring's to say (ring.ts), and everything in it goes by it. */
 .reach-stand { --w: 208px; --u: calc(var(--w) / 208); position: absolute; left: 0; top: 0; width: var(--w); /* Where it stands is set, never gone to: with less motion the app's own rule would make a transition of it. */ transition: none; }
 .reach-card { position: relative; box-sizing: border-box; padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u)); border-radius: calc(22 * var(--u)); background: #fff; color: #161614; box-shadow: 0 0 0 1px rgb(22 22 20 / .06); will-change: transform; }
-.reach-card > i { display: block; aspect-ratio: 4 / 5; border-radius: calc(14 * var(--u)); background: var(--tint, #232325) center top / cover no-repeat; }
+.reach-card > i { position: relative; display: block; aspect-ratio: 4 / 5; border-radius: calc(14 * var(--u)); background: var(--tint, #232325) center top / cover no-repeat; }
 .reach-card > div { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(12 * var(--u)); height: calc(43 * var(--u)); padding: 0 calc(6 * var(--u)); }
 .reach-card span { display: grid; min-width: 0; padding-bottom: calc(1 * var(--u)); }
 .reach-card :is(b, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }

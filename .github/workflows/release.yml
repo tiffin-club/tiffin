@@ -119,6 +119,9 @@ jobs:
       # Made first and signed in after: the line, the draft in one browser, and what is kept (src/carried/).
       - name: A version made before the sign-in is kept
         run: node tests/carried.e2e.mjs
+      # Put up by an AI with no account, on the host that is for that, and saved by its person (src/carried/open.ts).
+      - name: A work put up with no account is kept by Save
+        run: node tests/open-host.e2e.mjs
       # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
       - name: The gates judge as they should
         if: env.TARGET == 'production'

@@ -32,6 +32,7 @@ import { listOn } from './pull.js';
 import { CardRows, More } from './More.js';
 import type { Hand } from './Leaves.js';
 import { bringing, forkLabel, forkRefused, forkable, liking } from './fork.js';
+import { keyToKeep, pressedKeep, pressKeep } from './tokeep.js';
 import { Asking } from './opening/Asking.js';
 import { Room } from './opening/Room.js';
 import { held as heldReach, hold as holdReach, startTo, wayTo, type Act } from './opening/reach.js';
@@ -151,10 +152,13 @@ const broughtIn = bringing(location.search);
 const likedIn = liking(location.search);
 /** Where the Lounge stood when it was left or loaded again: it opens there. */
 const stoodAt = loungeAt(location.search);
+/** The key a draft is kept by, held in this browser and out of its address from here on (tokeep.ts). */
+const toKeep = keyToKeep(localStorage, sharedPage, query.get('k'));
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
-const sharedKey = /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
+const sharedKey = !toKeep.key && /^[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43}$/.test(query.get('k') ?? '') ? query.get('k') : null;
+if (toKeep.out) history.replaceState(null, '', addressOf(sharedPage!, 'page'));
 /** A link that names a page is asked about at once, before any feed: that page plays first, or the stage says why it does not (arrive.ts). */
-const arriving = namesPage(sharedPage) ? arrive(sharedPage, sharedKey) : null;
+const arriving = namesPage(sharedPage) ? arrive(sharedPage, toKeep.key ?? sharedKey) : null;
 const arrival = { join: query.get('join') === '1', ok: query.get('auth') === 'ok', /** Known to Google, not let in yet (opening/Asking.tsx). */ ask: query.get('auth') === 'ask', error: query.get('auth_error'), young: query.get('age') === 'no', chatgpt: query.get('chatgpt'), google: query.get('google'), /** Another app's file did not come in (src/connector/filein.ts): why. */ share: query.get('share') };
 if (arrival.share || arrival.join || arrival.ok || arrival.ask || arrival.error || arrival.young || arrival.chatgpt || arrival.google) history.replaceState(null, '', sharedPage ? addressOf(sharedPage, 'page', sharedKey) : '/');
 /** A Hermes's QR opened the app (src/hermes/gateway.ts): kept ten minutes, so it survives the sign-in on the way (Campsite #361). */
@@ -480,7 +484,7 @@ export function App(): JSX.Element {
   const askAgain = useCallback((): void => {
     setAsking(true);
     // They may have gone on to the Lounge meanwhile: then it stays theirs.
-    void arrive(sharedPage!, sharedKey).then((a) => { setAsking(false); if (shutNow.current === 'unanswered') arrived(a); });
+    void arrive(sharedPage!, toKeep.key ?? sharedKey).then((a) => { setAsking(false); if (shutNow.current === 'unanswered') arrived(a); });
   }, []);
   useEffect(() => {
     if (closed !== 'unanswered' || asking) return;
@@ -1206,7 +1210,7 @@ export function App(): JSX.Element {
     if (!backAsk || askPage?.id !== backAsk.page || pageAsk) return;
     const { page: id, ...p } = backAsk; setBackAsk(null); setPageAsk({ ...p, id, n: 0, to: null, body: null, at: Date.now() });
   }, [backAsk, askPage?.id]);
-  const spoken = askPage && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
+  const spoken = askPage && !askPage.draft && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
@@ -1415,7 +1419,8 @@ export function App(): JSX.Element {
   const [willBe, setWillBe] = useState<{ of: string; key: string | null } | null>(null);
   const shutOf = (p: PageInfo): boolean => Boolean(ownOf(p)) && levelOf(p).at === 0;
   const urlOf = (p: PageInfo): string | null => { const its = mineNow(p), key = its.key ?? (willBe?.of === p.id ? willBe.key ?? undefined : undefined); return shutOf(p) && !key ? null : linkOf(location.origin, { id: p.id, ...(key ? { key } : {}) }); };
-  const share = (): void => { if (!page) return; setSharing(page); if (shutOf(page)) void api.link(page.id, 'next').then((r) => setWillBe(r && { of: page.id, key: r.key })); };
+  /** A draft has no link until it is theirs: Share asks for that first. */
+  const share = (): void => { if (!page) return; if (page.draft) return fork(); setSharing(page); if (shutOf(page)) void api.link(page.id, 'next').then((r) => setWillBe(r && { of: page.id, key: r.key })); };
   /** On the Home Screen (homescreen.ts): theirs opens there by their sign-in, so its link stays as it is. The sheet's own place in the history is the one the work's document takes: closed first, its way back would undo the opening. */
   const putHome = (p: PageInfo): void => {
     const how = pin(p.id, addressOf(p.id, 'page', ownOf(p) ? null : p.key ?? (p.id === sharedPage ? sharedKey : null)));
@@ -1564,6 +1569,8 @@ export function App(): JSX.Element {
   // Marking needs an account: someone not signed in is brought to the curtain, where signing in is.
   const mark = (kind: keyof Marks, yes: boolean, of: PageInfo | null | undefined = page): void => {
     if (!of) return;
+    // A draft is nobody's yet: Save, or a like, makes it theirs.
+    if (of.draft && kind !== 'report') return fork();
     const page = of;
     if (!me?.person) { setMore(false); if (!reach(kind === 'like' ? 'like' : 'favorite', page)) begin('hello'); return; }
     const id = page.id, put = (y: boolean) => setMarks((m) => ({ ...m, [kind]: y ? [...m[kind].filter((x) => x !== id), id] : m[kind].filter((x) => x !== id) }));
@@ -1576,7 +1583,7 @@ export function App(): JSX.Element {
   const report = (reason: ReportReason): void => {
     if (!page) return;
     const id = page.id, title = page.title;
-    void api.report(id, reason, id === sharedPage ? sharedKey : page.key).then(
+    void api.report(id, reason, page.key ?? (id === sharedPage ? sharedKey : null)).then(
       () => { setMarks((m) => ({ ...m, report: [...m.report.filter((x) => x !== id), id] })); notify({ title: 'Reported', line: title }); },
       () => notify({ title: 'Report not sent', line: title }));
   };
@@ -1584,9 +1591,9 @@ export function App(): JSX.Element {
   // A Lounge page made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine; Focus stays on it, now on Mine's shelf.
   const fork = (): void => {
     if (!page) return;
-    if (!me?.person) { setMore(false); if (!reach('save', page)) begin('hello'); return; }
+    if (!me?.person) { setMore(false); if (page.draft) pressKeep(localStorage, page.id); if (!reach('save', page)) begin('hello'); return; }
     const was = page;
-    void api.fork(was.id, was.key ?? (was.id === sharedPage ? sharedKey : null)).then((r) => {
+    void (was.draft ? api.keep(was.id, toKeep.key) : api.fork(was.id, was.key ?? (was.id === sharedPage ? sharedKey : null))).then((r) => {
       if ('error' in r) { notify({ title: 'Not saved', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
       signal(was.id, SAVE); setMore(false); wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1);
     });
@@ -1611,12 +1618,17 @@ export function App(): JSX.Element {
     setMarks((m) => ({ ...m, like: [...m.like.filter((x) => x !== likedIn), likedIn] })); signal(likedIn, LIKE);
     void api.mark(likedIn, 'like', true, likedIn === sharedPage ? sharedKey : null).catch(() => setMarks((m) => ({ ...m, like: m.like.filter((x) => x !== likedIn) })));
   }, [me?.person?.email, marksIn]);
-  // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus.
+  // Back from signing in on the way to make a Lounge page theirs: it is made theirs now, and opens in Focus. A draft is, only where Save was pressed on it here.
   const brought = useRef(false);
   useEffect(() => {
     if (!broughtIn || brought.current || !me?.person) return;
     brought.current = true;
-    void api.fork(broughtIn, broughtIn === sharedPage ? sharedKey : null).then((r) => { if (!('error' in r)) { wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1); } });
+    const theirs = (r: { page: string } | { error: string }): void => { if (!('error' in r)) { wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1); } };
+    void Promise.resolve(arriving).then((a) => {
+      const draft = a && 'page' in a && a.page.draft ? a.page : null;
+      if (!draft) return api.fork(broughtIn, broughtIn === sharedPage ? sharedKey : null).then(theirs);
+      return pressedKeep(localStorage, broughtIn) ? api.keep(broughtIn, toKeep.key).then((r) => { theirs(r); if ('error' in r) notify({ title: 'Not saved', line: `${draft.title} · ${forkRefused(r.error)}`, color: draft.color }); }) : undefined;
+    });
   }, [me?.person?.email]);
 
   /** The place one is on, pressed again: to its top, and from there it is asked for again, as a pull does. */
@@ -1713,7 +1725,7 @@ export function App(): JSX.Element {
   const askHere = says && !withHermes ? () => { setMore(false); askOver(); } : undefined,
     askCard = page && !withHermes && page.id.startsWith('pg_') && !page.journal && (own || page.spins) ? () => { const q = pick; setMore(false); setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); askOver(); } : undefined;
   // What people say is under every page the Lounge shows, the person's own among them (src/marks/comments.ts `open`).
-  const commentable = page && (page.id.startsWith('pg_') ? inLounge : on === 'lounge');
+  const commentable = page && !page.draft && (page.id.startsWith('pg_') ? inLounge : on === 'lounge');
   const countOf = (p: PageInfo): number => counts[p.id] ?? p.comments ?? 0;
   const turnColumn = (): void => { setCurtain('closed'); setColumn((c) => (c ? false : 'read')); };
   const talk = page && commentable ? { count: countOf(page), onOpen: (from?: 'about') => { if (guestAsks('comments', page)) return; if (!panel) setSaid(from ?? true); else if (focused || (column && about?.id === page.id)) turnColumn(); else { setTalked(page.id); setCurtain('closed'); setColumn('read'); setRailUp(false); } } } : undefined;
@@ -1795,7 +1807,7 @@ export function App(): JSX.Element {
         onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
-      {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
+      {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.key ?? (beheld.id === sharedPage ? sharedKey : null)} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
         onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} reported={has('report')} onReport={() => { if (!framedFocus) setPick({ id: beheld.id, shelf: 'lounge' }); setMore('report'); }} onTrash={own ? () => { goneBy.current = []; takeAway(beheld, 'trash'); } : undefined}
         onBack={backFromSeat} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined} others={bySame}
         reach={own && !beheld.journal ? levelOf(beheld) : undefined} onReach={reachOf(beheld)}
@@ -1805,7 +1817,7 @@ export function App(): JSX.Element {
         came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} onVersion={olderOf} onRestore={bringVersion} onWork={(id) => void kinTo(id)} onWhole={() => lineUnder(beheld)} />}
       {framed && !side && beheld && <WorkView page={beheld} came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} said={saidOf} liked={has('like')} onLike={() => mark('like', !has('like'))} talk={talk} onBack={() => (said ? unsaid.current() : backFromSeat())} onMore={() => setMore(true)} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined}
         onRestore={own && older ? () => bringVersion(older) : undefined} onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} />}
-      {trees.map((t) => <TreeOf key={t.n} page={t.page} viaKey={t.page.id === sharedPage ? sharedKey : t.page.key ?? null} news={`${lineNews} ${t.page.id === askPage?.id ? unkept?.change ?? '' : ''}`} held={t.page.id === askPage?.id ? unkept : null} me={asMe} hidden={treeUnder || t !== tree || Boolean(maker && !makerUnder)}
+      {trees.map((t) => <TreeOf key={t.n} page={t.page} viaKey={t.page.key ?? (t.page.id === sharedPage ? sharedKey : null)} news={`${lineNews} ${t.page.id === askPage?.id ? unkept?.change ?? '' : ''}`} held={t.page.id === askPage?.id ? unkept : null} me={asMe} hidden={treeUnder || t !== tree || Boolean(maker && !makerUnder)}
         onBack={leaveTree} onVersion={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version)} onWork={(id) => void fromTree(id, null)} onPlay={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version, true)} onMaker={setMaker} />)}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}
@@ -1862,7 +1874,7 @@ export function App(): JSX.Element {
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
     {source && <SourceSheet of={source} onClose={() => setSource(null)} />}
-    {aboutIt && page && <About onAsk={onGrid ? askCard : askHere} live={aboutLive} key={`about ${runOf(page) ? page.tr : page.id}`} run={runOf(page)} onSource={openSource} page={toldOf(page)} viaKey={page.id === sharedPage ? sharedKey : page.key ?? null} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
+    {aboutIt && page && <About onAsk={onGrid ? askCard : askHere} live={aboutLive} key={`about ${runOf(page) ? page.tr : page.id}`} run={runOf(page)} onSource={openSource} page={toldOf(page)} viaKey={page.key ?? (page.id === sharedPage ? sharedKey : null)} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
       onShare={page.journal || lent ? undefined : () => share()} shared={shared === page.id} reported={has('report')} onReport={() => setMore('report')} onTrash={own ? () => { goneBy.current = []; takeAway(page, 'trash'); } : undefined}
       onBack={() => setMore(false)} onPlay={() => { const q = pick; setMore(false); if (framed && beheld?.id === page.id) playFramed(); else if (!focus && !reeling) { setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); } }}
       onMaker={page.maker ? () => { fromAbout(); setMaker(page.id); } : undefined} onLine={() => lineUnder(page)} onDetails={() => { if (!guestAsks('details', page)) setMore('rest'); }} plays={page.views}

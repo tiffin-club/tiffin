@@ -19,7 +19,8 @@ export const OPEN_PATH = '/llms.txt';
 const list = (lines: readonly string[]): string => lines.map((l) => `- ${l}`).join('\n');
 const mb = (n: number): string => `${Math.floor(n / 1_000_000)} MB`;
 
-export function openText(origin: string): string {
+/** `open`: the host where a work goes up with nobody signed in (src/carried/open.ts), where there is one. */
+export function openText(origin: string, open?: string): string {
   const { screens, files } = FRAME.sizes;
   const screensLine = screens.map((s) => `${s.width} by ${s.height} (${s.name})`).join(' · ');
   return `# tiffin — agent spec
@@ -47,7 +48,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
     POST ${origin}/oauth/pair {"code":"XXXX-XXXX-XXXX","client_name":"<your own name>"} -> access_token (1 h) + refresh_token (single use, 90 d)
     refresh: POST ${origin}/oauth/token grant_type=refresh_token
   - no code -> POST ${origin}/oauth/device {"client_name":"<your own name>"}, or press the button at ${origin}/connect in a browser; your person lets you in
-  - no connector yet: return one html file, or one zip with index.html at its top.
+  - ${open ? `no connector, no code, no account: POST https://${open}/ with the whole html as the body -> keep: the address where it plays and your person makes it theirs. Hand it to them whole. How: GET https://${open}/` : 'no connector yet: return one html file, or one zip with index.html at its top.'}
 - call: POST ${origin}/mcp {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"<tool>","arguments":{...}}}
 - tools/list: the core tools, their parameters and enums; find_capabilities({kind:"tools"}) and about "tools: <name>": every other tool and its schema; all answer tools/call by name.
 
@@ -134,11 +135,11 @@ ${list(VIRAL_RULES_BRIEF)}
 }
 
 /** The page itself, and the way to it from the connector's own address; null for any other request. */
-export function openFrame(request: Request, origin: string, env: Parameters<typeof whereSaid>[0] = {}): Response | null {
+export function openFrame(request: Request, origin: string, env: Parameters<typeof whereSaid>[0] & { OPEN_HOST?: string } = {}): Response | null {
   const path = new URL(request.url).pathname;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
-  if (path === OPEN_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, openText(origin)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
-  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, skillText(origin)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
+  if (path === OPEN_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, openText(origin, env.OPEN_HOST)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
+  if (path === SKILL_PATH) return new Response(request.method === 'HEAD' ? null : whereSaid(env, skillText(origin, env.OPEN_HOST)), { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' } });
   // An MCP client's GET asks for an event stream, and is answered 405 as before (src/connector/mcp.ts); what asks for a page is a reader.
   const accept = request.headers.get('accept') ?? '';
   if (path === '/mcp' && accept.includes('text/html') && !accept.includes('text/event-stream')) return new Response(null, { status: 302, headers: { location: origin + OPEN_PATH, vary: 'Accept', 'cache-control': 'no-store' } });

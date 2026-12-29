@@ -1,4 +1,5 @@
 import { bake, cookieOf, personOf } from '../account/auth.js';
+import { framesDraft } from '../carried/visit.js';
 import { canSee, type LinkEnv } from './link.js';
 import { VISITOR } from './views.js';
 import { audit } from '../admin/audit.js';
@@ -91,7 +92,9 @@ export async function reports(request: Request, env: ReportEnv): Promise<Respons
   // An upload is reported only where it plays for the reporter, and never by its owner.
   if (page.startsWith('pg_')) {
     const row = await db.prepare('SELECT id, made_by, lounge_at, link_gen FROM pages WHERE id = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(page).first<{ id: string; made_by: string; lounge_at: number | null; link_gen: number }>();
-    if (!row || !(await canSee(env, row, person?.id ?? null, typeof b.k === 'string' ? b.k : null))) return json({ error: 'NOT_FOUND' }, 404);
+    const k = typeof b.k === 'string' ? b.k : null;
+    // A draft's address may be sent on too: whoever it plays for by its key reports it.
+    if (!row || !(await canSee(env, row, person?.id ?? null, k) || await framesDraft(env, row, k))) return json({ error: 'NOT_FOUND' }, 404);
     if (row.made_by === person?.id) return json({ error: 'BAD_REPORT' }, 400);
   }
   const visitor = person ? null : cookieOf(request, VISITOR) ?? newVisitor();

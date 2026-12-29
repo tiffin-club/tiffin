@@ -9,8 +9,8 @@ addEventListener('pointerdown',()=>{lit=!lit;win.setAttribute('fill',lit?'#ffcf7
 </script></body></html>
 `;
 export const night = (html, mark = '') => html.replace('</title>', ' by night</title>').replace('</body>', `<script>/*${mark}*/document.body.style.background='#05070f'</script></body>`);
-export async function world(port) {
-  const w = await two(port), { BASE, ana, ben, sql } = w; w.connect(ana);
+export async function world(port, more) {
+  const w = await two(port, more), { BASE, ana, ben, sql } = w; w.connect(ana);
   const files = readdirSync(w.STATE, { recursive: true }).filter((f) => /D1DatabaseObject.*\.sqlite$/.test(f) && !/metadata/.test(f)).map((f) => w.STATE + '/' + f);
   const raw = files.map((f) => new DatabaseSync(f, { timeout: 5000 })).find((d) => { try { d.prepare('SELECT 1 FROM asks').get(); return true; } catch { return false; } });
   const row = (q, ...a) => raw.prepare(q).get(...a), rows = (q, ...a) => raw.prepare(q).all(...a), run = (q, ...a) => raw.prepare(q).run(...a);

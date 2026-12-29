@@ -43,7 +43,7 @@ import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
-import { madeHere } from '../carried/visit.js';
+import { draftKey, framesDraft, isVisit, madeHere } from '../carried/visit.js';
 import { withBridge } from '../play/bridge.js';
 import { askTicket } from '../ask/ticket.js';
 import { withCanvas } from '../play/canvas.js';
@@ -1557,8 +1557,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   const here = placeOf(env);
   const named = play?.[1] ?? up?.[1] ?? api?.[1];
   // A play reads this with the rest of what it asks (src/page/playing.ts).
-  /** Who a page plays for: whoever may see it, and the browser whose visit made it (src/carried/visit.ts). */
-  const sees = async (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): Promise<boolean> => await canSee(store, row, viewer, k) || madeHere(request, store.DB, row);
+  /** Who a page plays for: whoever may see it, the browser whose visit made it, and a draft's own frame (src/carried/visit.ts). */
+  const sees = async (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): Promise<boolean> => await canSee(store, row, viewer, k) || await madeHere(request, store.DB, row, null) || await framesDraft(store, row, k);
   const made = named && !play ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
   if (made && made.place !== here) return json({ error: 'NOT_FOUND' }, 404);
 
@@ -1750,7 +1750,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
     // A link to a page that is not public says so (owner 12-18): the app tells the person, and never plays another page in its place.
-    if (!(await sees(row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
+    if (!(await canSee(store, row, viewer?.id ?? null, url.searchParams.get('k'))) && !(await madeHere(request, store.DB, row, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
     // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
@@ -1767,10 +1767,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       originalOf(env.DB, id).then((o) => paidFor(env.DB!, new Map([[id, [o]]]))),
       slidesFor(env.DB, [id]),
     ]);
-    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}), ...(slid.has(id) ? { slides: slid.get(id)! } : {}) };
+    const look = { tiffin: track?.subject ?? row.title, tr: row.track_id, color: row.color, title: row.title, ...(row.subtitle ? { subtitle: row.subtitle } : {}), ...(maker?.name ? { maker: { name: maker.name, picture: maker.picture ?? '' } } : {}), ...(row.origin === 'person' ? { uploaded: true as const } : {}), ...(madeWith ? { madeWith } : {}), ...(paid.has(id) ? { paid: paid.get(id)! } : {}), ...(slid.has(id) ? { slides: slid.get(id)! } : {}), ...(isVisit(row.made_by) ? { draft: true as const } : {}) }, frame = await draftKey(store, row);
     // Its maker is told its name as they gave it; anyone else, in the tongue they ask in.
     const own = viewer?.id === row.made_by, seen = own ? look : (await inTongue(env.DB, [{ id, ...look }], tongueOf(url.searchParams.get('hl') ?? '')))[0]!;
-    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });
+    return json({ ...manifestOf(row, env.APP_ORIGIN ?? url.origin), ...(frame ? { key: frame } : {}), look: seen, ...(own ? { own: out ? { ...look, hidden: true } : look } : {}) });
   }
   // Live (src/page/live.ts): a page's moving values, for whoever it plays for, signed in or not.
   if (id && what === 'live' && method === 'GET') {

@@ -4,7 +4,7 @@
 import { execSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -13,15 +13,17 @@ export const until = async (f, m, ms = 15_000) => { const t = Date.now(); for (;
 export const work = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name}</title><style>@keyframes d{to{transform:translateX(24px)}}</style></head><body style="margin:0;height:100vh;display:grid;place-items:center;background:${ground};color:${ink};font:600 32px Georgia,serif"><div style="text-align:center"><svg width="180" height="120" viewBox="0 0 180 120" fill="currentColor" style="animation:d 3s ease-in-out infinite alternate"><path d="M20 70h140l-24 30H44z"/><path d="M88 10v54H40z" opacity=".8"/></svg><h1 style="font-size:32px;margin:24px 0 0">${name}</h1><button style="font:inherit;font-size:18px;margin-top:24px;padding:12px 20px;background:none;color:inherit;border:1px solid;border-radius:12px" onclick="this.textContent='Rowed'">Row</button></div></body></html>`;
 
 /** The place, on a port of its own, and the two in it. `done` puts it all away. */
-export async function two(port) {
+export async function two(port, { open = false } = {}) {
   // E2E_HOST: a sandbox without /etc/hosts resolves no name; 127.0.0.1 reaches the local wrangler just the same.
-  const BASE = `http://${process.env.E2E_HOST || 'localhost'}:${port}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-ask-');
+  const BASE = `http://${process.env.E2E_HOST || 'localhost'}:${port}`, /* The host where an AI makes with nobody signed in: the same worker by its other name. */ OPEN = `${process.env.E2E_HOST === '127.0.0.1' ? 'localhost' : '127.0.0.1'}:${port}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-ask-');
   execSync(`npx wrangler d1 migrations apply DB --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
-  const dev = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'VISITS:on', '--var', 'PAGES_PER_DAY:off', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
+  // With a route in its settings wrangler gives every request that one name; without, each keeps the host it was asked at.
+  const own = open ? `${CWD}wrangler.e2e-${port}.toml` : null; if (own) writeFileSync(own, readFileSync(CWD + 'wrangler.toml', 'utf8').replace(/^\[\[routes\]\]\n(?:\w+ = .*\n)+/gm, ''));
+  const dev = spawn('npx', ['wrangler', 'dev', ...(own ? ['--config', own] : []), '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'VISITS:on', '--var', 'PAGES_PER_DAY:off', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`, ...(own ? ['--var', `OPEN_HOST:${OPEN}`] : [])], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
   const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
   const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
   // PW_CHROME names a Chromium binary where the cached one does not match the installed Playwright (a sandbox, a CI image).
-  const browser = await chromium.launch({ args: [...(process.env.ONE_THREAD ? ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process,IsolateSandboxedIframes'] : []), '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) }), done = async () => { await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
+  const browser = await chromium.launch({ args: [...(process.env.ONE_THREAD ? ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process,IsolateSandboxedIframes'] : []), '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], ...(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {}) }), done = async () => { if (own) rmSync(own, { force: true }); await browser.close(); try { process.kill(-dev.pid); } catch { /* gone */ } };
   try {
   await up();
   const person = async (name, o) => {
@@ -81,6 +83,6 @@ export async function two(port) {
   /** A work's own first screen, sent with it as its picture. */
   const front = async (html) => { const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); await p.setContent(html); const b = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); await p.close(); return { assets: [{ name: 'front.jpg', base64: b }], cover: 'front.jpg' }; };
   const put = async (p, title, html) => { const r = await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html, ...await front(html) }); return r.id ?? r.page?.id; };
-  return { BASE, STATE, browser, sql, store, file, ana, ben, connect, put, front, done };
+  return { BASE, OPEN: 'http://' + OPEN, STATE, browser, sql, store, file, ana, ben, connect, put, front, done };
   } catch (e) { await done(); throw e; }
 }

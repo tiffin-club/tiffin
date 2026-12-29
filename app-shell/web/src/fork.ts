@@ -35,6 +35,8 @@ export const forkLabel = (_lang?: string): string => 'Save';
 export function forkRefused(code: string, _lang?: string): string {
   if (code === 'OFFLINE') return 'No connection. Tap it again.';
   if (code === 'NOT_FOUND') return 'This page is no longer shared.';
+  if (code === 'KEPT') return 'Someone else has it.';
+  if (code === 'GONE') return 'It is gone.';
   return 'It was not kept. Tap it again.';
 }
 

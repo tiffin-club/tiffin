@@ -2,6 +2,8 @@
  * What someone wrote to have a work changed and has not sent, on this device and never told to tiffin: it is in the line over that work
  * again after the tab was loaded anew or closed, or the sign-in was left. Only their Send sends it. DOM-free.
  */
+import { forgetKeys } from './tokeep.js';
+
 /** How long it waits, of how many works, and the most that is said at once (src/ask/says.ts). */
 export const KEPT_MS = 7 * 24 * 60 * 60_000, MANY = 20, MOST = 4000;
 type Draft = [page: string, words: string, at: number];
@@ -24,4 +26,4 @@ export function keepDraft(page: string, words: string, now = Date.now()): void {
 /** A comment begun on it is a draft of its own (Comments.tsx). */
 export const saidOf = (page: string): string => `said ${page}`;
 /** Signed out, or their data deleted: the next one at this device does not read it. */
-export function forgetDrafts(): void { here = null; try { localStorage.removeItem(AT); } catch { /* It kept none. */ } }
+export function forgetDrafts(): void { here = null; forgetKeys(); try { localStorage.removeItem(AT); } catch { /* It kept none. */ } }

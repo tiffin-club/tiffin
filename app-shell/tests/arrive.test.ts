@@ -48,7 +48,7 @@ describe('the app on a link that names a page', async () => {
   const { readFileSync } = await import('node:fs');
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('asks for no feed until the link is answered', () => {
-    expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, sharedKey\) : null;/);
+    expect(app).toMatch(/const arriving = namesPage\(sharedPage\) \? arrive\(sharedPage, toKeep\.key \?\? sharedKey\) : null;/);
     expect(app.match(/if \(!landed \|\| !asked\) return;/g)?.length).toBe(1);
   });
   it('with no answer asks for no feed, keeps the page wanted, and asks again at a press or as the network or the person comes back', () => {
