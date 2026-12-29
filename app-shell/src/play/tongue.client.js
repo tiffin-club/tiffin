@@ -92,7 +92,25 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     laid.add(s);
   }
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
-  function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
+  function write(n, t, says) {
+    const p = n.parentElement;
+    was.set(n, { was: t, says });
+    if (n.data !== says) n.data = says;
+    if (says === t || !p) return;
+    if (worded.has(p)) again(p); else { worded.add(p); sides.observe(p); }
+  }
+  /** A line that changes where it stands is measured anew once it has stood a moment: nothing else tells that it is cut now, or that it no longer is. */
+  const worded = new WeakSet(), stood = new Map();
+  function again(p) {
+    clearTimeout(stood.get(p));
+    stood.set(p, setTimeout(() => {
+      stood.delete(p);
+      if (off || !p.isConnected || [...p.childNodes].some((n) => alone.has(n))) return;
+      const by = [...sized].find(([, g]) => g.lines.some(([l]) => l === p));
+      if (by) undo(by[0]);
+      (by ? by[1].lines.map(([l]) => l) : [p]).forEach((l) => { goes.delete(l); sides.unobserve(l); sides.observe(l); });
+    }, 200));
+  }
 
   /** What is known, by its letters without a space between them. */
   function lines() {
