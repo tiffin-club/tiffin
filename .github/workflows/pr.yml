@@ -78,7 +78,7 @@ jobs:
       # The version the box plays pages with (cside/box/package.json).
       - run: npm i --no-save --no-audit --no-fund playwright@1.63.0
       - run: npx playwright install --with-deps chromium
-      - run: git fetch -q --depth 1 origin main && cp web/src/App.tsx /tmp/App.tsx && git show FETCH_HEAD:app-shell/web/src/App.tsx > web/src/App.tsx && npm run build && mkdir -p /tmp/before && (SHOTS=/tmp/before node tests/came-share.e2e.mjs || true); cp /tmp/App.tsx web/src/App.tsx
+      - run: git fetch -q --depth 1 origin main && cp web/src/App.tsx /tmp/App.tsx && git show FETCH_HEAD:app-shell/web/src/App.tsx > web/src/App.tsx && npm run build && mkdir -p /tmp/before && (ONLY=ben SHOTS=/tmp/before node tests/came-share.e2e.mjs || true); cp /tmp/App.tsx web/src/App.tsx
       - run: npm run build
       - run: mkdir -p /tmp/after && SHOTS=/tmp/after node tests/came-share.e2e.mjs
         if: ${{ !cancelled() }}
