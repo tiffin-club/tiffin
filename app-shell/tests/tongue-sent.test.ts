@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { pages, revertPage } from '../src/page/bundle.js';
-import { makeWords, tongueAt, wordsFor, type Dictionary, type WordsEnv } from '../src/tongue/keep.js';
-import { sentOf, translationsOf } from '../src/tongue/sent.js';
+import { inTongue, makeWords, tongueAt, wordsFor, type Dictionary, type WordsEnv } from '../src/tongue/keep.js';
+import { followDue, sentOf, translationsOf } from '../src/tongue/sent.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
 
@@ -90,6 +90,27 @@ describe('translations sent with a work', () => {
     expect((await w.given(id, 'en'))!['물 밖으로']).toBe('Up for air');
   });
 
+  it('left behind by a change, or by an engine that is off, are brought along by the clock, once', async () => {
+    const w = await world(), { id } = await w.publish({ translations: { en: EN } }), other = (await w.publish({ title: '두 번째 숨', html: PAGE.replace('LISTEN', 'SECOND'), translations: { en: EN } })).id, gone = (await w.publish({ title: '세 번째 숨', html: PAGE.replace('LISTEN', 'THIRD'), translations: { en: EN } })).id;
+    const names = async () => (await inTongue(w.env.DB, [{ id, title: '해녀의 한 숨' }], 'en'))[0]!.title;
+    // A version made with nothing that brings the words along; a go that was cut off; and a work whose html is not there.
+    w.raw.prepare("INSERT INTO page_versions (page_id, version, title, color, html_sha, files, by, via, at) VALUES (?, 2, 't', '#000', 'h', '{}', 'person', 'app', 1)").run(id);
+    w.raw.prepare("UPDATE page_words SET state = 'waiting', made = '{}', next_at = 5 WHERE page_id IN (?, ?)").run(other, gone);
+    w.store.kept.delete(`pages/${gone}/index.html`); w.store.kept.delete(`tongues/${gone}/words.json`);
+    expect([await w.given(id, 'en'), await w.given(other, 'en'), await names()]).toEqual([null, null, '해녀의 한 숨']);
+    // Where an engine makes them, they are its to make.
+    expect(await followDue({ ...w.env, TRANSLATES: 'on', ANTHROPIC_API_KEY: 'k' } as WordsEnv, 10)).toEqual([]);
+    expect((await followDue(w.env, 10)).sort()).toEqual([id, other, gone].sort());
+    expect([(await w.given(id, 'en'))!['다시 시작'], (await w.given(other, 'en'))!['다시 시작'], await names()]).toEqual(['Start again', 'Start again', 'One Breath of a Haenyeo']);
+    // One an engine left with few of its lines plays whole as it was written again, not half in each.
+    w.store.kept.set(tongueAt(other, 'ja'), new TextEncoder().encode(JSON.stringify({ engine: 'x', words: { '숨을 참는다': '息を止める' } })));
+    w.raw.prepare("UPDATE page_words SET state = 'waiting', made = '{\"ja\":{\"n\":1}}', next_at = 5 WHERE page_id = ?").run(other);
+    expect(await w.given(other, 'ja')).not.toBeNull();
+    expect([await followDue(w.env, 10), await w.given(other, 'ja'), (await w.given(other, 'en'))!['다시 시작']]).toEqual([[other], null, 'Start again']);
+    // The one that cannot be read is left alone for a while, and holds up none after it.
+    expect([await followDue(w.env, 11), await followDue(w.env, 10 + 24 * 3_600_000)]).toEqual([[], [gone]]);
+  });
+
   it('are known line by line where the work\'s own string breaks, sent apart or as the string is written', async () => {
     const script = '<h2 id="h"></h2><script>const t="읽히는 문서 대신,\\n손끝으로 연주";h.innerHTML=t.replace(/\\n/g,"<br>")</script>', html = PAGE.replace('<p>LISTEN</p>', script);
     const w = await world(), { id, text } = await w.publish({ html });
@@ -135,6 +156,15 @@ describe('translations sent with a work', () => {
     await makeWords(on, id, 'en', undefined, engine);
     expect(asked).not.toContain('다시 시작');
     expect(w.dictionary(id, 'en')).toMatchObject({ words: { '다시 시작': 'Start again' }, own: { '다시 시작': 'Start again' } });
+  });
+
+  it('hold for a line a script puts together as the work plays, sent as it comes out', async () => {
+    const w = await world(), html = PAGE.replace('</body>', "<output id=o></output><script>const at=['서쪽','동쪽'][0];o.textContent=at+' 물질 · '+7+'번'</script></body>"), { id, text } = await w.publish({ html });
+    // No file of the work holds it whole, so it is not among the lines named: the agent, who wrote the script, is told to send it too.
+    expect(text).not.toMatch(/서쪽 물질 · 7번/);
+    expect(text).toMatch(/and with them the lines a script puts together as the work plays, which are not among these/);
+    await w.call('update_page', { id, translations: { en: { ...EN, 서쪽: 'West', 동쪽: 'East', '서쪽 물질 · 7번': 'West dive · 7 times' } } });
+    expect(await w.given(id, 'en')).toMatchObject({ '서쪽 물질 · {0}번': 'West dive · {0} times' });
   });
 
   it('are read back by the maker\'s agent, line by line', async () => {

@@ -8,6 +8,7 @@ import { SCRIPT_HOSTS, granted } from '../src/play/serve.js';
 import { THREE_VERSION } from '../src/play/three.js';
 import { THREE_ADDONS } from '../src/play/three.gen.js';
 import { kindOf } from '../src/page/bundle.js';
+import { termsOf } from '../src/page/terms.js';
 import { LIBRARIES, OPEN_TOOLS, SESSION, SKILLS } from '../src/connector/tools.js';
 import { DESIGN, EFFECTS, LOOKS } from '../src/connector/design.js';
 import { INSTRUMENTS, READY, SOUNDS } from '../src/connector/sounds.js';
@@ -171,6 +172,26 @@ describe('find_capabilities', () => {
     // Each source says its licence; an instrument's note list is beside it, with # written as an address takes it.
     for (const x of [SOUNDS.instruments, SOUNDS.places, SOUNDS.scores, SOUNDS.search]) expect(x.license).not.toBe('');
     for (const x of INSTRUMENTS) expect(x.sfz, x.name).toMatch(/^https:[^#]+\.sfz$/);
+  });
+
+  it('says whose each recording it hands out is, as a page names it, and never tiffin where tiffin only keeps the file', async () => {
+    const a = JSON.parse((await call({ about: 'a rainy night walk in Seoul', kind: 'sound' })).text) as { sound: { ready: typeof READY; instruments: { open_source: object } } }, { ready, instruments } = a.sound;
+    const notice = readFileSync(new URL('../craft/NOTICE.md', import.meta.url), 'utf8').replace(/[*\n]+ */g, ' ').replace(/ +/g, ' ');
+    // What is told is sent back as it stands: publish_page takes it, and Details name the library, not the address the file came from.
+    const piano = ready.piano.open_source;
+    expect(termsOf({ open_source: [piano] })).toEqual({ open_source: [piano] });
+    expect(instruments.open_source).toEqual(piano);
+    for (const x of [piano.name, piano.url, piano.license]) expect(notice, x).toContain(x);
+    for (const x of ready.storm) {
+      expect(termsOf({ provenance: { attribution: x.credit } }), x.name).toEqual({ provenance: { attribution: x.credit } });
+      const [title, by] = x.credit.split(/ by |, /);
+      for (const said of [title!, by!, `storm/${x.name}.m4a`]) expect(notice, x.name).toContain(said);
+    }
+    expect(ready.how).toMatch(/open_source.*attribution.*not their source/);
+    // The recipe that plays the piano is read alone too, and says the same.
+    const how = RECIPES.find((r) => r.id === 'sound-instrument')!.how.join(' ');
+    for (const x of [piano.name, piano.url, piano.license]) expect(how, x).toContain(x);
+    expect(how).toMatch(/open_source.*not their source/);
   });
 
   it('gives what plays a recording with where it is, in the one answer of kind sound (owner 12-26: what was gathered is for agents to use)', async () => {

@@ -18,7 +18,8 @@ describe('the Lounge, living', () => {
     const routes = read('../src/page/feed.ts');
     expect(routes).toMatch(/loungePages\(db, placeOf\(env\), since\)/);
     expect(routes).toMatch(/\.\.\.\(since \? \[\] : house\)/);
-    expect(read('../src/page/bundle.ts')).toMatch(/p\.lounge_at >= \?/);
+    expect(read('../src/page/report.ts')).toMatch(/LISTED = `[^`]*p\.lounge_at >= \?/);
+    expect(read('../src/page/bundle.ts')).toMatch(/WHERE \$\{LISTED\} ORDER BY p\.lounge_at DESC/);
   });
   it("gives a page's Lounge copy the new data its maker sets", () => {
     // Played in change-ledger.test.ts: the copy's data.json, its updated_at and its own change row.

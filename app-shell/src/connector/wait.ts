@@ -1,4 +1,4 @@
-import { hearAsks, untell, type Waiting } from '../ask/asks.js';
+import { hearAsks, untell, type Unfinished, type Waiting } from '../ask/asks.js';
 import { PROPOSED } from '../ask/proposed.js';
 import { quoted } from '../safety/outside.js';
 import { hold, type BellEnv } from './bell.js';
@@ -24,6 +24,9 @@ const OVER = 'This address no longer opens. take_ask gives another, while the pe
 /** The asks an app may take, as it reads them: a long one by how it begins, and whole once it is taken. */
 const BEGINS = 400, begins = (words: string): string => { const all = [...words]; return all.length > BEGINS ? all.slice(0, BEGINS).join('') + '… (the rest as you take it)' : words; };
 export const waits = (all: readonly Waiting[]): string => ['Said to a work in tiffin, and waiting for an AI of theirs (take_ask takes one):', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}")${a.label ? `, button "${quoted(a.label, 60)}"` : ''}${a.proposed ? `, proposed by the work: ${JSON.stringify(a.words)}` : `: "${begins(a.words)}"`}${a.since ? `, and over it since: "${begins(a.since)}"` : ''}`), ...(all.some((a) => a.proposed) ? [`Proposed by the work: ${PROPOSED}`] : [])].join('\n');
+const since = (ms: number): string => { const m = Math.floor(ms / 60_000); return m < 1 ? 'under a minute ago' : m < 120 ? `${m} minute${m === 1 ? '' : 's'} ago` : m < 2880 ? `${Math.floor(m / 60)} hours ago` : `${Math.floor(m / 1440)} days ago`; };
+/** What a session took and did not finish, as another of theirs reads it: when to go on with it, and by which id. */
+export const unfinished = (all: readonly Unfinished[], now = Date.now()): string => ['Taken before and not finished. Where it is you who has it, go on by the id you were given. Where that session is gone, or they ask you for it now, go on with it: take_ask with the id here.', ...all.map((a) => `${a.id}, on ${a.page} ("${quoted(a.title, 80)}")${a.proposed ? `, proposed by the work: ${JSON.stringify(a.words)}` : `: "${begins(a.words)}"`}; with ${quoted(a.app, 80)}, last heard from ${since(now - a.heard)}${a.working ? `, which had said "${quoted(a.working, 200)}"` : ''}`), ...(all.some((a) => a.proposed) ? [`Proposed by the work: ${PROPOSED}`] : [])].join('\n');
 
 /** An address for this app to wait at, and how. */
 export async function startWait(db: D1Database, who: { person: string; app: string }, origin: string, now = Date.now()): Promise<string> {

@@ -45,8 +45,12 @@ export const frontAt = (page: string, to: Tongue): string => `${wordsAt(page)}${
 interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[]; nums: Record<string, string[]> }
 /** One tongue of a work: each string by its key, '' where it stands as it is. `own`: those of them its maker sent (sent.ts), which no engine puts anew. */
 export interface Dictionary { engine: string; words: Record<string, string>; own?: Record<string, string> }
-/** What the row says there is in a tongue: how many strings, and the work's own name and line. `shot`: 1 where its first screen is kept in it (front.ts), 0 where there is none to keep; not said until it is known, and again once the words change. */
-export interface Made { n: number; title?: string; subtitle?: string; shot?: 0 | 1 }
+/** What the row says there is in a tongue: how many strings, and the work's own name and line. `shot`: where its first screen is kept in it (front.ts), the way the words were laid over it then (LAID); 0 where there is none to keep; not said until it is known, and again once the words change. */
+export interface Made { n: number; title?: string; subtitle?: string; shot?: number }
+/** The way words are laid over a work (src/play/tongue.client.js), by number. Raised where a change of it shows on works' first screens: those shot before are shot again, each as the work is next opened in that tongue, and stand until then. */
+export const LAID = 2;
+/** Whether a work's first screen is still to be shot in a tongue it has words in. */
+export const frontDue = (m: Made | undefined): m is Made => !!m?.n && (m.shot === undefined || (m.shot > 0 && m.shot < LAID));
 
 /** How long one go holds its page, the waits before a page is tried again, and how often one is played that no box could play. */
 export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6 * 3600_000, 24 * 3600_000] as const, PLAYS = 4;
@@ -61,7 +65,7 @@ const TEXT = /\.(?:m?js|json)$/i, TEXT_BYTES = 3_000_000;
 /** The letters an html says for its tongue to be told by them. */
 const SAYS = 200;
 
-const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
+export const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
 const LOUNGE = 'COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL';
 /** A page that plays. Put together when it is asked: report.ts may be read after this file. */
 const up = (): string => `p.deleted_at IS NULL AND p.disabled_at IS NULL AND NOT EXISTS (${REPORTED_CHILD('p.id')})`;
@@ -238,7 +242,7 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = whole || wait ? saidIn(kept) : {};
   // The first to open it in this tongue has its picture shot in it, for whoever comes next.
-  if (!wait && has?.n && has.shot === undefined) { const asked = askFront(env, page.id, to, row!.at, now); if (env.WAIT) env.WAIT(asked); else await asked; }
+  if (!wait && frontDue(has)) { const asked = askFront(env, page.id, to, row!.at, now); if (env.WAIT) env.WAIT(asked); else await asked; }
   return wait || Object.keys(words).length ? { to, words, wait } : here ? { to, words: {}, wait: false, here: true } : null;
 }
 

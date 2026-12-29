@@ -37,6 +37,13 @@ export function stateOf(a: Ask, ais: readonly Hears[] | null, now = Date.now()):
   if (a.state === 'taken') return 'on';
   return standOf(a, ais, now) === 'asked' ? 'told' : 'none';
 }
+/** What they said last over a work, which the talk and the button to it both speak of. */
+export const lastOf = <A extends { at: number }>(mine: readonly A[]): A | undefined => [...mine].sort((a, b) => b.at - a.at)[0];
+/** How it stands, in the words the talk says it in. */
+export const standSays = (s: TalkState, who: string | null): string => ({ told: `Told ${who}`, on: `${who} is on it`, ask: `${who} asks`, done: `${who} changed it`, none: 'Not picked up yet', mute: `${who} went quiet`, fail: who ? `${who} stopped` : 'Not picked up', stop: 'Stopped' })[s];
+
+/** It ended with no AI having come for it: nobody stopped, and nobody said why. */
+export const leftOf = (a: Pick<Ask, 'state' | 'app'>): boolean => a.state === 'failed' && !a.app;
 
 export interface Its { key: string; said: string }
 /** One thing the person said, and what the AI said to it. */
@@ -47,7 +54,7 @@ export function turnsOf(asks: readonly Ask[]): Turn[] {
   for (const a of asks.filter((x) => !x.by).sort((x, y) => x.at - y.at)) {
     turns.push({ key: a.id, words: a.words, files: a.files ?? [], its: [] });
     for (const s of a.says ?? []) if (s.app) turns.at(-1)!.its.push({ key: `${a.id}.${s.id}`, said: s.said }); else turns.push({ key: `${a.id}.${s.id}`, words: s.said, files: s.files ?? [], its: [] });
-    const its = turns.at(-1)!.its; if (a.said && !isOpen(a) && its.at(-1)?.said !== a.said) its.push({ key: `${a.id}.end`, said: a.said });
+    const its = turns.at(-1)!.its; if (a.said && !isOpen(a) && !leftOf(a) && its.at(-1)?.said !== a.said) its.push({ key: `${a.id}.end`, said: a.said });
   }
   return turns;
 }

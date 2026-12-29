@@ -7,9 +7,13 @@ import { erasePage, pages, publishPage, updatePage } from '../src/page/bundle.js
 import { mergeOpenSource, sourceKey } from '../src/page/opensource.js';
 import { allowRemix } from '../src/page/remix.js';
 import { termsOf, type OpenSource } from '../src/page/terms.js';
+import { copyIdOf } from '../src/page/copy.js';
+import { feed } from '../src/page/feed.js';
 import { detailsOf } from '../src/page/views.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
+import { twinWorld } from './twin-world.js';
 
 /*
  * Owner 2026-12-28: a page says which open source it stands on — each project's name, repository and licence — and a
@@ -191,5 +195,81 @@ describe('find_in_lounge reads the list through the reverse index', () => {
     // Named, three.js comes too, read through its own address in the reverse index.
     const named = await w.call('ben', 'find_in_lounge', { about: 'koi three.js' });
     expect((named.structured?.open_sources as { url: string }[] | undefined)?.map((s) => s.url)).toEqual([THREE.url, D3.url]);
+  });
+});
+
+/*
+ * One open source project as a thing of its own (maker.ts builtWith, /api/built): known by its address, with the works of the
+ * Lounge that stand on it and how many. What is not in the Lounge is not told there: a project only such pages stand on
+ * answers as one nobody ever named.
+ */
+describe('one open source project, and the Lounge works that stand on it', () => {
+  type Built = { url: string; name: string; works: number; pages: { id: string }[] };
+  const ask = async (env: object, url: string): Promise<{ status: number; body: Built }> => {
+    const r = (await feed(new Request(`${ORIGIN}/api/built?url=${encodeURIComponent(url)}`), env as never))!;
+    return { status: r.status, body: await r.json() as Built };
+  };
+  const NOBODY = 'https://github.com/nobody/nothing', unknown = { status: 200, body: { url: NOBODY, name: 'nothing', works: 0, pages: [] } };
+  type World = Awaited<ReturnType<typeof world>>;
+  const set = (w: World, id: string, sql: string): unknown => w.raw.prepare(`UPDATE pages SET ${sql} WHERE id = ?`).run(id);
+
+  it('are those the feed lists, the latest sent first, by its address however it is written', async () => {
+    const w = await world(), one = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [D3] }), other = await w.put('ana', { open_source: [OTHER] });
+    [one, two, other].forEach((id, i) => set(w, id, `lounge_at = ${i + 1}`));
+    for (const url of [D3.url, 'https://github.com/D3/d3', D3.url + '.git', D3.url + '/tree/main', D3.url + '/']) {
+      const { body } = await ask(w.env, url);
+      expect([body.name, body.works, body.pages.map((p) => p.id)], url).toEqual(['d3', 2, [two, one]]);
+    }
+    const lounge = (await (await feed(new Request(`${ORIGIN}/api/feed?tab=lounge`), w.env as never))!.json() as { pages: { id: string }[] }).pages;
+    expect(lounge.map((p) => p.id)).toEqual([other, two, one]);
+    expect((await ask(w.env, 'https://example.com/d3')).status).toBe(404);
+  });
+  it.each([
+    ['in Mine alone', 'lounge_at = NULL'], ['hidden by its maker', 'hidden_at = 1'], ['taken down', 'disabled_at = 1'], ['in the Trash', 'deleted_at = 1'],
+    ['of another place', "place = 'hermes'"], ['sent before the Lounge started over', 'lounge_at = 5'], ['another take', "take_of = (SELECT id FROM pages WHERE title = 'Harbour 1')"], ['held on reports', ''],
+  ])('a page %s is not listed, counted or named, and its project is as one nobody named', async (_, sql) => {
+    const w = await world(), env = { ...w.env, LOUNGE_SINCE: '10' }, open = await w.put('ana', { open_source: [D3] }), own = await w.put('ben', { open_source: [{ ...D3, name: 'my secret chart kit' }, OTHER] });
+    set(w, open, 'lounge_at = 20'); set(w, own, 'lounge_at = 30');
+    expect([(await ask(env, D3.url)).body.works, (await ask(env, OTHER.url)).body.works]).toEqual([2, 1]);
+    if (sql) set(w, own, sql); else w.raw.prepare("INSERT INTO page_reports (page_id, reporter, reason, at) VALUES (?, 'ana', 'child', 1)").run(own);
+    const { body } = await ask(env, D3.url);
+    expect([body.name, body.works, body.pages.map((p) => p.id)]).toEqual(['d3', 1, [open]]);
+    expect(await ask(env, OTHER.url)).toEqual({ status: 200, body: { ...unknown.body, url: OTHER.url, name: 'rapier.js' } });
+    expect(await ask(env, NOBODY)).toEqual(unknown);
+  });
+  it('a change of a Lounge work that waits for its maker says nothing of what it stands on until it is up', async () => {
+    const w = await twinWorld(), p = await w.page('staging', 'Tides', 'Tide clock', { open_source: [D3] }), env = w.envOf('staging');
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(p.id);
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'Physics', open_source: [D3, OTHER], hold: true });
+    expect([(await ask(env, D3.url)).body.works, (await ask(env, OTHER.url)).body.works]).toEqual([1, 0]);
+    await pressKeep(env, p.id);
+    expect((await ask(env, OTHER.url)).body.pages.map((x) => x.id)).toEqual([p.id]);
+  });
+  it('a Lounge copy stands on what its original does, once', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [D3] });
+    expect((await pages(new Request(`${ORIGIN}/api/pages/${id}/share`, { method: 'POST', headers: { cookie: 'tf_sess=' + COOKIE('ana'), 'x-tiffin': '1' }, body: '{}' }), w.env))!.status).toBe(200);
+    const { body } = await ask(w.env, D3.url);
+    expect([body.works, body.pages.map((p) => p.id)]).toEqual([1, [await copyIdOf(id)]]);
+  });
+  it('goes by the name most of its works give it, and by its own on GitHub where they give it many', async () => {
+    const FONTS = 'https://github.com/google/fonts', w = await world();
+    const put = async (name: string, url: string, at: number): Promise<unknown> => set(w, await w.put('ana', { open_source: [{ name, url }] }), `lounge_at = ${at}`);
+    await put('Michroma (Google Fonts)', FONTS, 1); await put('Song Myung (Google Fonts)', FONTS, 2);
+    await put('MuJoCo', 'https://github.com/google-deepmind/mujoco', 3);
+    for (const [i, name] of ['VCSL', 'Versilian Community Sample Library', 'Versilian Community Sample Library', 'Versilian (VCSL)'].entries()) await put(name, 'https://github.com/sgossner/VCSL', 4 + i);
+    expect((await ask(w.env, FONTS)).body.name).toBe('google/fonts');
+    expect((await ask(w.env, 'https://github.com/google-deepmind/mujoco')).body.name).toBe('MuJoCo');
+    // Half of them agree.
+    expect((await ask(w.env, 'https://github.com/sgossner/VCSL')).body.name).toBe('Versilian Community Sample Library');
+    await put('Barlow', 'https://github.com/jpt/Barlow', 8); await put('Barlow Condensed', 'https://github.com/jpt/Barlow', 9);
+    expect((await ask(w.env, 'https://github.com/jpt/Barlow')).body.name).toBe('jpt/Barlow');
+  });
+  it('says how many there are where the list is cut short', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [D3] });
+    set(w, id, 'lounge_at = 1');
+    const cols = (w.raw.prepare("SELECT group_concat(name) AS c FROM pragma_table_info('pages') WHERE name != 'id'").get() as { c: string }).c;
+    for (let i = 0; i < 64; i++) { w.raw.prepare(`INSERT INTO pages (id, ${cols}) SELECT ?, ${cols} FROM pages WHERE id = ?`).run(`pg_more${i}`, id); w.raw.prepare('INSERT INTO page_open_sources (page_id, url, name, pos, at) VALUES (?, ?, ?, 0, 1)').run(`pg_more${i}`, D3.url, 'd3'); }
+    const { body } = await ask(w.env, D3.url);
+    expect([body.works, body.pages.length]).toEqual([65, 60]);
   });
 });
