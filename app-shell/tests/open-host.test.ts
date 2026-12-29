@@ -157,6 +157,10 @@ describe('the host it is put up at', () => {
     expect((await tool(w, 'publish_page', { ask: s.ask, html: html('Dawn'), change_description: 'At dawn' })).result.isError).toBeUndefined();
     expect((await tool(w, 'get_page_source', { ask: s.ask })).result.content![0]!.text).toContain('Dawn');
     expect((await tool(w, 'publish_page', { ask: 'nonsense', html: html() })).result.isError).toBe(true);
+    const up = (await tool(w, 'publish_page', { ask: s.ask, edits: [{ find: '<title>', put: '<title>A ' }] })).result; expect([up.isError, up.structuredContent!.keep]).toEqual([undefined, s.keep]);
+    expect((await tool(w, 'get_page_source', { id: s.ask, find: ['<title>'] })).result.content![0]!.text).toContain('<title>A ');
+    // Nothing sent, or edits of nothing: nothing is up.
+    const n = w.count('pages'); for (const none of [{}, { title: 'Night' }, { edits: [{ find: 'a', put: 'b' }] }]) expect((await tool(w, 'publish_page', none)).result.isError).toBe(true); expect(w.count('pages')).toBe(n);
     const made = w.raw.prepare('SELECT title, made_app FROM pages WHERE id = ?').get(s.page); expect(made).toMatchObject({ title: 'Night' });
   });
   it('is staging\'s alone, and only where a visit may be', async () => {
