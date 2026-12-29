@@ -6,7 +6,7 @@ import { AIRS } from '../src/sound/synth.js';
 
 /*
  * The sound engine and the app chrome (web/src/sound), on a stand-in for the browser's AudioContext. Browser code, so
- * it is type-checked with the web build (tsconfig.web.json) and not the worker's, as tests/meanwhile.test.ts is.
+ * it is type-checked with the web build (tsconfig.web-tests.json) and not the worker's, as tests/meanwhile.test.ts is.
  */
 /** A Web Audio context as far as the engine touches it: it keeps what was drawn, and wakes only as a test lets it. */
 function world(over: { resumeTo?: 'running' | 'suspended'; store?: Record<string, string>; present?: Record<string, number>; rand?: () => number } = {}) {
