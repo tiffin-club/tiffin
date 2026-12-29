@@ -12,7 +12,7 @@ import { useRound, useSlide } from './Deck.js';
 import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand, leaves } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
 import { andStands, busyOf, Dots, useHeld, type Stands } from './Door.js';
-import type { Source } from './SourceSheet.js';
+import { SourceName, type Source } from './SourceName.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
@@ -152,14 +152,14 @@ function RunHand({ run, big, W, onPeek }: { run: RunOf; big: boolean; W: number;
   return <div className="kin kin-run"><div className="kin-head"><p className="kin-cap">{o ? <><b>{titleParts(o.title).name}</b>{o.likes > 0 && <em><Heart size={14} />{num(o.likes)}</em>}</> : <b>{run.name}</b>}</p></div>
     <Row hand={H} cards={run.works.map((p) => ({ key: p.id, picture: p.cover, color: p.color }))} name={run.name} on={i} up={on !== null} tells={`${i + 1} of ${H.n}, ${run.works[i]?.title ?? ''}`} onPoint={point} onPress={(n) => { clearTimeout(wait.current); setOn(null); onPeek?.(null); if (n !== run.at) run.onHop(run.works[n]!.id); }} /></div>;
 }
-interface Known { details: Details | null; made?: ReturnType<typeof modelsOf>[number]; also: ReturnType<typeof modelsOf>; built: { name: string; url: string }[]; reached: Level; setReach: (to: Level) => void }
+interface Known { details: Details | null; made?: ReturnType<typeof modelsOf>[number]; also: ReturnType<typeof modelsOf>; built: Source[]; reached: Level; setReach: (to: Level) => void }
 /** What is known of a work, asked for as it stands: who can open it, what made it, and what it stands on. */
 export function useFacts(page: PageInfo, viaKey: string | null, shown: LineNode | undefined, reach: Reach | undefined, onReach: (at: Level, remix: boolean) => void): Known {
   const [d, setD] = useState<{ of: string; d: Details | null } | null>(null), details = d?.of === page.id ? d.d : null;
   useEffect(() => { let is = true; void api.details(page.id, viaKey).then((r) => { if (is) setD({ of: page.id, d: r }); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
   const [made, ...also] = madeBy(details?.by ?? page.madeWith, shown ? { model: shown.model, thinking: shown.thinking, ...(shown.by?.startsWith('app:') ? { app: shown.by.slice(4) } : {}) } : details?.by?.now);
   // What it stands on is kept of the page as it is, not of each version.
-  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? [])], reached: Level = reach ? (reach.at === 2 && details?.allowRemix ? 3 : reach.at) : 0;
+  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? []).map((o, i) => ({ ...o, works: details?.worksOn?.[i] ?? 0 }))], reached: Level = reach ? (reach.at === 2 && details?.allowRemix ? 3 : reach.at) : 0;
   const setReach = (to: Level): void => { const remix = to === 3; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) setD({ of: page.id, d: { ...details, allowRemix: remix } }); } };
   return { details, made, also, built, reached, setReach };
 }
@@ -186,17 +186,12 @@ export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run,
       {built.length > 0 && <button className="beside-line" type="button" aria-expanded={open === 'built'} aria-label={`Open source on GitHub, ${built.length}`} onClick={onOpen('built')}><GitHub /><b>Open source</b><i>{built.length}</i><Chev /></button>}</span>
   </div>;
 }
-/** An open source project by its name: a press opens what stands on it in tiffin, a held one or the other button its page on GitHub. */
-function SourceName({ b, n, onSource }: { b: Source; n: number; onSource: (b: Source, page: boolean) => void }): JSX.Element {
-  const held = useHeld(() => onSource(b, true));
-  return <button type="button" {...held} onContextMenu={(e) => { e.preventDefault(); if ((e.nativeEvent as globalThis.PointerEvent).pointerType === 'mouse') onSource(b, true); }} onClick={() => onSource(b, false)} style={{ '--n': n } as CSSProperties}><GitHub /><b>{b.name}</b></button>;
-}
 /** What one of its lines holds, under it. */
-export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSource }: { onSource?: (b: Source, page: boolean) => void; f: Known; open: Opens | null; reach?: Reach; run?: RunOf; big?: boolean; W?: number; onPeek?: (picture: string | null) => void }): JSX.Element {
+export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSource }: { onSource?: (b: Source) => void; f: Known; open: Opens | null; reach?: Reach; run?: RunOf; big?: boolean; W?: number; onPeek?: (picture: string | null) => void }): JSX.Element {
   return <>
     {open === 'reach' && reach && <div className="beside-reach" role="group" aria-label="Who can open it" data-n={f.reached}><i />{REACH.map((r, i) => <button key={r} type="button" aria-pressed={f.reached === i} onClick={() => f.setReach(i as Level)}>{r}</button>)}</div>}
     {open === 'models' && <div className="beside-list" data-of="models" role="list" aria-label="Also made with" tabIndex={0}>{f.also.map((m, i) => <span key={`${m.name} ${m.levels}`} role="listitem" style={{ '--n': i } as CSSProperties}><Model m={m} /></span>)}</div>}
-    {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <SourceName key={b.url} b={b} n={i} onSource={(s, page) => onSource?.(s, page || s.url === f.details?.repo)} />)}</div>}
+    {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <SourceName key={b.name + b.url} b={b} n={i} onSource={onSource} />)}</div>}
     {open === 'run' && run && <RunHand run={run} big={big} W={W} onPeek={onPeek} />}
   </>;
 }
@@ -204,7 +199,7 @@ export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSour
 export function readWhole(e: HTMLElement): void { const much = e.querySelector<HTMLElement>('.beside-line i:not(.by-ai)'), said = much?.parentElement?.querySelector('em'); if (much) { much.hidden = false; much.hidden = Boolean(said && said.scrollWidth > said.clientWidth); } }
 
 export function Beside({ page, viaKey, line, version, own, plays, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onTouch, covers, onMaker, others, reach, onReach, written, comments, talkTo, onVersion, onRestore, onWork, onWhole, came, was = false, onWas, run, onSource }: {
-  onSource: (b: Source, page: boolean) => void;
+  onSource: (b: Source) => void;
   run?: RunOf; page: PageInfo; viaKey: string | null; line: Line | null; /** The earlier version that plays, or none. */ version: number | null; own: boolean; plays?: number;
   liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; /** Into the work with the hands, in one press. */ onTouch: () => void; /** A press on the work is this screen's: where it plays has no press of its own. */ covers: boolean; onMaker?: () => void; others: readonly PageInfo[];

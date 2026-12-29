@@ -109,6 +109,14 @@ class Cloth {
     for (const [n, v] of Object.entries({ ...o, D: d, F: .1 + .9 * this.s, W: light, V: this.kind === 'film' ? 0 : 1, Y: 0, G: this.g1, AP: screenNow() === 'small' ? 242 : Math.max(180, this.H * .44) })) g.uniform1f(u(n), v);
     g.drawArrays(g.TRIANGLES, 0, 3);
   }
+  /** A still of it, hung `h` down with nothing on it, drawn into `to`: a project nobody made anything with yet (Library.tsx). */
+  still(to: HTMLCanvasElement, W: number, h: number): boolean {
+    const g = this.h > .5 ? null : this.open(); if (!g || !this.p) return false;
+    const on = screenNow(), small = on === 'small', d = Math.min(2, devicePixelRatio || 1), R = h + 40, c = this.canvas; c.width = Math.round(W * d); c.height = Math.round(R * d); g.viewport(0, 0, c.width, c.height);
+    const u = (n: string): WebGLUniformLocation | null => (this.at[n] ??= g.getUniformLocation(this.p!, n)); this.paint(); g.uniform2f(u('R'), W, R);
+    for (const [n, v] of Object.entries({ H: h, B: restOf('paste', on, W) + (small ? 60 : 84) * .4, S: 14, N: W < 600 ? 5 : W < 1100 ? 7 : 9, D: d, F: .42, W: document.documentElement.dataset.look === 'light' ? 1 : 0, V: 1, Y: 0, G: 0, AP: small ? 242 : Math.max(180, h * .44) })) g.uniform1f(u(n), v);
+    g.drawArrays(g.TRIANGLES, 0, 3); to.width = c.width; to.height = c.height; to.getContext('2d')?.drawImage(c, 0, 0); return true;
+  }
   private go(to: number, ms: number, done?: () => void): void {
     this.stop?.(); const a = this.h, far = Math.min(1, Math.abs(to - a) / 160); this.moving = true;
     this.stop = tween(ms, (k) => this.lay(a + (to - a) * swell(k), k < 1 ? far * (9 * k * Math.exp(1 - 9 * k)) ** .7 : 0), () => { this.stop = null; this.moving = false; done?.(); });

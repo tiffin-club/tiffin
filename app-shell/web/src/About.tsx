@@ -10,13 +10,13 @@ import { DeckFace, useRound, useSlide } from './Deck.js';
 import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Pen, Share } from './icons.js';
 import { kinOf, type Ground } from './sidework.js';
 import { titleParts } from './titleparts.js';
-import type { Source } from './SourceSheet.js';
+import type { Source } from './SourceName.js';
 
 const FAN = 3, FOOT = 136, HEAD = 88, PULLED = 72;
 /** Gone to what a name in it is made with, and back: the names are open as they were. */
 const unfolded: { id?: string } = {};
 export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments, run, onSource, lies, onAsk, live = false }: { /** The work itself plays under this. */ live?: boolean; lies?: { on: boolean; onTap: () => void }; /** The line to say what to change: over a game, or a work with its own buttons at the foot, this is where the door is (Door.tsx). */ onAsk?: () => void;
-  onSource: (b: Source, page: boolean) => void;   run?: RunOf;  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
+  onSource: (b: Source) => void;   run?: RunOf;  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; onMaker?: () => void; onLine: () => void; /** Everything else that is told of it or done with it: a press on its name. */ onDetails: () => void;
   reach?: Reach; onReach: (at: Level, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
 }): JSX.Element {
@@ -62,7 +62,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
       {written && <button className="beside-tongue tap" type="button" aria-pressed={written.on} onClick={written.onTap}><Letters />Original language</button>}
       {words && <p>{words}</p>}
       <Facts run={run} page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} lies={lies} />
-      <Opened f={f} open={open} reach={reach} run={run} W={innerWidth - 48} onSource={(b, p) => { if (!p) unfolded.id = page.id; onSource(b, p); }} />
+      <Opened f={f} open={open} reach={reach} run={run} W={innerWidth - 48} onSource={(b) => { unfolded.id = page.id; onSource(b); }} />
       <div className="about-foot">
         {fan.length > 1 || n > 1 || (!mine && fan.length > 0) ? <button type="button" onClick={onLine}><span className="about-fan">{fan.map((p, i) => <i key={i} style={{ '--n': i, '--i': i - (fan.length - 1) / 2, backgroundColor: page.color, ...(p ? { backgroundImage: `url("${p}")` } : {}) } as CSSProperties} />)}</span><span className="about-says">{mine ? 'Versions' : 'Made from it'} <b>{num(n)}</b></span></button>
           : kin.org ? <button type="button" onClick={onLine}><span className="about-fan"><i style={{ '--i': 0, ...(kin.org.picture ? { backgroundImage: `url("${kin.org.picture}")` } : {}) } as CSSProperties} /></span><span className="about-says">From {kin.org.maker ?? titleParts(kin.org.title).name}</span></button> : null}

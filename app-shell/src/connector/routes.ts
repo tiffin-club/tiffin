@@ -13,6 +13,7 @@ import { team } from './team.js';
 import { waitFor } from './wait.js';
 import { ring, type BellEnv } from './bell.js';
 import { makePair, takePair, waits } from './pair.js';
+import { repoOf } from '../page/repo.js';
 import { door, KNOCK, knock } from './knock.js';
 import { CONNECT_PATH, frontDoor } from './front.js';
 import { authorize, metadata, register, switchApp, token } from './oauth.js';
@@ -55,7 +56,8 @@ export async function connector(request: Request, env: McpEnv & BellEnv & { RUNS
   if (path === '/api/connectors/pair' && request.method === 'POST') {
     if (request.headers.get('x-tiffin') !== '1') return Response.json({ error: 'FORBIDDEN' }, { status: 403 });
     const p = env.DB ? await personOf(request, env.DB) : null;
-    return p ? makePair(request, env.DB!, p.id, at) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
+    const b = p && await request.json().catch(() => null) as { on?: unknown } | null;
+    return p ? makePair(request, env.DB!, p.id, at, undefined, repoOf(b?.on)) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
   }
   // A page's file from the person's own hand: chosen in Mine, or shared from another app (src/connector/filein.ts).
   const soon = noting(env, finishWith({ ...env, UPLOAD_WAIT_S: DROP_WAIT_S } as McpEnv, get));

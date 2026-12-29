@@ -121,11 +121,12 @@ import { broad } from './Deck.js';
 import { useLie } from './useLie.js';
 import { usePassTurn } from './useTwain.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
-import { SourceSheet, type Source } from './SourceSheet.js';
+import type { Source } from './SourceName.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
 import { SIDE, dresses, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Reel } from './Reel.js';
+import { Library, type Stood } from './Library.js';
 import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
 import { Player, playerUp } from './Player.js';
@@ -165,6 +166,9 @@ const broughtIn = bringing(location.search);
 const likedIn = liking(location.search);
 /** Where the Lounge stood when it was left or loaded again: it opens there. */
 const stoodAt = loungeAt(location.search);
+/** An open source project's page asked by its address (/?of=owner/name), where GitHub sends back whoever said it is theirs, with what came of it. */
+const ofIn = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.exec(query.get('of') ?? '')?.[0] ?? null, stewardIn = ofIn && query.get('steward');
+if (ofIn) history.replaceState(null, '', '/');
 /** The key a draft is kept by, held in this browser and out of its address from here on (tokeep.ts). */
 const toKeep = keyToKeep(localStorage, sharedPage, query.get('k'));
 /** The key a shared link carries (src/page/link.ts): a page in someone's Mine plays only by it. */
@@ -183,12 +187,14 @@ const LINK = 'hermes-link';
 /** Sent here by an agent that cannot use the pairing line it was given (src/connector/pair.ts): the curtain opens on what needs no line. */
 const toAgents = query.has('agents');
 if (toAgents) history.replaceState(null, '', '/');
+/** A page asked by an open source project's address, not by a work of somebody's. */
+const isSource = (of: string): boolean => of.startsWith('https://');
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Signing in (opening/SignIn.tsx) is code of its own, brought only to someone who is not signed in. */
 const bringSignIn = (): Promise<typeof import('./opening/SignIn.js')> => import('./opening/SignIn.js'), bringReach = (): Promise<typeof import('./opening/Reach.js')> => import('./opening/Reach.js');
 /** This may be a first look at tiffin (opening/when.ts): the mark waits to hear who is here, and the sign-in is brought meanwhile. */
-const mayBeFirst = mayGreet({ kept: keptOf(localStorage.getItem(LOUNGE)).length > 0 || localStorage.getItem(GREETED) !== null, link: sharedPage !== null || stoodAt !== null, errand: toAgents || linkHeld() !== null, back: Object.values(arrival).some(Boolean) });
+const mayBeFirst = mayGreet({ kept: keptOf(localStorage.getItem(LOUNGE)).length > 0 || localStorage.getItem(GREETED) !== null, link: sharedPage !== null || stoodAt !== null || ofIn !== null, errand: toAgents || linkHeld() !== null, back: Object.values(arrival).some(Boolean) });
 if (mayBeFirst) void bringSignIn().catch(() => undefined);
 
 /** Back from Google Workspace: what the person is told, once. */
@@ -198,6 +204,16 @@ const GOOGLE: Record<string, { title: string; line?: string }> = {
   DENIED: { title: 'Google was not connected' },
   NO_SCOPE: { title: 'Nothing was allowed', line: 'Tick Calendar, Drive or Gmail' },
   WRONG_ACCOUNT: { title: 'That is another Google account', line: 'Use the one you signed in with' },
+};
+
+/** Back from GitHub without it: why the project is not theirs here. Turned back by their own hand, nothing is said. */
+const STEWARD: Record<string, (of: string) => { title: string; line?: string }> = {
+  NOT_STEWARD: (of) => ({ title: 'GitHub says somebody else runs it', line: of }),
+  CANNOT_TELL: (of) => ({ title: 'GitHub did not say who runs it', line: of }),
+  NOT_PUBLIC: (of) => ({ title: 'GitHub shows no public project there', line: of }),
+  COLLECTION: (of) => ({ title: 'It holds many people’s projects', line: of }),
+  NO_ANSWER: () => ({ title: 'GitHub did not answer', line: 'Try again in a moment' }),
+  STATE_INVALID: () => ({ title: 'That took too long', line: 'Press Yours? again' }),
 };
 
 /** Back from OpenAI: what the person is told, once. */
@@ -357,7 +373,7 @@ export function App(): JSX.Element {
   const living = useLiving(agents, tab === 'living' && !focus && !profile), lives = living.items !== null;
   useEffect(() => { if (!lives) setTab((t) => (t === 'living' ? 'lounge' : t)); }, [lives]);
   /** The sign-in over the app: the first screen, or asked for by something that needs an account (opening/SignIn.tsx); or over a work, on the way to something there (opening/Reach.tsx). */
-  const [signing, setSigning] = useState<{ Page: Awaited<ReturnType<typeof bringSignIn>>['default']; first: boolean; at?: undefined } | { Page: Awaited<ReturnType<typeof bringReach>>['default']; at: { page: PageInfo; act: Act; to: string | null } } | null>(null);
+  const [signing, setSigning] = useState<{ Page: Awaited<ReturnType<typeof bringSignIn>>['default']; first: boolean; /** Where it comes back to. */ to?: string; at?: undefined } | { Page: Awaited<ReturnType<typeof bringReach>>['default']; at: { page: PageInfo; act: Act; to: string | null } } | null>(null);
   /** What stands under the mark is not known yet; `settle` says it is. */
   const [unknown, setUnknown] = useState(mayBeFirst), settle = useRef<() => void>(() => undefined);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
@@ -394,11 +410,11 @@ export function App(): JSX.Element {
   if (stand && firstStand.current === null) firstStand.current = stand;
   if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
-  const [maker, setMaker] = useState<string | null>(null), [source, setSource] = useState<Source | null>(null);
+  const [maker, setMaker] = useState<string | null>(ofIn && `https://github.com/${ofIn}`), [libStood, setLibStood] = useState<(Stood & { url: string }) | null>(null);
   /** Where what a work is was left for a page over it: Back from that is what it is again. */
   const about0 = useRef<{ pick: typeof pick } | null>(null), fromAbout = (): void => { if (more === true && !side) { about0.current = { pick }; setMore(false); } };
-  /** An open source project (Maker.tsx has its page too, by its address): what stands on it in the Lounge, or its page on GitHub where nothing does. */
-  const openSource = (b: Source, page: boolean): void => { if (page) { setSource(b); return; } void api.built(b.url).then((r) => { if (r?.pages.length) { fromAbout(); setMakerUnder(false); setMaker(b.url); } else setSource(b); }); };
+  /** An open source project's own page (Library.tsx): what stands on it in the Lounge. */
+  const openSource = (b: Source): void => { fromAbout(); setMakerUnder(false); setMaker(b.url); };
   // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
   const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
   useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);
@@ -636,7 +652,7 @@ export function App(): JSX.Element {
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
   const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (!open) return; if (step === 'hello' && (me?.google || me?.test)) signIn(); else setCurtain('open'); };
   /** Signing in has a screen of its own; where its code does not come (a lost connection), the curtain has the same button. */
-  const signIn = (): void => { setCurtain('closed'); void bringSignIn().then((m) => setSigning({ Page: m.default, first: false }), () => setCurtain('open')); };
+  const signIn = (to?: string): void => { setCurtain('closed'); void bringSignIn().then((m) => setSigning({ Page: m.default, first: false, ...(to ? { to } : {}) }), () => setCurtain('open')); };
   /**
    * Signed out, something is reached for at a work (opening/reach.ts): the sign-in stands over it, and comes back to it with that done.
    * False where there is nothing to ask: they are in, or it is not known yet, or there is no way in.
@@ -721,6 +737,7 @@ export function App(): JSX.Element {
       if (m.person) begin('home', false);
       if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
       if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
+      if (stewardIn && STEWARD[stewardIn]) notify(STEWARD[stewardIn]!(ofIn!));
       if (arrival.google && m.person) notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' });
     }).catch(() => undefined).finally(() => setAsked(true));
   }, []);
@@ -1153,6 +1170,8 @@ export function App(): JSX.Element {
   /** The version on stage as it was asked for: a work gone to along the line is brought to it once it is up. */
   const laid = useRef('');
   /** The line is put away, and the work is as it is. */
+  // The project somebody's page was gone to from is kept for as long as that page is up.
+  useEffect(() => { if (!maker || isSource(maker)) setLibStood(null); }, [maker]);
   useEffect(() => { if (makerUnder && reel === null && !focused) setMakerUnder(false); }, [makerUnder, reel, focused]);
   useEffect(() => { if (!maker) setMakerUnder(false); }, [maker]);
   const lineStep = (n: LineNode): void => {
@@ -1834,6 +1853,17 @@ export function App(): JSX.Element {
     setMakerUnder(true); openReel(id, seen, line.length > 1 ? worksIn('.maker [data-page]', p).map((x) => line.find((y) => y.id === x.id) ?? x) : line);
   };
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
+  const makerActs = {
+    acts: { liked: (p: PageInfo) => marks.like.includes(p.id), onLike: (p: PageInfo) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p: PageInfo) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) },
+    onMenu: (id: string) => { setPick({ id, shelf: 'lounge' }); setMore(true); }, onOpen: (line: PageInfo[], id: string) => ofMaker(line, id, true), onPlay: (line: PageInfo[], id: string) => ofMaker(line, id, false),
+  };
+  /** Back from somebody's page or an open source project's: to the project they were gone to from, as it stood, to the settings, or to the work it was opened from. */
+  const leaveMaker = (): void => {
+    if (libStood && libStood.url !== maker) { setMaker(libStood.url); return; }
+    if (fromSet.current === maker) setProfile(true); fromSet.current = null;
+    const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); }
+    setMaker(null);
+  };
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
   // A new account's first agent (one-agent.ts): alone on the screen, with nothing playing under it.
@@ -1898,13 +1928,11 @@ export function App(): JSX.Element {
       {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
-    {maker && <Maker key={maker} page={maker} onSource={openSource} onMaker={setMaker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={() => { if (fromSet.current === maker) setProfile(true); fromSet.current = null; const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); } setMaker(null); }}
-        acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
-        onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
+    {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} out={me && !me.person ? () => signIn(`/?of=${maker.replace('https://github.com/', '')}`) : undefined} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => setProfile(true)} />
       <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
         onSaved={() => { setMenu(false); setIndexed('saved'); }} onOpen={(id) => { const p = savedOnes.find((x) => x.id === id); setMenu(false); if (p) openReel(id, true, savedOnes); }}
-        onLib={(l) => { setMenu(false); openSource(l, false); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
+        onLib={(l) => { setMenu(false); openSource(l); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
         onFind={() => { flushSync(() => { setMenu(false); setIndexed(tab === 'mine' ? 'mine' : 'all'); }); document.querySelector<HTMLInputElement>('.index-find input')?.focus({ preventScroll: true }); }} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.key ?? (beheld.id === sharedPage ? sharedKey : null)} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
@@ -1984,7 +2012,6 @@ export function App(): JSX.Element {
     {visitor.cloth}
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
-    {source && <SourceSheet of={source} onClose={() => setSource(null)} />}
     {aboutIt && page && <About onAsk={onGrid ? askCard : askHere} live={aboutLive} key={`about ${runOf(page) ? page.tr : page.id}`} run={runOf(page)} onSource={openSource} page={toldOf(page)} viaKey={page.key ?? (page.id === sharedPage ? sharedKey : null)} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
       onShare={page.journal || lent ? undefined : () => share()} shared={shared === page.id} reported={has('report')} onReport={() => setMore('report')} onTrash={own ? () => { goneBy.current = []; takeAway(page, 'trash'); } : undefined}
       onBack={() => setMore(false)} onPlay={() => { const q = pick; setMore(false); if (framed && beheld?.id === page.id) playFramed(); else if (!focus && !reeling) { setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); } }}
@@ -2027,7 +2054,7 @@ export function App(): JSX.Element {
     <Player onUp={setClip} />
   </div>
   {joining && <Room key="join" title={joins === 'born' ? WORDS.born : 'Make your artifact alive'} made end={<button className="round" type="button" aria-label="Close" onClick={() => setCurtain('closed')}><Close /></button>}>{joining}</Room>}
-  {signing && way && me?.asking && !me.person && way.href && <Asking asking={me.asking} href={signing.at ? startTo(signing.at.to) : way.href} onMe={setMe} onClose={unsign} />}
+  {signing && way && me?.asking && !me.person && way.href && <Asking asking={me.asking} href={signing.at || signing.to ? startTo(signing.at ? signing.at.to : signing.to!) : way.href} onMe={setMe} onClose={unsign} />}
   {signing && way && !(me?.asking && !me.person && way.href) && (signing.at
     ? <signing.Page page={signing.at.page} act={signing.at.act} way={way.href ? { ...way, href: startTo(signing.at.to) } : way} onClose={unsign} onTest={() => { const to = signing.at.to ?? '/'; void api.testIn(to).then(() => location.assign(to)); }} />
-    : <signing.Page way={way} first={signing.first} onReady={() => { settle.current(); lift.current?.now(); }} onClose={unsign} onTest={() => { setSigning(null); setCurtain('open'); answer(way); }} />)}</PutUp.Provider>;}
+    : <signing.Page way={way.href && signing.to ? { ...way, href: startTo(signing.to) } : way} first={signing.first} onReady={() => { settle.current(); lift.current?.now(); }} onClose={unsign} onTest={() => { const { to } = signing; if (to) { void api.testIn(to).then(() => location.assign(to)); return; } setSigning(null); setCurtain('open'); answer(way); }} />)}</PutUp.Provider>;}
