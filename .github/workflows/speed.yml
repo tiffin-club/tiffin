@@ -59,8 +59,10 @@ jobs:
           name: built
           path: built
           retention-days: 3
+  # Asked for by hand alone: on these Macs the simulator's Safari has not once opened for a driver yet.
   iphone:
     needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 45
     env:
