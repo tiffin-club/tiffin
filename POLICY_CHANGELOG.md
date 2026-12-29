@@ -4,6 +4,24 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: on staging, a word is read as it is said before it keeps a work in Mine
+
+**Why.** Works about nobody were held as somebody's own for a word alone: a nap in an app about sleep, a button that says `My list`,
+the sample lines an app shows before anyone writes in it, a letter of a sound kept in the page, a fraction read as a day, 날씨 read as
+somebody called 날.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), what a work holds is read closer:
+- What is said as `I` or `my` is not somebody's own on a button, in a list the code itself calls samples, presets, examples or a demo,
+  or in the rest of the code of a page that has such a list said as `I` and takes its visitor's own words. What was written in it
+  (its data) is, and so is a list by any other name.
+- A nap or a bedtime is a family's beside a child. Days and hours are somebody's plan where they begin their lines.
+- One word of a trade (단가, 마진) explains it, and two are somebody's sums. A word is not read inside another: 우주날씨, 자사주, 풀기밀어.
+- A picture, a sound or a typeface kept in the page as letters is no word.
+Everything else holds a work as it did: a phone number, an address to write to, where somebody lives, a name, a diary, health and money.
+
+**Effect.** For what is put up or changed on staging from now on, and for a work that is read again. Held by
+`app-shell/tests/personal.test.ts`, whose samples are made up.
+
 ## 2026-12-29: a person can have every change to their works wait for their yes
 
 **Why.** A change an app sends goes live by itself once its check passes. Whoever wants to see each one first had to have their agent
