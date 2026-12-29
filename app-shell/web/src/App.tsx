@@ -1428,7 +1428,7 @@ export function App(): JSX.Element {
     if (how === 'save') return;
     if (shutOf(p)) linkTo(p, true);
     setShared(p.id); window.setTimeout(() => setShared((x) => (x === p.id ? null : x)), SHARED_MS);
-    if ((unkept && askPage?.id === p.id) || p.yours) notify({ title: 'Link copied', line: 'It plays the page as everyone has it', color: p.color });
+    if ((unkept && askPage?.id === p.id) || p.yours) notify({ title: how === 'x' ? 'Opened in X' : 'Link copied', line: 'It plays the page as everyone has it', color: p.color });
   };
   // The person's own page to the Lounge, or back (owner 12-13): the row turns at once, a refusal turns it back; the Lounge's shelf is asked again.
   const [sent, setSent] = useState<Record<string, boolean>>({});
