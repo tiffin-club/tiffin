@@ -156,6 +156,6 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   };
   return <div className="reel" ref={box} role="region" aria-label="Lounge, one work at a time">
     <Leaves turn={turn} way="down" axisOnly lie={lie} start={Math.max(0, magazines.findIndex((m) => m.key === start))} covered={quiet} hand={hand} onMove={onMove} onAt={(key) => { at.current = key; onAt(key); }}
-      leaves={magazines.map((m) => ({ id: m.key, look: cardLook(workOf(m)), node: card(m) }))} />
+      leaves={magazines.map((m) => ({ id: m.key, look: () => cardLook(workOf(m)), node: () => card(m) }))} />
   </div>;
 }
