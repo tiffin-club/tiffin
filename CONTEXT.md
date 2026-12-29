@@ -467,6 +467,9 @@ The open source is of a version of the page, as its files are: what is told is t
 change is up, and a version brought back brings its own.
 An open source is a public repository that is on GitHub (`src/page/listed.ts`): one that is not there, and tiffin's own, which only keeps files, are left out of the
 list, and the agent that sent it is told.
+A library's **steward** (`src/page/steward.ts`) is somebody in tiffin whom GitHub says runs the repository: its owner, or one of an organization's with admin or maintain there. They ask
+for it themselves, GitHub is asked once and its key to them ended, and it stands for 90 days at most. It is said of the person, beside their name there, and never of the works or of tiffin:
+the project has approved neither. Whoever may only push to it, and whoever keeps a collection of other people's projects, is none. In code never a maintainer: that keeps a page fresh (`src/page/maintainer.ts`).
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
 **Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
