@@ -122,7 +122,7 @@ jobs:
       - name: Timed
         timeout-minutes: 18
         run: |
-          port=4801; args="live=$HOST"; mkdir -p speed
+          port=4801; args=""; mkdir -p speed
           for n in ${{ needs.build.outputs.names }}; do
             (nohup node tools/iphone/speed-serve.mjs "built/$n" $port "$HOST" > "speed/$n.log" 2>&1 &)
             args="$args $n=http://localhost:$port"; port=$((port+1))

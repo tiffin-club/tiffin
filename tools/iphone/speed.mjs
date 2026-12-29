@@ -36,7 +36,7 @@ class Driver {
 /** The same questions asked of WebKit by Playwright, on a phone's screen (--webkit): the iPhone's engine without the iPhone, where its simulator does not answer. */
 class Page {
   constructor(play) { this.play = play; }
-  async open() { this.browser = await this.play.webkit.launch(); this.page = await (await this.browser.newContext({ ...this.play.devices['iPhone 15 Pro'], hasTouch: false })).newPage(); this.page.setDefaultTimeout(45000); }
+  async open() { this.browser = await this.play.webkit.launch(); this.page = await (await this.browser.newContext({ ...this.play.devices['iPhone 15 Pro'], hasTouch: false })).newPage(); await this.page.addInitScript({ path: 'tools/iphone/shim.js' }); this.page.setDefaultTimeout(45000); }
   js(script, ...args) { return this.page.evaluate(([s, a]) => new Function(s).apply(null, a), [script, args]); }
   go(url) { return this.page.goto(url, { waitUntil: 'load', timeout: 60000 }); }
   async do(method, path) { return path === '/screenshot' ? (await this.page.screenshot()).toString('base64') : undefined; }
@@ -60,10 +60,11 @@ async function round(d, url, clock, note, shot) {
   await d.js(`if (!window.__pace) { window.__pace = []; ${clock}; PACE.paces(function (m) { m.at = performance.now(); window.__pace.push(m); }); }`);
   const [w, h] = await d.js('return [innerWidth, innerHeight]');
   const took = async (step, act, stands) => {
-    await sleep(1100); await d.js('window.__pace.length = 0');
+    await sleep(1100); await d.js('window.__pace.length = 0; window.__slow.length = 0');
     if (await act() === false) { note(`${step}: nothing to press`); await shot(step); return false; }
     await sleep(1100); if (stands && !await until(stands, 5000)) { note(`${step}: it did not come`); await shot(step); }
-    const got = await d.js('return window.__pace.slice()'); const m = got.find((x) => x.m !== 'scroll') ?? got[0]; if (!m) { note(`${step}: nothing was timed`); return false; }
+    const got = await d.js('return window.__pace.slice()'); const m = got.find((x) => x.m !== 'scroll') ?? got[0]; { const s = await d.js('return window.__slow.slice()'); s.sort((a, b) => a[0] - b[0]); const t0 = (s.find((x) => x[1] === 'POINTERUP') ?? s[0])?.[0] ?? 0; console.log('## ' + step + ' ' + (m ? [m.m, m.d, m.p, m.g].join(' ') : 'untimed') + ' of ' + got.map((x) => x.m).join()); for (const x of s) if (x[1] !== 'FRAME' || x[2] > 60) console.log('   ~', String(x[0] - t0).padStart(5), String(x[1]).replace(/\s+/g, ' ').slice(0, 90).padEnd(90), x[2], x[3] || ''); }
+    if (!m) { note(`${step}: nothing was timed`); return false; }
     note(null, { step, ...m }); return true;
   };
   const tap = (q) => async () => { const at = await d.js(AT, q); if (!at) return false; await d.finger({ type: 'pointerMove', duration: 0, x: at[0], y: at[1] }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, { type: 'pointerUp', button: 0 }); };
