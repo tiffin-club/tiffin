@@ -67,8 +67,8 @@ async function round(d, url, clock, note, shot) {
   const [w, h] = await d.js('return [innerWidth, innerHeight]');
   const took = async (step, act, stands) => {
     await sleep(1100); await d.js('window.__pace.length = 0; window.__slow.length = 0');
-    if (await act() === false) { note(`${step}: nothing to press`); await shot(step); return false; }
-    await sleep(1100); if (stands && !await until(stands, 5000)) { note(`${step}: it did not come`); await shot(step); }
+    if (await act() === false) { note(`${step}: nothing to press: ` + await d.js(`return [].map.call(document.querySelectorAll('.focus-chrome button, .app button'), function (b) { var r = b.getBoundingClientRect(); return b.className + '@' + Math.round(r.x) + ',' + Math.round(r.y); }).slice(0, 40).join(' | ') + ' ## ' + JSON.stringify(Object.assign({}, document.querySelector('.app') && document.querySelector('.app').dataset))`)); await shot(step); return false; }
+    await sleep(1900); if (stands && !await until(stands, 5000)) { note(`${step}: it did not come`); await shot(step); }
     const got = await d.js('return window.__pace.slice()'); const m = got.find((x) => x.m !== 'scroll') ?? got[0]; { const s = await d.js('return window.__slow.slice()'); s.sort((a, b) => a[0] - b[0]); const t0 = (s.find((x) => x[1] === 'POINTERUP') ?? s[0])?.[0] ?? 0; console.log('## ' + step + ' ' + (m ? [m.m, m.d, m.p, m.g].join(' ') : 'untimed') + ' of ' + got.map((x) => x.m).join()); for (const x of s) if (x[1] !== 'FRAME' || x[2] > 60) console.log('   ~', String(x[0] - t0).padStart(5), String(x[1]).replace(/\s+/g, ' ').slice(0, 90).padEnd(90), x[2], x[3] || ''); }
     if (!m) { note(`${step}: nothing was timed`); return false; }
     note(null, { step, ...m }); return true;
