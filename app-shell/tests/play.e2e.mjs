@@ -2,6 +2,7 @@
 //   npm run e2e            (SHOTS=<dir> to keep screenshots)
 // Checks what the unit tests cannot: the bridge runs inside the sandbox, reports time, holds and turns the page,
 // and a link the page shows leaves only through the app.
+import { agents } from './two.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -342,7 +343,7 @@ try {
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
   if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(pageTone)) fail('the ground behind the page is not its colour: ' + pageTone);
   for (const out of ['.focus-hand', '.focus-exit']) { await ph.locator(out).click(); await ph.waitForTimeout(500); }
-  await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
+  await agents(ph); await ph.waitForTimeout(600);
   const b2 = await band();
   if (b2.bg !== 'rgb(28, 28, 30)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });
