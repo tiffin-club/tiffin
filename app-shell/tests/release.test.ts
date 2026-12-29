@@ -53,6 +53,15 @@ describe('staging and Hermes ship together', () => {
     expect(release.match(/d1 migrations apply DB --remote[^\n]*/g)).toEqual(["d1 migrations apply DB --remote ${{ env.TARGET == 'staging' && '--env staging' || '' }}"]);
   });
 
+  it("the seller of memberships is its sandbox: staging and Hermes are given its settings, and production never", () => {
+    const at = (name: string): string => { const i = release.indexOf('- name: ' + name); return release.slice(i, release.indexOf('- name:', i + 1)); };
+    for (const n of ['POLAR_ACCESS_TOKEN', 'POLAR_WEBHOOK_SECRET', 'POLAR_PRODUCTS']) {
+      expect(at('Worker secrets')).toContain(`${n}: \${{ env.TARGET == 'staging' && secrets.${n} || '' }}`);
+      expect(at('hermes.tiffin.club with staging')).toContain(`${n}: \${{ secrets.${n} }}`);
+      expect(release.match(new RegExp(`secrets\\.${n}`, 'g'))).toHaveLength(2);
+    }
+  });
+
   it('the home page goes out on its own: promoting the app never deploys it', () => {
     expect(release).not.toMatch(/holding/);
     const home = read('.github/workflows/home.yml');

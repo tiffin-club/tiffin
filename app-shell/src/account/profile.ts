@@ -5,6 +5,7 @@ import { randomId } from './google.js';
 import { setOnlyMe } from '../page/byitself.js';
 import { setChangesWait } from '../page/confirm.js';
 import { setSpinsBy } from '../page/door.js';
+import { stopPaying, type PolarEnv } from '../membership/polar.js';
 import { UNDECIDED_CHILD } from '../page/report.js';
 import { audit } from '../admin/audit.js';
 
@@ -13,7 +14,7 @@ import { audit } from '../admin/audit.js';
  * photo, the tiffins they made, and deleting what tiffin keeps of them. Every change answers at once; the app moves
  * first and puts the old value back if refused (web/src/Profile.tsx).
  */
-export interface ProfileEnv { DB?: D1Database; R2?: R2Bucket }
+export interface ProfileEnv extends PolarEnv { R2?: R2Bucket }
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
   const h = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   for (const c of cookies) h.append('set-cookie', c);
@@ -100,6 +101,8 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
   if (path === '/api/delete' && request.method === 'POST') {
     // Not while a person is still to decide about a page of theirs for a child's safety (src/page/report.ts).
     if (await db.prepare(`SELECT 1 FROM pages WHERE made_by = ? AND id IN (${UNDECIDED_CHILD})`).bind(p.id).first()) return json({ error: 'UNDER_REVIEW' }, 409);
+    // Nor while what they pay for may go on without them.
+    if (!(await stopPaying(env, p.id))) return json({ error: 'STILL_PAID' }, 502);
     await dropOwn();
     await forgetPerson({ DB: db, ...(env.R2 ? { R2: env.R2 } : {}) }, p.id);
     // Only that it happened, under the id the person had: nothing of theirs is kept (A3).
