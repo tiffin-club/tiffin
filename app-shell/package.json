@@ -6,7 +6,7 @@
     "bridge": "node scripts/build-bridge.mjs",
     "kit": "node scripts/build-kit.mjs",
     "craft": "node scripts/build-craft.mjs",
-    "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.web.json && tsc -p tsconfig.web-tests.json",
     "test": "vitest run",
     "eval": "vitest run --config vitest.eval.config.ts",
     "gate": "node ../tools/smoke/gate.mjs",
