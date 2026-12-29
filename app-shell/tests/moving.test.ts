@@ -35,9 +35,9 @@ describe('the app moves', () => {
 describe('a work while the app moves', () => {
   const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8'), part = src.slice(src.indexOf('  function frame(f) {'), src.indexOf('  window.requestAnimationFrame = frame;'));
   /** How many of ten of the screen's frames a work draws that takes `ms` of each. */
-  const drawn = (ms: number, easing: boolean): number => {
+  const drawn = (ms: number, easing: boolean, unseen = false, waits: number[] = []): number => {
     let queue: ((t: number) => void)[] = [], now = 0, n = 0;
-    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void) => f() }, () => false, 0, [], false, 0, easing) as (f: () => void) => void;
+    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', 'unseen', 'offStage', 'yields', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void, t: number) => { waits.push(t); f(); } }, () => false, 0, [], false, 0, easing, unseen, false, () => false) as (f: () => void) => void;
     const draw = (): void => { n++; now += ms; frame(draw); }; frame(draw);
     for (let i = 0; i < 10; i++) { const q = queue; queue = []; for (const f of q) f(now); }
     return n;
@@ -45,6 +45,32 @@ describe('a work while the app moves', () => {
   it('draws every second frame where it takes much of one, and every one otherwise', () => {
     // Its first tells what it costs.
     expect([drawn(12, false), drawn(12, true), drawn(2, true)]).toEqual([10, 6, 10]);
+  });
+  it('one that is long at a frame leaves room between them, and one not looked at more, for the press that may come', () => {
+    const seen: number[] = [], beside: number[] = []; drawn(100, false, false, seen); drawn(100, false, true, beside);
+    expect([seen[0], beside[0]]).toEqual([16, 200]);
+    // It hears that it is beside as it begins to listen, not only once its files are in.
+    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/m\.tiffin === 'here'\) \{ if \(takenFrame\(\) !== frame\.current\) hold\(frame\.current\);/);
+  });
+  it('one beside the one looked at draws nothing, and goes on from there once the app is still or it is come to', () => {
+    const gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', 'cost', 'LONG', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
+    const at = (easing: boolean, unseen: boolean, cost = 3, focus = false): boolean => gate(false, true, { paused: false }, () => focus, easing, unseen, cost, 40);
+    expect([at(true, true), at(true, false), at(false, true)]).toEqual([true, false, false]);
+    // One that takes the thread whole for each frame waits too, but never in the person's hands.
+    expect([at(true, false, 300), at(false, false, 300), at(true, false, 300, true)]).toEqual([true, false, false]);
+    for (const k of ['ease', 'away']) expect(src.split('\n').find((l) => l.includes(`e.data.tiffin === "${k}"`))).toContain('if (!gate()) ungate();');
+  });
+  it('one beside it is laid out anew only once the app is still, and fits its place again as it is come to', async () => {
+    const { pins } = await import('../web/src/moving.js'); let tell = (): void => undefined, watching = true;
+    vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { tell = f; } observe() {} disconnect() { watching = false; } });
+    const place = { clientWidth: 369, clientHeight: 407 }, style: Record<string, unknown> = { removeProperty: (k: string) => { delete style[k]; } }, size = (): unknown => [style.width, style.height];
+    const off = pins({ parentElement: place, style } as never); expect(size()).toEqual(['369px', '407px']);
+    moves(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell(); expect(size()).toEqual(['369px', '407px']);
+    vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    // Gone and back before the app was still: nothing is laid out at all.
+    moves(); Object.assign(place, { clientWidth: 369, clientHeight: 407 }); tell(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell();
+    vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    off(); expect([size(), watching]).toEqual([[undefined, undefined], false]);
   });
 });
 
