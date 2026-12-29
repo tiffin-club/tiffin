@@ -3393,6 +3393,8 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
+/* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */
+.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
 .about .about-words h1 { font-size: var(--fs-7); line-height: 34px; }

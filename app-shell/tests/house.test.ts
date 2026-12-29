@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RailDown } from '../src/model/ask.js';
+import { LATEST } from '../src/model/family.js';
 import { houseRail, type HouseEnv } from '../src/model/rails/house.js';
 import { d1 } from './d1.js';
 
@@ -10,16 +11,20 @@ import { d1 } from './d1.js';
  */
 const ev = (type: string, data: object): string => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 const message = { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } };
-/** The provider as it answers: a streamed call as events, a plain one as a message. */
-function provider(): void {
+/** The provider as it answers: a streamed call as events, a plain one as a message. Gives the model each call was made on. */
+function provider(): string[] {
+  const models: string[] = [];
   vi.stubGlobal('fetch', async (_u: unknown, init: RequestInit) => {
-    if (!(JSON.parse(String(init.body)) as { stream?: boolean }).stream) return Response.json(message);
+    const sent = JSON.parse(String(init.body)) as { stream?: boolean; model: string };
+    models.push(sent.model);
+    if (!sent.stream) return Response.json(message);
     return new Response([
       ev('message_start', { message: { ...message, content: [], stop_reason: null } }),
       ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }), ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: 'ok' } }), ev('content_block_stop', { index: 0 }),
       ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } }), ev('message_stop', {}),
     ].join(''), { headers: { 'content-type': 'text/event-stream' } });
   });
+  return models;
 }
 afterEach(() => vi.unstubAllGlobals());
 
@@ -27,6 +32,16 @@ const TIERS = { chat: 'data', look: 'scout', write: 'write', top: 'top' } as con
 const say = (env: HouseEnv, tier: (typeof TIERS)[keyof typeof TIERS], person = 'p1'): Promise<unknown> => houseRail(env, person)!.chat({ tier, system: 's', user: 'u', maxTokens: 1000 });
 const code = async (p: Promise<unknown>): Promise<string> => p.then(() => 'ok', (e) => (e instanceof RailDown ? e.code : String(e)));
 const seeded = (raw: ReturnType<typeof d1>['raw'], key: string, n: number): void => { raw.prepare("INSERT INTO spend (key, day, n) VALUES (?, date('now'), ?)").run(key, n); };
+
+describe('the model of each tier', () => {
+  it('is the one the owner set, or the code\'s own', async () => {
+    const models = provider(), { db } = d1(), env: HouseEnv = { DB: db, ANTHROPIC_API_KEY: 'k' };
+    for (const tier of ['top', 'write', 'data'] as const) await say(env, tier);
+    expect(models.splice(0)).toEqual([LATEST.opus, LATEST.sonnet, LATEST.haiku]);
+    for (const tier of ['top', 'write', 'data'] as const) await say({ ...env, HOUSE_MODEL_TOP: 'set-top', HOUSE_MODEL_WRITE: 'set-write', HOUSE_MODEL_DATA: 'set-data' }, tier);
+    expect(models).toEqual(['set-top', 'set-write', 'set-data']);
+  });
+});
 
 describe('the house share per person, chat and making apart', () => {
   it('is 100 chat calls and 20 making calls a day', async () => {

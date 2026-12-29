@@ -1,13 +1,29 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, aboutOf, categoryOf } from '../src/page/tags.js';
+import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, aboutOf, categoryOf } from '../src/page/tags.js';
 import { featOf } from '../src/page/feat.js';
+import { publishPage, updatePage } from '../src/page/bundle.js';
+import { shareCopy } from '../src/page/copy.js';
+import { bucket } from './bucket.js';
+import { d1 } from './d1.js';
+import { told } from './told.js';
 
 /*
  * Tags at upload (owner 2026-12-20: "mcp로 올릴때 자동으로 태그 달아서 … 자체 평가 태그 효과적인 소비층을 노려서 … 노출되는
  * 건 하나"): the uploading agent gives one shown category, its own tags and who the page serves; none given, the category is
  * read from the page's own words. Kept in its feat, so the device recommends by them with no agent.
  */
+const PAGE = '<!doctype html><html><head><title>t</title></head><body><h1>Banff</h1></body></html>';
+const SAID_ABOUT = { cat: 'travel', tags: ['banff'], aud: ['a first trip'] };
+/** A page put up with SAID_ABOUT, and what is kept of any page's feat. */
+async function published() {
+  const { db, raw } = d1(), env = { DB: db, R2: bucket(), APP_ORIGIN: 'https://staging.tiffin.club' };
+  raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
+  const [made] = await publishPage(env, 'p1', { subject: 'Banff', title: 'Banff today', html: PAGE, category: 'travel', tags: ['banff'], audience: ['a first trip'] });
+  const featAt = (id: string): unknown => JSON.parse((raw.prepare('SELECT feat FROM pages WHERE id = ?').get(id) as { feat: string }).feat);
+  return { env, id: (made as { id: string }).id, featAt };
+}
+
 describe('what a page is about', () => {
   it('takes the category, tags and audience its agent gave, tidied and capped', () => {
     const a = aboutOf({ category: 'Sports', tags: ['F1', ' 2026  Season ', 'f1', '<b>'], audience: ['F1 fans', 'Data nerds', 'a', 'b'] }, 'The kid who won it all');
@@ -25,14 +41,16 @@ describe('what a page is about', () => {
   it('is kept in the page\'s feat, beside what its html is like', () => {
     expect(featOf('<canvas></canvas>', '#101010', { cat: 'games', tags: ['arcade'] })).toMatchObject({ kind: 'canvas', cat: 'games', tags: ['arcade'] });
   });
-  it('is asked for by publish_page, with the twelve categories to pick from', () => {
-    const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(m).toMatch(/category: \{ type: 'string', enum: Object\.keys\(CATEGORIES\)/);
-    expect(m).toMatch(/tags: \{ type: 'array', maxItems: TAGS_MAX/);
-    expect(m).toMatch(/audience: \{ type: 'array', maxItems: AUDIENCE_MAX/);
+  it('is asked for by publish_page, with the twelve categories to pick from', async () => {
+    const { category, tags, audience } = (await told()).tools.get('publish_page')!.inputSchema.properties;
+    expect(category).toMatchObject({ type: 'string', enum: Object.keys(CATEGORIES) });
+    expect(tags).toMatchObject({ type: 'array', maxItems: TAGS_MAX });
+    expect(audience).toMatchObject({ type: 'array', maxItems: AUDIENCE_MAX });
   });
-  it('a republished page keeps what its upload said it is about', () => {
-    expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/const about = was\?\.cat \?/);
+  it('a republished page keeps what its upload said it is about', async () => {
+    const { env, id, featAt } = await published();
+    expect((await updatePage(env, 'p1', id, { html: PAGE.replace('Banff', 'Banff, again') }))[1]).toBe(200);
+    expect(featAt(id)).toMatchObject(SAID_ABOUT);
   });
 });
 
@@ -44,23 +62,18 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(CHAPTER).toMatch(/Make your artifact alive: the subject itself is there[^.]*\. Real photographs and video/);
     expect(CHAPTER).toMatch(/<a href="https:\/\/\.\.\."> \(or window\.open\)[\s\S]*plays a YouTube[\s\S]*never embed a player frame/);
     expect(CHAPTER).toMatch(/its category \(the one shown\), its tags \(what it is about\) and its audience \(who it serves best\)/);
-    const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
+    const { instructions, tools } = await told();
     // 12-24: publish_page says it in a line and sends the agent there for the whole.
     const { FRAME } = await import('../src/connector/frame.js');
     for (const line of [MAGAZINE, REPORTED, QUALITY, TAGGED]) expect(FRAME.chapter).toContain(line);
     expect([FRAME.holds.card, FRAME.holds.links]).toEqual([FORMAT, LINKS]);
-    expect(m).toMatch(/one chapter of its subject\\'s magazine/);
-    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
-    expect(DIRECTIVES_TEXT).toMatch(/one chapter of its magazine/);
-    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
+    expect(tools.get('publish_page')!.description).toContain("one chapter of its subject's magazine");
+    expect(instructions).toMatch(/one chapter of its magazine/);
   });
   it('a chapter is read as well as played: it reports its subject from sources, and may run on (owner 12-22)', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER).toMatch(/read as well as played[\s\S]*sources[\s\S]*as many screens as the story needs/);
-    const m = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
-    expect(DIRECTIVES_TEXT).toMatch(/IF preview_page is listed -> preview_page BEFORE publish_page.*IF NO_AUDIO_ASSET/);
-    expect(m).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
+    expect((await told()).instructions).toMatch(/IF preview_page is listed -> preview_page BEFORE publish_page.*IF NO_AUDIO_ASSET/);
   });
   it('names no other brand than the players the app plays', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
@@ -70,8 +83,11 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     expect(aboutOf({}, '2026 F1 · Chapter 2', 'F1 2026')).toEqual({ cat: 'sports', tags: ['f1 2026'] });
     expect(readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8')).toMatch(/'about' in out && out\.about \? `\\n\$\{aboutLine\(out\.about\)\}`/);
   });
-  it('carries what a page is about into its Lounge copy, where the Lounge reads it', () => {
-    expect(readFileSync(new URL('../src/page/copy.ts', import.meta.url), 'utf8')).toMatch(/feat = excluded\.feat[\s\S]*SHARED, env\.PLACE \?\? '', r\.feat[,)]/);
+  it('carries what a page is about into its Lounge copy, where the Lounge reads it', async () => {
+    const { env, id, featAt } = await published();
+    const [copy, status] = await shareCopy(env, 'p1', id);
+    expect(status).toBe(200);
+    expect(featAt((copy as { id: string }).id)).toMatchObject(SAID_ABOUT);
   });
 });
 

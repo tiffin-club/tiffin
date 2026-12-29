@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PHONE } from '../src/make/critic.js';
 import { publishPage, updatePage } from '../src/page/bundle.js';
+import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
+import { SAID } from './floor.js';
 
 /*
  * Chapters of one tiffin are told apart by their titles (owner 12-21). A connected agent that sends a new page, or
@@ -62,7 +64,12 @@ describe("a tiffin's chapter titles, from a connected agent", () => {
   });
 
   it('the connector says what to do', async () => {
-    const { readFileSync } = await import('node:fs');
-    expect(readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8')).toMatch(/TITLE_TAKEN: 'Another chapter of this tiffin already has this title\. Give this page a title of its own/);
+    const w = world(), token = 't'.repeat(32), hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))).toString('hex');
+    w.raw.prepare("INSERT INTO apps (id, name, redirects, made_at) VALUES ('c_1', 'Claude', '[]', 0)").run();
+    w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_1', 'c_1', ?)").run(hash, Date.now() + 3_600_000);
+    expect((await publishPage(w.env, 'g_1', page('Ursids'), fetch, 'app:Claude'))[1]).toBe(200);
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'publish_page', arguments: { ...SAID, ...page('Ursids', { html: GOOD.replace('<h1>', '<h1 id="5">') }) } } });
+    const said = await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body }), { ...w.env, CSIDE: undefined } as never)).text();
+    expect(said).toContain('Another chapter of this tiffin already has this title. Give this page a title of its own');
   });
 });

@@ -112,7 +112,7 @@ describe('where it is', () => {
     expect(app).toMatch(/if \(talking\) return backCloses\(\(\) => setCurtain\('closed'\)\);/);
   });
   it('a card back from Focus holds the version it says: a new version is a new frame, never a step in the history', () => {
-    expect(read('InPlace.tsx')).toMatch(/<iframe key=\{version\} ref=\{frame\} name=\{APP_FRAME\} className="card-live"/);
+    expect(read('InPlace.tsx')).toMatch(/<iframe key=\{version\} ref=\{frame\} name=\{frameName\(p\.id\)\} className="card-live"/);
   });
   it('the new version stays unseen until it has drawn, and only its opacity moves', () => {
     expect(pages).toMatch(/if \(!swap \|\| !came\) return;/);

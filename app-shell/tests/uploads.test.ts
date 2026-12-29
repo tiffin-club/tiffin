@@ -4,6 +4,7 @@ import { connector } from '../src/connector/routes.js';
 import { CHUNK_MAX, startUpload, UPLOAD_HELD_MS } from '../src/connector/uploads.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { told } from './told.js';
 
 /*
  * A page sent in pieces: an app whose tool calls are capped near 64 KB (claude.ai) cannot hand publish_page a large html
@@ -274,10 +275,8 @@ describe('what the agent is told about where a page plays', () => {
     // A built app's files go by their paths, folders and all (probe 12-21): nothing tells the agent to flatten them.
     expect(JSON.stringify(await w.list())).not.toMatch(/no folders|flat,|plain file name/);
     expect(pub.description).toMatch(/img\/pic\.jpg/);
-    const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
-    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
-    expect(DIRECTIVES_TEXT).toMatch(/play on iPhone Safari at 390x844 by touch/);
+    const { instructions } = await told();
+    expect(instructions).toMatch(/play on iPhone Safari at 390x844 by touch/);
   });
 });
 
