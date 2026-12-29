@@ -3361,7 +3361,8 @@ button.came-tell { font-weight: 500; text-align: center; }
 .share-who b { font-weight: 500; }
 .share-ways { display: flex; gap: 4px; padding: 16px 16px 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
 .share-ways::-webkit-scrollbar { display: none; }
-.share-ways button { flex: none; width: 66px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
+/* Six of them on the narrowest phone: the last is seen to go on past the edge. */
+.share-ways button { flex: none; min-width: 58px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
 .share-ways button:active { transform: scale(.96); }
 .share-ways span { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .09); transition: background-color .2s, color .2s; }
 .share-ways svg { width: 24px; height: 24px; }
@@ -3370,8 +3371,9 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .share-veil { background: rgb(0 0 0 / .12); }
   .share { left: calc(50% - 200px); right: auto; width: 400px; top: max(16px, calc(50% - 280px)); bottom: auto; transform-origin: 50% 60%; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px rgb(0 0 0 / .5); animation-name: share-in; }
-  .share-ways { justify-content: center; gap: 16px; }
-  .share-ways button { width: 84px; }
+  .share-ways { justify-content: safe center; }
+  .share-ways:not(:has(> :nth-child(4))) { gap: 16px; }
+  .share-ways:not(:has(> :nth-child(4))) button { width: 84px; }
 }
 @keyframes share-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .share, .share-veil { animation: none; } }
