@@ -76,7 +76,7 @@ it('Details leads with the work\'s line', () => {
 describe('tiffin tells someone new what it is, once', () => {
   it('in its own words, signed out only, and it goes with the first touch', () => {
     const app = read('src/App.tsx');
-    expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && !closed[^\n]*&& sharedPage === null;/);
+    expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && !closed[^\n]*&& sharedPage === null && maker === null;/);
     expect(app).toMatch(/passing: true, title: 'Hello people\.', line: 'Upload your things to share with the others via MCP\.'/);
     expect(app).toMatch(/localStorage\.setItem\(GREETED, '1'\); notify\(/);
   });
