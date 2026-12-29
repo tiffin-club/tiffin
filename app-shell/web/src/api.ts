@@ -130,7 +130,7 @@ export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages:
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
 /** An open source project and what stands on it in the Lounge, its cover first (src/page/maker.ts builtWith), and who runs it (src/page/steward.ts). */
-export interface Built { url: string; name: string; /** How many in all. */ works: number; makers: { /** One of theirs: their page is asked by it. */ page: string; name: string; picture: string; likes: number; comments: number; top: string[] }[]; pages: PageInfo[]; /** Nobody runs it here yet, and GitHub can be asked who does. */ asks?: true; stewards?: { name: string; picture: string; page?: string }[] }
+export interface Built { url: string; name: string; /** How many in all. */ works: number; makers: { /** One of theirs: their page is asked by it. */ page: string; name: string; picture: string; likes: number; comments: number; top: string[] }[]; pages: PageInfo[]; /** Nobody runs it here yet, and GitHub can be asked who does. */ asks?: true; stewards?: { name: string; picture: string; page?: string; /** What they say of it. */ words?: string; /** Whoever asks. */ me?: true }[] }
 
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
 export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
@@ -348,6 +348,7 @@ export const api = {
   pair: (/** The open source project its first work is made with. */ on?: string) => post<{ code: string; expires_at: number; prompt: string }>('/api/connectors/pair', on ? { on } : {}),
   /** Where on GitHub somebody says that a project is theirs to run (src/page/steward.ts). */
   steward: (url: string) => post<{ go: string }>('/api/library/steward', { url }),
+  stewardSays: (url: string, words: string) => post<{ words: string }>('/api/library/steward', { url, words }),
   /** Whether that line still waits; null, not told. */
   pairWaits: async (): Promise<{ waits: boolean; by?: string } | null> => { const r = await fetch('/api/connectors/pair', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { waits: boolean; by?: string } : null; },
   switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),

@@ -2819,8 +2819,16 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .lib-who { display: grid; gap: 4px; padding: 8px 0 6px; animation: lib-who 280ms var(--ease); }
 @keyframes lib-who { from { opacity: 0; transform: translateY(-8px); } }
 .lib-who button { display: flex; align-items: center; gap: 12px; min-height: 44px; text-align: left; }
+.lib-voice { display: flex; align-items: center; gap: 12px; padding: 4px 0 24px; }
+.lib-voice > button { flex: none; min-height: 44px; display: grid; place-items: center; }
+.lib-voice p { min-width: 24px; font-size: var(--fs-11); line-height: 28px; text-wrap: pretty; overflow-wrap: anywhere; outline-offset: 6px; border-radius: var(--r-s); }
+.lib-voice p:empty::before { content: attr(aria-label); color: var(--t3); }
+.lib-none .lib-voice { padding: 8px 0 0; }
+.lib:not([data-room='small']) .lib-voice p { font-size: var(--fs-12); line-height: 32px; }
+.lib:is([data-room='side'], [data-room='big']) .lib-voice { padding: 16px 0 24px; }
 /* A face in it. */
 .lib .who { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-2); font-style: normal; font-weight: 500; color: #fff; }
+.lib .lib-voice .who { width: 40px; height: 40px; font-size: var(--fs-9); }
 .lib-who .who { width: 36px; height: 36px; font-size: var(--fs-3); }
 .lib-who b { display: block; font-size: var(--fs-4); line-height: 20px; font-weight: 500; }
 .lib-who em { font-size: var(--fs-8); line-height: 20px; font-style: normal; color: var(--t2); }

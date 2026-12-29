@@ -92,6 +92,19 @@ describe('a library\'s steward', () => {
     expect(calls.filter((c) => c.headers.get('authorization')?.includes(KEY)).every((c) => new URL(c.url).hostname === 'api.github.com')).toBe(true);
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => [c.url, c.body])).toEqual([['https://api.github.com/applications/app/token', JSON.stringify({ access_token: KEY })]]);
   });
+  it('says of it what they like, on its page, for as long as they run it', async () => {
+    const w = await world(), dana = await w.who('dana'), eve = await w.who('eve'); github(DANA, { '/repos/Dana/Sea': own() });
+    expect((await dana.say({ url: LIB, words: 'Early' })).status).toBe(403);
+    await dana.ask(LIB); expect(await (await dana.say({ url: LIB, words: '  One thread,\n sky and sea. ' })).json()).toEqual({ words: 'One thread, sky and sea.' });
+    expect((await eve.say({ url: LIB, words: 'Mine now' })).status).toBe(403);
+    expect(await w.by(LIB)).toEqual([{ name: 'dana', picture: '', github: 'Dana', words: 'One thread, sky and sea.' }]);
+    expect((await (await dana.go('/api/built?url=' + encodeURIComponent(LIB))).json() as { stewards: object[] }).stewards[0]).toMatchObject({ me: true });
+    // Asked of GitHub again, it stays; long words are cut; nothing takes it off; and it goes with them.
+    await dana.ask(LIB); expect((await w.by(LIB))![0]).toMatchObject({ words: 'One thread, sky and sea.' });
+    expect((await (await dana.say({ url: LIB, words: 'a'.repeat(400) })).json() as { words: string }).words).toHaveLength(120);
+    await dana.say({ url: LIB, words: '' }); expect((await w.by(LIB))![0]).not.toHaveProperty('words');
+    w.raw.exec("UPDATE library_stewards SET until = 1"); expect((await dana.say({ url: LIB, words: 'Late' })).status).toBe(403);
+  });
   it('leaves no key and no address of theirs anywhere', async () => {
     const w = await world(), dana = await w.who('dana'), log = [vi.spyOn(console, 'error'), vi.spyOn(console, 'log')].map((s) => s.mockImplementation(() => undefined));
     github(DANA, { '/repos/Dana/Sea': own() });
