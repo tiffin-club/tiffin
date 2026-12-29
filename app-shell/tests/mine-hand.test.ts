@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { behind, lean } from '../web/src/hand.js';
+import { Shot } from '../web/src/Piles.js';
 import type { Cover } from '../web/src/api.js';
 
 /* A work in Mine is a hand of cards: the versions behind it fan out to the right and down. They never lie over its name, and a version nobody kept a picture of is no blank card. */
@@ -41,5 +44,9 @@ describe('a hand of cards in Mine', () => {
   });
   it('keeps them all where the work has no picture either: they are of one kind', () => {
     expect(behind(of(undefined, [{ color: '#222' }, { color: '#333' }]))).toHaveLength(2);
+  });
+  it('says which version it is where one in the row was kept with no picture, and nothing over a picture', () => {
+    expect(renderToStaticMarkup(createElement(Shot, { color: '#070b14', n: 2 }))).toMatch(/<i aria-hidden="true" style="background:#070b14;color:[^"]+">2<\/i>/);
+    expect(renderToStaticMarkup(createElement(Shot, { color: '#070b14', picture: '/a.jpg', n: 2 }))).toMatch(/<i aria-hidden="true" style="background-image:[^>]+><\/i>/);
   });
 });

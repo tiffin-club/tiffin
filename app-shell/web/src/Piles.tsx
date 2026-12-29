@@ -40,10 +40,12 @@ export function Up({ id, onSwitch }: { id: string; onSwitch: ((id: string | null
 }
 /** What a work of theirs got back. */
 export const Got = ({ p, onMore }: { p: PageInfo; onMore: (id: string) => void }): JSX.Element => <button className="pile-got tap" type="button" aria-label={`${p.likes} likes, ${p.comments ?? 0} comments`} onClick={() => onMore(p.id)}><Heart size={20} />{p.likes}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round"><path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-7.500L7.500 20v-3.500H5a1.500 1.500 0 0 1-1.500-1.500V6.500A1.500 1.500 0 0 1 5 5z" /></svg>{p.comments ?? 0}</button>;
+/** One version in a row of them: its picture or, where none was kept, its number on its colour. */
+export const Shot = ({ color, picture, n }: { color: string; picture?: string; n: number | null }): JSX.Element => <i aria-hidden="true" style={faceOf({ color, ...(picture ? { cover: picture } : {}) }, '').look}>{picture ? null : n}</i>;
 /** Every version of the first one, the newest first, each pressed to be seen: where no bench has room for them. */
 function Strip({ c, onVersion }: { c: Cover; onVersion: (c: Cover, n: LineNode) => void }): JSX.Element {
   const nodes = useVersions(c);
-  return <div className="pile-strip" role="group" aria-label="Versions">{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><i style={faceOf({ color: c.color, ...(n.current && c.cover ? { cover: c.cover } : n.picture ? { cover: n.picture } : {}) }, '').look} /></button>)}</div>;
+  return <div className="pile-strip" role="group" aria-label="Versions">{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><Shot color={c.color} n={n.version} {...(n.current && c.cover ? { picture: c.cover } : n.picture ? { picture: n.picture } : {})} /></button>)}</div>;
 }
 /** How many versions it has, and how many works were made of it. */
 export const numbersOf = (c: Cover, own: PageInfo[]): { versions: number; spins: number } => ({ versions: Math.max(c.versions ?? 1, c.line?.length ?? 1), spins: own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) });
