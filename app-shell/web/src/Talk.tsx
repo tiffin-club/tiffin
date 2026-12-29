@@ -5,6 +5,7 @@ import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second, takesMore } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
 import { draftOf, keepDraft, MOST } from './draft.js';
+import { givenOf, keepGiven } from './given.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
 import { sayStands } from './grows.js';
 import { layOver } from './inplace.js';
@@ -57,7 +58,9 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const [text, setText] = useState(() => words ?? draftOf(page)), [files, setFiles] = useState<Gift[]>(() => given.get(page) ?? []), field = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [tall, setTall] = useState(1);
   // Words that were put there and not touched are nobody's draft.
   const put0 = useRef(words); useEffect(() => { keepDraft(page, text === put0.current ? '' : text); }, [text, page]);
-  useEffect(() => { if (files.length) given.set(page, files); else given.delete(page); }, [files, page]);
+  // On the device too (given.ts), and from there where the app was opened anew since; what they give or take out first stands.
+  const had = useRef(files); useEffect(() => { if (files.length) given.set(page, files); else given.delete(page); if (files !== had.current) void keepGiven(page, (had.current = files).map((g) => g.file)); }, [files, page]);
+  useEffect(() => { let is = true; if (!files.length) void givenOf(page).then((l) => { if (is && l.length && had.current === files) setFiles(had.current = l.map(giftOf)); }); return () => { is = false; }; }, [page]);
   const [ground, setGround] = useState<Ground | null>(null); useEffect(() => { let is = true; void groundFrom(cover, color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [cover, color]);
 
   /** What was said over it, the last last; words on their way to the server stand as they will. */
@@ -150,7 +153,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     const more = over && last && takesMore(last) && aim === app, ok = await (more ? onMore(last, t, gifts.map((g) => g.file)) : onSay(t, aim, second, gifts.map((g) => g.file))); sending.current = false; setGoing(null); setTurned(false);
     if (ok === 'held') return;
     if (!ok) { setText(t); setOver(over); setMode('type'); return; }
-    brought.delete(page); setSecond(null); keepDraft(page, ''); setText(''); if (gifts.length) setFiles([]);
+    brought.delete(page); setSecond(null); keepDraft(page, ''); setText(''); if (gifts.length) { given.delete(page); void keepGiven(page, []); setFiles([]); }
   };
   const says = useRef(say); says.current = say;
   useEffect(() => { if (mode !== 'sure') return; const t = window.setTimeout(() => void say(whole(heard!)), SURE_MS); return () => clearTimeout(t); }, [mode]);

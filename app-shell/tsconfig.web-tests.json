@@ -9,6 +9,7 @@
     "tests/draft.test.ts",
     "tests/family.test.ts",
     "tests/first-asks.test.ts",
+    "tests/given.test.ts",
     "tests/hearing.test.ts",
     "tests/homescreen-app.test.ts",
     "tests/jelly.test.ts",
