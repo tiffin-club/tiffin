@@ -20,14 +20,9 @@ import { Reel } from './Reel.js';
 import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
 import { Named } from './Named.js';
-import { jellied } from './jelly.js';
 
-/** Play gives under a finger, and has the bending glass under it. */
-export const pressed = (el: HTMLButtonElement | null): (() => void) | void => {
-  if (!el) return;
-  const give = jellied(el), glass = leadGlass(el);
-  return () => { give?.(); glass?.(); };
-};
+/** Play has the bending glass under it. */
+export const pressed = (el: HTMLButtonElement | null): (() => void) | void => (el ? leadGlass(el) : undefined);
 
 /** The shelf a page stands on. */
 export type Shelf = { id: 'lounge' | 'uploads' | 'saved' | 'shared' | 'read' | 'remembered'; label?: string; pages: PageInfo[] };

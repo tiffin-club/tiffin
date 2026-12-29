@@ -194,8 +194,8 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   floor is 28×28 pt and its default 44×44 pt; M3 asks 48×48 dp. Tiffin holds 44.
 - **Thumb zone**: the Stage's own controls (foot ‹/›, dots, rail, talk) sit in the lower third. Destructive actions
   stand apart from them. In B the way back is `✕` at the top right (owner 12-19); a pull down or the system back are under the thumb.
-- **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay, and
-  settles within 150 ms.
+- **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay: 4 px in
+  each way whatever the size, there within 190 ms, back as it is let go and never past its size (`web/src/press.ts`).
 - **Controls**: `touch-action: manipulation` (no double-tap zoom wait) (Vercel MUST); `-webkit-tap-highlight-color`
   set (Vercel SHOULD).
 - **Zoom is never shut off** (Vercel NEVER: `user-scalable=no`, `maximum-scale=1`). The one exception:
