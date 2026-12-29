@@ -1,3 +1,5 @@
+import { SPRINGS, way, type Way } from './motion.js';
+
 /**
  * The faces of one cube (owner 2026-12-20, final): the Lounge on the front, the person's Profile ('mine') on the face to
  * its right, as the pill reads left to right. Switching turns the cube a quarter about its vertical axis. Restored from
@@ -38,26 +40,13 @@ export function cubeMs(dist: number, v: number | undefined, w: number): number {
  */
 export const cubeTransform = (rest: boolean, deg: number): string => (rest ? 'none' : `translateZ(-50cqw) rotateY(${deg}deg)`);
 export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string => (rest && on ? 'none' : `rotateY(${faceAngle(slot)}deg) translateZ(50cqw)`);
-/** A face loads its pages when it is on, or while the cube turns; at rest, the face turned away holds no page off screen. */
-export const framesOn = (on: boolean, rest: boolean): boolean => on || !rest;
+/** How light a face is with the cube at an angle: whole where it faces the person, .6 a quarter away. */
+export const SIDE = .6;
+export const lightOf = (slot: Slot, deg: number): number => 1 - (1 - SIDE) * clamp(Math.abs(deg + faceAngle(slot)) / 90, 0, 1);
 
-/**
- * What a tab change does to the cube (staging 12-11: a blank Lounge). Another face: it turns. Back on the face drawn
- * before a turn began (two taps inside a frame): it lies flat at once, since no turn will end to flatten it. A turn or a
- * finger underway flattens it when it ends.
- */
-export const afterTab = (s: { tab: string; drawn: string; turning: boolean; leaning: boolean }): 'turn' | 'flat' | 'wait' =>
-  slotOf(s.tab) !== slotOf(s.drawn) ? 'turn' : s.turning || s.leaning ? 'wait' : 'flat';
-
-/**
- * Starts a turn once the 3D at the old angle has been drawn: on the second animation frame, or after `ms` if the browser runs
- * none (WebKit after a page sat still, staging 12-11), whichever comes first, and once. Returns what calls it off.
- */
-export type Frames = { request: (f: () => void) => number; cancel: (id: number) => void };
-export function startTurn(run: () => void, frames: Frames, ms = 120): () => void {
-  let done = false, b = 0;
-  const go = (): void => { if (done) return; done = true; run(); };
-  const a = frames.request(() => { b = frames.request(go); });
-  const t = setTimeout(go, ms);
-  return () => { done = true; frames.cancel(a); frames.cancel(b); clearTimeout(t); };
-}
+/** The cube on its way to an angle: from where it is at the speed it has, if it was going already. */
+export interface Turn { way: Way; since: number; to: number }
+export const turnTo = (to: number, was: Turn | null, stood: number, now: number): Turn => {
+  const t = was ? now - was.since : 0;
+  return { way: way(was ? was.way.at(t) : stood, to, SPRINGS.cube, was ? was.way.speed(t) : 0), since: now, to };
+};
