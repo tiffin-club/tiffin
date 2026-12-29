@@ -24,6 +24,8 @@ describe('spin_off, the second question', () => {
       expect(got, name).toContain('Everyone, or Spin-offs too?');
       expect(got, name).toContain('send it explicitly');
       expect(got, name).toContain('new works open to no spin-offs');
+      // Read again on every later call: with no condition it sent the agent back to a person who had answered.
+      expect(got, name).toContain('unless they have already answered it for this work');
     }
   });
 

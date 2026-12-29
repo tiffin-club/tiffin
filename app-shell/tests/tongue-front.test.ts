@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { COVER_NAME } from '../src/page/covers.js';
 import { DARK_NAME } from '../src/page/shots.js';
 import { FRONTS_A_DAY, shootFront } from '../src/tongue/front.js';
-import { frontAt, FRONT_ASKED_MS, inTongue, isFront, wordsFor, type FrontMsg, type WordsEnv } from '../src/tongue/keep.js';
+import { frontAt, FRONT_ASKED_MS, inTongue, isFront, LAID, wordsFor, type FrontMsg, type WordsEnv } from '../src/tongue/keep.js';
 import { follow, translationsOf } from '../src/tongue/sent.js';
 import { handle } from '../src/worker.js';
 import { shotFor } from '../web/src/badge.js';
@@ -46,7 +46,7 @@ describe('a work\'s first screen in a tongue it has words in', () => {
     expect(w.fronts()).toEqual([{ front: A, to: 'en' }]);
     expect(await shootFront(w.env, A, 'en', NOW)).toBe('shot');
     expect(w.asked).toHaveLength(1); expect(w.asked[0]).toContain('"다시 시작":"Start again"'); expect(w.asked[0]).toContain('--tf-safe-top');
-    expect([w.front(), w.kept.has(frontAt(A, 'en'))]).toEqual([1, true]);
+    expect([w.front(), w.kept.has(frontAt(A, 'en'))]).toEqual([LAID, true]);
     // Asked again by whoever was waiting, it is not shot again; and it is no tongue of its own.
     expect(await shootFront(w.env, A, 'en', NOW)).toBe('idle'); expect(w.asked).toHaveLength(1);
     expect(Object.keys((await translationsOf(w.env, A))!.tongues)).toEqual(['en']);
@@ -105,6 +105,19 @@ describe('a work\'s first screen in a tongue it has words in', () => {
     // A tongue taken off takes its picture with it.
     await shootFront(w.env, A, 'en', NOW + 2); expect(await cover()).toBe(`/${COVER_NAME}?hl=en`);
     await follow(w.env, A, { en: null }, NOW + 3); expect([await cover(), w.kept.has(frontAt(A, 'en')), w.fronts().length]).toEqual([`/${COVER_NAME}`, false, 2]);
+  });
+
+  it('is shot again, once, where the words were laid over the work another way then, and stands until that is there', async () => {
+    const w = await pictured(), before = (n: number): void => { w.raw.prepare("UPDATE page_words SET made = json_set(made, '$.en.shot', ?) WHERE page_id = ?").run(n, A); }, cover = async () => (await inTongue(w.env.DB, [{ id: A, title: 'x', cover: '/' + COVER_NAME }], 'en'))[0]!.cover;
+    before(1); w.sent.length = 0; w.raw.prepare('DELETE FROM held').run(); await Promise.all([w.open(), w.open()]);
+    expect([await cover(), w.fronts()]).toEqual([`/${COVER_NAME}?hl=en`, [{ front: A, to: 'en' }]]);
+    expect([await shootFront(w.env, A, 'en', NOW + 1), w.front(), w.asked.length]).toEqual(['shot', LAID, 2]);
+    await w.open('en', NOW + 3 * FRONT_ASKED_MS); expect([w.fronts().length, await shootFront(w.env, A, 'en', NOW + 2)]).toEqual([1, 'idle']);
+    // One that does not come out this time leaves the one there was, and is not tried for ever.
+    before(1); w.at.answer = () => { throw new Error('The operation was aborted due to timeout'); };
+    expect([await shootFront(w.env, A, 'en', NOW + 3), w.front(), await cover(), w.kept.has(frontAt(A, 'en'))]).toEqual(['none', LAID, `/${COVER_NAME}?hl=en`, true]);
+    // Where there was none to keep there is none now.
+    before(0); expect([await shootFront(w.env, A, 'en', NOW + 4), w.asked.length]).toEqual(['idle', 3]);
   });
 
   it('is not kept where the words changed as it was shot', async () => {

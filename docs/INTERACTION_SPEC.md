@@ -224,6 +224,12 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
   front. A drag holds the near row 1:1, `←/→` and a tap go one further. A drag up or down, or `↑/↓`, looks at them
   from just over the floor to high above, and it stays so (before a card it comes back). With less motion there is no water.
+- **What a work is comes up over it** (`About.tsx`): where the work plays, on its card, over the whole screen or first in the Lounge, only the layer
+  comes up, clear at its top, and the work goes on under it, the same and heard; the other marks are away meanwhile. Elsewhere its picture stands there. Less motion: it is there at once.
+- **A list pulled down from its top** (`pull.ts`, the Lounge and Mine): it goes down under the finger, heavier the further it goes, and holds at
+  72 px, where the umbrella over it is open and the hand feels one light touch. Let go from there, it is asked for again: it lies back at once, its pictures
+  under frosted glass until the works are in, then a light goes down over them, row after row, and takes the glass along. Let go before, nothing is asked.
+  The same with a press or a key: the place one is on, pressed again (from further down, to its top first). Less motion: the glass fades.
 - **Overscroll**: modals, drawers and sheets `overscroll-behavior: contain` (Vercel MUST).
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a

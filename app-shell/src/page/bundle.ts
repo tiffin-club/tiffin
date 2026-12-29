@@ -14,6 +14,7 @@ import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, send
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
+import { answered, answeredSince, idsSaid, openAgain } from '../marks/answered.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
 import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/sent.js';
@@ -63,17 +64,18 @@ import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
+import { besides, listable, type LeftOut } from './listed.js';
 import { loadsOf, unnamed } from './loads.js';
 import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
-import { dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, termsOf, type Terms } from './terms.js';
-import { isSpinOff, mergeOpenSource } from './opensource.js';
+import { carriedFrom, dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, standsOn, termsOf, type Terms } from './terms.js';
+import { isSpinOff, mergeOpenSource, stoodOn } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
 import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
-import { childHeld, HELD, UNDER_REVIEW } from './report.js';
+import { childHeld, LISTED, UNDER_REVIEW } from './report.js';
 import { verdictOf, type Gates } from '../make/verdict.js';
 import { devicesOf, type Devices } from '../make/devices.js';
 import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/reads.js';
@@ -534,16 +536,20 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     if (!saysWhoPaid(all)) return [{ error: 'PAID_UNSAID' }, 400];
     if (terms.provenance) terms.provenance = all;
   }
+  // Only what is a public repository on GitHub is named (listed.ts).
+  const stands = was && Array.isArray(terms.open_source) ? await standsOn(env, was.id, apart?.name ?? null) ?? [] : [];
+  let unlisted: LeftOut[] = [];
+  if (Array.isArray(terms.open_source)) { const may = await listable(env.DB, terms.open_source, stands, get); terms.open_source = may.list; unlisted = may.out; }
   // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
   // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
   if (!was && parent && terms.open_source !== null) {
-    const list = mergeOpenSource((await shownTerms(env.DB, parent.id)).openSource ?? [], terms.open_source ?? []);
+    const list = mergeOpenSource(await carriedFrom(env.DB, parent), terms.open_source ?? []);
     terms.open_source = list.length ? list : null;
   } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
-    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has.
-    const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
-    terms.open_source = list.length ? list : null;
+    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has, that of the change this one is made upon.
+    terms.open_source = mergeOpenSource(stands, terms.open_source);
   }
+  if (terms.open_source) { unlisted = besides(unlisted, terms.open_source); if (!terms.open_source.length) terms.open_source = null; }
   // A spin-off of a work of slides is one too, until its own upload says otherwise.
   if (!was && parent && terms.slides === undefined) { const of = await saysSlides(env.DB, parent.id); if (of) terms.slides = of; }
   const opened = await openSent(env, personId, b, get);
@@ -674,12 +680,14 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
+  const quality = { ...(unlisted.length ? { unlisted } : {}), ...(byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source === undefined ? prior?.change.terms.open_source : terms.open_source, was).catch(() => ({}))) } : {}) };
   const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
+    // What the change under it answers, this one does too.
+    const answers = [...new Set([...prior?.change.answers ?? [], ...idsSaid(b.answers)])].slice(-80);
     const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
-      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
+      ...(answers.length ? { answers } : {}), b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
@@ -824,6 +832,7 @@ interface Change {
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
   /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked; /** Its words in other tongues, sent with it (src/tongue/sent.ts). */ translations?: Sent;
+  /** The comments it answers, by id (src/marks/answered.ts). */ answers?: string[];
 }
 interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean; /** What that one found. */ over?: Found | null }
 const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -840,6 +849,7 @@ async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, w
   // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
   if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
+  await answered(env.DB, was.id, c.answers ?? [], out.version);
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], was.id).catch(() => null));
   return { ...out, ...(kinds.length ? { asks: kinds } : {}) };
@@ -1033,7 +1043,11 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const [{ version, change }] = await Promise.all([
     record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
     kept(env.DB, row.track_id, by, now),
+    openAgain(env.DB, id, v.version),
   ]);
+  // It stands on what it stood on then.
+  const stood = await stoodOn(env.DB, id, v.version);
+  if (stood) await keepTerms(env.DB, id, { open_source: stood.length ? stood : null }, now);
   await followed(env, id);
   // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
   if (got.length || apart) await leave();
@@ -1109,7 +1123,8 @@ async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, 
     Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
   if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
   const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
-  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: {} };
+  const said = await answeredSince(env.DB, id, was.version);
+  const name = nextName(), change: Change = { ...(said.length ? { answers: said } : {}), at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: { open_source: (await shownTerms(env.DB, id)).openSource ?? null } };
   await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
   const [out, status] = await revertPage(env, personId, id, was.version);
   if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }
@@ -1372,7 +1387,7 @@ export async function pagesOf(db: D1Database, personId: string, place: string): 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** Its maker lets others make spin-offs of it (remix.ts). */ spins?: true; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** What it weighs (weight.ts). */ bytes?: number; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE ${LISTED} ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
   // Its tiffin and when it was made: the app turns a tiffin's Lounge pages as one magazine's chapters, in the order made (web/src/magazine.ts).
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.spins ? { spins: true as const } : {}), ...(r.bytes !== null ? { bytes: r.bytes } : {}), ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
 }
@@ -1802,7 +1817,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The maker says whether others may remix it (src/page/remix.ts).
   if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
   // Its maker says where the code it is built from is kept (src/page/repo.ts).
-  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(env.DB, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
+  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(store, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.

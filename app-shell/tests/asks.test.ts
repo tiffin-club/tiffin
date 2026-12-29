@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PROPOSED } from '../src/ask/proposed.js';
 import { describe, expect, it } from 'vitest';
-import { asks, ASKS_A_MINUTE, PAGE_ASKS_A_MINUTE, QUIET_MS, WAITING_TTL, type Ask, type Beside } from '../src/ask/asks.js';
+import { asks, ASKS_A_MINUTE, LEFT, PAGE_ASKS_A_MINUTE, QUIET_MS, WAITING_TTL, type Ask, type Beside } from '../src/ask/asks.js';
 import { askTicket } from '../src/ask/ticket.js';
 import { mcp } from '../src/connector/mcp.js';
 import { pages } from '../src/page/bundle.js';
@@ -301,14 +301,26 @@ describe('an ask', () => {
     for (let i = 0; i < ASKS_A_MINUTE - PAGE_ASKS_A_MINUTE - 1; i++) expect((await post(other, `Other ${i}`)).status, String(i)).toBe(201);
     expect((await post(other, 'Too many now')).body.error).toBe('RATE_LIMITED');
   });
-  it('lets a waiting ask go after two days, so it holds no place among the twenty and no AI takes it', async () => {
+  it('answers at once whether an AI it may go to hears it now, beside the ask and never in it', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Paper boats'), at = Date.now();
+    const go = async (words: string, to?: string) => (await w.ana.app<{ ask: Ask; heard: boolean }>(`/api/pages/${id}/asks`, { words, ...(to ? { to } : {}) })).body;
+    for (const n of ['c_1', 'c_2']) w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'refresh', 'Ana', ?, ?)").run('r-' + n, n, at + 3_600_000);
+    const none = await go('Nobody is there'); expect(none.heard).toBe(false); expect(none.ask).not.toHaveProperty('heard');
+    w.raw.prepare("INSERT INTO ask_waits (hash, person_id, app_id, made_at, seen_at, until) VALUES ('w', 'Ana', 'c_1', ?1, ?1, ?1 + 9999999)").run(at);
+    expect((await go('Whoever comes')).heard).toBe(true); expect((await go('For Claude', 'Claude')).heard).toBe(true); expect((await go('For the other', 'ChatGPT')).heard).toBe(false);
+  });
+  it('ends a waiting ask after two days as one nobody came for, told once, so it holds no place among the twenty and no AI takes it', async () => {
     const w = await world(), id = await w.put(w.ana, 'Paper boats'), old = await w.say(w.ana, id, 'From long ago');
     w.raw.prepare('UPDATE asks SET at = at - ? WHERE id = ?').run(WAITING_TTL + 1, old.id);
-    // As the person reads it, as the app's list of what waits, and as an AI that calls for it: let go, not to be taken.
-    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ id: old.id, state: 'stopped' });
+    // As the person reads it, as the app's list of what waits, and as an AI that calls for it: over, not to be taken.
+    expect((await w.on(w.ana, id)).mine[0]).toMatchObject({ id: old.id, state: 'failed', said: LEFT });
     expect(text(await w.ana.ai('take_ask', {}))).not.toContain(old.id);
     expect(text(await w.ana.ai('take_ask', { id: old.id }))).toContain('waited two days');
-    expect(w.raw.prepare('SELECT state FROM asks WHERE id = ?').get(old.id)).toEqual({ state: 'stopped' });
+    expect(text(await w.ana.ai('update_page', { id, ask: old.id, change_description: 'Late', edits: [{ find: 'x', put: 'y' }] }))).toContain('waited two days');
+    expect(w.raw.prepare('SELECT state, said, app FROM asks WHERE id = ?').get(old.id)).toEqual({ state: 'failed', said: LEFT, app: null });
+    // Seen, it is not told again.
+    const told = async (): Promise<string[]> => (await w.ana.app<{ asks: Ask[] }>('/api/asks')).body.asks.map((a) => a.id);
+    expect(await told()).toContain(old.id); await w.ana.app(`/api/asks/${old.id}/seen`, {}); expect(await told()).not.toContain(old.id);
     // Nineteen others wait: with the stale one let go, one more is taken as the twentieth.
     for (let i = 0; i < 19; i++) w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state) VALUES (?, 'Ana', ?, ?, ?, ?, 'waiting')").run(`ak_fresh${String(i).padStart(7, '0')}`, id, id, `Fresh ${i}`, Date.now());
     expect((await w.say(w.ana, id, 'One more')).state).toBe('waiting');
