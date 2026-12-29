@@ -94,7 +94,7 @@ import { PICK_APP_URI, PICK_CARD_URI, pickers } from './picker.js';
 import { byCode, codeOf } from '../carried/bycode.js';
 import { visitsOn } from '../carried/visit.js';
 import { APP_URI, CARD_URI, cards, openPage, pageAction } from './card.js';
-import { HANDOVER, SLOW } from './handover.js';
+import { HANDOVER, PIECES, SLOW, WHOLE } from './handover.js';
 import { events, eventsOn } from './events.js';
 import { CHUNK_MAX, PARTS_MAX, appendChunk, dropUploads, fromUploads, startUpload, type Finish, type May } from './uploads.js';
 import { askedOf, askedTools, capabilitiesFor } from './capabilities.js';
@@ -254,7 +254,7 @@ const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 
  * description and input schema (toolbookOf). Ten to fourteen, so a host
  * that loads every schema up front carries only these.
  */
-export const CORE_TOOLS: readonly string[] = ['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload', 'page_status'];
+export const CORE_TOOLS: readonly string[] = ['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload', 'append_page_chunk', 'page_status'];
 const CORE = new Set<string>(CORE_TOOLS);
 /**
  * What each tool left off the list is for, in one line (find_capabilities kind tools): when to call it and what it gives.
@@ -270,7 +270,6 @@ const OFF_LIST: Record<string, string> = {
   revert_page: 'Bring a page back to an earlier version, or its earlier data (data_sha), under the same link; kept as a new version.',
   delete_page: 'Put a page of the person\'s in the Trash, when they ask: 30 days, then erased; restore_page brings it back.',
   restore_page: 'Bring a page back from the Trash, whole and under the same link.',
-  append_page_chunk: 'Send one piece (40-50 KB) of an upload from start_page_upload, by index; then publish_page with its upload_id.',
   tiffin_pages: 'The pages already in one of the person\'s tiffins, newest first, with their ids and when their data last changed.',
   list_datasets: 'The person\'s datasets: named tables of rows that their pages read by name.',
   get_dataset: 'The rows of one of the person\'s datasets, by key, a page at a time.',
@@ -618,9 +617,9 @@ const TOOLS = [
   },
   {
     name: 'start_page_upload',
-    description: 'Start an upload of a page\'s html, of one of its files, or of a whole built app as one zip (kind bundle), where one tool call can carry only about 64 KB (claude.ai). Returns an upload_id (up_...) and a put_url. A file in your code sandbox goes to the put_url whole, as it is, never retyped; the answer says how. Where the sandbox cannot reach it, give the person the file and the put_url: it opens a page where they put the file. Then give the id to publish_page: as upload_id for the html or the zip, or as an asset\'s upload_id for a file. With then (publish_page or update_page and its arguments, without the upload), the put_url makes that call once the file arrives, and its answer carries it as then: {ok, said}, said being what the call answers, link and all; a page refused keeps the upload, to call again with. An upload is held for a day, for this person alone; the put_url is its key, so give it to nobody else. ' + HANDOVER,
+    description: 'Start an upload of a page\'s html, of one of its files, or of a whole built app as one zip (kind bundle), where one tool call can carry only about 64 KB. Returns an upload_id (up_...) and a put_url. ' + PIECES + ' ' + WHOLE + ' It goes there as it is, never retyped; the answer says how. Where your sandbox cannot reach it, give the person the file and the put_url: it opens a page where they put the file. Then give the id to publish_page: as upload_id for the html or the zip, or as an asset\'s upload_id for a file. With then (publish_page or update_page and its arguments, without the upload), the put_url makes that call once the file arrives (after pieces, make it yourself), and its answer carries it as then: {ok, said}, said being what the call answers, link and all; a page refused keeps the upload, to call again with. An upload is held for a day, for this person alone; the put_url is its key, so give it to nobody else. ' + HANDOVER,
     inputSchema: { type: 'object', properties: {
-      kind: { type: 'string', enum: ['html', 'asset', 'bundle'], description: 'html: the page itself, sent as text; asset: one of its files, sent as base64; bundle: a zip of the app\'s built folder (index.html and every file, in their folders), up to 30 MB, best sent whole to the put_url' },
+      kind: { type: 'string', enum: ['html', 'asset', 'bundle'], description: 'html: the page itself, sent in pieces as text; asset: one of its files, sent in pieces as base64; bundle: a zip of the app\'s built folder (index.html and every file, in their folders), up to 30 MB, best sent whole to the put_url' },
       name: { type: 'string', description: 'For an asset: its path beside index.html, such as lake.jpg or img/lake.jpg' },
       then: { type: 'object', description: 'Optional: the call to make once the file arrives at the put_url, so the person approves one call. The upload goes in as upload_id (html, bundle) or as one more asset (asset, by its name)', properties: {
         tool: { type: 'string', enum: ['publish_page', 'update_page'] },
@@ -1006,6 +1005,16 @@ const blocked = (host: string, a: Record<string, unknown>): string => {
   return `If the sandbox cannot reach ${host} (a proxy's 403, or no such host), it still goes up now, and nobody has to change a setting: `
     + (a.kind === 'html' ? 'html of up to about 60 KB goes in the call itself as html, with nothing for the person to do; otherwise ' : '')
     + `give the person the file to download and the put_url as a link to tap. It opens a page with one place to put the file${tool ? ', and from there it goes up by itself and opens' : ''}. When they say it is sent, ${tool === 'update_page' ? 'look with list_page_versions' : tool ? 'look with tiffin_pages' : 'call publish_page with this upload_id'}${tool ? `; if it came back, call ${String(tool)} with this upload_id and you are told why` : ''}.`;
+};
+
+/** What start_page_upload answers. Html and a small file: the pieces first, and the put_url after them for what they cannot carry (handover.ts PIECES). A zip: whole to the put_url. */
+const startSaid = (r: { id: string; key: string }, a: Record<string, unknown>, origin: string): string => {
+  const then = a.then ? String((a.then as { tool?: unknown }).tool) : '', put = `put_url: ${origin}/mcp/upload/${r.id}?k=${r.key}`, stuck = blocked(new URL(origin || 'https://tiffin.club').host, a);
+  const makes = (answer: string): string => `When the file arrives, the put_url makes the ${then} call itself, and ${answer} says how it went (then.said), with the link: give that to the person.`;
+  if (a.kind === 'bundle') return `upload_id: ${r.id}\n${put}\nWhere the file is in your code sandbox, send it whole to put_url, as it is, without retyping it: curl -sS --fail-with-body -T <file> '<put_url>'. It answers its bytes and sha256: check them against the file. ${then ? SLOW + ' ' : ''}${stuck} ${then ? makes('curl\'s answer') : 'Then give upload_id to publish_page.'}\n${HANDOVER}`;
+  const asset = a.kind === 'asset';
+  return `upload_id: ${r.id}\nSend it with append_page_chunk, 40 to 50 KB a piece, from index 0: ${asset ? 'the file as its base64' : 'html as its own text'}. Each answer gives the bytes and sha256 of what arrived: check them against what you sent. `
+    + `${then ? `Then call ${then} yourself with those arguments and this upload_id` : 'Then give upload_id to publish_page'}${asset ? ', on the asset' : ''}.\n${put}\n${WHOLE} Send the file to it as the body of one PUT; it answers its bytes and sha256. ${then ? `${makes('its answer')} ${SLOW} ` : ''}${stuck}${asset ? '' : `\n${HANDOVER}`}`;
 };
 
 /**
@@ -1749,7 +1758,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           if (lacks.length) return ok(m.id, text(`Nothing was started: then's ${String((args.then as { tool?: unknown }).tool)} call would be refused without ${lacks.join(' and ')}. Add it to then.arguments and call this again.`, true));
           const r = name === 'start_page_upload' ? await startUpload(env.R2, who.person, args, Date.now(), by, who.app) : await appendChunk(env.R2, who.person, args);
           if ('error' in r) return ok(m.id, text(SAID[r.error]!, true));
-          return ok(m.id, text('id' in r ? `upload_id: ${r.id}\nput_url: ${origin}/mcp/upload/${r.id}?k=${r.key}\nWhere the file is in your code sandbox, send it whole to put_url, as it is, without retyping it: curl -sS --fail-with-body -T <file> '<put_url>'. It answers its bytes and sha256: check them against the file. ${args.then ? SLOW + ' ' : ''}${blocked(new URL(origin || 'https://tiffin.club').host, args)} ${args.then ? `When the file arrives, the put_url makes the ${String((args.then as { tool?: unknown }).tool)} call itself, and curl\'s answer says how it went (then.said), with the link: give that to the person.` : 'Then give upload_id to publish_page.'}${args.kind === 'asset' ? '' : `\n${HANDOVER}`}` : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.\npiece ${String(args.index)}: ${r.piece.bytes} bytes, sha256 ${r.piece.sha256}${r.together ? `\npieces 0 to ${r.together.last} together: ${r.together.bytes} bytes, sha256 ${r.together.sha256}` : ''}\nCheck them against what you sent (its text as UTF-8); a piece that differs is sent again at the same index.`));
+          return ok(m.id, text('id' in r ? startSaid(r, args, origin) : `Kept piece ${String(args.index)}: ${r.parts} piece${r.parts === 1 ? '' : 's'}, ${r.bytes} bytes so far.\npiece ${String(args.index)}: ${r.piece.bytes} bytes, sha256 ${r.piece.sha256}${r.together ? `\npieces 0 to ${r.together.last} together: ${r.together.bytes} bytes, sha256 ${r.together.sha256}` : ''}\nCheck them against what you sent (its text as UTF-8); a piece that differs is sent again at the same index.`));
         }
         if (name === 'get_page_source') return ok(m.id, await readBack(env, who, origin, String(args.id ?? ''), typeof args.file === 'string' && args.file ? args.file : undefined, args.offset === undefined ? 0 : Number(args.offset), false, Array.isArray(args.find) ? args.find.filter((w): w is string => typeof w === 'string' && !!w.trim()).slice(0, FINDS_MOST) : []));
         if (name === 'list_page_versions' || name === 'get_page_version' || name === 'revert_page') {
