@@ -37,7 +37,7 @@ function fly(e: Element | null, o: Rect, ms: number, delay = 0, a = 0, out = fal
 }
 
 const Face = ({ name, face }: { name: string; face?: string }): JSX.Element => (face ? <img className="who" src={face} alt="" referrerPolicy="no-referrer" /> : <i className="who" aria-hidden="true" style={{ background: tintOf(name) }}>{name.slice(0, 1).toUpperCase()}</i>);
-const Nums = ({ likes, said }: { likes: number; said: number }): JSX.Element => <span className="nums">{likes > 0 && <><Heart size={15} /><b>{num(likes)}</b></>}{said > 0 && <><Bubble size={17} /><b>{num(said)}</b></>}</span>;
+export const Nums = ({ likes, said }: { likes: number; said: number }): JSX.Element => <span className="nums">{likes > 0 && <><Heart size={15} /><b>{num(likes)}</b></>}{said > 0 && <><Bubble size={17} /><b>{num(said)}</b></>}</span>;
 const Arms = ({ arms, W, H, still: at }: { arms: readonly Arm[]; W: number; H: number; still?: boolean }): JSX.Element => <svg className="arms" width={W} height={H} aria-hidden="true" style={at ? { position: 'static', display: 'block' } : { left: 0, top: 0 }}>{arms.map((a, i) => <path key={i} d={a.d} pathLength={1} style={{ '--d': a.i } as CSSProperties} />)}</svg>;
 
 /** The same, of a page: its line is asked for, and again as `news` changes. */

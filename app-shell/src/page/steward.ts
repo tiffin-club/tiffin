@@ -5,6 +5,7 @@ import { hold, take } from '../account/held.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { sourceKey } from './opensource.js';
 import { repoName, repoOf } from './repo.js';
+import { LISTED } from './report.js';
 
 /*
  * A library's steward (CONTEXT.md): somebody in tiffin whom GitHub says runs the open source project that works stand on. They say
@@ -38,11 +39,11 @@ export function roleOf(who: GithubPerson, repo: GithubRepo | null): { role: Role
   return repo.mine.admin ? { role: 'admin' } : repo.mine.maintain ? { role: 'maintain' } : { no: 'NOT_STEWARD' };
 }
 
-export interface Steward { name: string; picture: string; github: string }
+export interface Steward { name: string; picture: string; github: string; /** The latest work of theirs in the Lounge: their page is asked by it. */ page?: string }
 /** Who stands as a project's stewards now, the first first; what is shown of them is what they show, and their name on GitHub. */
-export async function stewardsOf(db: D1Database, url: string, now = Date.now()): Promise<Steward[]> {
-  return (await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture, s.login AS github FROM library_stewards s JOIN people a ON a.id = s.person_id WHERE s.url = ? AND s.until > ? ORDER BY s.at, s.github_id`)
-    .bind(sourceKey(url), now).all<Steward>()).results;
+export async function stewardsOf(db: D1Database, url: string, place = '', since = 0, now = Date.now()): Promise<Steward[]> {
+  return (await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture, s.login AS github, (SELECT p.id FROM pages p WHERE p.made_by = a.id AND ${LISTED} ORDER BY p.lounge_at DESC LIMIT 1) AS page FROM library_stewards s JOIN people a ON a.id = s.person_id WHERE s.url = ? AND s.until > ? ORDER BY s.at, s.github_id`)
+    .bind(since, place, sourceKey(url), now).all<Omit<Steward, 'page'> & { page: string | null }>()).results.map(({ page, ...s }) => ({ ...s, ...(page ? { page } : {}) }));
 }
 
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {

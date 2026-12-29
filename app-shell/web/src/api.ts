@@ -129,6 +129,9 @@ export interface Lead { name: string; image: string }
 export type Made = { tiffin: { id: string; name: string }; leads: Lead[]; pages: number[]; yours: boolean; error?: undefined } | { error: string; tiffin?: undefined };
 export type Published = { tiffin: { id: string; name: string }; pages: number; error?: undefined } | { error: string; tiffin?: undefined };
 
+/** An open source project and what stands on it in the Lounge, its cover first (src/page/maker.ts builtWith), and who runs it (src/page/steward.ts). */
+export interface Built { url: string; name: string; /** How many in all. */ works: number; makers: { /** One of theirs: their page is asked by it. */ page: string; name: string; picture: string; likes: number; comments: number; top: string[] }[]; pages: PageInfo[]; stewards?: { name: string; picture: string; page?: string }[] }
+
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
 export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
 
@@ -145,7 +148,7 @@ export const api = {
   follow: (page: string, on: boolean): Promise<{ ok?: boolean }> => post('/api/maker/follow', { page, on }),
   /** What stands on one open source project in the Lounge. */
   drawer: async (): Promise<Drawer> => { const r = await fetch('/api/drawer', { credentials: 'same-origin' }); if (!r.ok) throw new Error('drawer ' + r.status); return r.json() as Promise<Drawer>; },
-  built: async (url: string): Promise<{ url: string; name: string; pages: PageInfo[] } | null> => { const r = await fetch(`/api/built?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { url: string; name: string; pages: PageInfo[] }) : null; },
+  built: async (url: string): Promise<Built | null> => { const r = await fetch(`/api/built?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as Built) : null; },
   maker: async (page: string): Promise<Maker | null> => {
     const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json()) as Maker) : null;
