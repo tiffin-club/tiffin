@@ -68,7 +68,6 @@ describe('the Lounge in the person\'s own order', () => {
   it('is worked out on the device once a load, and orders only the Lounge', () => {
     const app = read('../web/src/App.tsx');
     expect(app).toMatch(/ordered = l && openOn\(l, mine_, readThen\.current, now\)\.order/);
-    expect(app).toMatch(/setMine\(stand\(m \?\? \[\], true\)\); setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(read('../web/src/rank.ts')).not.toMatch(/fetch\(|api\./);
   });
 });

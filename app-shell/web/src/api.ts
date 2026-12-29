@@ -389,10 +389,12 @@ export async function chaptersOf(tr: string): Promise<Sheet | null> {
   const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
   return r?.ok ? (await r.json()) as Sheet : null;
 }
-export async function mineTiffins(): Promise<Cover[]> {
+/** None where they could not be read: what is shown stays. */
+export async function coversNow(): Promise<Cover[] | null> {
   const r = await fetch('/api/mine/tiffins', { credentials: 'same-origin' }).catch(() => null);
-  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : [];
+  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : null;
 }
+export const mineTiffins = async (): Promise<Cover[]> => (await coversNow()) ?? [];
 export async function saveTiffin(tr: string, on: boolean): Promise<boolean> {
   return (await fetch(`/api/tiffins/${encodeURIComponent(tr)}/save`, { method: on ? 'POST' : 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false;
 }
