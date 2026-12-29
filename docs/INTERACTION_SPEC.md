@@ -45,6 +45,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place, with the others of its group around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
+   **The drawer** (`Drawer.tsx`). The button before the two places (left of the mark where there is room) brings it in from the left in 400 ms; a press beside it, Escape, the system
+   back or a sweep to the left (past 28% of it, or quicker than .4 px a ms; it follows the hand) puts it away in 320, and what was looked at is where it was. No sweep from the edge opens it:
+   that is the phone's own back. A kind in it makes the Lounge that kind alone, from its top, its name where the mark was; the name opens the drawer again, and Back, or the Lounge pressed again, is all of it.
 3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work

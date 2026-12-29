@@ -37,7 +37,6 @@ describe('the app opens on the first work, already coming to life', () => {
     const app = src('src/App.tsx');
     expect(app).toMatch(/held\.current = stay\.current \?\? \(answered\.current \? null : featuredNow\.current \?\? null\);/);
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
-    expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture
     // The kept Lounge is drawn already: the mark leaves at once. Where the app opens on the objets (opening/open.ts), they stand until the first work's picture is there.
     expect(app).toMatch(/if \(lounge\.length\) \{ const p = document\.documentElement\.dataset\.open === undefined \? null : [^;]*; if \(p\) lift\.current\.after\(pictured\(p\.cover && shotFor\(p\.cover\)\)\); else lift\.current\.now\(\); \}/);

@@ -16,7 +16,7 @@ export interface Move {
 
 /** What a press is, by the first of these it is on. */
 const KINDS: readonly (readonly [string, string])[] = [
-  ['box', '.tabs button'], ['back', '.focus-exit, .view-back, .beside-back, .about-back, .tk-back, .index-back, .maker-close, .tree-back, .curtain-back'],
+  ['box', '.tabs button'], ['back', '.focus-exit, .view-back, .beside-back, .about-back, .tk-back, .index-back, .kind-back, .maker-close, .tree-back, .curtain-back'],
   ['play', '.lead-play, .view-play, .beside-play, .pile-play, .about-play'], ['details', '.focus-more, .view-more, .work-more'], ['talk', '.focus-say, .door, .view-say'],
   ['hand', '.focus-hand'], ['pause', '.focus-pause, .pause'], ['sound', '.sound, .focus-sound, .card-sound'], ['open', '.card'],
 ];

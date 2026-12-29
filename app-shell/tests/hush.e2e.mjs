@@ -38,7 +38,7 @@ try {
   await b.locator('.focus-exit').click(); await alone(true, 'back to its card'); await b.locator('.view-back').click(); await alone(null, 'back to the Lounge');
   await enter(); await b.locator('.focus-more').click(); await b.waitForTimeout(700); await b.keyboard.press('Escape'); await b.waitForTimeout(500); await b.keyboard.press('Escape'); await b.waitForTimeout(700); await b.keyboard.press('Escape'); await alone(null, 'the Lounge by way of its sheet');
   await b.locator('.tabs button', { hasText: 'Mine' }).click(); check((await alone(null, 'Mine')).length === 0, 'and nothing behind it'); await b.locator('.tabs button', { hasText: 'Lounge' }).click(); await alone(null, 'the Lounge again');
-  await b.locator('button[aria-label="Index"]').first().click(); check((await alone(null, 'the Index')).length === 0, 'and nothing under it');
+  await b.locator('.menu').click(); await b.locator('.drawer-find').click(); check((await alone(null, 'the Index')).length === 0, 'and nothing under it');
   }
   check(!who.errors.length, 'no error in the app ' + who.errors.join(' | '));
 } finally { await t.done(); }

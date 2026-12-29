@@ -3,7 +3,7 @@ import { fillFeats, fillKinds } from './feat.js';
 import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
 import type { By } from '../store/curator.js';
 import { followedOf, followOf, builtWith, makerOf } from './maker.js';
-import { loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
+import { LOUNGE_SEARCHED, loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
 import { copyIdOf, groupsOf, madeFrom } from './copy.js';
@@ -13,6 +13,8 @@ import { pilesOf, type Pile } from './line.js';
 import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
+import { drawerOf, sourcesFor } from './drawer.js';
+import { isKind, kindsOf, type Kind } from './kinds.js';
 import { inTongue } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
 
@@ -21,7 +23,7 @@ import { tongueOf } from '../tongue/which.js';
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { /** The Lounge: the kinds it is of (kinds.ts). */ kinds?: Kind[]; id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */
@@ -68,6 +70,11 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     if (!env.DB || !of) return json({ error: 'NOT_FOUND' }, 404);
     return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
   }
+  // What the drawer opens into: the kinds that hold a work, and whose pages stand under them (src/page/drawer.ts).
+  if (path === '/api/drawer' && request.method === 'GET') {
+    if (!env.DB) return json({ kinds: [], libs: [], people: [] });
+    return json(await drawerOf(near(request, env.DB), placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null));
+  }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
   if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {
     if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
@@ -110,17 +117,22 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const db = mine || marked ? env.DB : near(request, env.DB), from = { ...env, DB: db };
     // Mine leads with the pages the curator made for this person, then the Lounge pages and tiffins they made theirs, then the stores
     // they made into tiffins.
-    const shelf = !shops ? [] : mine ? (p ? await shops.mine(from, p.id) : []) : await shops.lounge(from, marked ? 200 : 12);
+    // One kind of the Lounge (src/page/kinds.ts): it is looked for past the works the whole of it shows.
+    const asked = url.searchParams.get('kind'), kind = !mine && !marked && isKind(asked) ? asked : null;
+    const shelf = !shops || kind ? [] : mine ? (p ? await shops.mine(from, p.id) : []) : await shops.lounge(from, marked ? 200 : 12);
     const made = [...(p ? [...await keyed(from, await ownPages(db, p.id, placeOf(env))), ...await keptPagesOf(from, p.id), ...(shops ? await shops.kept(from, p.id) : [])] : []), ...shelf.flatMap((g) => g.pages)];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const since = loungeSince(env);
-    const sent = mine ? [] : await loungePages(db, placeOf(env), since);
+    let sent = mine ? [] : await loungePages(db, placeOf(env), since, kind ? LOUNGE_SEARCHED : undefined);
+    const told = mine || marked ? [] : sent.map((x) => x.id), [slides, from0] = await Promise.all([slidesFor(db, told), sourcesFor(db, told)]);
+    const kinds = new Map(sent.map((x) => [x.id, kindsOf({ tags: x.feat?.tags, slides: slides.has(x.id), sources: from0.has(x.id) })]));
+    if (kind) sent = sent.filter((x) => kinds.get(x.id)!.includes(kind)).slice(0, 60);
     // A Lounge page from before features were kept is read once now (src/page/feat.ts), a few a time.
     if (!mine) await fillFeats(from, sent).catch(() => undefined);
     // Mine is only what the person keeps (owner 2026-12-19, the strip): nothing of theirs, it is empty, and the home says so by its shape.
     let pages: (PageInfo & { takes?: PageInfo[] })[] = mine ? made
       : marked ? [...sent.map(({ at: _, ...page }) => page), ...made, ...house]
-      : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), shelf.filter((g) => g.at >= since)), ...(since ? [] : house)];
+      : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), shelf.filter((g) => g.at >= since)), ...(since || kind ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
     const takes = mine ? await keyed(from, await takesOf(db, pages.map((x) => x.id))) : await takesOf(db, pages.map((x) => x.id));
@@ -163,7 +175,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
     // A work whose line has others in the Lounge stands on them there (docs/SPIN-OFF-LINE.md).
     const piles = !mine && !marked ? await pilesOf(db, placeOf(env), pages.map((x) => x.id)) : new Map<string, Pile>();
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(!marked && kinds.get(x.id)?.length ? { kinds: kinds.get(x.id) } : {}), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
   return null;
 }

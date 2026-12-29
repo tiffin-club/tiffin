@@ -11,8 +11,8 @@ export type Which = 'all' | 'mine' | 'saved';
 const NAMES: [Which, string][] = [['all', 'All'], ['mine', 'Mine'], ['saved', 'Saved']];
 
 /** Every work by its picture and name, narrowed by what is typed. */
-export function Index({ works, onOpen, onClose, hidden = false }: { works: Record<Which, PageInfo[]>; onOpen: (which: Which, id: string) => void; onClose: () => void; /** A work opened from here stands over it: it waits where it was. */ hidden?: boolean }): JSX.Element {
-  const [which, setWhich] = useState<Which>('all'), [words, setWords] = useState('');
+export function Index({ at = 'all', works, onOpen, onClose, hidden = false }: { /** Which it opens on. */ at?: Which; works: Record<Which, PageInfo[]>; onOpen: (which: Which, id: string) => void; onClose: () => void; /** A work opened from here stands over it: it waits where it was. */ hidden?: boolean }): JSX.Element {
+  const [which, setWhich] = useState<Which>(at), [words, setWords] = useState('');
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !hidden) { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);

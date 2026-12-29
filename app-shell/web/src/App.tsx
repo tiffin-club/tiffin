@@ -47,7 +47,11 @@ import { currentLook } from './look.js';
 import { Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
 import { Curtain, type Choice, type CurtainState, type Step, type Turn as Talk } from './Curtain.js';
-import { Index } from './Index.js';
+import { Index, type Which } from './Index.js';
+import { Drawer as DrawerSheet } from './Drawer.js';
+import { fromHand } from './drawer.js';
+import type { Drawer } from '../../src/page/kinds.js';
+import type { Kind } from '../../src/page/kinds.js';
 import { Header, type Tab } from './Header.js';
 import { Notice, type Note } from './Notice.js';
 import { goesWith, sentSays } from './lounge-send.js';
@@ -282,7 +286,11 @@ export function App(): JSX.Element {
   const [viewing, setViewing] = useState(false), viewed = useRef(false), reelBox = useRef<HTMLDivElement>(null);
   /** On a wide screen a work stands upright in the middle; turned, it takes the whole screen (styles.css). */
   const [flat, setFlat] = useState(false);
-  const [indexed, setIndexed] = useState(false);
+  const [indexed, setIndexed] = useState<Which | null>(null);
+  /** The kind the Lounge is at (src/page/kinds.ts); none, all of it. And the drawer the kinds are in. */
+  const [kind, setKind] = useState<Kind | null>(null), [menu, setMenu] = useState(false), [drawer, setDrawer] = useState<Drawer | null>(null);
+  /** The works of a kind past those the whole Lounge brings: they stand after it, for as long as the app is open. */
+  const further = useRef<PageInfo[]>([]), withPast = (l: PageInfo[]): PageInfo[] => [...l, ...further.current.filter((p) => !l.some((x) => x.id === p.id))];
   /** Focus holds the Lounge's own frame of its page (inplace.ts): the stage is clear over it and the Lounge it stands in is not inert. */
   const taken = useSyncExternalStore(onTake, takenNow) !== null && focus;
   // What this device saw of the person's pages' plays (strip.ts): a card played since is lit.
@@ -519,6 +527,8 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [sigs, me?.person?.email]);
   const [loaded, setLoaded] = useState(false);
+  const drawerRead = (): void => { void api.drawer().then(setDrawer, () => undefined); };
+  useEffect(() => { if (!kind) return; let on = true; void feed('lounge', kind).then((ps) => { if (!on) return; further.current = [...new Map([...further.current, ...ps].map((p) => [p.id, p])).values()]; setLounge(withPast); }, () => undefined); return () => { on = false; }; }, [kind]);
   /** The feed has answered once; the first work on screen now. */
   const answered = useRef(false), featuredNow = useRef<string | undefined>(undefined);
   // The feeds wait for who is here (P1-12, audit 12-21): asked before, they were asked again once /api/me answered.
@@ -544,7 +554,7 @@ export function App(): JSX.Element {
       held.current = stay.current ?? (answered.current ? null : featuredNow.current ?? null); answered.current = true;
       if (l) localStorage.setItem(LOUNGE, keepOf(l));
       sigsThen.current = mine_;
-      const pulledNow = renewing.current.splice(0); setMine((was) => stand(m ?? (pulledNow.length ? was : []), true)); setLounge((was) => stand(ordered ?? was, false)); setLoaded(true); pulledNow.forEach((r) => r());
+      const pulledNow = renewing.current.splice(0); setMine((was) => stand(m ?? (pulledNow.length ? was : []), true)); setLounge((was) => withPast(stand(ordered ?? was, false))); setLoaded(true); drawerRead(); pulledNow.forEach((r) => r());
     });
     return () => { on = false; };
   }, [landed, fresh, asked, me?.person?.email]);
@@ -563,7 +573,9 @@ export function App(): JSX.Element {
   const magazines = useMemo(() => todayFirst(followedFirst(magazinesOf(lounge, readThen.current, featured?.id), readThen.current, featured?.id), readThen.current, Date.now(), featured?.id), [lounge, featured]);
   /** Where the person stopped in each series, by its tiffin: its card stands there. */
   const [stops, setStops] = useState<ReadonlyMap<string, string>>(() => new Map());
-  const endlessMags = useMemo(() => endless(stoppedAt(magazines, stops), ROUNDS, stoppedAt(oneEach(magazines, featured?.id), stops)), [magazines, stops]);
+  /** What the Lounge shows: all of it, or the works of the kind it is at, in the same order. */
+  const kinded = useMemo(() => (kind ? magazinesOf(lounge.filter((p) => p.kinds?.includes(kind)), readThen.current) : magazines), [magazines, kind]), lead = kind ? undefined : featured?.id;
+  const endlessMags = useMemo(() => endless(stoppedAt(kinded, stops), ROUNDS, stoppedAt(oneEach(kinded, lead), stops)), [kinded, stops]);
   /** What the reel goes along (row.ts): the works of the list it was opened from, else the Lounge; and the series it goes through. */
   const [row, setRow] = useState<PageInfo[] | null>(null), [run, setRun] = useState<(Through & { tr: string }) | null>(null);
   const freshOf = (p: PageInfo): PageInfo => mine.find((x) => x.id === p.id) ?? lounge.find((x) => x.id === p.id) ?? p;
@@ -738,7 +750,7 @@ export function App(): JSX.Element {
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
   // The colour the next opening stands on: of the work it will open on, what was read since counted in (opened.ts).
-  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge, sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover && shotFor(first.cover)]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
+  useEffect(() => { if (!lounge.length) return; const first = openOn(lounge.filter((p) => !further.current.some((x) => x.id === p.id)), sigs, read, Date.now()).first; for (const [k, v] of [[GROUND, groundOf(first)], [FRONT, first?.cover && shotFor(first.cover)]] as const) if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); }, [lounge, sigs, read]);
   // A shut stage has no page to wait for: the mark leaves as soon as it says why.
   useEffect(() => { if (closed) lift.current?.now(); }, [closed]);
   const open = curtain === 'open';
@@ -1660,6 +1672,17 @@ export function App(): JSX.Element {
   /** The mark: out of Focus, and to the strip's top. */
   // The logo leads home: to the Lounge, and on the Lounge back to its first card (P2-17, audit 2), as a feed's logo goes to the top.
   const [home, setHome] = useState(0);
+  /** The Lounge of one kind, or all of it, from its top. */
+  const toKind = (k: Kind | null): void => {
+    setMenu(false); setIndexed(null); setMaker(null); setFocused(null); setReel(null); setRow(null); setTab('lounge');
+    if (k === kind) { listOn(document, LISTS.lounge)?.scrollTo({ top: 0 }); return; }
+    setKind(k); setOpening(false); cameTo.current = true;
+  };
+  const cameTo = useRef(false);
+  useLayoutEffect(() => { if (cameTo.current && !matchMedia('(prefers-reduced-motion: reduce)').matches) listOn(document, LISTS.lounge)?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.22, 1, .36, 1)' }); cameTo.current = false; }, [kind]);
+  const inKind = kind !== null && tab === 'lounge';
+  useEffect(() => (inKind ? backCloses(() => toKind(null)) : undefined), [inKind]);
+  const savedOnes = [...mine.filter((p) => p.kept), ...lounge.filter((p) => marks.favorite.includes(p.id) && !mine.some((m) => m.id === p.id))];
   const onMark = (): void => { if (tab === 'lounge' && !focused) { setHome((h) => h + 1); setOpening(false); } setReel(null); setFocused(null); setTab('lounge'); };
   // A cover plays the page it shows at once; its chapters join the line when they come, the page on stage among them.
   const playCover = (c: Cover, whole = false): void => { const p = pageOfCover(c); openReel(p.id, !whole || sideNow(), worksIn('.face[data-face="profile"] [data-key]', p)); if (c.count > 1) void chaptersIn(c.tr); };
@@ -1793,7 +1816,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
-            <Strip key={home} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -1804,7 +1827,7 @@ export function App(): JSX.Element {
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
-            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree && !menu} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
           </div>
@@ -1825,13 +1848,17 @@ export function App(): JSX.Element {
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      {indexed && <Index hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), saved: [...mine.filter((p) => p.kept), ...lounge.filter((p) => marks.favorite.includes(p.id) && !mine.some((m) => m.id === p.id))] }} onClose={() => setIndexed(false)} onOpen={(which, id) => {
+      {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
     {maker && <Maker key={maker} page={maker} onSource={openSource} onMaker={setMaker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={() => { if (fromSet.current === maker) setProfile(true); fromSet.current = null; const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); } setMaker(null); }}
         acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
         onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+      <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
+        onSaved={() => { setMenu(false); setIndexed('saved'); }} onOpen={(id) => { const p = savedOnes.find((x) => x.id === id); setMenu(false); if (p) openReel(id, true, savedOnes); }}
+        onLib={(l) => { setMenu(false); openSource(l, false); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
+        onFind={() => { flushSync(() => { setMenu(false); setIndexed(tab === 'mine' ? 'mine' : 'all'); }); document.querySelector<HTMLInputElement>('.index-find input')?.focus({ preventScroll: true }); }} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.key ?? (beheld.id === sharedPage ? sharedKey : null)} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
         onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} reported={has('report')} onReport={() => { if (!framedFocus) setPick({ id: beheld.id, shelf: 'lounge' }); setMore('report'); }} onTrash={own ? () => { goneBy.current = []; takeAway(beheld, 'trash'); } : undefined}
