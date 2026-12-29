@@ -42,7 +42,7 @@ describe('the bridge', () => {
     expect(pages).toMatch(/postMessage\(\{ tiffin: 'stage', on: id === current\?\.id, turns: axis \}/);
   });
   it('holds a drawn page\'s own frames and animations while the app holds it, in focus only under the pause menu', () => {
-    expect(bridge).toMatch(/return still \|\| \(drewOnce && typeof L === "object" && L\.paused && !inside\(\)\) \|\| \(easing && unseen\);/);
+    expect(bridge).toMatch(/return still \|\| \(drewOnce && typeof L === "object" && L\.paused && !inside\(\)\) \|\| yields\(\);/);
     expect(bridge).toMatch(/if \(gate\(\)\) gated\.push\(\[id = -\(\+\+gid\), f\]\);/);
     expect(bridge).toMatch(/if \(!gate\(\)\) ungate\(\);/);
     expect(bridge).toMatch(/animation-play-state:paused!important/);

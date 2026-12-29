@@ -37,7 +37,7 @@ describe('a work while the app moves', () => {
   /** How many of ten of the screen's frames a work draws that takes `ms` of each. */
   const drawn = (ms: number, easing: boolean, unseen = false, waits: number[] = []): number => {
     let queue: ((t: number) => void)[] = [], now = 0, n = 0;
-    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', 'unseen', 'offStage', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void, t: number) => { waits.push(t); f(); } }, () => false, 0, [], false, 0, easing, unseen, false) as (f: () => void) => void;
+    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', 'unseen', 'offStage', 'yields', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void, t: number) => { waits.push(t); f(); } }, () => false, 0, [], false, 0, easing, unseen, false, () => false) as (f: () => void) => void;
     const draw = (): void => { n++; now += ms; frame(draw); }; frame(draw);
     for (let i = 0; i < 10; i++) { const q = queue; queue = []; for (const f of q) f(now); }
     return n;
@@ -53,9 +53,11 @@ describe('a work while the app moves', () => {
     expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/m\.tiffin === 'here'\) \{ if \(takenFrame\(\) !== frame\.current\) hold\(frame\.current\);/);
   });
   it('one beside the one looked at draws nothing, and goes on from there once the app is still or it is come to', () => {
-    const w = { L: { paused: false } }, gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', 'offStage', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
-    const at = (easing: boolean, unseen: boolean): boolean => gate(false, true, w.L, () => false, easing, unseen, false);
+    const gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', 'cost', 'LONG', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
+    const at = (easing: boolean, unseen: boolean, cost = 3, focus = false): boolean => gate(false, true, { paused: false }, () => focus, easing, unseen, cost, 40);
     expect([at(true, true), at(true, false), at(false, true)]).toEqual([true, false, false]);
+    // One that takes the thread whole for each frame waits too, but never in the person's hands.
+    expect([at(true, false, 300), at(false, false, 300), at(true, false, 300, true)]).toEqual([true, false, false]);
     for (const k of ['ease', 'away']) expect(src.split('\n').find((l) => l.includes(`e.data.tiffin === "${k}"`))).toContain('if (!gate()) ungate();');
   });
   it('one beside it is laid out anew only once the app is still, and fits its place again as it is come to', async () => {

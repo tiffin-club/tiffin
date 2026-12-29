@@ -196,8 +196,10 @@
   // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
   performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
-    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen);
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || yields();
   }
+  // While the app moves, one not looked at draws nothing, nor does one that takes the thread whole for each frame: the hand's frames come first.
+  function yields() { return easing && (unseen || (cost > LONG && !inside())); }
   function frame(f) {
     var id;
     if (gate()) gated.push([id = -(++gid), f]);
@@ -213,7 +215,7 @@
   var cost = 0, easing = false, HALF = 5, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
   window.tiffinLater = LATER;
   function run(id, f, t) {
-    if (still) return gated.push([id, f]);
+    if (still || yields()) return gated.push([id, f]);
     var at = NOW();
     f(t - lost);
     cost = Math.max(cost * .9, NOW() - at);
@@ -327,7 +329,6 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data) return;
     if (e.data.tiffin === "still") { inMenu = e.data.on === true; tellHeld(); }
-    // While the app moves, one not looked at draws nothing at all.
     else if (e.data.tiffin === "ease") { easing = e.data.on === true; if (!gate()) ungate(); }
     else if (e.data.tiffin === "away") { unseen = e.data.on === true; tellHeld(); if (!gate()) ungate(); }
     // Out of Focus it is a card's page again, held or not as the card is.
