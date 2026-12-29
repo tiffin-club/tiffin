@@ -152,7 +152,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
-      {m.key === lent ? <Hole p={p} onNear={said} onStage={onStage} /> : <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides />}
+      {m.key === lent ? <Hole p={p} onNear={said} onStage={onStage} /> : <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides voice />}
       <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
     </div></>;
   };

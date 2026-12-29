@@ -57,12 +57,12 @@ try {
   };
   await app.locator('.face[data-face="lounge"][data-on] .work:first-child [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on the newest page not yet read'));
   await app.locator('.work:not(:first-child) .card').first().waitFor({ state: 'attached' });
-  // M1 (D6, owner 12-21): the card on screen plays its page in place, muted and untouchable; the press stays the card's.
+  // M1 (D6, owner 12-21): the card on screen plays its page in place, untouchable; the press stays the card's.
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
   if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
-  // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
-  if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
+  // The same frame goes on into the whole screen (#907) and may sound there, and starts silent under its name (src/play/sound.ts; what is heard: lounge-sound.e2e.mjs).
+  if ((await live.first().getAttribute('name')) !== 'tiffin-app') fail('the page in place does not start silent');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge scrolls up and down, and has no end (magazine.ts). A wheel or a swipe across moves nothing there, and never turns the cube to Mine.
   {

@@ -208,6 +208,7 @@
     return id;
   }
   var cost = 0, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
+  window.tiffinLater = LATER;
   function run(id, f, t) {
     if (still) return gated.push([id, f]);
     var at = NOW();
@@ -226,13 +227,14 @@
     for (var i = 0; i < q.length; i++) frame(q[i][1]);
   }
   // A timer that runs out while held is run as the work goes on; a beat (setInterval) is skipped.
-  var due = [];
+  // One leaving the screen for its card (sings) stands in what it draws alone: its timers are often what keeps its music going.
+  var due = [], sings = false;
   [["setTimeout", true], ["setInterval", false]].forEach(function(k) {
     var set = window[k[0]].bind(window);
     window[k[0]] = function(f, ms) {
       if (typeof f !== "function") return set(f, ms);
       var a = Array.prototype.slice.call(arguments, 2), id = set(function() {
-        if (!still) f.apply(window, a);
+        if (!still || sings) f.apply(window, a);
         else if (k[1]) due.push([id, f, a]);
       }, ms);
       return id;
@@ -253,7 +255,7 @@
     if (window[k]) window[k] = new Proxy(window[k], { construct: function(A, a, as) {
       var c = Reflect.construct(A, a, as);
       if (!c.suspend) return c;
-      var go = c.resume;
+      var go = c.tiffinGo = c.resume;
       c.resume = function() { if (!silent) return go.call(c); hushed.add(c); return Promise.resolve(); };
       contexts.push(c);
       c.addEventListener("statechange", function() { if (silent && c.state === "running") hushCtx(c); });
@@ -272,19 +274,25 @@
   function silence(on) {
     if (on === silent) return;
     silent = on;
+    // Its sound goes first (sound.ts), and only then does what makes it stop.
+    var fade = window.tiffinFade ? window.tiffinFade(on) : 0;
     if (on) {
-      document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
-      players.forEach(function(m) { if (!m.paused) { hushed.add(m); m.pause(); } });
-      contexts.forEach(function(c) { if (c.state === "running") hushCtx(c); });
+      if (fade) LATER(function() { if (silent) stopSound(); }, fade);
+      else stopSound();
       return;
     }
     var go = hushed;
     hushed = new Set();
     go.forEach(function(s) { (s.suspend ? s.resume() : s.play()).catch(function() {}); });
   }
+  function stopSound() {
+    document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
+    players.forEach(function(m) { if (!m.paused) { hushed.add(m); m.pause(); } });
+    contexts.forEach(function(c) { if (c.state === "running") hushCtx(c); });
+  }
   // Why it is held: under the app's menu, or off the stage (the app's 'pause'), and there only once it stands: its loader is let finish.
   var inMenu = false, offStage = false, unseen = false;
-  function tellHeld() { silence(inMenu || offStage || unseen); stand(inMenu || (offStage && stoodUp)); }
+  function tellHeld() { silence(inMenu || (offStage && !sings) || unseen); stand(inMenu || (offStage && stoodUp)); }
   // The keys down as it stopped: their lift is the menu's to hear, so the page is told it now, or it would run on by itself after.
   var down = new Map();
   addEventListener("keydown", function(e) { down.set(e.code, e); }, true);
@@ -321,6 +329,8 @@
     else if (e.data.tiffin === "inside" && e.data.on !== true) { inMenu = false; tellHeld(); }
     // From its start again, in the frame it has.
     else if (e.data.tiffin === "again") location.reload();
+    // The person's finger or key in the app (sound.ts): a context that waits here, silent, may run from now on.
+    else if (e.data.tiffin === "touch" && silent) hushed.forEach(function(s) { if (s.tiffinGo && s.state === "suspended") s.tiffinGo.call(s).catch(function() {}); });
   });
   // The screen turned while it stands: a canvas made anew is empty, so one frame is drawn, a moment on.
   // The camera (src/play/lens.client.js) asks the same as it moves: 'tiffindraw'.
@@ -1007,6 +1017,7 @@
     L.paused = e.data.on === true;
     // It goes on before its story is told so, and is held once its story has been (below).
     offStage = L.paused;
+    sings = offStage && e.data.sings === true;
     if (!offStage) tellHeld();
     if (L.paused !== !!was) calm(L.paused);
     if (!gate()) ungate();
@@ -1018,8 +1029,10 @@
     }
     var m = media();
     if (m) {
-      if (L.paused) m.pause();
-      else m.play().catch(function() {
+      // Its sound goes on over a screen that only moves, and goes out before it stops.
+      if (sings) return;
+      if (L.paused) LATER(function() { if (L.paused && !sings) m.pause(); }, window.tiffinFade ? window.tiffinFade(true) : 0);
+      else if (m.paused) m.play().catch(function() {
       });
       return;
     }
