@@ -15,7 +15,7 @@ export type Tier = (typeof TIERS)[number];
 /** How a subscription stands with whoever sells it. */
 export type State = 'active' | 'late' | 'ending' | 'ended';
 
-export interface Limits { /** Bytes of one work, and its files: the same for everyone (src/page/limits.ts). */ work: number; files: number; /** Bytes of all their works together. */ kept: number; /** Times a month tiffin plays a work of theirs to check it. */ checks: number; /** A library's new version played in the works that stand on it before it is out: nothing does it yet. */ library_runs: boolean }
+export interface Limits { /** Bytes of one work, and its files: the same for everyone (src/page/limits.ts). */ work: number; files: number; /** Bytes of all their works together. */ kept: number; /** Times a month tiffin's own browser plays something for them: a check, or a preview or a look their agent asks for (src/make/held.ts). */ checks: number; /** A library's new version played in the works that stand on it before it is out: nothing does it yet. */ library_runs: boolean }
 const GB = 1_000_000_000;
 const FREE: Limits = { work: PAGE_ALL_MAX, files: PAGE_FILES_MAX, kept: GB, checks: 100, library_runs: false };
 const PRO: Limits = { ...FREE, kept: 10 * GB, checks: 300 };
