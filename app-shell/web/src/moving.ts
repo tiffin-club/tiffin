@@ -33,9 +33,23 @@ export const setAlone = (on: boolean): void => { if (alone === on) return; alone
 /** A phone or a tablet: a finger, and little room. */
 export const small = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/**
+ * A work beside the one looked at keeps the size it is laid out in, though its place changes under a press (its card to the whole screen, and
+ * back): laid out anew it draws itself anew, whole, on the thread the press waits for. It takes its new size once the app is still. Undone, it fits its place.
+ */
+export function pins(f: HTMLElement): () => void {
+  const place = f.parentElement, size = (): [number, number] => [f.parentElement?.clientWidth ?? 0, f.parentElement?.clientHeight ?? 0];
+  if (!place || typeof ResizeObserver !== 'function') return () => undefined;
+  let at = size(), off = (): void => undefined;
+  const lay = (): void => { at = size(); if (at[0] && at[1]) { f.style.width = `${at[0]}px`; f.style.height = `${at[1]}px`; } };
+  const ro = new ResizeObserver(() => { const [w, h] = size(); off(); if (w !== at[0] || h !== at[1]) off = onceStill(lay); });
+  lay(); ro.observe(place);
+  return () => { ro.disconnect(); off(); f.style.removeProperty('width'); f.style.removeProperty('height'); };
+}
+
 /** Watches the hands on the app, and tells the works on the screen. */
 export function followsHands(host: Window & typeof globalThis): void {
   for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchmove', 'scroll', 'wheel', 'keydown'] as const) host.addEventListener(k, (e) => { if ((k !== 'pointermove' || (e as PointerEvent).buttons) && !(k === 'keydown' && (e as KeyboardEvent).repeat)) moves(); }, { capture: true, passive: true });
   if (small()) host.document.addEventListener('visibilitychange', () => { if (host.document.hidden) setAlone(true); else { moves(); onceStill(() => setAlone(host.document.hidden)); } });
-  onMoving((on) => { for (const f of host.document.querySelectorAll<HTMLIFrameElement>('iframe[data-drawn], .page iframe')) f.contentWindow?.postMessage({ tiffin: 'ease', on }, '*'); });
+  onMoving((on) => { for (const f of host.document.querySelectorAll<HTMLIFrameElement>('iframe.card-live, .page iframe')) f.contentWindow?.postMessage({ tiffin: 'ease', on }, '*'); });
 }

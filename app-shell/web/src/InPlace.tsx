@@ -7,7 +7,7 @@ import { Deck } from './Deck.js';
 import { endLent, holds, lentAt } from './lent.js';
 import { atRest, frameName, isBehind } from './kept.js';
 import { FADES_MS, hear, unheard } from './sound/heard.js';
-import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, small } from './moving.js';
+import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, pins, small } from './moving.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -88,6 +88,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const [anewer, setAnewer] = useState(0);
   useEffect(() => { if (run && !quiet && !mine && isBehind(frame.current)) setAnewer((n) => n + 1); }, [run, quiet, mine]);
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''} ${anewer}`;
+  // In the reel, whose place grows and shrinks around it.
+  useLayoutEffect(() => { const f = frame.current; return f && !mine && !lends && !(slides && p.slides) && run === 'held' && staged > 0 && f.closest('.leaf') ? pins(f) : undefined; }, [run, staged > 0, mine, lends, version]);
   useEffect(() => atRest(frame.current, !mine && run !== 'live'), [run, mine, version]);
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);

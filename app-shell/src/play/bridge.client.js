@@ -196,7 +196,7 @@
   // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
   performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
-    return still || (drewOnce && typeof L === "object" && L.paused && !inside());
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen && drewOnce);
   }
   function frame(f) {
     var id;
@@ -326,8 +326,9 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data) return;
     if (e.data.tiffin === "still") { inMenu = e.data.on === true; tellHeld(); }
-    else if (e.data.tiffin === "ease") easing = e.data.on === true;
-    else if (e.data.tiffin === "away") { unseen = e.data.on === true; tellHeld(); }
+    // While the app moves, one not looked at draws nothing at all.
+    else if (e.data.tiffin === "ease") { easing = e.data.on === true; if (!gate()) ungate(); }
+    else if (e.data.tiffin === "away") { unseen = e.data.on === true; tellHeld(); if (!gate()) ungate(); }
     // Out of Focus it is a card's page again, held or not as the card is.
     else if (e.data.tiffin === "inside" && e.data.on !== true) { inMenu = false; tellHeld(); }
     // From its start again, in the frame it has.

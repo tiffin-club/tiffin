@@ -46,6 +46,24 @@ describe('a work while the app moves', () => {
     // Its first tells what it costs.
     expect([drawn(12, false), drawn(12, true), drawn(2, true)]).toEqual([10, 6, 10]);
   });
+  it('one beside the one looked at draws nothing, and goes on from there once the app is still or it is come to', () => {
+    const w = { L: { paused: false } }, gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
+    const at = (easing: boolean, unseen: boolean, drew = true): boolean => gate(false, drew, w.L, () => false, easing, unseen);
+    expect([at(true, true), at(true, false), at(false, true), at(true, true, false)]).toEqual([true, false, false, false]);
+    for (const k of ['ease', 'away']) expect(src.split('\n').find((l) => l.includes(`e.data.tiffin === "${k}"`))).toContain('if (!gate()) ungate();');
+  });
+  it('one beside it is laid out anew only once the app is still, and fits its place again as it is come to', async () => {
+    const { pins } = await import('../web/src/moving.js'); let tell = (): void => undefined, watching = true;
+    vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { tell = f; } observe() {} disconnect() { watching = false; } });
+    const place = { clientWidth: 369, clientHeight: 407 }, style: Record<string, unknown> = { removeProperty: (k: string) => { delete style[k]; } }, size = (): unknown => [style.width, style.height];
+    const off = pins({ parentElement: place, style } as never); expect(size()).toEqual(['369px', '407px']);
+    moves(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell(); expect(size()).toEqual(['369px', '407px']);
+    vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    // Gone and back before the app was still: nothing is laid out at all.
+    moves(); Object.assign(place, { clientWidth: 369, clientHeight: 407 }); tell(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell();
+    vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    off(); expect([size(), watching]).toEqual([[undefined, undefined], false]);
+  });
 });
 
 describe('what is not seen is not painted', () => {
