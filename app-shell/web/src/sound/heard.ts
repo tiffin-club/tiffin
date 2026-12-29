@@ -34,7 +34,7 @@ export function unheard(f: Frame): void {
   going = window.setTimeout(() => { tell(on, false); on = null; pageSound(false); say(); }, 30);
 }
 /** The person's touch, for every work that is loaded. */
-const pass = (): void => document.querySelectorAll<Frame>(`iframe[name='${APP_FRAME}']`).forEach((f) => f.contentWindow?.postMessage({ tiffin: 'touch' }, '*'));
+const pass = (): void => document.querySelectorAll<Frame>(`iframe[name^='${APP_FRAME}']`).forEach((f) => f.contentWindow?.postMessage({ tiffin: 'touch' }, '*'));
 export function mute(is: boolean): void {
   muted = is; touched = true; if (!is) pass(); tell(on, !is); if (is) pageSound(false);
   try { localStorage.setItem(KEPT, is ? 'off' : 'on'); } catch { /* for this visit only */ }

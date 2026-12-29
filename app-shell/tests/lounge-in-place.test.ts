@@ -44,7 +44,7 @@ describe('the Lounge plays in place', () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   it('leaves every press to the card, starts it silent, and shows it once drawn', () => {
     // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts).
-    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} name=\{APP_FRAME\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen"/);
+    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} name=\{frameName\(p\.id\)\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen"/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
   });
