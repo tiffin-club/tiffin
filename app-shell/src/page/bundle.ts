@@ -15,7 +15,7 @@ import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers
 import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
+import { frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
 import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/sent.js';
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
@@ -1585,7 +1585,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const one = fileOf(file) === DARK_NAME && !(await env.R2.head(key(id, 'assets/' + DARK_NAME))) ? COVER_NAME : fileOf(file);
       // A file of a change its maker is shown; what the change does not hold is the page's (src/page/next.ts).
       const own = apart && one ? nextAsset(id, apart[1]!, one) : null;
-      const at = own && await env.R2.head(own) ? own : key(id, 'assets/' + one), since = request.headers.get('if-range');
+      // tiffin's own shot of it in the tongue asked for (src/tongue/front.ts), where there is one.
+      const hl = one === COVER_NAME && !apart ? tongueOf(url.searchParams.get('hl') ?? '') : null, put = hl && frontAt(id, hl);
+      const at = own && await env.R2.head(own) ? own : put && await env.R2.head(put) ? put : key(id, 'assets/' + one), since = request.headers.get('if-range');
       let asked = request.headers.has('range');
       let o = type ? await env.R2.get(at, asked ? { range: request.headers } : {}) : null;
       // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.
