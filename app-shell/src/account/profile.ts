@@ -3,6 +3,7 @@ import { bake, personOf, SESS } from './auth.js';
 import { forgetPerson } from './forget.js';
 import { randomId } from './google.js';
 import { setOnlyMe } from '../page/byitself.js';
+import { setChangesWait } from '../page/confirm.js';
 import { setSpinsBy } from '../page/door.js';
 import { UNDECIDED_CHILD } from '../page/report.js';
 import { audit } from '../admin/audit.js';
@@ -70,6 +71,12 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
   if (path === '/api/spins' && request.method === 'POST') {
     const on = ((await request.json().catch(() => ({}))) as { on?: unknown }).on === true;
     await setSpinsBy(db, p.id, on);
+    return json({ ok: true, on });
+  }
+  // Every change an app sends to a work of theirs waits for their yes, or goes up by itself (src/page/confirm.ts).
+  if (path === '/api/changes-wait' && request.method === 'POST') {
+    const on = ((await request.json().catch(() => ({}))) as { on?: unknown }).on === true;
+    await setChangesWait(db, p.id, on);
     return json({ ok: true, on });
   }
   if (path === '/api/photo' && request.method === 'POST') {
