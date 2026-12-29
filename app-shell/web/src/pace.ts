@@ -53,16 +53,18 @@ export function paces(say: (m: Move) => void): () => void {
     requestAnimationFrame(frame);
   };
   let down: { x: number; y: number; d: number; t: number; e: EventTarget | null } | null = null, scrolled = 0, scrolls = false;
+  // What a press moves by itself is the press's own: a scroll of the app's is no new move while one is counted.
+  let pressed = -Infinity;
   const for700 = (t0: number) => (now: number): boolean => now - t0 > AFTER_MS;
   on('pointerdown', (e) => { if (e.isPrimary) down = { x: e.clientX, y: e.clientY, d: performance.now() - e.timeStamp, t: e.timeStamp, e: e.target }; });
   on('pointerup', (e) => {
     const was = down; down = null; if (!was || !e.isPrimary || !(was.e instanceof Element)) return;
-    const d = Math.max(was.d, performance.now() - e.timeStamp), far = Math.hypot(e.clientX - was.x, e.clientY - was.y) > 24;
+    pressed = e.timeStamp; const d = Math.max(was.d, performance.now() - e.timeStamp), far = Math.hypot(e.clientX - was.x, e.clientY - was.y) > 24;
     if (!far) watch(kindOf(was.e), e.timeStamp, d, for700(e.timeStamp)); else if (was.e.closest('.leaves')) watch('turn', e.timeStamp, d, for700(e.timeStamp));
   });
   on('pointercancel', () => { down = null; });
   on('scroll', () => {
-    const now = performance.now(); scrolled = now; if (scrolls) return;
+    const now = performance.now(); scrolled = now; if (scrolls || now - pressed < AFTER_MS) return;
     scrolls = true; watch('scroll', now, 0, (t) => { if (t - scrolled < 150 && t - now < 4000) return false; scrolls = false; return true; });
   });
   return () => { run++; for (const f of off) f(); };
