@@ -20,7 +20,8 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).toMatch(/onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
     // Signed out, the tap brings the person to where signing in is; made, Focus stays on it once the strip has it again.
-    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); if \(page\.draft\) pressKeep\(localStorage, page\.id\); if \(!reach\('save', page\)\) begin\('hello'\); return; \}[\s\S]*?wanted\.current = r\.page; setLoaded\(false\); setFresh/);
+    expect(app).toMatch(/const fork = \(\): void => \{[\s\S]*?if \(!me\?\.person\) \{ setMore\(false\); if \(page\.draft\) pressKeep\(localStorage, page\.id\); if \(!reach\('save', page\)\) begin\('hello'\); return; \}[\s\S]*?nowTheirs\(r\.page\);/);
+    expect(app).toMatch(/const nowTheirs = \(id: string\): void => \{[^\n]*wanted\.current = id; setLoaded\(false\); setFresh/);
     expect(readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8')).not.toMatch(/Make it mine/);
     // The grid's menu has it too, for no rail stands there.
     expect(app).toMatch(/<CardRows [\s\S]*?onFork=\{on === 'lounge' && forkable\('lounge', page\.id\) \? fork : undefined\}/);
@@ -58,7 +59,7 @@ describe('making a Lounge tiffin yours, from the rail', () => {
     // A store page comes back as a fork, under another id: the link's own page is no longer wanted, or the next load
     // would take them back to it in the Lounge (VC Lounge D1, found on staging).
     expect(app).toMatch(/if \(!draft\) return api\.fork\(broughtIn, broughtIn === sharedPage \? sharedKey : null\)\.then\(theirs\);/);
-    expect(app).toMatch(/const theirs = [^\n]*wanted\.current = r\.page; setLoaded\(false\); setFresh\(\(f\) => f \+ 1\);/);
+    expect(app).toMatch(/const theirs = [^\n]*if \(!\('error' in r\)\) nowTheirs\(r\.page\);/);
     // A draft is kept only where Save was pressed on it in this browser: an address with mine=1 in it, whoever made it, keeps nothing.
     expect(app).toMatch(/return pressedKeep\(localStorage, broughtIn\) \? api\.keep\(broughtIn, toKeep\.key\)/);
   });

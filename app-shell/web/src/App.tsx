@@ -809,7 +809,9 @@ export function App(): JSX.Element {
   }, [curtain]);
 
   // The line Focus goes along, and the page on stage. A page gone from it (hidden, deleted) leads out of Focus.
-  const pages = focused ? (typeof focused.line === 'string' ? [...shelves, ...mineShelves].find((b) => b.id === focused.line)?.pages ?? [] : focused.line) : [];
+  // One just made theirs has left the shelf the link gave it for theirs, and is on the stage all the while (nowTheirs).
+  const bays = [...shelves, ...mineShelves], lineNow = focused ? (typeof focused.line === 'string' ? bays.find((b) => b.id === focused.line)?.pages ?? [] : focused.line) : [];
+  const pages = focused && wanted.current === focused.id && !lineNow.some((p) => p.id === focused.id) ? bays.find((b) => b.pages.some((p) => p.id === focused.id))?.pages ?? lineNow : lineNow;
   const at = focused ? pages.findIndex((p) => p.id === focused.id) : -1;
   /** Focus's turn to the next or previous work, for its key and its buttons (the edge sweep's own turn, Pages.tsx). */
   const turner = useRef<Turner | null>(null);
@@ -1650,6 +1652,8 @@ export function App(): JSX.Element {
       () => notify({ title: 'Report not sent', line: title }));
   };
   const has = (kind: keyof Marks): boolean => Boolean(page && marks[kind].includes(page.id));
+  /** A page made theirs opens once their own shelf has it. One a link brought as a draft is no page of the link's any more: what the link said of it stood before what Mine says. */
+  const nowTheirs = (id: string): void => { if (named.current?.page.id === id) { named.current = null; shelfless.current = id; } wanted.current = id; setLoaded(false); setFresh((f) => f + 1); };
   // A Lounge page made the person's own (spec 12-11, Lounge Fork): kept 1:1 in Mine; Focus stays on it, now on Mine's shelf.
   const fork = (): void => {
     if (!page) return;
@@ -1657,7 +1661,7 @@ export function App(): JSX.Element {
     const was = page;
     void (was.draft ? api.keep(was.id, toKeep.key) : api.fork(was.id, was.key ?? (was.id === sharedPage ? sharedKey : null))).then((r) => {
       if ('error' in r) { notify({ title: 'Not saved', line: `${was.title} · ${forkRefused(r.error)}`, color: was.color }); return; }
-      signal(was.id, SAVE); setMore(false); wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1);
+      signal(was.id, SAVE); setMore(false); nowTheirs(r.page);
     });
   };
   // Back from signing in for something at the work their link brought (opening/reach.ts): it is done once the work is there.
@@ -1685,7 +1689,7 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!broughtIn || brought.current || !me?.person) return;
     brought.current = true;
-    const theirs = (r: { page: string } | { error: string }): void => { if (!('error' in r)) { wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1); } };
+    const theirs = (r: { page: string } | { error: string }): void => { if (!('error' in r)) nowTheirs(r.page); };
     void Promise.resolve(arriving).then((a) => {
       const draft = a && 'page' in a && a.page.draft ? a.page : null;
       if (!draft) return api.fork(broughtIn, broughtIn === sharedPage ? sharedKey : null).then(theirs);
