@@ -60,7 +60,7 @@ async function at([name, width, height], signed, look = 'dark') {
   await down(pair); await shot('line');
   const text = await cl.locator('.cl-line').textContent(), code = codeIn(text);
   if (calls.filter((c) => c === 'POST').length !== 1 || !code || !text.includes('/mcp/skill')) fail(`${tag}: one tap gave ${calls} and "${text}"`);
-  const laid = await p.evaluate(() => { const r = ['.cl-back', '.cl-paste h2', '.cl-six', '.cl-slip'].map((q) => document.querySelector(q).getBoundingClientRect()); return { in: r.every((b) => b.left >= 0 && b.right <= innerWidth), apart: r.slice(2).every((b, i) => b.top >= r[i + 1].bottom - 1), short: document.querySelector('.cl-fold').offsetHeight < 60, foot: r[3].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
+  const laid = await p.evaluate(() => { const r = ['.cl-back', '.cl-paste h2', '.cl-six', '.cl-slip'].map((q) => document.querySelector(q).getBoundingClientRect()); return { in: r.every((b) => b.left >= 0 && b.right <= innerWidth) && [...document.querySelectorAll('.cl-ai[data-large]')].every((e) => e.querySelector('b').getBoundingClientRect().right <= e.getBoundingClientRect().right - 4), apart: r.slice(2).every((b, i) => b.top >= r[i + 1].bottom - 1), short: document.querySelector('.cl-fold').offsetHeight < 60, foot: r[3].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
   if (!laid.in || !laid.apart || laid.short || (height > 640 && laid.foot > laid.hem) || !(await app())) fail(`${tag}: the line does not lie whole on the cloth: ${JSON.stringify(laid)}`);
   // Back, a press under it, Escape and a pull up: four ways out, and each time the same line comes back, for the one pasted already would end with a new one.
   await cl.locator('.cl-back').click(); await gone('Back');
@@ -82,7 +82,7 @@ async function at([name, width, height], signed, look = 'dark') {
   await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await gone('an agent coming in');
   await ctx.close();
 }
-/** One press on a face: the line is copied, narrows into the face and is gone, the AI opens half a second after, and coming back the title and a ring say which. */
+/** One press on a face: the line is copied, narrows into the face and is gone, the place to paste it stands there, the AI opens 1320 ms after the press, and coming back with nobody in a file can be added. */
 async function slips([name, width, height], reducedMotion = 'no-preference') {
   const tag = `${name}-slip-${reducedMotion}`, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900, reducedMotion, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); localStorage.setItem('tiffin.look', 'light'); } catch { /* none */ } });
@@ -95,18 +95,23 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
   const way = await p.evaluate(() => new Promise((done) => {
     const s = document.querySelector('.cl-slip'), a = s.getBoundingClientRect(), l = []; let t0 = performance.now(); const was = window.open; window.open = (...x) => { l.opened = performance.now() - t0; return was.apply(window, x); };
     t0 = performance.now(); document.querySelector('[data-goes=codex]').click();
-    const f = () => { const now = performance.now() - t0, r = s.getBoundingClientRect(); l.push([now, r.width / a.width, r.height / a.height, Number(getComputedStyle(s).opacity)]); if (now < 700) requestAnimationFrame(f); else done({ l, opened: l.opened }); }; f(); }));
+    const f = () => { const now = performance.now() - t0, r = s.getBoundingClientRect(); l.push([now, r.width / a.width, r.height / a.height, s.isConnected ? Number(getComputedStyle(s).opacity) : 0, document.querySelector('.cl-paste h2').textContent, document.querySelector('.cloth').style.getPropertyValue('--hy')]); if (now < 1700) requestAnimationFrame(f); else done({ l, opened: l.opened }); }; f(); }));
   const to = await came; if (new URL(to.url()).href !== 'https://chatgpt.com/codex') fail(`${tag}: it opened ${to.url()}`);
-  const pasted = await p.evaluate(() => navigator.clipboard.readText()).catch(() => ''); if (!pasted.includes(await cl.locator('.cl-code b').textContent())) fail(`${tag}: what is copied is "${pasted}"`);
-  if (reducedMotion === 'reduce') { if (way.opened > 60) fail(`${tag}: with less motion it still waits ${way.opened} ms`); }
-  else {
-    if (Math.abs(way.opened - 510) > 60) fail(`${tag}: the AI opened at ${way.opened} ms`);
-    const near = (ms) => way.l.reduce((a, b) => (Math.abs(b[0] - ms) < Math.abs(a[0] - ms) ? b : a)), mid = near(110), end = near(400);
+  const pasted = await p.evaluate(() => navigator.clipboard.readText()).catch(() => ''); if (!codeIn(pasted) || pasted !== await cl.locator('.cl-typed span').textContent()) fail(`${tag}: what is copied is "${pasted}"`);
+  if (Math.abs(way.opened - 1320) > 32) fail(`${tag}: the AI opened at ${way.opened} ms`);
+  const stood = way.l.find((x) => x[4] === 'Paste it in Codex')?.[0]; if (!(stood < (reducedMotion === 'reduce' ? 60 : 480))) fail(`${tag}: the place stood there at ${stood} ms`);
+  if (reducedMotion !== 'reduce') {
+    const near = (ms) => way.l.reduce((a, b) => (Math.abs(b[0] - ms) < Math.abs(a[0] - ms) ? b : a)), mid = near(110), end = near(380);
     if (!(mid[1] < .85 && mid[1] > .6 && mid[2] > mid[1] && mid[3] === 1) || !(end[1] < .3 && end[3] === 0)) fail(`${tag}: on its way the line was ${mid} and then ${end}`);
   }
   await p.bringToFront(); await p.waitForTimeout(700); await shot('2');
-  const is = await p.evaluate(() => ({ h: document.querySelector('.cl-paste h2').textContent, on: [...document.querySelectorAll('.cl-ai')].map((e) => getComputedStyle(e).opacity).join() }));
-  if (is.h !== 'Paste in Codex' || is.on !== '0.5,0.5,1,0.5,0.5,0.5') fail(`${tag}: come back it says ${JSON.stringify(is)}`);
+  const is = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), b = [r('.cl-paste h2'), r('.cl-field > em'), r('.cl-field'), r('.cl-acts')]; return { h: document.querySelector('.cl-paste h2').textContent, apart: b.slice(1).every((x, i) => i === 1 || x.top >= b[i].bottom), in: b.every((x) => x.left >= 0 && x.right <= innerWidth), foot: b[3].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')), field: r('.cl-field').height, typed: document.querySelector('.cl-typed').textContent }; });
+  if (is.h !== 'Paste it in Codex' || !is.apart || !is.in || is.foot > is.hem || !is.typed.includes(pasted.slice(0, 40)) || is.field < 112) fail(`${tag}: come back it says ${JSON.stringify(is)}`);
+  // Come back with nobody in: a file the AI made is put up from here.
+  if (await cl.locator('.cl-add').count()) fail(`${tag}: the file is asked for before they came back`);
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await cl.locator('.cl-add').waitFor(); await shot('late');
+  const sent = p.waitForRequest((r) => r.url().includes('/api/upload')); await cl.locator('input[type=file]').setInputFiles({ name: 'work.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><title>Work</title><h1>Work</h1>') }); await sent; await cl.waitFor({ state: 'detached' });
+  await p.locator('.curtain-body .pair').click(); await cl.waitFor(); await p.waitForTimeout(900); if (await cl.locator('h2').textContent() !== 'Open and paste') fail(`${tag}: opened anew it is not the choice`);
   // All of the line, unfolded over its code, and folded again.
   await cl.locator('.cl-code').click(); await p.waitForTimeout(700); await shot('3');
   const all = await p.evaluate(() => { const f = document.querySelector('.cl-fold').getBoundingClientRect(), b = document.querySelector('.cl-body').getBoundingClientRect(), c = document.querySelector('.cl-copy').getBoundingClientRect(); return { h: f.height, top: b.top, foot: c.bottom, y: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });

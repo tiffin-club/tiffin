@@ -12,11 +12,11 @@ describe('the line going into the face that was pressed', () => {
     near(80, [119.7, -235.6, 248.1, 75.5], 3);
     near(330, [287, -330.9, 84, 17.9], 3);
   });
-  it('is not seen once it is in, and the AI opens at 510 ms', () => {
-    expect([slipAt(80, DX, DY).on, slipAt(330, DX, DY).on, SLIP.ms + SLIP.hold]).toEqual([1, 0, 510]);
+  it('is not seen once it is in, and the AI opens at 1320 ms', () => {
+    expect([slipAt(80, DX, DY).on, slipAt(330, DX, DY).on, SLIP.ms + SLIP.hold]).toEqual([1, 0, 1320]);
     expect(slipFrames(DX, DY)).toHaveLength(25);
   });
   it('goes to six places, each its own page for a new talk, and the code is in none of the addresses', () => {
-    expect(GOES.map((g) => [g.name, g.to])).toEqual([['Claude', 'https://claude.ai/new'], ['ChatGPT', 'https://chatgpt.com/'], ['Codex', 'https://chatgpt.com/codex'], ['Claude Code', 'https://claude.ai/code'], ['Gemini', 'https://gemini.google.com/app'], ['Grok', 'https://grok.com/']]);
+    expect(GOES.map((g) => [g.name, g.to])).toEqual([['ChatGPT', 'https://chatgpt.com/'], ['Claude', 'https://claude.ai/new'], ['Gemini', 'https://gemini.google.com/app'], ['Grok', 'https://grok.com/'], ['Codex', 'https://chatgpt.com/codex'], ['Claude Code', 'https://claude.ai/code']]);
   });
 });

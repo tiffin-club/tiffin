@@ -54,13 +54,13 @@ export function tapOf(row: { id: string; state: AgentRow['state'] }, url: string
   return { open: a.add(url), copy: a.copy ? url : null };
 }
 
-/** Where the line with a code is pasted (PasteAgent.tsx): a new talk in each. The code itself is never in an address. `wears` is the mark; `types`: the one that works in a terminal. */
+/** Where the line with a code is pasted (PasteAgent.tsx): a new talk in each. The code itself is never in an address. `wears` is the mark; `types`: the one that works in a terminal. The first two stand large. */
 export interface Goes { id: string; name: string; wears: string; to: string; types?: boolean }
 export const GOES: Goes[] = [
-  { id: 'claude', name: 'Claude', wears: 'claude', to: 'https://claude.ai/new' },
   { id: 'chatgpt', name: 'ChatGPT', wears: 'chatgpt', to: 'https://chatgpt.com/' },
-  { id: 'codex', name: 'Codex', wears: 'chatgpt', to: 'https://chatgpt.com/codex', types: true },
-  { id: 'code', name: 'Claude Code', wears: 'claude', to: 'https://claude.ai/code', types: true },
+  { id: 'claude', name: 'Claude', wears: 'claude', to: 'https://claude.ai/new' },
   { id: 'gemini', name: 'Gemini', wears: 'gemini', to: 'https://gemini.google.com/app' },
   { id: 'grok', name: 'Grok', wears: 'grok', to: 'https://grok.com/' },
+  { id: 'codex', name: 'Codex', wears: 'chatgpt', to: 'https://chatgpt.com/codex', types: true },
+  { id: 'code', name: 'Claude Code', wears: 'claude', to: 'https://claude.ai/code', types: true },
 ];

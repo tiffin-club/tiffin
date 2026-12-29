@@ -67,12 +67,22 @@ describe('paste to any agent', () => {
     await pass(3000); expect(says()).toBe(''); expect(page().querySelector('time')!.textContent).toBe('4:57');
     await pass(58_000); expect(page().querySelector('time')!.textContent).toBe('3:59');
   });
-  it('goes to the AI that is pressed: the line is copied, that AI opens in a tab of its own, and the title says where to paste', async () => {
+  it('goes to the AI that is pressed: the line is copied, the place to paste it stands there, and then that AI opens in a tab of its own', async () => {
     const copies: string[] = [], opened: string[] = []; vi.stubGlobal('navigator', { userAgent: 'test', clipboard: { writeText: async (t: string) => { copies.push(t); } } });
     (globalThis as unknown as { window: { open: unknown } }).window.open = (to: string) => { opened.push(to); return {}; };
     await show(); await tap(); const title = (): string => page().querySelector('.cl-paste h2')!.textContent!; expect(title()).toBe('Open and paste');
     await act(async () => { page().querySelector('[data-goes=codex]')!.click(); await vi.advanceTimersByTimeAsync(0); });
-    expect([title(), opened, copies]).toEqual(['Paste in Codex', ['https://chatgpt.com/codex'], [LINE, LINE]]); expect(made()).toBe(1);
+    expect([title(), opened, copies]).toEqual(['Paste it in Codex', [], [LINE, LINE]]); expect(page().querySelector('.cl-typed')!.textContent).toBe(LINE);
+    await pass(1319); expect(opened).toEqual([]); await pass(1); expect(opened).toEqual(['https://chatgpt.com/codex']); expect(made()).toBe(1);
+    // Its own button only goes, at once; Back is the choice again, and what was on its way goes no more.
+    await act(async () => { page().querySelector('.cl-goes')!.click(); }); expect(opened).toHaveLength(2);
+    await act(async () => { page().querySelector('.cl-back')!.click(); }); expect(title()).toBe('Open and paste');
+    await act(async () => { page().querySelector('[data-goes=grok]')!.click(); await vi.advanceTimersByTimeAsync(500); page().querySelector('.cl-back')!.click(); }); await pass(3000); expect(opened).toHaveLength(2);
+  });
+  it('where the copy is refused at a face, no place is shown and nothing opens: the line is there to be chosen by hand', async () => {
+    const opened: string[] = []; (globalThis as unknown as { window: { open: unknown } }).window.open = (to: string) => { opened.push(to); return {}; };
+    await show(); await tap(); await act(async () => { page().querySelector('[data-goes=claude]')!.click(); await vi.advanceTimersByTimeAsync(0); }); await pass(2000);
+    expect([page().querySelector('.cl-paste h2')!.textContent, opened, line()]).toEqual(['Open and paste', [], LINE]);
   });
   it('closed and opened again it is the same line: a new code would end the one already pasted', async () => {
     await show(); await tap();
