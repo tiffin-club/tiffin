@@ -3,7 +3,7 @@ import { eyeAt, far, feet, frame as framed, high, LOW, off, spot, type Frame, ty
 import { EYE, HIDDEN, opened, placed, ROUND, STAND } from './stand.js';
 import { cl, HALF, mix, OBJETS, out, PI, seg, sm, type Made } from './objets.js';
 import { BOX } from './name.js';
-import { GRADES, gradeFor, pace } from './pace.js';
+import { GRADES, gradeFor, pace, points } from './pace.js';
 import type { Cue } from './notes.js';
 import { Float, LEAN_CARD, Spin } from './spin.js';
 import { Water } from './water.js';
@@ -30,8 +30,10 @@ const BEATS = [{ i: 1, at: .66, pace: .62 }, { i: 5, at: 1.50, pace: .74 }, { i:
 export const SET = 4.05;
 /** Sooner made, too: someone was on their way to something. The two behind the card are there from the start. */
 const BEATS_ROUND = [{ i: 1, at: .24, pace: 1.25 }, { i: 4, at: .50, pace: 1.3 }, { i: 0, at: .82, pace: 1.3 }], SET_ROUND = 1.75;
-/** What a picture in the finest grade takes, for one in the coarsest. */
+/** What a picture in the finest grade takes, for one in the grade the unseen ones are drawn in. */
 const WHOLE = 3;
+/** How long one of them takes to be whole, and at what it is for (s). */
+const WHOLE_S = 2.15;
 /** How long the whole ring takes from lines to made (s). */
 export const MADE_S = 1.4;
 const HOLD = 3.9, STEP = 1.5, STEP_ROUND = 1.2, NAME_GOES = 3.16, NAME_COMES = .6;
@@ -104,7 +106,7 @@ class Objet {
     if (this.fade >= 0) { const u = cl(this.fade / .30); return { grow: 1 - u, made: 1 - sm(u * 1.15), line: sm(u * 2), act: 1 - u * .6, morph: 1 }; }
     const a = this.age;
     if (a < 0) return null;
-    return { grow: seg(a, .34, 1.22), made: sm(seg(a, .36, .70)), line: a < .34 ? 1 : 1 - sm(seg(a, .50, 1.0)), act: seg(a, 1.0, 2.15), morph: sm(seg(a, 0, .5)) };
+    return { grow: seg(a, .34, 1.22), made: sm(seg(a, .36, .70)), line: a < .34 ? 1 : 1 - sm(seg(a, .50, 1.0)), act: seg(a, 1.0, WHOLE_S), morph: sm(seg(a, 0, .5)) };
   }
 }
 
@@ -118,7 +120,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   let S: Studio | null = null, items: Objet[] = [];
   try { const s = S = new Studio(canvas); items = order.map((k, i) => new Objet(k, i, s, round ? LEAN_CARD : undefined)); } catch { S = null; canvas.hidden = true; }
 
-  let W = 0, H = 0, wide = false, dpr = 1, /** How finely it is drawn (pace.ts): the pictures nobody sees, the least. */ grade = GRADES.length - 1, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
+  let W = 0, H = 0, wide = false, dpr = 1, /** How finely it is drawn (pace.ts): the pictures nobody sees, as coarsely as one that never rests. */ grade = GRADES.length - 2, /** Nothing moves, and nothing is drawn until something does. */ rest = false, cam = {} as Cam, live = false, T = 0, clock = 0, dirty = true;
   /** The ring's turn, in steps: where it is, where it goes, and since when; `heldAt`, when the one at the front came there. */
   let pos = 0, goal = 0, was = 0, stepAt = -9, heldAt = whenSet + .2;
   let asMade = made(), madeAt = -9;
@@ -130,7 +132,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   let bar = 0, /** The one at the front was brought there by hand: its tune is still to come. */ due = false, drag: { x: number; y: number; at: number; high: number; id: number; moved: boolean; /** How fast it goes (steps a second), when that was seen, and how far the finger went in all. */ v: number; t: number; far: number } | null = null;
   /** The eye: to the side and up for the mouse, ahead of the ring while it goes, and as far up or down as a hand has put it; each with where it is going. */
   const look = { side: 0, sideTo: 0, up: 0, upTo: 0, ahead: 0, high: 0, highTo: 0 };
-  let sway = 0, tilt = 0, roll = 0, least = 0, most = 0, went = 0;
+  let /** How much the eye moves by itself. */ drift = 1, sway = 0, tilt = 0, roll = 0, least = 0, most = 0, went = 0;
 
   /* ---------- where things stand ---------- */
   /** Where the ring goes when only the words under it have changed their height. */
@@ -139,7 +141,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   function size(): void {
     const was = live && !calm && cam.F && page.clientWidth === W && page.clientHeight === H ? cam : null;
     W = page.clientWidth; H = page.clientHeight; wide = W >= 760 && W > H;
-    const own = devicePixelRatio || 1; dpr = Math.max(.7, Math.min(own, wide ? 2 : 3) * GRADES[grade]!.sharp);
+    const own = devicePixelRatio || 1; dpr = points(grade, Math.min(own, wide ? 2 : 3), W, H, rest);
     const w = Math.round(W * dpr), h = Math.round(H * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const safe = parseFloat(getComputedStyle(page).paddingTop) || 0, text = copy.offsetHeight + parseFloat(getComputedStyle(copy).bottom);
     // The floor line of the one in front, and the room above it.
@@ -153,7 +155,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     // As low as the floor, and as high as the furthest stay under what is at the top; round a card less, which hides the two behind it.
     least = round ? cam.tilt - EYE.down : LOW; most = round ? cam.tilt + EYE.up : high(see, base - Math.max(8, safe) - 56);
     tilt = Math.max(least, Math.min(most, cam.tilt + look.high)); to = null;
-    if (was) { to = { F: cam.F, cy: cam.cy, step: cam.step }; cam = { ...cam, F: was.F, cy: was.cy, step: was.step }; }
+    if (was && (was.F !== cam.F || was.cy !== cam.cy || was.step !== cam.step)) { to = { F: cam.F, cy: cam.cy, step: cam.step }; cam = { ...cam, F: was.F, cy: was.cy, step: was.step }; }
     // Too little room over the words for things to be seen: they are left out.
     canvas.style.visibility = room < 100 && !round ? 'hidden' : '';
     if (!calm && S && (!water || water.on.w !== (wide ? 4.6 : 3.4))) water = new Water({ x: 0, z: round ? .3 : -cam.deep * .4, w: wide ? 4.6 : 3.4, d: round ? 3.4 : 4.2 }, card ? { from: -card.w / 2, to: card.w / 2, z: 0 } : undefined);
@@ -215,7 +217,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       const f = it.float, d = near(it.i - pos - f.slip), p = slot(d); st.made *= p.there; st.line *= p.there;
       const o = it.o, k = o.size ?? 1, act = (it.play === null ? st.act : st.act * foldOf(it.play)) * (order[it.i] === 'fan' ? p.open : 1), on = o.lampAt ? sm(cl(act * 1.4 - .2)) : 0;
       const M = V.mul(V.at(p.x, f.up, p.z), V.size(p.k)), R = V.all(V.rz(-(o.lean ?? 0) - f.leanX), V.rx(f.leanZ), V.ry(o.face + p.turn), V.size(it.w * k, it.h * k, it.w * k));
-      if (st.made > .004) things.push({ M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, /* Whole behind the card, only its light on the floor is seen. */ parts: round && Math.abs(d) >= HIDDEN ? [] : o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
+      if (st.made > .004) things.push({ at: it.i, M, R, fog: p.fog * (1 - st.line * .5), made: st.made, foot: o.foot, glow: on, lamp: o.lampAt ? [...o.lampAt, on * 2.2] : null, warm: o.warm, /* Whole behind the card, only its light on the floor is seen. */ parts: round && Math.abs(d) >= HIDDEN ? [] : o.parts(it.look, { now: new Date(), act: o.lampAt ? on : act, grow: st.grow, t: it.t }) });
       if (st.line <= .004) continue;
       const m = V.mul(M, R), leaving = it.start && it.age < .5 && it.fade < 0 ? it.start : null, e = st.morph, sw = Math.sin(e * PI) * .34 * Math.sign(d), up = Math.sin(e * PI) * .30;
       const P = it.line.map(([x, y, z], i): V3 => { const q = (r: number): number => m[r]! * x + m[4 + r]! * y + m[8 + r]! * z + m[12 + r]!, a = leaving?.[i]; return a ? [mix(a[0], q(0), e) + sw, mix(a[1], q(1), e) + up, mix(a[2], q(2), e)] : [q(0), q(1), q(2)]; });
@@ -245,14 +247,15 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     // Whoever goes along looks a little ahead, leans into it, and comes to rest after it does.
     const at = (k: 'side' | 'up' | 'high', q: number): void => { const n = `${k}To` as const; look[k] += (look[n] - look[k]) * Math.min(1, dt * q); };
     at('side', 3); at('up', 3); at('high', round && !drag ? 4 : 11); look.ahead += (Math.max(-1, Math.min(1, (pos - went) / Math.max(dt, .001) / 2)) - look.ahead) * Math.min(1, dt * 3.2);
-    sway = Math.sin(clock * .42) * (round ? .012 : .022) + look.side * (round ? .04 : .07) + look.ahead * (round ? .07 : .05); if (round) sway = Math.max(-EYE.side, Math.min(EYE.side, sway)); roll = round ? 0 : look.ahead * -.012;
-    tilt = Math.max(least, Math.min(most, cam.tilt + look.high + (calm ? 0 : -look.up * (round ? .04 : .08) + Math.sin(clock * .31) * .006))); aim();
+    const rests = GRADES[grade]!.rests; drift += ((rests ? 0 : 1) - drift) * Math.min(1, dt * 2);
+    sway = Math.sin(clock * .42) * drift * (round ? .012 : .022) + look.side * (round ? .04 : .07) + look.ahead * (round ? .07 : .05); if (round) sway = Math.max(-EYE.side, Math.min(EYE.side, sway)); roll = round ? 0 : look.ahead * -.012;
+    tilt = Math.max(least, Math.min(most, cam.tilt + look.high + (calm ? 0 : -look.up * (round ? .04 : .08) + Math.sin(clock * .31) * drift * .006))); aim();
     flow(dt); went = pos;
     for (const it of items) {
       if (it.age >= 0) it.age += dt * (!live && it.age < 1.2 ? it.pace : 1);
       if (it.fade >= 0) it.fade += dt;
       if (it.play !== null) { it.play += dt / 1.5; if (it.play >= 1) it.play = null; }
-      it.t += dt;
+      if (!rest) it.t += dt;
       // Round a card each stays what it is for as long as it is seen, and has its next stone or metal while the card hides it.
       if (live && round) { const far = Math.abs(near(it.i - pos)); if (far > 2.2 && !it.anew) { it.make(); it.age = 9; it.anew = true; } else if (far < 1) it.anew = false; }
       // In the rows, while it goes from one to the other in the dark at their ends.
@@ -268,7 +271,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       if (T >= whenSet + .32) { live = true; mark(1); say(1); }
       return;
     }
-    if (!drag && !calm && !spin.on && T - heldAt > HOLD) turnTo(goal + 1, false);
+    if (!drag && !calm && !spin.on && T - heldAt > HOLD * (GRADES[grade]!.rests ? 2 : 1)) turnTo(goal + 1, false);
     if (spin.on && !drag?.moved) {
       const end = spin.tick(dt); pos = spin.at; heldAt = T;
       if (spin.to !== null && spin.to !== goal) { goal = spin.to; due = true; }
@@ -305,7 +308,7 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
   /** The hand goes through the water, the ring goes with it, and each of them is carried by what comes to it; as they go, they stir it too. */
   function flow(dt: number): void {
     if (!water || dt <= 0) return;
-    const turns = N / (2 * PI);
+    const turns = N / (2 * PI), /** Where nothing is drawn at rest, only a hand stirs the water, and it is soon still again: it would never rest while the ring goes by itself. */ stirs = !live || !GRADES[grade]!.rests;
     // The floor goes by with all that stands on it.
     if (!round) water.slide(-(pos - went) * cam.step);
     /** So fast over the floor at a place of it is so many steps of the ring a second. */
@@ -325,13 +328,13 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
       if (by) { const g = Math.exp(-((by.x - p.x) ** 2 + (by.z - p.z) ** 2) / .3) * by.k; if (g > .02) fl.push(steps(p.x, p.z, by.vx, by.vz)[0], by.vx * .16, by.vz * .16, 9 * g, dt); }
       fl.tick(dt, sx, sz, h, -(sx * (n.x - p.x) + sz * (n.z - p.z)) / l * 14);
       // What it stirs is its going over the floor; along the rows it is the floor that goes by, and only its being pushed is seen there.
-      if (round) { if (it.stood) water.wake(it.stood.x, it.stood.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16); }
-      else if (it.stood) water.wake(p.x + (fl.slip - it.stood.x) * cam.step, p.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16);
+      if (round) { if (stirs && it.stood) water.wake(it.stood.x, it.stood.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16); }
+      else if (stirs && it.stood) water.wake(p.x + (fl.slip - it.stood.x) * cam.step, p.z, p.x, p.z, dt, Math.max(.13, it.o.foot * .5), .16);
       // One that has just been made comes to stand in it.
-      if (it.age >= .5 && it.age - dt < .5 && it.fade < 0) water.drop(p.x, p.z, Math.max(.16, it.o.foot * .8), .5);
+      if (stirs && it.age >= .5 && it.age - dt < .5 && it.fade < 0) water.drop(p.x, p.z, Math.max(.16, it.o.foot * .8), .5);
       it.stood = round ? { x: p.x, z: p.z } : { x: fl.slip, z: 0 };
     }
-    water.tick(dt);
+    water.tick(dt, stirs ? 1 : 2);
   }
 
   /* ---------- by hand ---------- */
@@ -407,10 +410,17 @@ export function ring({ page, canvas, name, copy, title }: Parts, { whole, from, 
     if (made() !== asMade) { asMade = !asMade; madeAt = T; dirty = true; if (calm) for (const it of items) it.real = asMade ? 1 : 0; }
     if (calm && live) { if (dirty) { draw(); dirty = false; } return; }
     tick(dt);
-    // At rest, every other frame is enough.
-    const busy = Boolean(drag) || !live || spin.on || (water && !water.still) || items.some((it) => !it.float.still) || T - stepAt < 3 || T - madeAt < MADE_S; odd = !odd;
-    if (!busy && odd && !dirty) return;
-    if (busy && late > 0) { const g = keep(late); if (g !== grade) { grade = g; size(); } }
+    // At rest, every other frame is enough; in the last grade none is, but for one, a sharp one.
+    const rests = GRADES[grade]!.rests, on = (k: 'side' | 'up' | 'high'): number => Math.abs(look[`${k}To`] - look[k]);
+    const busy = Boolean(drag) || !live || spin.on || (water && !water.still) || items.some((it) => !it.float.still) || T - madeAt < MADE_S
+      || (rests ? T - stepAt < step || items.some((it) => it.fade >= 0 || it.play !== null || it.age < WHOLE_S) || on('side') + on('up') + on('high') + Math.abs(look.ahead) + drift > .02 : T - stepAt < 3);
+    if (rests && !busy) { if (rest && !dirty) return; if (!rest) { rest = true; size(); } }
+    else {
+      odd = !odd;
+      if (!busy && odd && !dirty) return;
+      if (busy && late > 0) { const g = keep(late); if (g !== grade) { grade = g; size(); } }
+      if (rest) { rest = false; size(); }
+    }
     draw(); dirty = false;
   }
   const fit = (): void => { size(); if (live) mark(S ? 1 : 0); };

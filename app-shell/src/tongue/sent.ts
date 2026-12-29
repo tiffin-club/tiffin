@@ -1,6 +1,6 @@
 import { keyOf, filled, placed, rawOf } from './key.js';
 import { MOST_STRINGS } from './gather.js';
-import { askFront, filesWords, frontAt, tongueAt, wordsAt, wordsMade, type Dictionary, type Made, type WordsEnv } from './keep.js';
+import { askFront, filesWords, frontAt, tongueAt, VERSION, wordsAt, wordsMade, type Dictionary, type Made, type WordsEnv } from './keep.js';
 import { ENGINE, kept } from './translate.js';
 import { isTongue, needs, tongueOf, TONGUES, type Tongue } from './which.js';
 
@@ -61,8 +61,8 @@ function byKey(lines: Record<string, string>, to: Tongue): Map<string, string> {
   return out;
 }
 
-interface Row { id: string; title: string; subtitle: string | null; version: number; had: number | null; made: string | null }
-const pageOf = (env: WordsEnv, id: string): Promise<Row | null> => env.DB!.prepare(`SELECT p.id, p.title, p.subtitle, COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = p.id), 0) AS version, w.version AS had, w.made
+interface Row { id: string; title: string; subtitle: string | null; version: number; had: number | null; state: string | null; made: string | null }
+const pageOf = (env: WordsEnv, id: string): Promise<Row | null> => env.DB!.prepare(`SELECT p.id, p.title, p.subtitle, COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = p.id), 0) AS version, w.version AS had, w.state, w.made
   FROM pages p LEFT JOIN page_words w ON w.page_id = p.id WHERE p.id = ? AND p.deleted_at IS NULL`).bind(id).first<Row>();
 const dictionaryOf = async (env: WordsEnv, id: string, to: Tongue): Promise<Dictionary | null> => (await env.R2!.get(tongueAt(id, to)))?.json<Dictionary>() ?? null;
 /** The tongues there are words of, shown or not. */
@@ -87,9 +87,9 @@ function standing(g: Says, words: Record<string, string>, to: Tongue): { need: s
  * translations come by themselves. A page that has none and is sent none is left alone.
  */
 export async function follow(env: WordsEnv, id: string, sent: Sent = {}, now = Date.now()): Promise<void> {
-  const asks = Object.keys(sent).length > 0, page = await pageOf(env, id);
-  if (!page || !env.R2 || (!asks && (page.had === null || page.had === page.version || wordsMade(env)))) return;
-  const g = await filesWords(env, page), before = JSON.parse(page.made ?? '{}') as Partial<Record<Tongue, Made>>, made = page.had === page.version ? { ...before } : {};
+  const asks = Object.keys(sent).length > 0, page = await pageOf(env, id), settled = page?.had === page?.version && page?.state === 'ready';
+  if (!page || !env.R2 || (!asks && (page.had === null || settled || wordsMade(env)))) return;
+  const g = await filesWords(env, page), before = JSON.parse(page.made ?? '{}') as Partial<Record<Tongue, Made>>, made = settled ? { ...before } : {};
   if (!g) return;
   for (const t of TONGUES) if (sent[t] === null) { delete made[t]; await env.R2.delete(tongueAt(id, t)); }
   const here = new Set([...await tonguesOf(env, id), ...TONGUES.filter((t) => sent[t])]);
@@ -107,13 +107,28 @@ export async function follow(env: WordsEnv, id: string, sent: Sent = {}, now = D
   await env.DB!.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'ready', '[]', ?4, 0, NULL, ?5)
     ON CONFLICT(page_id) DO UPDATE SET version = ?2, engine = ?3, state = 'ready', made = ?4, next_at = NULL, at = ?5 WHERE page_words.version <= ?2`).bind(id, page.version, ENGINE, JSON.stringify(made), now).run();
   // Its picture in each tongue it was just sent, or had one in before it changed (front.ts); one with the words from before goes.
-  const old = TONGUES.filter((t) => before[t]?.front && made[t]?.front === undefined).map((t) => frontAt(id, t));
+  const old = TONGUES.filter((t) => before[t]?.shot && made[t]?.shot === undefined).map((t) => frontAt(id, t));
   if (old.length) await env.R2.delete(old);
-  await Promise.all(TONGUES.filter((t) => made[t]?.n && made[t]!.front === undefined && (sent[t] || before[t]?.front)).map((t) => askFront(env, id, t, now, now)));
+  await Promise.all(TONGUES.filter((t) => made[t]?.n && made[t]!.shot === undefined && (sent[t] || before[t]?.shot)).map((t) => askFront(env, id, t, now, now)));
 }
 /** The same after a version is made: the page is up, and words that could not follow it are no reason to say it is not. */
 export const followed = (env: WordsEnv, id: string, sent?: Sent): Promise<void> =>
   follow(env, id, sent).catch((e: unknown) => console.error(JSON.stringify({ level: 'error', event: 'words.follow', page: id, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })));
+
+/** How many works one tick brings along, and for how long it leaves one alone that would not come. */
+const ALONG_A_TICK = 20, NOT_NOW_MS = 6 * 3_600_000;
+/** Brings along the works whose translations were left behind: of an earlier version, or half made by an engine that is off now. The Lounge's come first. */
+export async function followDue(env: WordsEnv, now = Date.now()): Promise<string[]> {
+  if (!env.DB || !env.R2 || wordsMade(env)) return [];
+  const { results } = await env.DB.prepare(`SELECT p.id FROM page_words w JOIN pages p ON p.id = w.page_id
+    WHERE (w.state != 'ready' OR w.version != ${VERSION('p.id')}) AND (w.next_at IS NULL OR w.next_at <= ?1) AND p.deleted_at IS NULL
+    ORDER BY p.lounge_at IS NULL, w.at LIMIT ?2`).bind(now, ALONG_A_TICK).all<{ id: string }>();
+  for (const { id } of results) {
+    await env.DB.prepare('UPDATE page_words SET next_at = ?2 WHERE page_id = ?1').bind(id, now + NOT_NOW_MS).run();
+    await followed(env, id);
+  }
+  return results.map((r) => r.id);
+}
 
 /** One tongue of a work: its words by line, the lines it has none for, and whether a viewer is shown it. */
 export interface Stands { words: Record<string, string>; left: string[]; shown: boolean }

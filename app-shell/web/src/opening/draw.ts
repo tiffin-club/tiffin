@@ -19,6 +19,8 @@ export interface Poured {
   lathe: number;
   b: WebGLBuffer;
   i: WebGLBuffer;
+  /** Which pouring this is: no two are the same, so whoever drew from it can tell that it is another shape by now. */
+  nth: number;
 }
 export interface Mat {
   c: V3;
@@ -48,6 +50,8 @@ export interface Thing {
   glow: number;
   lamp: [number, number, number, number] | null;
   warm?: V3;
+  /** Its place among the shadows, the same from one picture to the next, so that a shadow that has not changed is not drawn again; without one, its place among the things. */
+  at?: number;
 }
 export interface Line extends Mesh {
   w: number;
@@ -159,6 +163,8 @@ export function lathe(P: V2[], seg = 72): Mesh {
         l = Math.hypot(x, y) || 1;
       return [x / l, y / l];
     });
+  // Whichever way its profile is told, it looks outward.
+  if (P.reduce((sum, p, i) => sum + (i ? p[0] * (N[i]![0] * p[0] + N[i]![1] * p[1]) * Math.hypot(p[0] - P[i - 1]![0], p[1] - P[i - 1]![1]) : 0), 0) < 0) for (const n of N) [n[0], n[1]] = [-n[0], -n[1]];
   const len = [0];
   for (let i = 1; i < P.length; i++) len.push(len[i - 1]! + Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]));
   for (let h = 0; h < 2; h++)
@@ -324,11 +330,13 @@ const WAVE = `
 uniform sampler2D uWa;uniform vec4 uWv;
 vec2 wave(vec2 p){return uWv.z>0.?textureLod(uWa,(p-uWv.xy)*uWv.zw+.5,0.).xy:vec2(0.);}
 `;
+/* The first four looks at a shadow go to all sides of the place: where they agree, it is well inside the shadow or well outside, and the others, which only make its edge soft, are not taken. */
 const SHADE = `
 uniform sampler2DShadow uSh;uniform int uTaps;uniform vec4 uTile;uniform mat4 uLM;
-const vec2 K[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
+const vec2 K[12]=vec2[](vec2(-.840,-.074),vec2(-.203,.621),vec2(.185,-.893),vec2(.896,.412),vec2(-.326,-.406),vec2(.962,-.195),vec2(-.696,.457),vec2(.507,.064),vec2(.473,-.480),vec2(.519,.767),vec2(-.322,-.933),vec2(-.792,-.598));
 float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-float lit(vec3 o,float w,float b){vec4 q=uLM*vec4(o,1.);vec3 s=q.xyz*.5+.5;if(max(abs(q.x),abs(q.y))>.985)return 1.;float a=hash(gl_FragCoord.xy)*6.283,c=cos(a),n=sin(a),t=0.;mat2 m=mat2(c,n,-n,c);for(int i=0;i<uTaps;i++){vec2 u=clamp(s.xy+m*K[i]*w,.004,.996);t+=texture(uSh,vec3(u*uTile.zw+uTile.xy,s.z-b));}return t/float(uTaps);}
+float look(vec3 s,mat2 m,float b,int i,int n){float t=0.;for(;i<n;i++)t+=textureLod(uSh,vec3(clamp(s.xy+m*K[i],.004,.996)*uTile.zw+uTile.xy,s.z-b),0.);return t;}
+float lit(vec3 o,float w,float b){vec4 q=uLM*vec4(o,1.);vec3 s=q.xyz*.5+.5;if(max(abs(q.x),abs(q.y))>.985)return 1.;float a=hash(gl_FragCoord.xy)*6.283,c=cos(a),n=sin(a);mat2 m=mat2(c,n,-n,c)*w;float t=look(s,m,b,0,4);return t<.01||t>3.99?t*.25:(t+look(s,m,b,4,uTaps))/float(uTaps);}
 `;
 const VS =
   HEAD +
@@ -389,10 +397,13 @@ void main(){
   float occ=mix(1.,sh,.35)*low;vec3 seen=room(R,r);if(uCd.x>0.&&dot(W,vec3(0.,uCd.z,uCd.w))>0.)seen=mix(seen,uCc*1.15,stops(W,R,.03+r*.55));vec3 spec=(seen+uDark*metal*vec3(.16,.155,.15)*(.55+.45*R.y))*fs*occ;
   if(metal>.5){vec3 h=normalize(uL+v);float a2=max(r*r*r*r,.0004),nh=max(dot(n,h),0.),dd=nh*nh*(a2-1.)+1.;spec+=c*key*min(6.,a2/(3.14*dd*dd))*.22;}
   spec=mix(spec,spec*(.30+.95*spec/max(fs,vec3(.02))),(1.-uDark)*max(metal*.7,step(1.2,coat)*.9));
+  /* In the dark one more light, behind them to the right: it takes only the side the first one leaves, and is what parts them from the dark they stand in. At an edge the faces that just turn away are seen too: they look outward as they do, never further round than the edge, and only what is plainly seen from inside looks the other way. */
+  if(uDark>0.){vec3 m=normalize(N);float q=dot(m,v);if(q<-.25){m=-m;q=-q;}m=normalize(m-v*min(q,0.));float e=1.-max(q,0.);
+    spec+=uDark*smoothstep(-.05,.7,dot(m,vec3(.66,.36,-.66)))*mix(.6,1.,low)*mix(pow(e,4.5)*(vec3(.15)+c*3.6)+.10*c/(c+.2)+.004,(pow(e,5.)*1.6+.10)*c,metal);}
   vec3 col=dif*(1.-.45*min(1.,glow)*(1.-uDark))+spec+c*glow*mix(.62,1.,uDark)*mix(1.,.34,smoothstep(.62,1.02,O.y))*(.6+.4*nv)*vec3(1.,.90,.78);
     col=col*(1.+col*.05)/(1.+col*.18)*1.08;
   vec3 s=pow(clamp(col,0.,1.),vec3(1./2.2));s+=(hash(gl_FragCoord.xy+7.)-.5)/255.;
-  s=mix(s,pow(uFloor,vec3(1./2.2)),uFog);float g=uMade;F=vec4(s*g,g);}`;
+  s=mix(s,pow(uFloor,vec3(1./2.2)),uFog*mix(1.,.5,uDark));float g=uMade;F=vec4(s*g,g);}`;
 /* The same places and nothing else: what is nearest is settled before anything is lit, so that no light is worked out for what cannot be seen. */
 const DVS =
   HEAD +
@@ -411,12 +422,12 @@ const GFS =
   SHADE +
   WAVE +
   `in vec3 W,Q;uniform float uFoot,uGlow,uMade;uniform vec3 uC;out vec4 F;
-void main(){vec2 w=wave(W.xz);vec3 O=vec3(Q.x+w.x*.22,0.,Q.z+w.y*.22);float d=length(O.xz),edge=smoothstep(2.2,1.4,d);
+void main(){vec2 w=wave(W.xz);vec3 O=vec3(Q.x+w.x*.22,0.,Q.z+w.y*.22);float d=length(O.xz),edge=smoothstep(2.2,1.4,d);if(edge<=0.)discard;
   /* A shadow falls only where the way to the light goes by the objet, never wider than this nor taller. */
-  vec2 to=uL.xz/uL.y*1.3;float by=length(O.xz+to*clamp(-dot(O.xz,to)/dot(to,to),0.,1.)),s=0.;if(edge>0.&&by<1.3)s=1.-lit(vec3(O.x,.002,O.z),.018+.05*clamp(d/1.4,0.,1.),.002);float near=exp(-pow(d/(uFoot*1.18),4.))*.55+.2*exp(-d*d/(uFoot*uFoot*3.));
+  vec2 to=uL.xz/uL.y*1.3;float by=length(O.xz+to*clamp(-dot(O.xz,to)/dot(to,to),0.,1.)),s=0.;if(by<.95)s=1.-lit(vec3(O.x,.002,O.z),.018+.05*clamp(d/1.4,0.,1.),.002);float near=exp(-pow(d/(uFoot*1.18),4.))*.55+.2*exp(-d*d/(uFoot*uFoot*3.));
   /* On the floor of a card the light is that floor's own. */
-  float own=1.-step(1e-4,uCd.x);vec3 pool=own*uDark*vec3(.024,.0235,.023)*exp(-d*d*.9)*uMade*edge;
-  float a=clamp(s*mix(.20,.62,uDark)+near*mix(.30,.62,uDark),0.,.85)*edge*uMade;vec3 g=uC*uGlow*exp(-d*d*1.1)*edge*uMade*mix(.10,.34,uDark);a+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max((uFloor*.12+pool)*a+(pool+g)*(1.-a)+(1.-own)*edge*(hash(gl_FragCoord.xy+3.)-.5)/255.,0.),max(0.,a));}`;
+  float own=1.-step(1e-4,uCd.x);vec3 pool=own*uDark*vec3(.060,.0585,.057)*exp(-d*d*.85)*uMade*edge;
+  float a=clamp(s*mix(.20,.62,uDark)+near*mix(.30,.62,uDark),0.,.85)*edge*uMade;vec3 g=uC*uGlow*exp(-d*d*1.1)*edge*uMade*mix(.10,.34,uDark);a+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max((uFloor*.12+pool)*a+(pool+g)*(1.-a)+max(1.-own,uDark)*edge*(hash(gl_FragCoord.xy+3.)-.5)/255.,0.),max(0.,a));}`;
 /* The floor the card stands on: the pool of light it stands in, its shadow, the dark where it touches, and its light given back by the polish. */
 const TVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP;out vec3 V;void main(){V=vec3(p.x*7.,0.,p.y*7.);gl_Position=uVP*vec4(V,1.);}`;
 const TFS =
@@ -443,8 +454,8 @@ float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)
 void main(){vec2 w=wave(W.xz);if(dot(w,w)<${(FLAT * FLAT).toExponential()})discard;
   vec2 e=abs((W.xz-uWv.xy)*uWv.zw)*2.;float edge=smoothstep(1.,.7,e.x)*smoothstep(1.,.7,e.y);
   vec3 v=normalize(W-uEye),n=normalize(vec3(-w.x,1.,-w.y)),R=reflect(v,n);float up=R.y/max(.05,length(R.xz))+v.y/max(.05,length(v.xz)),side=dot(w,vec2(.8,-.3)),fr=.10+.90*pow(1.-max(0.,dot(-v,n)),3.);
-  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34)*smoothstep(3.2,1.,up);dim/=dim+.5;
-  vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.6*dim*fr,uDark)*edge;
+  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34);lit*=mix(1.,1.5*lit/(lit+.06),uDark)*smoothstep(3.2,1.,up);dim/=dim+.5;
+  vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.3*dim*fr,uDark)*edge;
   l+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max(uFloor*mix(.36,.1,uDark)*a+l,0.),clamp(a+(hash(gl_FragCoord.yx)-.5)/255.,0.,1.));}`;
 /* The line everything starts from. */
 const LVS =
@@ -480,6 +491,9 @@ export class Studio {
   private depth: WebGLTexture;
   private fb: WebGLFramebuffer;
   private S = 2048;
+  /** What each shadow was last drawn from. */
+  private drawn: number[][] = [];
+  private poured = 0;
   private L: V3;
   private LM: M4;
   private sent: WebGLProgram[] = [];
@@ -574,7 +588,7 @@ export class Studio {
   mesh(m: Mesh, dyn = false): Poured {
     const g = this.g,
       a = g.createVertexArray(),
-      o: Poured = { a, n: m.ix.length, lathe: m.lathe, b: g.createBuffer(), i: g.createBuffer() };
+      o: Poured = { a, n: m.ix.length, lathe: m.lathe, b: g.createBuffer(), i: g.createBuffer(), nth: ++this.poured };
     g.bindVertexArray(a);
     g.bindBuffer(g.ARRAY_BUFFER, o.b);
     g.bufferData(g.ARRAY_BUFFER, new Float32Array(m.v), dyn ? g.DYNAMIC_DRAW : g.STATIC_DRAW);
@@ -600,6 +614,7 @@ export class Studio {
     g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.ix), g.DYNAMIC_DRAW);
     o.n = m.ix.length;
     o.lathe = m.lathe;
+    o.nth = ++this.poured;
   }
   private set(P: Program, o: Record<string, Uniform>): void {
     const g = this.g;
@@ -658,37 +673,54 @@ export class Studio {
       g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
     }
   }
-  /** The whole picture: the shadows first, then the floor under each, each of them, and the lines over all. */
-  draw(sc: Scene): void {
-    const g = this.g,
-      { cv } = this,
-      T = sc.things.map((t, i, all) => {
-        const n = all.length > 4 ? 3 : all.length > 1 ? 2 : 1;
-        return { ...t, tile: [(i % n) / n, Math.floor(i / n) / n, 1 / n, 1 / n] };
-      });
-    g.disable(g.BLEND);
-    g.enable(g.DEPTH_TEST);
-    g.depthMask(true);
-    g.bindFramebuffer(g.FRAMEBUFFER, this.fb);
-    g.viewport(0, 0, this.S, this.S);
-    g.clearDepth(1);
-    g.clear(g.DEPTH_BUFFER_BIT);
-    g.useProgram(this.cast().p);
-    const n = T.length > 4 ? 3 : T.length > 1 ? 2 : 1,
-      q = this.S / n;
-    g.enable(g.POLYGON_OFFSET_FILL);
-    g.polygonOffset(1.5, 2);
-    T.forEach((t, i) => {
-      g.viewport((i % n) * q, Math.floor(i / n) * q, q, q);
-      this.set(this.cast(), { uLM: this.LM, uR: t.R });
+  /** The shadows, each in its own part of one map; one whose thing stands as it stood, to less than a point of the map, is still there from the last picture. */
+  private shadows(T: (Thing & { at: number })[], n: number): void {
+    const g = this.g, q = this.S / n, /** Each part of the map is 3.5 of the room's own size across. */ point = 3 / q;
+    let on = false;
+    for (const t of T) {
+      const from = [n, ...t.R, ...t.parts.flatMap((p) => [p.m.nth, p.turn ?? 1, ...p.O])], was = this.drawn[t.at];
+      if (was?.length === from.length && was.every((v, i) => Math.abs(v - from[i]!) < point)) continue;
+      this.drawn[t.at] = from;
+      if (!on) {
+        on = true;
+        g.bindFramebuffer(g.FRAMEBUFFER, this.fb);
+        g.enable(g.SCISSOR_TEST);
+        g.enable(g.POLYGON_OFFSET_FILL);
+        g.polygonOffset(1.5, 2);
+        g.clearDepth(1);
+        g.useProgram(this.cast().p);
+        this.set(this.cast(), { uLM: this.LM });
+      }
+      const x = (t.at % n) * q, y = Math.floor(t.at / n) * q;
+      g.viewport(x, y, q, q);
+      g.scissor(x, y, q, q);
+      g.clear(g.DEPTH_BUFFER_BIT);
+      this.set(this.cast(), { uR: t.R });
       for (const p of t.parts) {
         this.set(this.cast(), { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1 });
         g.bindVertexArray(p.m.a);
         g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
       }
-    });
+    }
+    if (!on) return;
     g.disable(g.POLYGON_OFFSET_FILL);
+    g.disable(g.SCISSOR_TEST);
     g.bindFramebuffer(g.FRAMEBUFFER, null);
+  }
+  /** The whole picture: the shadows first, then the floor under each, each of them, and the lines over all. */
+  draw(sc: Scene): void {
+    const g = this.g,
+      { cv } = this,
+      most = Math.max(...sc.things.map((t, i) => t.at ?? i)),
+      n = most > 3 ? 3 : most > 0 ? 2 : 1,
+      T = sc.things.map((t, i) => {
+        const at = t.at ?? i;
+        return { ...t, at, tile: [(at % n) / n, Math.floor(at / n) / n, 1 / n, 1 / n] };
+      });
+    g.disable(g.BLEND);
+    g.enable(g.DEPTH_TEST);
+    g.depthMask(true);
+    this.shadows(T, n);
     g.viewport(0, 0, cv.width, cv.height);
     g.clearColor(0, 0, 0, 0);
     g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT);

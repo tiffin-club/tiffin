@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { d1 } from './d1.js';
-import { COVER_NAME, putFront, SETTLED_MS, type CoversEnv } from '../src/page/covers.js';
+import { BOX_WAIT_S, COVER_NAME, putFront, SETTLED_MS, type CoversEnv } from '../src/page/covers.js';
 import { asDark, darkMissing, followsPhone } from '../src/page/dark.js';
 import { DARK_NAME, houseShot } from '../src/page/shots.js';
 import { sharedShell } from '../src/page/share.js';
@@ -63,7 +63,10 @@ describe('a page that follows the phone is shot as a dark phone shows it too', (
   });
   it('waits for a box that is down, and leaves a page that fails twice with its one shot', async () => {
     const down = world(() => new Response('starting', { status: 503 })); down.page('pg_a', FOLLOWS);
-    expect((await darkMissing(down.env, 6, T)).down).toMatch(/503/); expect((await darkMissing(down.env, 6, T)).down).toMatch(/503/);
+    expect((await darkMissing(down.env, 6, T)).down).toMatch(/503/);
+    // The page waits (boxFailed): the next tick asks no box for it.
+    expect(await darkMissing(down.env, 6, T + 60_000)).toEqual({ shot: [], failed: [] });
+    expect((await darkMissing(down.env, 6, T + BOX_WAIT_S[0] * 1000 + 1)).down).toMatch(/503/);
     const bad = world(() => Response.json({ outs: [{ ok: false }] })); bad.page('pg_b', FOLLOWS);
     expect((await darkMissing(bad.env, 6, T)).failed).toEqual(['pg_b']); expect((await darkMissing(bad.env, 6, T + 60_000)).failed).toEqual([]);
     expect((await darkMissing(bad.env, 6, T + 86_400_001)).failed).toEqual(['pg_b']); expect((await darkMissing(bad.env, 6, T + 3 * 86_400_000)).failed).toEqual([]);

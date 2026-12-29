@@ -63,11 +63,6 @@ export type Held = { x: number; y: number; w: number; h: number; s: number; fx: 
 export type Step = { translate: string; scale: string; clipPath: string };
 const clip = (c: Held): string => `inset(0px ${(-c.fx / c.s).toFixed(1)}px calc(100% - ${(c.h / c.s).toFixed(1)}px) ${(-c.fx / c.s).toFixed(1)}px round ${(c.round / c.s).toFixed(1)}px)`;
 
-/** Into Focus: the page grows out of its card until it is the stage, as wide as `stage`. Laid out there already, it starts small, where its card was. */
-export const growOf = (c: Held, stage: number): Step[] => {
-  const k = c.w / stage, at = { ...c, s: k, fx: 0 };
-  return [{ translate: `${c.x}px ${c.y}px`, scale: String(k), clipPath: clip(at) }, { translate: '0px 0px', scale: '1', clipPath: 'inset(0px 0px 0px 0px round 0px)' }];
-};
 /** Out of it: laid out in its card again (`wide`, the page's own width there), it starts as wide as the stage. */
 export const shrinkOf = (c: Held, stage: number, wide: number): Step[] => {
   const k = stage / (wide * c.s);

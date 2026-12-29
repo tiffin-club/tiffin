@@ -11,6 +11,7 @@ import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
 import { pilesOf, type Pile } from './line.js';
 import { paidFor } from './terms.js';
+import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
 import { inTongue } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
@@ -63,8 +64,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   }
   // What stands on one open source project in the Lounge (src/page/maker.ts builtWith).
   if (path === '/api/built' && request.method === 'GET') {
-    const of = url.searchParams.get('url') ?? '';
-    if (!env.DB || of.length > 500 || !/^https:\/\/\S+$/.test(of)) return json({ error: 'NOT_FOUND' }, 404);
+    const of = repoOf(url.searchParams.get('url'));
+    if (!env.DB || !of) return json({ error: 'NOT_FOUND' }, 404);
     return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.

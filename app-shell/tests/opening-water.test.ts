@@ -47,6 +47,22 @@ describe('The water the objets stand in', () => {
       expect(w.still).toBe(true); expect(steep(w, 0, 9)).toBe(0);
     }
   });
+  it('is the same water on whatever screen, and moves on between two of its steps', () => {
+    const at = (dt: number): number[] => { const w = new Water(on); w.drop(0, 0, .13, 1.7); for (let i = 0; i < Math.round(.6 / dt); i++) w.tick(dt); return [w.here(.4, 0)[2], w.here(.7, 0)[2], w.here(.2, .3)[2]]; };
+    const [a, b, c] = [1 / 60, 1 / 120, 1 / 30].map(at) as [number[], number[], number[]];
+    for (let i = 0; i < 3; i++) { expect(Math.abs(a[i]! - b[i]!)).toBeLessThan(.002); expect(Math.abs(a[i]! - c[i]!)).toBeLessThan(.002); }
+    const w = new Water(on), seen: number[] = [];
+    w.drop(0, 0, .13, 1.7); run(w, .4); for (let i = 0; i < 12; i++) { w.tick(1 / 144); seen.push(w.here(.45, 0)[2]); }
+    expect(new Set(seen).size).toBe(12);
+  });
+  it('holds on a small sheet as on a large one, and is still sooner where it is asked to be', () => {
+    for (const o of [{ x: 0, z: 0, w: 3.4, d: 3 }, { x: 0, z: 0, w: 2, d: 2 }, { x: 0, z: 0, w: 4.6, d: 4.2 }]) {
+      const w = new Water(o); for (let i = 0; i < 600; i++) { if (i % 9 === 0) w.drop(Math.sin(i), Math.cos(i * 1.3), .13, 1.7); w.tick(FRAME); }
+      expect(steep(w, 0, 99)).toBeLessThan(1.5);
+    }
+    const after = (soon: number): number => { const w = new Water(on); w.drop(0, 0, .13, 1.7); let n = 0; while (!w.still && n < 1200) { w.tick(FRAME, soon); n++; } return n * FRAME; };
+    expect(after(2)).toBeLessThan(after(1) * .8);
+  });
   it('goes round what stands in it, and nothing comes back from its edges', () => {
     const w = new Water(on, { from: -1, to: 1, z: 0 }), free = new Water(on);
     for (const o of [w, free]) { o.drop(0, .7, .13, 1.7); run(o, .9); }

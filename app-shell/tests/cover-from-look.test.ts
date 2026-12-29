@@ -82,6 +82,20 @@ describe("an upload's cover is the first screen its check shot", () => {
     expect(cover(w, id)).toBe(COVER_NAME);
     expect(w.kept.get(`pages/${id}/assets/${COVER_NAME}`)).toEqual(bytes(PIC('Q')));
   });
+  it("a look reused by another person's same html keeps the cover that html has: no box is woken for a second shot", async () => {
+    const w = world(), b = box(PIC('Q'), PIC('R'));
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    const env = { DB: w.db, R2: w.R2, CSIDE: b.CSIDE, WAIT: w.WAIT } as never;
+    const [first] = await publishPage(env, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD }, fetch, 'person');
+    expect((first as { cover?: string }).cover).toContain(COVER_NAME);
+    const asked = b.boxes.length;
+    const [second] = await publishPage(env, 'g_2', { subject: 'Banff', title: 'Banff', html: GOOD }, fetch, 'person');
+    await Promise.all(w.waits);
+    const id = (second as { id: string }).id;
+    expect(b.boxes.length).toBe(asked);
+    expect(cover(w, id)).toBe(COVER_NAME);
+    expect(w.kept.get(`pages/${id}/assets/${COVER_NAME}`)).toEqual(bytes(PIC('Q')));
+  });
   it('a cover its maker chose stays', async () => {
     const w = world(), b = box(PIC('Q'), PIC('R'));
     const [out] = await publishPage({ DB: w.db, R2: w.R2, CSIDE: b.CSIDE, WAIT: w.WAIT } as never, 'g_1', { subject: 'Banff', title: 'Banff', html: GOOD, assets: [{ name: 'mine.png', base64: 'iVBORw0KGgo=' }], cover: 'mine.png' }, fetch, 'person');

@@ -7,7 +7,7 @@
  * (issue #546: retries kept the box up). Dropping its held rows (`cover:` and `cover-fails:` + its id) tries it again.
  */
 import { nextAsset } from './next.js';
-import { held, hold } from '../account/held.js';
+import { drop, held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { CSideEnv } from '../make/capture.js';
 import type { LookFile } from '../make/box.js';
@@ -91,6 +91,22 @@ async function failed(db: D1Database, id: string, wait: number, now: number): Pr
   await hold(db, 'cover:' + id, n, n >= GIVE_UP_AFTER ? FOREVER_S : wait, now);
 }
 
+/** The waits, one after another, of a page the box failed for reasons not its own: an hour, then six, then a day. */
+export const BOX_WAIT_S = [3600, 6 * 3600, 24 * 3600] as const;
+/**
+ * A page the box did not play, and not because the page ran out of its time: a box that was down, or would not take the
+ * page. It waits (`waitKey`), longer each time, and is never given up for the box's fault; its count starts again once
+ * the box plays it (boxPlayed). Without the wait the clock asked for the same page again at every tick, waking a box
+ * every half hour for as long as the box kept failing it.
+ */
+export async function boxFailed(db: D1Database, page: string, waitKey: string, now: number): Promise<void> {
+  const n = ((await held<number>(db, 'box-fails:' + page, now)) ?? 0) + 1;
+  await hold(db, 'box-fails:' + page, n, 30 * 86_400, now);
+  await hold(db, waitKey, n, BOX_WAIT_S[Math.min(n, BOX_WAIT_S.length) - 1]!, now);
+}
+/** The box played the page: its next wait starts again at the first. */
+export async function boxPlayed(db: D1Database, page: string): Promise<void> { await drop(db, 'box-fails:' + page); }
+
 /** Shoots up to `n` kept pages that have no cover and keeps each front as its cover. */
 export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Date.now()): Promise<Covered> {
   const done: Covered = { shot: [], failed: [], left: 0 };
@@ -105,10 +121,11 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
     const html = await (await r2.get(`pages/${id}/index.html`))?.text();
     let front: string | null = null;
-    // A box that did not answer (asleep, starting, busy) is no fault of the page: nothing is held, the tick stops and says why.
+    // A box that did not answer (asleep, starting, busy) is no fault of the page: it is not given up, only waited for longer
+    // each time, so the same page does not wake a box at every tick while the box keeps failing it.
     try { front = html ? await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS, true) : null; } catch (e) {
       done.down = (e as Error).message; stop = true;
-      if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else done.left++;
+      if (/timeout/i.test(done.down)) { done.failed.push(id); await failed(db, id, SLOW_S, now); } else { await boxFailed(db, id, 'cover:' + id, now); done.left++; }
       continue;
     }
     if (!front) {
@@ -118,7 +135,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     }
     await putFront(r2, id, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)));
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
-    done.shot.push(id);
+    done.shot.push(id); await boxPlayed(db, id);
   }
   return done;
 }
@@ -148,10 +165,10 @@ export async function firstMissing(env: CoversEnv, at = Date.now()): Promise<Cov
     let front: string | null = null;
     try { front = html ? await frontOf(env, 'covers', inFocusBox(html), files, COVER_MS) : null; } catch (e) {
       done.down = (e as Error).message;
-      // Not the page's fault for certain, but it waits a day, so the same page never stands before the others tick after tick.
-      if (!/timeout/i.test(done.down)) { await hold(db, 'first:' + id, 1, SLOW_S, at); done.failed.push(id); done.left = rows.length - done.shot.length - 1; return done; }
+      // Not the page's fault for certain, but it waits (boxFailed), so the same page never stands before the others tick after tick.
+      if (!/timeout/i.test(done.down)) { await boxFailed(db, id, 'first:' + id, at); done.failed.push(id); done.left = rows.length - done.shot.length - 1; return done; }
     }
-    if (front) { await keepShot({ DB: db, R2: r2 }, id, first.html, Uint8Array.from(atob(front), (c) => c.charCodeAt(0))); done.shot.push(id); continue; }
+    if (front) { await keepShot({ DB: db, R2: r2 }, id, first.html, Uint8Array.from(atob(front), (c) => c.charCodeAt(0))); done.shot.push(id); await boxPlayed(db, id); continue; }
     // Tried once: a first version that cannot be shot is not tried again.
     await db.prepare("UPDATE page_versions SET shot = '' WHERE page_id = ? AND version = ?").bind(id, first.version).run();
     done.failed.push(id);

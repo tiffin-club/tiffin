@@ -6,11 +6,11 @@
 /** The part of the floor it covers: its middle, and how far to each side, in the room's own size. */
 export interface Sheet { x: number; z: number; w: number; d: number }
 /** Points across, and points deep. */
-export const NX = 160, NZ = 128;
+export const NX = 96, NZ = 80;
 /** A slope nobody sees. */
 export const FLAT = .005;
 /** One step of time (s), how fast a long wave goes (the room's own size, a second), how much faster the short ones run ahead of it (so one touch makes many rings), what draws it all back to level, how soon a wave is lost. */
-const STEP = 1 / 120, FAST = 1.35, AHEAD = .003, LEVEL = 5, LOST = 1.25, /** How a touched place goes down and up (rad/s): as a wave as long as the touch is wide does. */ BEAT = 19;
+const STEP = 1 / 60, FAST = 1.35, AHEAD = .0045, LEVEL = 5, LOST = 1.25, /** How a touched place goes down and up (rad/s): as a wave as long as the touch is wide does. */ BEAT = 19, /** So coarse a grid takes the edge off a wave: what stirs it stirs it by so much more. */ KEEN = 1.25;
 
 export class Water {
   /** Of each point: how it slopes to the right and to the front. */
@@ -28,10 +28,14 @@ export class Water {
   private cx: number;
   private cz: number;
   private mid: number;
+  private ahead: number;
   constructor(readonly on: Sheet, /** Something stands on the floor that no wave goes through: from here to there across, at this depth. */ foot?: { from: number; to: number; z: number }) {
     this.mid = on.x; this.cx = 2 * on.w / NX; this.cz = 2 * on.d / NZ;
+    // The shortest wave the points can hold is never taken further in a step than it goes: past that the water would tear itself up.
+    const short = 4 / this.cx ** 2 + 4 / this.cz ** 2;
+    this.ahead = Math.min(AHEAD, (3.6 / STEP ** 2 - FAST * FAST * short) / short ** 2);
     for (let j = 0, i = 0; j < NZ; j++) for (let k = 0; k < NX; k++, i++) {
-      const e = Math.min(k, NX - 1 - k, j, NZ - 1 - j) / 18;
+      const e = Math.min(k, NX - 1 - k, j, NZ - 1 - j) / 11;
       this.keep[i] = Math.exp(-STEP * (LOST + (e < 1 ? 14 * (1 - e) ** 2 : 0)));
       const [x, z] = this.at(k, j);
       if (foot && x > foot.from && x < foot.to && Math.abs(z - foot.z) < this.cz) this.wall[i] = 1;
@@ -43,7 +47,7 @@ export class Water {
     const k0 = (x - this.on.x + this.on.w) / this.cx - .5, j0 = (z - this.on.z + this.on.d) / this.cz - .5, a = 2.6 * r / this.cx, b = 2.6 * r / this.cz;
     for (let j = Math.max(1, Math.ceil(j0 - b)); j <= Math.min(NZ - 2, j0 + b); j++) for (let k = Math.max(1, Math.ceil(k0 - a)); k <= Math.min(NX - 2, k0 + a); k++) {
       const p = (k - k0) * this.cx / r, q = (j - j0) * this.cz / r, s = p * p + q * q, i = j * NX + k;
-      if (!this.wall[i]) this.v[i]! += f(p, q, s) * Math.exp(-s);
+      if (!this.wall[i]) this.v[i]! += KEEN * f(p, q, s) * Math.exp(-s);
     }
     this.still = false;
   }
@@ -69,11 +73,11 @@ export class Water {
       if (Math.abs(n) >= NX) f.fill(0, a, b); else if (n > 0) { f.copyWithin(a + n, a, b - n); f.fill(0, a, a + n); } else { f.copyWithin(a, a - n, b); f.fill(0, b + n, b); }
     }
   }
-  /** Time goes on. */
-  tick(dt: number): void {
+  /** Time goes on; `soon`, how many times sooner than by itself a wave is lost. */
+  tick(dt: number, soon = 1): void {
     if (this.still) return;
-    const { h, v, bend, keep, wall, slopes, cx, cz } = this, ax = 1 / (cx * cx), az = 1 / (cz * cz), fast = FAST * FAST * STEP, ahead = AHEAD * STEP, level = LEVEL * STEP;
-    for (this.owed = Math.min(this.owed + dt, STEP * 12); this.owed >= STEP; this.owed -= STEP) {
+    const { h, v, bend, keep, wall, slopes, cx, cz } = this, ax = 1 / (cx * cx), az = 1 / (cz * cz), fast = FAST * FAST * STEP, ahead = this.ahead * STEP, level = LEVEL * STEP, held = Math.exp(-STEP * LOST * (soon - 1));
+    for (this.owed = Math.min(this.owed + dt, STEP * 6); this.owed >= STEP; this.owed -= STEP) {
       for (const f of this.falls) { const a = f.force * BEAT * STEP * Math.cos(BEAT * f.age) * Math.exp(-3 * f.age); this.stir(f.x, f.z, f.r, (_p, _q, s) => -a * (1 - s)); f.age += STEP; }
       this.falls = this.falls.filter((f) => f.age < 1.3);
       for (let j = 1; j < NZ - 1; j++) for (let i = j * NX + 1, e = i + NX - 2; i < e; i++) {
@@ -82,13 +86,15 @@ export class Water {
       }
       for (let j = 1; j < NZ - 1; j++) for (let i = j * NX + 1, e = i + NX - 2; i < e; i++) {
         const c = bend[i]!, more = (bend[i - 1]! + bend[i + 1]! - 2 * c) * ax + (bend[i - NX]! + bend[i + NX]! - 2 * c) * az;
-        v[i] = (v[i]! + c * fast - more * ahead - h[i]! * level) * keep[i]!;
+        v[i] = (v[i]! + c * fast - more * ahead - h[i]! * level) * keep[i]! * held;
       }
-      for (let i = NX; i < h.length - NX; i++) if (!wall[i]) h[i]! += v[i]! * STEP;
+      for (let i = NX; i < h.length - NX; i++) if (wall[i]) v[i] = 0; else h[i]! += v[i]! * STEP;
     }
+    // Between two steps it goes on as it went, so that it moves evenly on a screen that shows more pictures than there are steps, or a few fewer.
+    const on = this.owed;
     let most = 0;
     for (let j = 1; j < NZ - 1; j++) for (let i = j * NX + 1, e = i + NX - 2; i < e; i++) {
-      const sx = (h[i + 1]! - h[i - 1]!) / (2 * cx), sz = (h[i + NX]! - h[i - NX]!) / (2 * cz), s = sx * sx + sz * sz;
+      const sx = (h[i + 1]! - h[i - 1]! + (v[i + 1]! - v[i - 1]!) * on) / (2 * cx), sz = (h[i + NX]! - h[i - NX]! + (v[i + NX]! - v[i - NX]!) * on) / (2 * cz), s = sx * sx + sz * sz;
       slopes[i * 2] = sx; slopes[i * 2 + 1] = sz;
       if (s > most) most = s;
     }
@@ -100,6 +106,6 @@ export class Water {
     const u = (x - this.on.x + this.on.w) / this.cx - .5, q = (z - this.on.z + this.on.d) / this.cz - .5, k = Math.floor(u), j = Math.floor(q);
     if (this.still || k < 1 || j < 1 || k > NX - 3 || j > NZ - 3) return [0, 0, 0];
     const a = u - k, b = q - j, i = j * NX + k, mid = (f: Float32Array, n: number, o: number): number => (f[i * n + o]! * (1 - a) + f[(i + 1) * n + o]! * a) * (1 - b) + (f[(i + NX) * n + o]! * (1 - a) + f[(i + NX + 1) * n + o]! * a) * b;
-    return [mid(this.slopes, 2, 0), mid(this.slopes, 2, 1), mid(this.h, 1, 0)];
+    return [mid(this.slopes, 2, 0), mid(this.slopes, 2, 1), mid(this.h, 1, 0) + mid(this.v, 1, 0) * this.owed];
   }
 }

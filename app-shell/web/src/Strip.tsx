@@ -5,12 +5,13 @@ import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { isShot } from './ready.js';
 import { Bubble, Dots, Heart, LeadMore, LeadPlay } from './icons.js';
-import { growOf, type Held, shrinkOf, type Step } from './shield.js';
+import { type Held, shrinkOf } from './shield.js';
+import { WAYS, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Staged } from './Leaves.js';
 import { DeckFace } from './Deck.js';
 import { InPlace, useNear } from './InPlace.js';
 import { Sound } from './Sound.js';
-import { endLent, follow, lend, lentNow, onLent } from './lent.js';
+import { drifts, endLent, follow, lend, lentNow, onLent } from './lent.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
 import { cardOf, runIn } from './row.js';
@@ -58,7 +59,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   onMenu: (id: string) => void;
   /** A press on a work's picture: it opens in its own frame (WorkView.tsx). Play goes straight to the whole screen. */
   /** A press on a picture: the work's screen, by the card's key (a work stands once a round). */
-  onView?: (key: string) => void;
+  onView?: (key: string) => void; /** Where the work that has the reel stood until now. */ seat?: () => Bounds | undefined;
   /** The work the reel stands on, by its key; none, the grid. */
   reel: string | null;
   onReel: (key: string) => void;
@@ -81,7 +82,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   /** What the reel goes along (row.ts): the Lounge's works, a series opened out among them. */ row: Magazine<PageInfo>[];
   /** The Lounge's works, in the person's order and without an end: one of each tiffin a round. */
   magazines: Magazine<PageInfo>[];
-}>(function Strip({ news, empty, lead, onMenu, onView, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, row, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
+}>(function Strip({ news, empty, lead, onMenu, onView, seat, reel, onReel, reeling: { onRail, ...reeling }, since, onMaker, onSpread, magazines, row, quiet = false, opening = false, playing, onStage }, ref): JSX.Element {
   const box = useRef<HTMLDivElement>(null);
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useImperativeHandle(ref, () => box.current!);
@@ -146,13 +147,13 @@ export const Strip = forwardRef<HTMLDivElement, {
     requestAnimationFrame(() => pictures()[i]?.scrollIntoView({ block: 'center' }));
   }, [playing]);
   // The reel over the grid, and, left, on its way back into the card of the work it stood on.
-  const sheet = useRef<HTMLDivElement>(null), out = useRef<Step[] | null>(null), [last, setLast] = useState(reel), [home, setHome] = useState<string | null>(null);
+  const sheet = useRef<HTMLDivElement>(null), out = useRef<Bounds | null>(null), [last, setLast] = useState(reel), [home, setHome] = useState<string | null>(null);
   if (last !== reel) { setLast(reel); setHome(reel ? null : last); }
   const over = reel ?? home, held = quiet || over !== null;
   const lent = useSyncExternalStore(onLent, lentNow);
   /** Its frame goes along into the reel as it plays (lent.ts), where works are pushed on; paper, a cube and a fade draw a work through another. */
   const gives = (m: Magazine<PageInfo>, slot: HTMLElement): void => { if (reeling.turn === 'push' && !still.current && !workOf(m).slides) lend(m.key, workOf(m).id, slot); };
-  const open = (key: string, slot: HTMLElement): void => { out.current = growOf(heldOf(slot), box.current!.clientWidth); onReel(key); };
+  const open = (key: string, slot: HTMLElement, to = onReel): void => { out.current = boundsOf(slot); to(key); };
   useLayoutEffect(() => {
     if (!lent) return;
     if (over === null) { endLent(); return; }
@@ -160,7 +161,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     return () => cancelAnimationFrame(on);
   }, [over, lent?.key]);
   useEffect(() => endLent, []);
-  const going = useRef<string | null>(null);
+  const going = useRef<string | null>(null), left = useRef<Bounds | null>(null); if (reel) left.current = null;
   useLayoutEffect(() => {
     if (!home) {
       // The keyboard is back on the card the reel went into.
@@ -169,6 +170,7 @@ export const Strip = forwardRef<HTMLDivElement, {
       return;
     }
     if (going.current === home) return;
+    left.current ??= seat?.() ?? null;
     const el = box.current!, i = magazines.findIndex((m) => m.key === cardOf(home)), done = (): void => setHome((h) => (h === home ? null : h));
     if (i >= count) { setCount(i + MORE); return; }
     const slot = pictures()[i];
@@ -176,7 +178,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     going.current = home;
     if (slot.offsetTop < el.scrollTop + headOf(el) || slot.offsetTop + slot.offsetHeight > el.scrollTop + el.clientHeight) slot.scrollIntoView({ block: 'center' });
     if (still.current || !sheet.current) { done(); return; }
-    void sheet.current.animate(growOf(heldOf(slot), el.clientWidth).reverse(), { ...HOME, fill: 'forwards' }).finished.catch(() => undefined).then(done);
+    const at = laidAt(sheet.current), way = goes(sheet.current, left.current ?? at, boundsOf(slot), at, 'back', 'forwards'); drifts(way, (t) => 1 - WAYS.back.on(t)); void way.finished.catch(() => undefined).then(done);
   }, [home, count]);
   useEffect(() => (held ? undefined : stageKeys()), [held]);
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {
@@ -185,7 +187,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
     const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-        onClick={(e) => { gives(m, e.currentTarget.parentElement!); if (onView) onView(m.key); else open(m.key, e.currentTarget.parentElement!); }}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
+        onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!, onView); }}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
       {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!); }}><LeadPlay />Play</button>}
       {!p.slides && <Staged.Provider value={over ? (lent?.key === m.key ? lent.far : AWAY) : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} lends={lent?.key === m.key} onTone={lent?.key === m.key ? reeling.onTone : undefined} onFace={reeling.onFace} voice /></Staged.Provider>}
       {far === 0 && !p.slides && <Sound className="card-sound" />}
@@ -204,7 +206,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     </article>;
   };
   return <>
-    <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-lends={lent && over ? '' : undefined} inert={over !== null && !lent}>
+    <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-lends={lent && reel ? '' : undefined} data-homes={lent && over && !reel ? '' : undefined} inert={over !== null && !lent}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>
     {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={row} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}
