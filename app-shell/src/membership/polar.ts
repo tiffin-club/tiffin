@@ -71,15 +71,17 @@ function standing(s: Sub): { state: State; until: number | null } | null {
  */
 async function hear(env: PolarEnv, db: D1Database, word: { type?: unknown; data?: Sub }, now: number): Promise<void> {
   if (typeof word.type !== 'string' || !word.type.startsWith('subscription.')) return;
-  const s = word.data ?? {}, stands = standing(s), at = time(s.modified_at) ?? time(s.created_at), sold = soldBy(env).find((p) => p.id === s.product_id);
+  const s = word.data ?? {}, stands = standing(s), at = time(s.modified_at) ?? time(s.created_at), had = s.id ? await db.prepare('SELECT person_id AS id, tier FROM memberships WHERE id = ?').bind(s.id).first<{ id: string; tier: Tier }>() : null;
+  // One that is here already keeps its tier where what it was bought as is sold no more: it is still paid for, and still ends.
+  const tier = soldBy(env).find((p) => p.id === s.product_id)?.tier ?? had?.tier;
   // What was set as they went to pay (it comes with the subscription), or whom Polar already knew by it.
   const buyer = [s.metadata?.buyer, s.customer?.external_id].find((x) => typeof x === 'string') as string | undefined;
-  const person = buyer ? await db.prepare('SELECT id FROM people WHERE buyer = ?').bind(buyer).first<{ id: string }>() : null;
-  if (!s.id || !stands || at === null || !sold || !person) return note('polar.not_placed', { type: word.type, id: s.id ?? null, status: s.status ?? null, why: !person ? 'person' : !sold ? 'product' : !stands ? 'status' : 'time' });
+  const person = had ?? (buyer ? await db.prepare('SELECT id FROM people WHERE buyer = ?').bind(buyer).first<{ id: string }>() : null);
+  if (!s.id || !stands || at === null || !tier || !person) return note('polar.not_placed', { type: word.type, id: s.id ?? null, status: s.status ?? null, why: !person ? 'person' : !tier ? 'product' : !stands ? 'status' : 'time' });
   await db.prepare(`INSERT INTO memberships (id, person_id, seller, tier, state, until, said_at, at) VALUES (?1, ?2, 'polar', ?3, ?4, ?5, ?6, ?7)
       ON CONFLICT(id) DO UPDATE SET tier = excluded.tier, state = excluded.state, until = excluded.until, said_at = excluded.said_at, at = excluded.at
       WHERE excluded.said_at > memberships.said_at OR excluded.said_at = memberships.said_at AND memberships.state != 'ended'`)
-    .bind(s.id, person.id, sold.tier, stands.state, stands.until, at, now).run();
+    .bind(s.id, person.id, tier, stands.state, stands.until, at, now).run();
 }
 
 /** Their subscriptions that run, the newest first. */

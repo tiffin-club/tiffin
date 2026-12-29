@@ -16,7 +16,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const sha = async (t: string): Promise<string> => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).toString('hex');
 async function world(more: object = SET, answers: Record<string, () => Response> = {}) {
-  const { db, raw } = d1(), env = { DB: db, APP_ORIGIN: ORIGIN, ...more }, calls: { at: string; auth: string | null; body: Record<string, unknown> }[] = [];
+  const { db, raw } = d1(), env = { DB: db, APP_ORIGIN: ORIGIN, ...more } as { DB: D1Database; APP_ORIGIN: string; POLAR_PRODUCTS?: string }, calls: { at: string; auth: string | null; body: Record<string, unknown> }[] = [];
   raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_1', 'ana@x.example', 'Ana', '', 0)").run();
   raw.prepare("INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, 'g_1', ?)").run(await sha('tok1tok1tok1tok1'), Date.now() + 1e12);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
@@ -129,6 +129,15 @@ describe('what Polar says of it', () => {
       expect(w.rows(), JSON.stringify(over)).toMatchObject([{ state, until }]);
       expect((await tierOf(w.db, 'g_1')).tier, JSON.stringify(over)).toBe(tier);
     }
+  });
+
+  it('is heard of one bought before, though what it was bought as is sold no more', async () => {
+    const w = await world(), buyer = await w.buy(); await w.told(sub(buyer));
+    w.env.POLAR_PRODUCTS = `pro/month=${YEAR}`;
+    await w.told(sub(buyer, { modified_at: iso(NOW + 1000), current_period_end: iso(END + 30 * DAY) }));
+    expect(w.rows()).toMatchObject([{ tier: 'pro', state: 'active', until: END + 30 * DAY }]);
+    await w.told(sub(buyer, { modified_at: iso(NOW + 2000), status: 'canceled' }));
+    expect(w.rows()).toMatchObject([{ state: 'ended' }]);
   });
 
   it('is let be where it says nothing tiffin can place: no error, or Polar would stop telling', async () => {
