@@ -2855,9 +2855,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .old .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
 .mfan .piles > :nth-child(5n+3) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }
 .mfan .pile[data-hero] { --cw: 70%; --ar: 1; margin-bottom: 56px; container-type: inline-size; }
-.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 12px; padding: 0; }
+/* From the second behind, each card stands a little higher: the fan ends above the name and shows nothing over the front one (tests/mine-hand.test.ts). */
+.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 16px; padding: 0; }
 .pile[data-hero] .pile-hand { margin-bottom: 22px; }
-.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
+.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: translateY(calc(max(0, var(--j, 0) - 1) * -2.4%)) rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
 .pile[data-hero] .pile-hand > .pile-back, .pile[data-hero] .pile-front { border-radius: var(--r-hero); }
 @media (hover: hover) { .pile-hand:hover { --open: 1.12; } }
 .pile-front { display: flex; overflow: hidden; }
@@ -2871,8 +2872,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
-.pile-where { display: flex; margin: 14px 0 0; }
-.pile-where .whr { background: var(--fill); }
+.pile-where { display: flex; margin: 2px 0 -8px; }
+.pile-where .whr { height: 44px; padding: 0 12px 0 0; gap: 8px; font-size: var(--fs-2); }
+.pile-where .rg { width: 20px; height: 20px; }
 /* Where a work stands to the Lounge: a ring that fills while it can still be held, and the mark of what a press does. */
 .whr { position: relative; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 20px 0 14px; border-radius: var(--r-full); color: inherit; font-size: var(--fs-3); font-weight: 500; white-space: nowrap; touch-action: manipulation; transition: transform .16s var(--ease), background-color .18s; }
 .whr:active { transform: scale(.975); }
@@ -2912,13 +2914,31 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .olds.same { margin-top: 88px; }
   .olds { margin-right: 28px; }
   .mfind { top: calc(max(var(--safe-top), 28px) + 4px); right: 164px; }
-  .mfind + .mup { top: calc(max(var(--safe-top), 28px) + 4px); right: 212px; }
+  .mup { top: calc(max(var(--safe-top), 28px) + 4px); right: 164px; }
+  .mfind + .mup { right: 212px; }
   .olds { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 32px 28px; }
   .pile-more { display: none; }
   .mfan .pile[data-hero] { position: sticky; top: 0; margin: 0; }
   .mfan .piles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; }
   .mfan .piles > :nth-child(5n+3) { grid-column: auto; --cw: 58%; --ar: 1 / .8; }
 }
+
+/* Mine with nothing of the person's own yet (Begins.tsx): a work to begin from, the others of its line under it, and what they played of others. */
+.pile-play.beg-make { width: auto; padding: 0 24px; }
+.beg-of { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.beg-of .who, .beg-row .who { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-1); font-style: normal; color: #fff; }
+.beg-line { display: flex; gap: 8px; margin: 12px -24px 0; padding: 4px 24px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.beg-line button { position: relative; flex: none; width: 44px; height: 56px; }
+.beg-line i { position: absolute; inset: 2px; border-radius: var(--r-old); background-position: center; background-size: cover; }
+.beg-line button[aria-pressed='true'] { border-radius: var(--r-pic); box-shadow: inset 0 0 0 2px var(--t1); }
+.beg-line button[aria-pressed='true'] i { inset: 4px; border-radius: var(--r-s); }
+.beg-rows { display: grid; gap: 40px; min-width: 0; }
+.beg-rows h3 { font-size: var(--fs-6); line-height: 28px; font-weight: 500; margin: 0 0 16px; }
+.beg-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 12px; }
+.beg-row button { min-width: 0; display: flex; flex-direction: column; text-align: left; padding: 0; }
+.beg-row i:not(.who) { aspect-ratio: 4 / 5; border-radius: var(--r-pic); background-position: center; background-size: cover; }
+.beg-row b { margin-top: 8px; font-size: var(--fs-2); line-height: 20px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beg-row span { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: var(--fs-2); line-height: 20px; color: var(--t2); overflow: hidden; white-space: nowrap; }
 
 /* Mine's filter (spec: filter, found). */
 .filter-button { position: absolute; z-index: 9; left: 11px; bottom: calc(max(28px, var(--safe-bottom)) + 4px); width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
@@ -2998,7 +3018,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-count > span + svg { margin-left: 12px; }
 @media (min-width: 600px) and (not ((min-width: 700px) and (min-aspect-ratio: 1001/1000))) { .view-hand, .view-play { bottom: calc(var(--foot) + 184px); } .view-hand { left: 40px; } .view-play { left: calc(52px + 64px * var(--q)); } .sound.view-sound { right: 40px; bottom: calc(var(--foot) + 160px + 32px * var(--q)); } .view-said { left: 36px; right: 36px; top: calc(100% - var(--foot) - 152px); } }
 @media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) { .view-head button { opacity: .82; } }
-.pile-name .cover-new { display: inline-block; margin-right: 4px; vertical-align: middle; }
+.mshelf .pile-name .cover-new { position: static; display: inline-block; margin-right: 8px; vertical-align: middle; }
 .pile-ai { display: flex; align-items: center; gap: 4px; }
 
 /* The versions of a work and its family (Tree.tsx). */

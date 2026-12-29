@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openPage, pageAction } from '../src/connector/card.js';
 import { goNow, onlyMe, setOnlyMe, WAIT_MS } from '../src/page/byitself.js';
-import { ARM_MS, FIRST_MS, TEN, armed, minsOf, reads, ringOf, whereSays, type Stand } from '../web/src/stands.js';
+import { ARM_MS, FIRST_MS, TEN, armed, minsOf, onlyYours, reads, ringOf, told, whereSays, type Stand } from '../web/src/stands.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
 /* One button says where a work stands to the Lounge, and is the one place it is changed: held on its way, it goes on from there. */
@@ -26,6 +27,17 @@ describe('what the button says and does', () => {
     expect(ringOf({ st: 'goes', at: TEN / 2 }, 0)).toEqual({ q: .5, dl: -TEN / 2 });
     expect(ringOf({ st: 'rest', left: TEN / 4 }, 0)).toEqual({ q: .75, dl: 0 });
     expect(ringOf({ st: 'in' }, 0)).toEqual({ q: 1, dl: 0 });
+  });
+  it('is told in Mine while it is on its way, or held with something seen in it; never of a work that is in, nor of one its maker keeps', () => {
+    expect([{ st: 'goes', at: 5 }, { st: 'goes' }, { st: 'rest', left: 1 }, { st: 'held', why: 'A name' }].map((s) => told(s as Stand))).toEqual([true, true, true, true]);
+    expect([{ st: 'in' }, { st: 'held' }].map((s) => told(s as Stand))).toEqual([false, false]);
+  });
+  it('stands under the first work as a line of small words, a whole tap high and with nothing filled behind it', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), rule = /^\.pile-where \.whr \{([^}]*)\}/m.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/height: 44px;/); expect(rule).toMatch(/font-size: var\(--fs-2\);/); expect(rule).not.toMatch(/background/);
+  });
+  it('a change that waits is told as a new version, never as if the work itself were hidden', () => {
+    expect([onlyYours({ open: true }, true), onlyYours({ open: false }, true), onlyYours({ open: false }, undefined)]).toEqual(['New version, only you', 'Only you', 'Only you']);
   });
   it('one work stands in one place', () => {
     expect(whereSays({ in: true, goes: 5 })).toEqual({ st: 'in' });

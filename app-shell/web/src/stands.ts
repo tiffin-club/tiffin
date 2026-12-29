@@ -27,5 +27,11 @@ export function ringOf(s: Stand, now = Date.now()): { q: number; dl: number } {
 }
 export const whereSays = (p: { in?: boolean; goes?: number; waits?: boolean; rest?: number; asks?: readonly string[] }): Stand => (p.in ? { st: 'in' } : p.goes !== undefined ? { st: 'goes', at: p.goes } : p.waits ? { st: 'goes' } : p.rest !== undefined ? { st: 'rest', left: p.rest } : { st: 'held', ...(p.asks?.length ? { why: seenIn(p.asks) } : {}) });
 
+/** Whether Mine says it: while it is on its way, or held for something seen in it. One that is in says nothing of it, and one its maker keeps is only theirs. */
+export const told = (s: Stand): boolean => s.st === 'goes' || s.st === 'rest' || (s.st === 'held' && Boolean(s.why));
+
+/** What the small tag under a work says: that a change of it waits for its maker, where others have the work as it was; else that the work is theirs alone. */
+export const onlyYours = (at: { open: boolean } | undefined, waits: boolean | undefined): string => (waits && at?.open !== false ? 'New version, only you' : 'Only you');
+
 /** The ring, and in it the mark of what a press does or of where the work is. */
 export const RING = '<circle class="rgt" cx="12" cy="12" r="10"/><circle class="rgp" cx="12" cy="12" r="10" pathLength="1"/><path class="rg0" d="M9.75 8.5v7M14.25 8.5v7"/><path class="rg1" d="M10.25 8.25l5.5 3.75-5.5 3.75z"/><circle class="rg2" cx="12" cy="12" r="4"/><g class="rg3"><path d="M9.25 11V9.25a2.75 2.75 0 0 1 5.5 0V11" fill="none"/><rect x="7.5" y="11" width="9" height="6.5" rx="1.5"/></g>';

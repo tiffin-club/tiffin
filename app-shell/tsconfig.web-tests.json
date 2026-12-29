@@ -20,6 +20,7 @@
     "tests/opening-aisle.test.ts",
     "tests/opening-edges.test.ts",
     "tests/opening-ring.test.ts",
+    "tests/mine-begins.test.ts", "tests/mine-hand.test.ts",
     "tests/moving.test.ts",
     "tests/one-look.test.ts",
     "tests/pace-app.test.ts",

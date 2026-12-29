@@ -32,7 +32,7 @@ export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_so
 export const DIRECTIVES: readonly string[] = [
   'IF your session can leave a command running in the background -> take_ask: run it; you hear them.',
   'IF the person says put it on tiffin, or an app or artifact exists -> publish_page: whole html + its files, or start_page_upload (kind bundle: one zip).',
-  'IF html > ~64 KB -> publish_page without html: a link comes back.',
+  'IF html > ~64 KB -> append_page_chunk its pieces; or publish_page without html.',
   'IF a page is up -> update_page (same link); data/daily -> set_page_data; not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,

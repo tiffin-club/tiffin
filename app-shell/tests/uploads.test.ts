@@ -51,9 +51,9 @@ describe('a page sent in chunks', () => {
     const tools = await w.list();
     expect(tools.map((t) => t.name)).toContain('start_page_upload');
     expect(tools.find((t) => t.name === 'publish_page')!.inputSchema.required).toEqual(['title']);
-    // The tool that sends the pieces is off the list (2026-12-28): find_capabilities kind tools names it, with its schema on ask.
+    // The tool that sends the pieces is on the list again (#1650): an app that calls only what its list names went to the put_url by a shell.
     const cat = await w.mine('find_capabilities', { kind: 'tools' }) as unknown as { content: { text: string }[] };
-    expect(JSON.parse(cat.content[0]!.text).on_demand.map((t: { name: string }) => t.name)).toContain('append_page_chunk');
+    expect(JSON.parse(cat.content[0]!.text).listed).toContain('append_page_chunk');
   });
 
   it('answers each piece with its own sha256 and the sha256 of all pieces so far, and keeps a newline that ends a piece', async () => {
@@ -193,7 +193,7 @@ describe('a file sent whole to its put_url', () => {
     const start = await w.mine('start_page_upload', { kind: 'html' });
     const up = idOf(start), url = putOf(start);
     expect(url).toMatch(new RegExp(`^${ORIGIN}/mcp/upload/${up}\\?k=[A-Za-z0-9_-]{32,}$`));
-    expect(said(start)).toContain('curl -sS --fail-with-body -T <file>');
+    expect(said(start)).toContain('as the body of one PUT');
     const r = await w.put(url, bytes);
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ upload_id: up, bytes: bytes.length, sha256: await sha256(bytes) });

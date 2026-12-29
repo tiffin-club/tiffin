@@ -697,9 +697,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
-    // Until then the page plays as it was, for all but its maker. A change lands by itself once it passes (2026-12-28,
-    // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`, or all of them: `changesWait`) or where it names
-    // something of somebody's own the work did not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
+    // Until then the page plays as it was, for all but its maker. It waits for the owner's word too (`changesWait`), and where they
+    // turned that off, only one they asked to look at first (`hold`) or one that names something of somebody's own the work did
+    // not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
     const reaches = by.startsWith('app:') && await needsWord(env, was, by, true), first = reaches && (b.hold === true || await changesWait(env.DB, personId));
     const brings = reaches && !first ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
     const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || first || brings.length > 0;

@@ -41,7 +41,7 @@ describe('page_status, to an app that calls only what its list names', () => {
   it('is counted once: listed, and no longer among what is on demand', async () => {
     const w = await twinWorld(), cat = JSON.parse((await w.tool('staging', 'find_capabilities', { kind: 'tools' })).text) as { listed: string[]; on_demand: { name: string }[] };
     expect([cat.listed.includes('page_status'), cat.on_demand.some((t) => t.name === 'page_status')]).toEqual([true, false]);
-    expect(CORE_TOOLS.length).toBeLessThanOrEqual(14);
+    expect(CORE_TOOLS.length).toBeLessThanOrEqual(15);
   });
 });
 
