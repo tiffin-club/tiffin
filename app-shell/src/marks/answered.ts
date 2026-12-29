@@ -1,7 +1,7 @@
 import { idsOf } from '../page/copy.js';
 
 /*
- * What a change answers of what people said under a work (migrations/0117_comment_answered.sql). The maker's agent names the
+ * What a change answers of what people said under a work (migrations/0120_comment_answered.sql). The maker's agent names the
  * comments as it sends the change (update_page `answers`). They are kept with the change and marked with its version as it takes
  * the page's place: one that waits, does not pass or is undone marks nothing. A page brought back to before a version no longer
  * holds what that one answered, so those comments are open again.
