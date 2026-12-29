@@ -14,6 +14,7 @@ import { LISTED } from './report.js';
  *
  *   POST /api/library/steward {url}            → {go}: where on GitHub they say who they are
  *   POST /api/library/steward {url, on: false} → they are it no more
+ *   POST /api/library/steward {url, words}     → what they say of it, on its page
  *   GET  /auth/github/callback                 → the app, ?steward=ok or why not, &of=owner/name
  *
  * With no GitHub app set (GH_OAUTH_CLIENT_ID, GH_OAUTH_CLIENT_SECRET) there are no such addresses.
@@ -39,11 +40,13 @@ export function roleOf(who: GithubPerson, repo: GithubRepo | null): { role: Role
   return repo.mine.admin ? { role: 'admin' } : repo.mine.maintain ? { role: 'maintain' } : { no: 'NOT_STEWARD' };
 }
 
-export interface Steward { name: string; picture: string; github: string; /** The latest work of theirs in the Lounge: their page is asked by it. */ page?: string }
+export interface Steward { name: string; picture: string; github: string; /** The latest work of theirs in the Lounge: their page is asked by it. */ page?: string; /** What they say of it. */ words?: string; /** It is the asker. */ me?: true }
+/** As long as an editor's line under a cover. */
+export const WORDS_MAX = 120;
 /** Who stands as a project's stewards now, the first first; what is shown of them is what they show, and their name on GitHub. */
-export async function stewardsOf(db: D1Database, url: string, place = '', since = 0, now = Date.now()): Promise<Steward[]> {
-  return (await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture, s.login AS github, (SELECT p.id FROM pages p WHERE p.made_by = a.id AND ${LISTED} ORDER BY p.lounge_at DESC LIMIT 1) AS page FROM library_stewards s JOIN people a ON a.id = s.person_id WHERE s.url = ? AND s.until > ? ORDER BY s.at, s.github_id`)
-    .bind(since, place, sourceKey(url), now).all<Omit<Steward, 'page'> & { page: string | null }>()).results.map(({ page, ...s }) => ({ ...s, ...(page ? { page } : {}) }));
+export async function stewardsOf(db: D1Database, url: string, place = '', since = 0, now = Date.now(), asker: string | null = null): Promise<Steward[]> {
+  return (await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture, s.login AS github, s.words, a.id AS id, (SELECT p.id FROM pages p WHERE p.made_by = a.id AND ${LISTED} ORDER BY p.lounge_at DESC LIMIT 1) AS page FROM library_stewards s JOIN people a ON a.id = s.person_id WHERE s.url = ? AND s.until > ? ORDER BY s.at, s.github_id`)
+    .bind(since, place, sourceKey(url), now).all<Omit<Steward, 'page'> & { id: string; page: string | null }>()).results.map(({ id, page, words, ...s }) => ({ ...s, ...(page ? { page } : {}), ...(words ? { words } : {}), ...(id === asker ? { me: true as const } : {}) }));
 }
 
 const json = (body: unknown, status = 200, cookies: string[] = []): Response => {
@@ -66,8 +69,13 @@ export async function stewards(request: Request, env: StewardEnv, now = Date.now
     if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
     const person = await personOf(request, db);
     if (!person) return json({ error: 'SIGN_IN' }, 401);
-    const b = await request.json().catch(() => null) as { url?: unknown; on?: unknown } | null, url = repoOf(b?.url);
+    const b = await request.json().catch(() => null) as { url?: unknown; on?: unknown; words?: unknown } | null, url = repoOf(b?.url);
     if (!url) return json({ error: 'BAD_REPO' }, 400);
+    if (typeof b?.words === 'string') {
+      const words = b.words.replace(/\s+/g, ' ').trim().slice(0, WORDS_MAX);
+      const r = await db.prepare('UPDATE library_stewards SET words = ?1 WHERE person_id = ?2 AND until > ?4 AND repo_id IN (SELECT repo_id FROM library_stewards WHERE person_id = ?2 AND url = ?3)').bind(words, person.id, sourceKey(url), now).run();
+      return r.meta.changes ? json({ words }) : json({ error: 'NOT_STEWARD' }, 403);
+    }
     if (b?.on === false) {
       // By the repository's number: it may stand under two addresses, the one it had and the one it has.
       await db.prepare('DELETE FROM library_stewards WHERE person_id = ?1 AND repo_id IN (SELECT repo_id FROM library_stewards WHERE person_id = ?1 AND url = ?2)').bind(person.id, sourceKey(url)).run();

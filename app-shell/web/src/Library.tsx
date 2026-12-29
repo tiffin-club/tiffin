@@ -21,6 +21,15 @@ const onSize = (f: () => void): (() => void) => { addEventListener('resize', f);
 const onSizeNow = (f: () => void): (() => void) => { f(); return onSize(f); };
 const Face = ({ p }: { p: { name: string; picture: string } }): JSX.Element => (p.picture ? <img className="who" src={p.picture} alt="" referrerPolicy="no-referrer" /> : <i className="who" aria-hidden="true" style={{ background: tintOf(p.name) }}>{p.name.slice(0, 1).toUpperCase()}</i>);
 
+/** What its steward says of it, written where it stands: Enter, or a press elsewhere, keeps it; Escape leaves it as it was. */
+function Words({ of, words, onSaid }: { of: string; words: string; onSaid: (words: string) => void }): JSX.Element {
+  const at = useRef<HTMLParagraphElement>(null), was = useRef(words);
+  useLayoutEffect(() => { if (document.activeElement !== at.current) at.current!.textContent = words; was.current = words; }, [words]);
+  const keep = (): void => { const said = at.current!.textContent!.replace(/\s+/g, ' ').trim().slice(0, 120); at.current!.textContent = said; if (said !== was.current) void api.stewardSays(of, said).then((r) => onSaid(r.words), () => { at.current && (at.current.textContent = was.current); }); };
+  return <p ref={at} dir="auto" role="textbox" aria-label="Your words" contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} onBlur={keep}
+    onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); if (e.key === 'Escape') at.current!.textContent = was.current; if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); at.current!.blur(); } }} />;
+}
+
 /** Nothing is made yet: the stage stands with its curtain down. */
 function Stage(): JSX.Element {
   const at = useRef<HTMLCanvasElement>(null);
@@ -40,7 +49,7 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
   useEffect(() => { let on = true; void api.built(url).then((x) => { if (x) held.set(url, x); if (on) setB((h) => x ?? h ?? null); }); return () => { on = false; }; }, [url]);
   useLayoutEffect(() => { if (was) box.current!.scrollTop = was.y; }, []);
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || hidden) return; e.stopPropagation(); if (list) setList(false); else onClose(); };
+    const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || hidden || (e.target as Element | null)?.closest?.('[contenteditable]')) return; e.stopPropagation(); if (list) setList(false); else onClose(); };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, [onClose, list, hidden]);
   useEffect(() => (hidden ? undefined : backCloses(onClose)), [hidden]);
@@ -62,7 +71,8 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
   const head = b && <header className="lib-head"><span>{b.works ? `${b.works.toLocaleString('en-US')} work${b.works === 1 ? '' : 's'} made with` : 'Made with'}</span>
     <h2>{b.name}{run.length > 0 && <button className="lib-is" type="button" aria-expanded={who} aria-label={`Maintained by ${run.map((s) => s.name).join(', ')}, as GitHub says`} onClick={() => setWho(!who)}><Check /></button>}</h2>
     {who && <div className="lib-who">{run.map((s) => <button key={s.name + s.picture} type="button" disabled={!s.page} onClick={() => go(s.page!)}><Face p={s} /><span><b>{s.name}</b><em>Maintainer on GitHub</em></span></button>)}</div>}
-    {hub(owner, `${owner} on GitHub`)}</header>;
+    {hub(owner, `${owner} on GitHub`)}
+    {run.map((s) => (s.words || s.me) && <div key={s.name + s.picture} className="lib-voice"><button type="button" aria-label={s.name} disabled={!s.page} onClick={() => go(s.page!)}><Face p={s} /></button>{s.me ? <Words of={url} words={s.words ?? ''} onSaid={(words) => { const now = { ...b, stewards: run.map((x) => (x === s ? { ...x, words } : x)) }; held.set(url, now); setB(now); }} /> : <p dir="auto">{s.words}</p>}</div>)}</header>;
   return <div className="maker lib" ref={box} data-hidden={hidden ? '' : undefined} data-lib="" data-room={room} role="dialog" aria-label={b?.name ?? repo}>
     <button className="maker-close tap" type="button" aria-label="Back" onClick={onClose}><Back /></button>
     {b === null ? <p className="maker-none">This page is not open.</p> : b && !lead ? <><Stage /><section className="lib-none">{head}<div className="lib-acts"><MakeFirst url={url} out={out} />{yours}</div></section></> : b && lead && <>
