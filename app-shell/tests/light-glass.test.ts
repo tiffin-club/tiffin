@@ -68,10 +68,6 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(css).toMatch(/:is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-say, \.focus-pause\) i::before \{ content: ''; position: absolute; inset: 0;/);
     expect(css).not.toMatch(/:is\(\.focus-exit, [^)]*\)(?::active)? i::after/);
   });
-  it('fills with light under a press and swells a little, and does neither where less motion is asked', () => {
-    expect(css).toMatch(/:is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-say, \.focus-pause\):active i \{ transform: scale\(1\.\d+\); transition-duration: 140ms; \}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*:is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-say, \.focus-pause\):active i \{ transform: none; \}/);
-  });
   it('its marks turn graphite on a light page: those at the top by the page’s light, those at the foot by the foot’s', () => {
     expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{ color: #161614; \}/);
     expect(css).toMatch(/:root\[data-light-foot\] :is\(\.focus-pause, \.focus-hand:not\(\[aria-pressed='true'\]\)\) i \{ color: #161614; \}/);

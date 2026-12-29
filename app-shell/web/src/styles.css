@@ -82,20 +82,15 @@ html, body, #root { margin: 0; height: 100%; background: var(--deep); color: var
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tap { transition: transform 140ms var(--ease), opacity 140ms var(--ease), background-color 140ms var(--ease); }
-.tap:active { transform: scale(.97); opacity: .86; }
-/* A part the design draws a press for gives by its own measure and comes back past its size once: a pill, a picture, a heart.
-   Any other keeps the small give above. */
-.btn.tap, .card.tap, .work.tap, .cover.tap, .tap[aria-label='Like'] { transition: transform 500ms var(--jump), background-color 140ms var(--ease); }
-.btn.tap:active { transform: scale(1.08, .92); opacity: 1; }
-.card.tap:active, .work.tap:active, .cover.tap:active { transform: scale(1.02, .98); opacity: 1; transition-duration: 120ms; }
-.tap[aria-label='Like']:active { transform: scale(1.2, .84); opacity: 1; }
+/* Pressed, anything goes in by four pixels and is back as it is let go, never past its size (press.ts measures it and draws the curve). */
+.tap { transition: transform 190ms var(--press, var(--ease)), background-color 140ms var(--ease); }
+.tap:active { transform: scale(var(--gx, .96), var(--gy, .96)); }
 /* The two places give by their thumb, which grows toward the glass's edge; the words stand still. */
 .tabs button.tap:active { transform: none; opacity: 1; }
 .tabs:active .thumb { top: 2px; height: 40px; }
 @media (prefers-reduced-motion: reduce) {
-  .btn.tap, .card.tap, .work.tap, .cover.tap, .tap[aria-label='Like'] { transition: background-color 140ms var(--ease); }
-  .btn.tap:active, .card.tap:active, .work.tap:active, .cover.tap:active, .tap[aria-label='Like']:active { transform: none; opacity: .86; }
+  .tap { transition: background-color 140ms var(--ease); }
+  .tap:active { transform: none; opacity: .86; }
 }
 
 .app { position: fixed; inset: 0; overflow: clip; }
@@ -321,11 +316,11 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .focus-say i svg { width: 26px; height: 26px; }
 :root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
 :root[data-light-more] .focus-say i { color: #161614; }
-/* Under a press the glass fills with light and swells, and lets go more slowly than it rose. */
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 420ms var(--spring); }
+/* Under a press the glass fills with light and goes in as every button does (press.ts). */
+:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 190ms var(--press, var(--ease)); }
 :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause) i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle 36px, rgba(255, 255, 255, .3), transparent); opacity: 0; transition: opacity 420ms var(--ease); pointer-events: none; }
 :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active { transform: none; opacity: 1; }
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i { transform: scale(1.12); transition-duration: 140ms; }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i { transform: scale(var(--gx, .93), var(--gy, .93)); }
 :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i::before { opacity: 1; transition-duration: 140ms; }
 @media (prefers-reduced-motion: reduce) { :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause) i { transition: none; } :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i { transform: none; } }
 /*
@@ -1362,9 +1357,7 @@ body[data-player-full] { overflow: hidden; }
 .ghost { background: var(--raised); animation: breathe 1.4s var(--ease) infinite alternate; }
 @keyframes breathe { to { opacity: .5; } }
 .pf-seg { display: flex; gap: 0; padding: 4px; border-radius: var(--r-full); background: var(--fill); }
-.pf-seg button.tap:active { transform: scale(1.06, .92); opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .pf-seg button.tap:active { transform: none; opacity: .86; } }
-.pf-seg button { flex: 1 1 0; height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: transform 500ms var(--jump), background-color 160ms; }
+.pf-seg button { flex: 1 1 0; height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: transform 190ms var(--press, var(--ease)), background-color 160ms; }
 .pf-seg button[aria-checked='true'] { background: var(--chosen); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 .pf-switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: var(--r-full); background: var(--line); transition: background-color 200ms; }
 .pf-switch i { position: absolute; inset: 3px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .24)); }
@@ -2258,7 +2251,9 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .feed { --gap: 16px; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); padding-bottom: calc(var(--safe-bottom) + 140px); }
 .work .slot[data-lead] { --tall: min(calc((100cqw - 48px) * 1.25), 60dvh); border-radius: var(--r-m); }
 .work .slot[data-lead] .card { border-radius: var(--r-m); background-position: center; }
-.lead-play { position: absolute; z-index: 3; left: 20px; bottom: 20px; width: calc(132px * var(--q)); height: calc(64px * var(--q)); display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font: 500 var(--fs-9)/22px var(--font); color: #f6f6f4; touch-action: manipulation; isolation: isolate; }
+.lead-play { position: absolute; z-index: 3; left: 20px; bottom: 20px; width: calc(132px * var(--q)); height: calc(64px * var(--q)); display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: var(--r-full); font: 500 var(--fs-9)/22px var(--font); color: #f6f6f4; touch-action: manipulation; isolation: isolate; transition: transform 190ms var(--press, var(--ease)); }
+.lead-play:active { transform: scale(var(--gx, .97), var(--gy, .94)); }
+@media (prefers-reduced-motion: reduce) { .lead-play { transition: none; } .lead-play:active { transform: none; } }
 .lead-play::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgb(34 34 36 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .16), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
 .work .work-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'paid paid' 'line line' 'maker counts'; align-items: center; gap: 0; padding-top: 14px; position: relative; margin-bottom: 0; }
 .work .work-words { display: contents; }
@@ -2275,9 +2270,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .work-face { order: -1; flex: none; width: 28px; height: 28px; border-radius: var(--r-full); object-fit: cover; display: grid; place-items: center; background: var(--t2); color: var(--deep); font: 500 var(--fs-2)/1 var(--font); }
 .work .work-more { position: absolute; top: 9px; right: -12px; margin: 0; border-radius: 50%; color: var(--t2); }
 .work-counts { grid-area: counts; display: flex; margin-top: 4px; margin-right: -10px; color: var(--t2); }
-.work-counts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
+.work-counts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 190ms var(--press, var(--ease)); }
 .work-counts b { font-weight: 400; }
-.work-counts button[aria-label='Like']:active { transform: scale(1.2, .84); }
 .work-counts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
 /* The Lounge's rhythm, ten works and again: halves, a whole one, one beside its words, a tall one (the design's). On a phone in two columns, sizes by the screen's width. */
 .feed { --px: min(100cqw / 390, 1.7px); --gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px var(--gap); padding-inline: 24px; align-items: start; }
@@ -2777,10 +2771,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-follow:not([aria-pressed='true']) { color: var(--deep); }
 .maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
 .maker-acts { flex: none; display: flex; }
-.maker-acts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 500ms var(--jump); }
+.maker-acts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 190ms var(--press, var(--ease)); }
 .maker-acts button[aria-label='Like'] { justify-content: flex-start; }
 .maker-acts b { font-weight: 400; }
-.maker-acts button[aria-label='Like']:active { transform: scale(1.2, .84); }
 .maker-acts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
 .maker-more { position: absolute; right: -12px; top: calc(125cqw - 4px); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .maker-works .slot { container-type: inline-size; }

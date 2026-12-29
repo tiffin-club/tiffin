@@ -1,4 +1,5 @@
 import { Lens } from './glass.js';
+import { PRESS } from './press.js';
 import { lentNow, onLent } from './lent.js';
 import { movingNow } from './moving.js';
 import { onGlass, under as tintAt } from './glassway.js';
@@ -99,7 +100,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
     img.src = url;
   };
   // While a finger holds Play it is drawn out of shape: the glass goes with it until it has settled.
-  const follow = (): void => { cancelAnimationFrame(frame); let n = 0; const step = (): void => { draw(); if (++n < 60) frame = requestAnimationFrame(step); }; frame = requestAnimationFrame(step); };
+  const follow = (): void => { cancelAnimationFrame(frame); const end = performance.now() + PRESS.ms + 80; const step = (): void => { draw(); if (performance.now() < end) frame = requestAnimationFrame(step); }; frame = requestAnimationFrame(step); };
   const marks = new MutationObserver(load); marks.observe(card, { attributes: true, attributeFilter: ['style'] });
   const size = new ResizeObserver(() => { draw(); ask(); }); size.observe(slot);
   const works = new MutationObserver(ask); works.observe(slot, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-drawn'] });
