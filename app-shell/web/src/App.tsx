@@ -46,7 +46,7 @@ import { Notice, type Note } from './Notice.js';
 import { goesWith, sentSays } from './lounge-send.js';
 import { PhoneAsk, PhoneLit } from './PhoneAsk.js';
 import { PageAsk, type PageAskStatus } from './PageAsk.js';
-import { admit, closed as closeGate, gateFor, heldPageAsk, holdPageAsk, opened as openGate, proposedOf, sentOf, whoHears, whyNot, type Gate, type HeldPageAsk } from './pageask.js';
+import { admit, closed as closeGate, gateFor, heldPageAsk, holdPageAsk, opened as openGate, proposedOf, sentOf, whoHears, whyNot, type Gate, type HeldPageAsk, type Proposed } from './pageask.js';
 import { NOTHING, type Shown } from './phone.js';
 import { useLine, withHeld } from './LineStrip.js';
 import { TreeOf } from './Tree.js';
@@ -80,7 +80,7 @@ import { Wash, Wings } from './Light.js';
 import { WorkView } from './WorkView.js';
 import { Heart, Back, Close, Halt, TouchHand, More as Ellipsis, UpDown, Voice, Wide } from './icons.js';
 import { Door } from './Door.js';
-import { lastOf, stateOf } from './talkplace.js';
+import { lastOf, leftOf, stateOf } from './talkplace.js';
 import { Camera, type Lens } from './Camera.js';
 import { Pause } from './Pause.js';
 import { titleParts } from './titleparts.js';
@@ -950,8 +950,8 @@ export function App(): JSX.Element {
     if (a.made.change) return;
     if (a.made.page === page.id) freshOn(page.id, a.ended ?? Date.now()); else turnTo(a.made.page, 1);
   });
-  /** Something they said over it is open, or came to nothing and they have not seen it: the talk is opened on that. */
-  const goesOn = Boolean(asks?.mine.some((a) => isOpen(a) || (a.state === 'failed' && !a.seen)));
+  /** Something they said over it is open, or the last of it came to nothing: the talk is opened on that. */
+  const goesOn = Boolean(asks && (asks.mine.some((a) => isOpen(a) || (a.state === 'failed' && !a.seen)) || lastOf(asks.mine)?.state === 'failed'));
   sayingNow.current = Boolean(saying);
   const newsOf = useMemo(() => new Set(news ? [news.id] : []), [news]);
   useEffect(() => { if (news && page && ![news.as, news.page, news.made?.page].includes(page.id)) setNews(null); }, [page?.id]);
@@ -1114,10 +1114,12 @@ export function App(): JSX.Element {
   const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
   /** Replies to a page's tiffin.ask() call, as the bridge waits for. */
   const answerPageAsk = (r: Pick<PageAskRequest, 'n' | 'to'>, m: { ok: boolean; body: unknown } | { held: true }): void => { try { r.to?.postMessage({ tiffin: 'answer', n: r.n, ...m }, '*'); } catch { /* the frame is gone */ } };
+  /** Its words wait while they go to sign in, or for an AI: the sheet comes back with them. */
+  const keepPageAsk = ({ id, key, words, label, ticket }: Pick<PageAskRequest, 'id' | 'key' | 'ticket'> & Proposed): void => holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), ...(ticket ? { ticket } : {}), at: Date.now() });
   /** The sheet is put away without sending (beside it, Escape, the system's back, or the page gone). One on its way is answered as it lands. */
   const cancelPageAsk = (why: 'CANCELLED' | 'NO_AI' | 'LEFT' = 'CANCELLED'): void => {
     const q = pageAskRef.current; if (!q) return;
-    if (why !== 'LEFT') holdPageAsk(sessionStorage, null);
+    if (why === 'NO_AI') keepPageAsk(q); else if (why !== 'LEFT') holdPageAsk(sessionStorage, null);
     closeGate(gateFor(gates.current, q.id)); if (!q.sending) answerPageAsk(q, { ok: false, body: { error: why } });
     setPageAsk(null);
   };
@@ -1149,13 +1151,15 @@ export function App(): JSX.Element {
     closeGate(gateFor(gates.current, q.id)); setPageAsk(null);
     // What was said is in the line at once, and read again as sayTo does.
     asksAdd(r.ask); setHere(r.ask.id); setNews(null); await asksAgain();
+    // No AI hears it now: the talk says so, with the ways to one.
+    if (r.heard === false) setSaying({ at: Date.now(), to: null, room: true });
   };
-  // Proposed to someone not signed in: they are now, so the work comes back with the same sheet over it, and only their Send sends.
+  // Proposed to someone not signed in, or with no AI: they are now, or have one, so the work comes back with the same sheet over it, and only their Send sends.
   const [backAsk, setBackAsk] = useState<HeldPageAsk | null>(null);
   useEffect(() => {
     const h = me?.person ? heldPageAsk(sessionStorage) : null; if (!h || pageAskRef.current) return;
-    setBackAsk(h); if (askPage?.id !== h.page) void api.lone(h.page, h.key).then((r) => { if (!r?.page) { setBackAsk(null); notify({ title: 'That page is not there now' }); return; } setProfile(false); setFocused({ line: [r.page], id: r.page.id, mine: true }); setOver(true); setCurtain('closed'); });
-  }, [me?.person?.email]);
+    setBringing(false); setBackAsk(h); if (askPage?.id !== h.page) void api.lone(h.page, h.key).then((r) => { if (!r?.page) { setBackAsk(null); notify({ title: 'That page is not there now' }); return; } setProfile(false); setFocused({ line: [r.page], id: r.page.id, mine: true }); setOver(true); setCurtain('closed'); });
+  }, [me?.person?.email, Boolean(ais?.length)]);
   useEffect(() => {
     if (!backAsk || askPage?.id !== backAsk.page || pageAsk) return;
     const { page: id, ...p } = backAsk; setBackAsk(null); setPageAsk({ ...p, id, n: 0, to: null, body: null, at: Date.now() });
@@ -1227,7 +1231,7 @@ export function App(): JSX.Element {
   /** They turned to the page as it was: not where theirs is what another's was made from, and they have yet to play that. */
   const atWas = Boolean(turn?.turns && askFlip?.was && !(turn.ask?.by && !turn.ask.seen));
   /** The four faces their AI has before anything is made: it is met in the talk, by the button itself. */
-  const last = spoken && lastOf(spoken.mine), stands = last ? { is: stateOf(last, ais), who: last.app ?? last.told?.app ?? last.for ?? aiNow ?? null } : null;
+  const last = spoken && lastOf(spoken.mine), stands = last ? { is: stateOf(last, ais), who: leftOf(last) ? null : last.app ?? last.told?.app ?? last.for ?? aiNow ?? null } : null;
   const atWork = turn?.is === 'waiting' || turn?.is === 'taken' || turn?.is === 'failed';
   /** It has just changed: the switch and what it was stand for it (Came.tsx), not a line. */
   const cameHere = Boolean(ownPage && askPage && (unkept || upped?.page === askPage.id || (cameLast && !cameLast.by && cameLast.made!.page === askPage.id && !cameLast.made!.check && (newsOf.has(cameLast.id) || cameLast.id === here))));
@@ -1835,7 +1839,7 @@ export function App(): JSX.Element {
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
-      onSignIn={() => { const { id, key, words, label, ticket } = pageAsk; holdPageAsk(sessionStorage, { page: id, key, words, ...(label ? { label } : {}), ...(ticket ? { ticket } : {}), at: Date.now() }); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
+      onSignIn={() => { keepPageAsk(pageAsk); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />

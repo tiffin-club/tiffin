@@ -16,7 +16,7 @@ import { useVoice } from './PhoneAsk.js';
 import { backCloses } from './opener.js';
 import { Seconds } from './Second.js';
 import type { Ground } from './sidework.js';
-import { lastHeard, lastOf, standSays, stateOf, talkAt, turnsOf, type TalkMode, type Turn } from './talkplace.js';
+import { lastHeard, lastOf, leftOf, standSays, stateOf, talkAt, turnsOf, type TalkMode, type Turn } from './talkplace.js';
 
 /*
  * The talk with an AI over the work it is about (talkplace.ts): the work stays where it is and gives way to its own colour, and on that
@@ -178,8 +178,8 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   useLayoutEffect(() => { const f = flow.current, t = f?.lastElementChild as HTMLElement | null; if (f && t) f.scrollTop = t.previousElementSibling ? t.offsetTop : 0; }, [turn?.key, over]);
   useLayoutEffect(nudge);
 
-  const lost = !going && last && (state === 'none' || state === 'mute'), way = lost ? wayOf(last, ais) : null, rest = lost ? ais.filter((a) => a.name !== app) : [], answers = mode === 'room' && !going && state === 'ask' ? last!.asking!.answers : mode === 'room' && state === 'fail' ? ['Try again'] : [];
-  const status = standSays(state, who), said = turn?.its.at(-1)?.said;
+  const left = Boolean(!going && last && leftOf(last)), lost = !going && last && (state === 'none' || state === 'mute'), way = lost ? wayOf(last, ais) : null, rest = lost ? ais.filter((a) => a.name !== app) : [], answers = mode === 'room' && !going && state === 'ask' ? last!.asking!.answers : mode === 'room' && state === 'fail' ? ['Try again'] : [];
+  const status = standSays(state, left ? null : who), said = turn?.its.at(-1)?.said;
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
   const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), shownAis = called ? called.ais : mates ?? ais;
   const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
@@ -189,7 +189,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     {voice.sheet}
     <button className="tk-out" type="button" tabIndex={-1} aria-hidden="true" onClick={back} />
     <button className="tk-back tap" type="button" aria-label="Back" onClick={back}><Back /></button>
-    {over && <div className="tk-room" data-state={state}>
+    {over && <div className="tk-room" data-state={state} data-left={left ? '' : undefined}>
       <span className="tk-sr" role="status">{status}{said && state !== 'told' ? `. ${said}` : ''}</span>
       {turn && <div className="tk-meet" ref={meet}><span className="tk-face" data-waits={waits ? '' : undefined}>{app && <Face app={app} />}</span><div className="tk-mine"><Given files={going && turn === going ? turn.files.map((f) => (f.image ? { src: f.src } : {})) : srcs(turn.files)} /><span>{turn.words}</span></div></div>}
       {mode === 'room' && lost && <div className="tk-hand" ref={hand}><p>{state === 'none' ? 'Not picked up yet' : lastHeard(last.heard ?? last.told?.at ?? last.at)}</p>
@@ -197,6 +197,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
           : <button className="tap" type="button" onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}><Face app={way.name} /><b>Copy for {nameOf(way.name)}</b></button>)}
         <div className="tk-rest">{rest.map((a, i) => <button key={a.name} className="tap" type="button" aria-label={nameOf(a.name)} title={nameOf(a.name)} style={{ '--n': i + 1 } as CSSProperties} onClick={() => { onTo(a.name); void onGive(last, a.name); }}><Face app={a.name} /><b>{nameOf(a.name)}</b></button>)}
         {!rest.length && <button className="tap" type="button" onClick={onConnect}><i className="tk-plus"><Plus /></i><b>{ais.length ? 'Connect another' : 'Connect your AI'}</b></button>}</div></div>}
+      {mode === 'room' && left && <div className="tk-hand"><p>{status}</p></div>}
       <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its">{i.said}</p>)}{t === turn && state === 'on' && !waits && <Dots key={`dots ${t.its.length}`} late={t.its.length > 0} />}</div>)}</div>
       <button className="tk-nudge" type="button" aria-label="Read on" data-on={below ? '' : undefined} tabIndex={below ? 0 : -1} onClick={() => flow.current?.scrollBy({ top: flow.current.clientHeight * .8, behavior: 'smooth' })}><i /></button>
     </div>}
