@@ -79,7 +79,29 @@ jobs:
       - run: npm i --no-save --no-audit --no-fund playwright@1.63.0
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: mkdir -p /tmp/after && SHOTS=/tmp/after node tests/hand-corner.e2e.mjs
+      - run: node tests/play.e2e.mjs
         if: ${{ !cancelled() }}
-      - run: for f in /tmp/after/*.png; do echo "SHOT after/$(basename $f)"; base64 -w 4000 $f; echo END; done
+      - run: node tests/safety.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/share-x.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/away.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/words-lie.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/picker.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/card-sound.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/ask-keeps.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/link.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/carried.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/open-host.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/open-card.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/hand-corner.e2e.mjs
         if: ${{ !cancelled() }}
