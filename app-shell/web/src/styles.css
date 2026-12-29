@@ -2469,6 +2469,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   /* Small, it still answers where it stood whole, and More's reach stops short of it. */
   .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
   .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
+  /* The sound's switch, small, stands in that: it answers over it where it is seen, and where it stood whole too. */
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound { z-index: 15; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::after { inset: -28px -8px; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::before { content: ''; position: absolute; inset: -28px 168px -28px -224px; }
   .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
