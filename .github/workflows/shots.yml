@@ -17,9 +17,9 @@ jobs:
         include:
           - { n: phone, run: "ONLY=phone node tests/after-signin.e2e.mjs" }
           - { n: desktop, run: "ONLY=desktop node tests/after-signin.e2e.mjs" }
-          - { n: small, run: "ONLY=small node tests/after-signin.e2e.mjs" }
-          - { n: turned, run: "ONLY=turned node tests/after-signin.e2e.mjs" }
-          - { n: tablet, run: "node tests/none-left.e2e.mjs" }
+          - { n: small, run: "ONLY=small node tests/after-signin.e2e.mjs && ONLY=turned node tests/after-signin.e2e.mjs" }
+          - { n: tablet, run: "node tests/none-left.e2e.mjs && SWAP=1 node tests/none-left.e2e.mjs" }
+          - { n: turned, was: "1", run: "ONLY=phone node tests/after-signin.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell
@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: matrix.was
+        run: git fetch -q --depth 1 origin main && git checkout FETCH_HEAD -- web/src
       - run: npm ci && npm run build
       - run: |
           npm i --no-save --no-audit --no-fund playwright@1.63.0
