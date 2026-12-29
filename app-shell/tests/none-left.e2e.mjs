@@ -21,14 +21,14 @@ try {
   // Its keys run out.
   sql('DELETE FROM app_tokens');
   await ana.play(boats); check(await room.count() === 0, 'with none left, a work is there to watch all the same');
-  const speak = async (words) => { ana.app.setDefaultTimeout(6000); try { await ana.app.locator('.focus-more').click(); await ana.app.waitForTimeout(900); await ana.shot('s1-' + words.length); await ana.app.getByRole('button', { name: 'Change it', exact: true }).click(); await ana.app.waitForTimeout(900); await ana.shot('s2-' + words.length); await ana.line.fill(words); } catch (e) { console.log('BTN', await ana.app.evaluate(() => [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden').map((b) => b.getAttribute('aria-label') || b.textContent).join(' | '))); throw e; } await ana.app.keyboard.press('Enter'); };
-  await speak('Make the sea warmer');
+  const door = ana.app.getByRole('button', { name: 'Change it with your AI' });
+  await door.click(); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
   await room.waitFor({ timeout: 10000 }); await ana.app.waitForTimeout(1500); check(await room.getByRole('button', { name: 'Back to the work' }).isVisible(), 'as they speak to it, they are brought to connecting'); await ana.shot('4-none-left');
   await pair.click(); await line.waitFor(); await ana.app.waitForTimeout(800); await ana.shot('4-line'); check(await over(), 'here too the line hangs over it'); await ana.app.keyboard.press('Escape'); await line.waitFor({ state: 'detached' }); check(await room.count() === 1, 'Escape puts the line away, and the screen stays');
   await ana.app.keyboard.press('Escape'); await room.waitFor({ state: 'detached' });
   const kept = () => ana.app.evaluate(async (id) => JSON.stringify(await (await fetch(`/api/pages/${id}/asks`, { credentials: 'same-origin' })).json()).includes('Make the sea warmer'), boats);
   check((await ana.stage())?.id === boats && await kept(), 'one Escape, and the work is there, what they said kept'); await ana.shot('5-kept');
-  await speak('And the boats slower'); await room.waitFor({ timeout: 10000 });
+  await door.click(); await ana.app.getByRole('button', { name: 'Connect your AI' }).first().click(); await room.waitFor({ timeout: 10000 });
   connect(ana); await room.waitFor({ state: 'detached', timeout: 10000 });
   check((await ana.stage())?.id === boats && await kept(), 'connected, the work comes back by itself, and their words are still there'); await ana.shot('6-on');
   check(!ana.errors.length, 'nothing broke: ' + ana.errors.join(' | '));

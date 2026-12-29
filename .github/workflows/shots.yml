@@ -17,6 +17,7 @@ jobs:
         include:
           - { n: tablet, run: "node tests/none-left.e2e.mjs" }
           - { n: desktop, run: "SWAP=1 node tests/none-left.e2e.mjs" }
+          - { n: phone, run: "ONLY=phone node tests/after-signin.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell
