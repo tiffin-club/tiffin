@@ -1877,9 +1877,10 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .work .card-live[data-focus] { left: calc(-1 * var(--x, 0px)); top: calc(-1 * var(--y, 0px)); width: var(--w); height: var(--h); transform: none; }
 /* Its frame lent to the reel over the grid (lent.ts): of the grid only that frame is seen, under the reel, which is clear where it is. */
 .strip[data-lends] { visibility: hidden; overflow-y: hidden; }
-.strip[data-lends] .work[data-lends] { opacity: 1 !important; }
-.strip[data-lends] .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
-.strip[data-lends] .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] { opacity: 1 !important; }
+.strip[data-homes] .work[data-lends] .slot { z-index: 5; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
+.strip:is([data-lends], [data-homes]) .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
 .reel:has(.card-hole[data-drawn]), .reel :is(.leaf, .slot):has(.card-hole[data-drawn]) { background: transparent !important; }
 .slot:has(> .card-hole[data-drawn]) > .card { background: none !important; }
 .slot:has(> .card-hole[data-drawn]) > .card > *, .reel .card-hole { visibility: hidden; }

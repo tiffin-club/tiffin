@@ -102,7 +102,7 @@ import { usePassTurn } from './useTwain.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
 import { SourceSheet, type Source } from './SourceSheet.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
-import { SIDE, growFrom } from './sidework.js';
+import { SIDE, dresses, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Reel } from './Reel.js';
 import { Maker } from './Maker.js';
@@ -1183,13 +1183,16 @@ export function App(): JSX.Element {
   useEffect(() => { clothOver(lit?.cover, lit?.color); }, [lit?.cover, lit?.color]);
   /* The work's screen is about the work it stands on: its likes, comments, ⋯ and AI are that one's. */
   /* Between its own screen and the whole one the work grows from where it seatWas, and goes back there. */
-  const seatWas = useRef<{ framed: boolean; at: { x: number; y: number; w: number; h: number; r: number } } | null>(null);
+  const seatWas = useRef<{ framed: boolean; at: Bounds } | null>(null);
   useLayoutEffect(() => {
-    const box = document.querySelector<HTMLElement>(focused ? '.player-stage' : '.reel'), work = focused ? box : box?.querySelector<HTMLElement>('.leaf[data-rel="0"] .slot'), was = seatWas.current;
+    // Left, it goes back into its card (Strip.tsx), from here.
+    if (!reeling && !focused) { seatWas.current = null; return; }
+    const box = document.querySelector<HTMLElement>(focused ? '.player-stage' : '.reel'), work = focused || framed ? box : box?.querySelector<HTMLElement>('.leaf[data-rel="0"] .slot'), was = seatWas.current;
     if (!work || !box) { seatWas.current = null; return; }
-    const q = work.getBoundingClientRect(), at = { x: q.x, y: q.y, w: q.width, h: q.height, r: framed && !side ? parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0 : 0 }; seatWas.current = { framed, at };
+    const at = { ...laidAt(work), r: framed && !side ? boundsOf(box).r : 0 }; seatWas.current = { framed, at };
     if (!was || was.framed === framed || !at.w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    (framed ? box : work).animate([growFrom(was.at, at), { transform: 'none', clipPath: `inset(0px round ${at.r}px)` }], { duration: 380, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+    goes(work, was.at, at, at, framed ? 'back' : 'whole');
+    if (!framed) dresses('whole', '.focus-pause, .focus-hand, .focus-sound, .reel-name');
   }, [framed, Boolean(focused), reeling]);
   const framedId = reeling && !focused ? reelPage?.id : undefined;
   useEffect(() => { if (framedId) setPick({ id: framedId, shelf: 'lounge' }); }, [framedId]);
@@ -1683,7 +1686,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             <Strip key={home} opening={opening} quiet={focus || (more && pick !== null && !reeling) || row !== null || indexed || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
-              row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} reeling={reelIs}
+              row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>

@@ -90,6 +90,44 @@ export function veilOf(px: Uint8ClampedArray, light: boolean): void {
   }
 }
 
+/** Where a work stands on the screen, and how round it is. */
+export interface Bounds { x: number; y: number; w: number; h: number; r: number }
+export const boundsOf = (e: Element): Bounds => { const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height, r: parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 }; };
+let going: Animation | null = null;
+/** The same, where it is laid out, though it, or what it lies in, is on a way just now. */
+export function laidAt(e: Element): Bounds {
+  const k = going?.effect instanceof KeyframeEffect ? going.effect : null, on = k?.target ?? null;
+  if (k) k.target = null;
+  const at = boundsOf(e); if (k) k.target = on; return at;
+}
+/** Out of its card it is there early and settles; to the whole screen, and back, it starts softly. Neither goes past where it ends. */
+export const WAYS = { open: { ms: 380, on: (t: number) => 1 - (1 - t) ** 4 }, whole: { ms: 400, on: swell }, back: { ms: 380, on: swell } } as const;
+function swell(t: number): number { return (1 - (1 + 9 * t) * Math.exp(-9 * t)) / (1 - 10 * Math.exp(-9)); }
+/** `el`, laid out at `laid`, is seen going from one place to the other; whatever was on its way is there. */
+export function goes(el: HTMLElement, from: Bounds, to: Bounds, laid: Bounds, way: keyof typeof WAYS, fill: FillMode = 'none'): Animation {
+  const N = 24, { ms, on } = WAYS[way], mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+  going?.cancel();
+  return going = el.animate(Array.from({ length: N + 1 }, (_, i) => { const k = on(i / N); return { ...growFrom({ x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), w: mix(from.w, to.w, k), h: mix(from.h, to.h, k), r: mix(from.r, to.r, k) }, laid), transformOrigin: '50% 50%' }; }), { duration: ms, fill });
+}
+
+let left: HTMLElement[] = [];
+/** The buttons of its own screen as that is taken away: where the work goes on to the whole one, they fade for the eye alone. */
+export function leaves(root: HTMLElement | null, which: string): void {
+  if (!root) return;
+  const seen = root.cloneNode(false) as HTMLElement; seen.setAttribute('aria-hidden', 'true'); seen.inert = true; seen.style.animation = 'none'; seen.style.pointerEvents = 'none';
+  for (const e of root.querySelectorAll(which)) { const c = e.cloneNode(true) as HTMLElement; c.style.pointerEvents = 'none'; c.style.background = getComputedStyle(e).backgroundColor; c.style.color = getComputedStyle(e).color; seen.append(c); }
+  left = [seen]; queueMicrotask(() => { left = []; });
+}
+/** What stands round a work as it goes: out of its card its buttons grow in with it; to the whole screen, the ground it stood on stays until it has all but filled it, and the buttons that are new come once it all but has. */
+export function dresses(way: 'open' | 'whole', fresh: string): void {
+  if (way === 'whole') for (const f of document.querySelectorAll<HTMLElement>('.face[data-on]')) { const g = getComputedStyle(f), was = g.getPropertyValue('--deep'); f.animate([{ backgroundColor: was }, { backgroundColor: was, offset: .5 }, { backgroundColor: g.backgroundColor }], WAYS.whole.ms); }
+  if (way === 'whole') for (const e of left.splice(0)) { document.querySelector('.app')?.append(e); void e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 125, fill: 'forwards' }).finished.catch(() => undefined).then(() => e.remove()); }
+  for (const b of document.querySelectorAll<HTMLElement>(fresh)) {
+    if (way === 'whole') b.animate([{ opacity: 0 }, { opacity: 1 }], { delay: 190, duration: 190, fill: 'backwards' });
+    else { b.animate([{ opacity: 0 }, { opacity: 1 }], 100); b.animate([{ scale: .55 }, { scale: 1 }], { duration: WAYS.open.ms, easing: 'cubic-bezier(.165, .84, .44, 1)' }); }
+  }
+}
+
 /** The way a work grows from one place to another on the screen: it covers the first as a picture covers a card, cut to it, and ends whole. */
 export function growFrom(from: { x: number; y: number; w: number; h: number; r: number }, to: { x: number; y: number; w: number; h: number }): { transform: string; clipPath: string } {
   const s = Math.max(from.w / to.w, from.h / to.h), x = from.x + from.w / 2 - (to.x + to.w / 2), y = from.y + from.h / 2 - (to.y + to.h / 2), cx = Math.max(0, (to.w - from.w / s) / 2), cy = Math.max(0, (to.h - from.h / s) / 2), n = (v: number): number => Math.round(v * 100) / 100;
