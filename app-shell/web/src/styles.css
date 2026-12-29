@@ -3374,6 +3374,13 @@ button.came-tell { font-weight: 500; text-align: center; }
 .about { z-index: 44; pointer-events: auto; background: var(--ground); overflow: hidden; --head: calc(var(--head-y) + 48px); touch-action: none; }
 .about-work { top: 0; left: 0; right: 0; background: center / cover no-repeat; }
 .about-held { top: 0; left: 0; right: 0; }
+/* Over the work that plays: only the layer comes up, clear at its top, and what else stood on the work is away. */
+.about[data-live] { background: none; }
+.about[data-live] > .about-work { bottom: 0; }
+.about[data-live] > :is(.about-work, .about-words, .about-four) { animation: about-up 420ms var(--ease) backwards; }
+@keyframes about-up { from { transform: translateY(56px); } }
+.app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }

@@ -16,6 +16,7 @@ import { ring, type BellEnv } from '../connector/bell.js';
 import { NEED, tellAsk } from '../connector/events.js';
 import { connected } from '../connector/oauth.js';
 import { latest, versionOf } from '../page/versions.js';
+import { handleOf } from '../page/node.js';
 import { labelOf, PROPOSED_MAX, proposedWords } from './proposed.js';
 import { ticketFits } from './ticket.js';
 import { noticedOn, putNotice, type Noticed } from './notice.js';
@@ -315,7 +316,17 @@ const atIt = (r: AskRow, app: string, now: number): boolean => r.state === 'take
 export interface RunsOn { model?: string | undefined; thinking?: string | undefined }
 /** Said to another, and to which. */
 export interface Others { error: 'OTHERS'; to: string }
-export interface Taken { ask: Ask; /** The page to read, and to say it was made from. */ page: string; /** The earlier version of it they said it over, while that is kept. */ from: number | null; title: string; own: boolean; /** What was said over it since its first words. */ talk: Say[]; /** The other work they put with it. */ with: { page: string; title: string; own: boolean } | null }
+/** An ask of the same person's over the same work, as the AI that takes the next one reads it. */
+export interface Before { ask: Ask; talk: Say[]; /** The version it was about, and the one it came to. */ was: string | null; made: string | null }
+const BEFORE_MOST = 6;
+/** What was said over a work, or over what it came to, before this ask: each ask is a turn of one talk, whose thread is the person and the work. One said to another of their AIs by name stays that one's alone. */
+async function beforeOf(db: D1Database, person: string, app: string, r: AskRow, now: number): Promise<Before[]> {
+  const rows = (await db.prepare('SELECT * FROM asks WHERE person_id = ?1 AND id <> ?2 AND (page_id = ?3 OR made_id = ?3) AND at <= ?4 AND (for_app IS NULL OR for_app = ?5) ORDER BY at DESC, rowid DESC LIMIT ?6').bind(person, r.id, r.page_id, r.at, app, BEFORE_MOST).all<AskRow>()).results.reverse();
+  const says = rows.length ? await saysOf(db, rows.map((x) => x.id)) : null;
+  return rows.map((x) => ({ ask: view(x, now), talk: says!.get(x.id)?.says ?? [], was: x.made_id === x.page_id && x.version ? handleOf(x.page_id, x.version) : null, made: x.made_id ? (x.made_version ? handleOf(x.made_id, x.made_version) : x.made_id) : null }));
+}
+
+export interface Taken { ask: Ask; /** The page to read, and to say it was made from. */ page: string; /** The earlier version of it they said it over, while that is kept. */ from: number | null; title: string; own: boolean; /** What was said over it since its first words. */ talk: Say[]; /** What was said over the same work before it, the first said first. */ before: Before[]; /** It is newly that app's: what was said before is new to it. */ fresh: boolean; /** The other work they put with it. */ with: { page: string; title: string; own: boolean } | null }
 /** An app of the person's takes it: from here on it is that app's, and what it is about is the work as it plays now, which the app reads next. */
 export async function takeAsk(env: Env, person: string, app: string, id: string, on: RunsOn = {}, now = Date.now()): Promise<Taken | { error: 'NOT_FOUND' | 'STOPPED' | 'EXPIRED' | 'ENDED' | 'SHUT' | 'TAKEN' } | Others> {
   const r = await env.DB.prepare('SELECT * FROM asks WHERE id = ? AND person_id = ?').bind(id, person).first<AskRow>();
@@ -330,7 +341,7 @@ export async function takeAsk(env: Env, person: string, app: string, id: string,
   const [of, apart] = await Promise.all([playing(env, r.page_id), row.made_by === person ? nextOf(env.DB, r.page_id) : null]);
   const t = await env.DB.prepare("UPDATE asks SET state = 'taken', app = ?2, taken_at = CASE WHEN app = ?2 THEN taken_at ELSE ?3 END, heard_at = ?3, version = ?4, apart = ?5, model = ?6, thinking = ?7, more_at = NULL WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2) RETURNING *").bind(id, app, now, of.version, apart?.name ?? null, on.model ?? null, on.model ? on.thinking ?? null : null).first<AskRow>();
   const from = t?.from_version && await versionOf(env.DB, r.page_id, t.from_version) ? t.from_version : null;
-  return t ? { talk: (await saysOf(env.DB, [id])).get(id)!.says, ask: view(t, now), page: row.id, from, title: row.title, own: row.made_by === person, with: other && { page: other.id, title: other.title, own: other.made_by === person } } : { error: 'STOPPED' };
+  return t ? { talk: (await saysOf(env.DB, [id])).get(id)!.says, before: await beforeOf(env.DB, person, app, t, now), fresh: r.state === 'waiting' || r.app !== app, ask: view(t, now), page: row.id, from, title: row.title, own: row.made_by === person, with: other && { page: other.id, title: other.title, own: other.made_by === person } } : { error: 'STOPPED' };
 }
 
 /** The app says in one line how its work on the ask goes, while it has it: they read it where they said it, and any call of its is word from it. Null where the ask is not that app's, taken. */

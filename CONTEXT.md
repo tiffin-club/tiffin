@@ -455,7 +455,7 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/terms.ts`), is named in its Details and comes with it too, and each project, known by its address, has the works of the Lounge that stand on it (`src/page/maker.ts` `builtWith`); the agent that sends a page is told which libraries its code loads that the list leaves out
 (`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 The open source is of a version of the page, as its files are: what is told is that of the version that plays. One said while a change waits is told once the
@@ -494,6 +494,8 @@ gave tiffin that address and its key (/mcp/doctor, src/connector/calls.ts). One 
 be called **waits** instead, from its first use of tiffin: `take_ask` gives it a command that runs in the background of its session, quiet, and ends
 with the words the moment they are said (src/connector/wait.ts). It holds a line to the person's **bell** (bell/, src/connector/bell.ts), rung as they speak: while they do not, nothing runs or asks, there or here. It is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
 once it calls for the ask. It then reads the **part** of the page they mean and sends what changes of it, not the page (`find`, `edits`, src/page/edits.ts).
+With an ask it is given what this person said over the same work **before**, the last few, what became of each, and the version it was made on and came to, as what they mean by it and never as
+asked again; what they said to another of their AIs by name is not in it.
 Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
 say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level
 (src/connector/team.ts). That model is its word, given as it takes an ask or sends a page; which one runs, and what is left of its

@@ -32,16 +32,19 @@ export const INSTRUMENTS: readonly Instrument[] = [
   inst('woodblock', STRUCK, 'Woodblock', 'Woodblock/wood_click_f_rr2'),
 ];
 
-/** Cut and levelled for the craft recipes, and in no answer that says where sound comes from until 12-26. app-shell/craft/NOTICE.md credits each. */
+/** The library every recorded instrument here is from, as a page's open_source names it (src/page/terms.ts). */
+const VCSL_SAID = { name: 'Versilian Community Sample Library', url: 'https://github.com/sgossner/VCSL', license: 'CC0-1.0' } as const;
+/** Cut and levelled for the craft recipes, and in no answer that says where sound comes from until 12-26. app-shell/craft/NOTICE.md credits each, and what is told here says the same: the files are at tiffin's address, which is not where they are from. */
 const KEPT = 'https://cdn.jsdelivr.net/gh/tiffin-club/tiffin@main/app-shell/craft/';
-const taken = (name: string, seconds: number, what: string) => ({ name, seconds, what, url: `${KEPT}storm/${name}.m4a` });
+const EZWA = 'Thunder and rain on a veranda by ezwa, PDSounds, public domain', PARK = 'Thunder and birds, Yellowstone National Park, U.S. National Park Service, public domain';
+const taken = (name: string, seconds: number, what: string, credit: string) => ({ name, seconds, what, credit, url: `${KEPT}storm/${name}.m4a` });
 export const READY = {
-  how: 'Cut, levelled and ready: give each to publish_page as an asset with its url, and it is the page\'s own.', license: 'public domain',
+  how: 'Cut, levelled and ready: give each to publish_page as an asset with its url, and it is the page\'s own. Say whose it is with it: the piano as open_source here has it, a storm\'s credit in provenance, attribution. tiffin keeps the files and is not their source: name no tiffin repository for them.',
   storm: [
-    taken('rain', 8.4, 'rain, steady: an AudioBufferSourceNode with loopStart 0.2 and loopEnd 8.2 closes on itself'), taken('crack', 13.4, 'thunder that breaks at once, close by'), taken('break', 15.6, 'thunder that breaks, a little further'),
-    taken('roll', 23, 'far thunder that rolls on'), taken('grumble', 16.4, 'far thunder that swells and dies away'),
+    taken('rain', 8.4, 'rain, steady: an AudioBufferSourceNode with loopStart 0.2 and loopEnd 8.2 closes on itself', EZWA), taken('crack', 13.4, 'thunder that breaks at once, close by', EZWA), taken('break', 15.6, 'thunder that breaks, a little further', EZWA),
+    taken('roll', 23, 'far thunder that rolls on', PARK), taken('grumble', 16.4, 'far thunder that swells and dies away', PARK),
   ],
-  piano: { what: 'a concert grand, note by note, played by the recipe sound-instrument', pitches: [27, 33, 39, 45, 50, 54, 58, 62, 66, 70, 74, 78, 82, 87, 93], url: `${KEPT}piano/<pitch>.m4a` },
+  piano: { what: 'a concert grand, note by note, played by the recipe sound-instrument', pitches: [27, 33, 39, 45, 50, 54, 58, 62, 66, 70, 74, 78, 82, 87, 93], url: `${KEPT}piano/<pitch>.m4a`, open_source: VCSL_SAID },
 } as const;
 
 export const SOUNDS = {
@@ -53,7 +56,7 @@ export const SOUNDS = {
   how: 'A page reaches no server as it plays, so a recording is one of its own files: mp3 or m4a (both play on every iPhone), given to publish_page as an asset by its https url (tiffin fetches it once, as the page goes up) or sent from your session. In the page it is an <audio> by its path, or fetch(path) and decodeAudioData for a buffer Web Audio plays; a library that streams samples from a CDN finds none. Music, a voice or a sound you make with a tool in your own session goes up the same way.',
   ready: READY,
   instruments: {
-    library: 'Versilian Community Sample Library: 183 instruments and ways of playing them, recorded note by note', license: 'CC0-1.0',
+    library: 'Versilian Community Sample Library: 183 instruments and ways of playing them, recorded note by note', license: 'CC0-1.0', open_source: VCSL_SAID,
     index: VCSL + 'sfz_files.json',
     how: 'index lists every instrument as a path; that path with .sfz after it is a text file of its samples: sample (its file, from the folder the .sfz is in, written .wav and served here as .m4a), pitch_keycenter (its note, as a MIDI number) and volume (dB that brings it level with the others). Encode each part of an address (# is %23). Played at a rate of 2^(n/12), a sample is n semitones higher, so a few cover an instrument.',
     some: INSTRUMENTS,
