@@ -5,12 +5,14 @@ const t = await two(8877), { ana, ben, sql } = t;
 try {
   const tide = { name: 'tide-loom', url: 'https://github.com/Marlow-Works/tide-loom', license: 'MIT' }, lone = { name: 'quiet', url: 'https://github.com/nightjar/quiet' };
   const make = async (title, open_source) => (await ana.j('/api/pages', 'POST', { title, subject: title, color: '#23405a', html: work(title, '#23405a', '#fff'), open_source })).id;
+  // GitHub said before that both are there (listed.ts), so none is asked here.
+  for (const u of [tide.url, lone.url]) sql(`INSERT INTO public_repos (url, at) VALUES ('${u.toLowerCase()}', ${Date.now()})`);
   const one = await make('Harbour', [tide, lone]), two2 = await make('Weaving', [{ ...tide, url: tide.url.toLowerCase() }]), own = await make('Not shown', [tide]);
   const now = Date.now(); [one, two2].forEach((id, i) => sql(`UPDATE pages SET lounge_at = ${now - i * 1000}, link_gen = 1 WHERE id = '${id}'`)); await ben.j(`/api/pages/${one}/like`, 'POST', {});
   const got = await ben.j('/api/built?url=' + encodeURIComponent(tide.url)); check(got.name === 'tide-loom' && got.pages.map((p) => p.id).join() === [one, two2].join() && !got.pages.some((p) => p.id === own), 'only what is in the Lounge');
   const b = ben.app, phone = (b.viewportSize()?.width ?? 0) < 700; await b.goto(t.BASE + '/'); await b.locator('.work').first().waitFor();
   if (phone) await b.locator(`.work:has([data-page="${one}"]) .work-more`).first().click(); else await b.locator(`.work .card[data-page="${one}"]`).first().click();
-  const names = b.locator('.beside-list button'), open = b.getByRole('button', { name: 'Open source on GitHub, 2' }); await open.click(); check((await names.count()) === 2, 'both names');
+  const names = b.locator('.beside-list button'), open = b.getByRole('button', { name: 'Open source on GitHub, 2' }); await open.click(); check((await names.count()) === 2, 'both names'); await names.first().locator('b').evaluate((e) => { e.textContent = 'A community sample library with a long name'; }); check(await names.first().locator('svg').evaluate((e) => e.getBoundingClientRect().width >= 18), 'a long name leaves its mark whole');
   await b.waitForTimeout(600); await names.first().click(); const page = b.locator('.maker[data-lib]'); await page.waitFor(); await b.waitForTimeout(500);
   check((await page.locator('h2').textContent()) === 'tide-loom' && (await page.locator('[data-page]').count()) === 2 && (await page.locator('.work-maker').count()) === 2, 'its page: the works, each with who made it'); await ben.shot('channel');
   await page.locator('.maker-follow').click(); const sheet = b.locator('.hub-sheet'); await sheet.waitFor(); check((await sheet.locator('a').getAttribute('href')) === tide.url && /Marlow-Works/.test(await sheet.textContent()), 'its page on GitHub, in here'); await ben.shot('github');

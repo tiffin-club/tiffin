@@ -2629,6 +2629,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-list[data-long] { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .beside-list > * { animation: beside-tell .3s var(--ease) both; animation-delay: calc(60ms + min(var(--n), 5) * 40ms); }
 .beside-list :is(a, button) { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-3); line-height: 20px; text-decoration: none; }
+.beside-list :is(a, button) > svg { flex: none; }
 .beside-list b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 @keyframes beside-tell { from { opacity: 0; transform: translateY(8px); } }
 .beside-say { display: grid; gap: 8px; width: 100%; min-height: 44px; align-content: end; text-align: left; transition: transform .24s var(--ease); }
