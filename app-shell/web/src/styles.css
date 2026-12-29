@@ -2391,6 +2391,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .feed { --ux: min(1px, 100cqw / 1440); --gap: calc(32 * var(--ux)); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: calc(120 * var(--ux)) var(--gap); padding-left: max(32px, 64 * var(--ux)); padding-right: max(32px, 64 * var(--ux)); }
   .work:first-child { grid-column: 1 / 9; display: grid; grid-template-columns: subgrid; align-items: end; }
   .work:first-child .slot[data-lead] { --tall: calc(660 * var(--ux)); aspect-ratio: auto; height: calc(var(--tall) - var(--pile, 0px)); width: auto; grid-column: 1 / 6; }
+  .work:first-child .work-run { grid-column: 1 / 6; }
+  .work:first-child .work-run > .slot[data-lead] { grid-column: 1; }
   .work:first-child .work-pile { grid-column: 1 / 6; grid-row: 2; }
   .work:first-child .work-say { grid-column: 6 / 9; grid-row: 1; margin-bottom: 0; }
   .work:first-child .work-words b { font-size: max(var(--fs-7), 48 * var(--ux)); line-height: 1.18; margin-right: 0; }
