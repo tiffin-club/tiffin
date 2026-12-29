@@ -101,6 +101,8 @@ async function named(db: D1Database, person: string, to: unknown): Promise<strin
 export const TOGETHER = 'Put these two together';
 /** Each with the work they put with it, while that is up. */
 const brought = async (env: Env, rows: readonly AskRow[], asks: Ask[]): Promise<Ask[]> => { const by = await secondsIn(env as LinkEnv & Env, rows.map((r) => r.with_id)); return asks.map((a, i) => { const s = by.get(rows[i]!.with_id ?? ''); return s ? { ...a, with: s } : a; }); };
+/** The same words of one person's, waiting or being made, on the same work, over the same version, with the same other work and to the same AI. */
+const ALIKE = "person_id = ?1 AND page_id = ?2 AND seen_id = ?3 AND state IN ('waiting', 'taken') AND words = ?4 AND COALESCE(with_id, '') = ?5 AND COALESCE(from_version, 0) = ?6 AND COALESCE(for_app, '') = ?7 AND COALESCE(proposed, 0) = ?8";
 /** Kept, for an AI of theirs to take: the one it is said to, or whichever comes. */
 export async function askOf(env: Env, person: string, page: string, said: unknown, key: string | null, to: unknown = null, /** The earlier version of their own page they said it over. */ over: unknown = null, /** The other work they put with it. */ second: unknown = null, now = Date.now(), /** The ticket the work served for its words (ticket.ts): with one, they are the work's; without, the person's own, whatever the body calls them. */ ticket: unknown = null, /** The work's own name for the control the person pressed. */ label: unknown = null, /** What they gave with the words. */ gifts: readonly Gift[] = []): Promise<{ ask: Ask; /** Already open: the same words on the same work, from the same person, and not told again. */ existing?: true } | { error: 'NOT_FOUND' | 'BAD_WORDS' | 'ASK_LIMIT' | 'NOT_CONNECTED' | 'RATE_LIMITED' }> {
   const mine = await ticketFits(env, person, page, ticket, now);
@@ -120,14 +122,21 @@ export async function askOf(env: Env, person: string, page: string, said: unknow
   const its = mine || Boolean(await env.DB.prepare('SELECT 1 FROM asks WHERE person_id = ?1 AND page_id = ?2 AND words = ?3 AND proposed = 1 LIMIT 1').bind(person, of.id, words).first());
   // The same words already waiting or being made, on the same work and by the same person: one ask, not a second. A button tapped
   // again, a page retrying its own call or a person asking the same thing twice does not fill the queue nor call their AI again.
-  const same = await env.DB.prepare("SELECT * FROM asks WHERE person_id = ?1 AND page_id = ?2 AND seen_id = ?3 AND state IN ('waiting', 'taken') AND words = ?4 AND COALESCE(with_id, '') = ?5 AND COALESCE(from_version, 0) = ?6 AND COALESCE(for_app, '') = ?7 AND COALESCE(proposed, 0) = ?8 ORDER BY at DESC, id LIMIT 1")
-    .bind(person, of.id, row.id, words, other?.id ?? '', from ?? 0, app ?? '', its ? 1 : 0).first<AskRow>();
-  if (same && !gifts.length) return { ask: (await brought(env, [same], [view(same, now)]))[0]!, existing: true };
+  const what = [person, of.id, row.id, words, other?.id ?? '', from ?? 0, app ?? '', its ? 1 : 0] as const;
+  const alike = (): Promise<AskRow | null> => env.DB.prepare(`SELECT * FROM asks WHERE ${ALIKE} ORDER BY at DESC, id LIMIT 1`).bind(...what).first<AskRow>();
+  const sayAgain = async (r: AskRow): Promise<{ ask: Ask; existing: true }> => ({ ask: (await brought(env, [r], [view(r, now)]))[0]!, existing: true });
+  const same = await alike();
+  if (same && !gifts.length) return sayAgain(same);
   // One person, and one work, so many in a minute: the page's own gate is the person's, and this one holds for any other caller.
   const d = new Date(now).toISOString(), clock = (k: string): Promise<number> => env.DB.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(k, d.slice(0, 10)).first<{ n: number }>().then((x) => x?.n ?? 0), minute = d.slice(11, 16);
   if (await clock(`ask:${person}:${minute}`) > ASKS_A_MINUTE || await clock(`askpage:${of.id}:${minute}`) > PAGE_ASKS_A_MINUTE) return { error: 'RATE_LIMITED' };
-  const r = await env.DB.prepare(`INSERT INTO asks (id, person_id, page_id, seen_id, gen, version, words, at, state, for_app, from_version, with_id, proposed, label) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'waiting', ?10, ?11, ?12, ?13, ?14
-    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?2 AND state IN ('waiting', 'taken')) < ?9 RETURNING *`).bind(idOf(), person, of.id, row.id, gen, of.version, words, now, OPEN_MAX, app, from, other?.id ?? null, its ? 1 : null, labelOf(label) || null).first<AskRow>();
+  // Asked once more in the same step that puts it up: presses at one moment have all read that there was none.
+  const r = await env.DB.prepare(`INSERT INTO asks (person_id, page_id, seen_id, words, with_id, from_version, for_app, proposed, id, gen, version, at, state, label)
+    SELECT ?1, ?2, ?3, ?4, NULLIF(?5, ''), NULLIF(?6, 0), NULLIF(?7, ''), NULLIF(?8, 0), ?9, ?10, ?11, ?12, 'waiting', ?13
+    WHERE (SELECT COUNT(*) FROM asks WHERE person_id = ?1 AND state IN ('waiting', 'taken')) < ?14 AND (?15 = 1 OR NOT EXISTS (SELECT 1 FROM asks WHERE ${ALIKE})) RETURNING *`)
+    .bind(...what, idOf(), gen, of.version, now, labelOf(label) || null, OPEN_MAX, gifts.length ? 1 : 0).first<AskRow>();
+  const first = !r && !gifts.length ? await alike() : null;
+  if (first) return sayAgain(first);
   if (!r) return { error: 'ASK_LIMIT' };
   // What could not be kept was not said: the words go again with it.
   try { await keepGifts(env, r.id, null, gifts); } catch (e) { await env.DB.prepare('DELETE FROM asks WHERE id = ?').bind(r.id).run(); throw e; }
