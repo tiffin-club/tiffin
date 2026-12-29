@@ -29,7 +29,7 @@ export function Library({ url, wide, hidden = false, was, onClose, onOpen, onPla
   useEffect(() => { let on = true; void api.built(url).then((x) => { if (x) held.set(url, x); if (on) setB((h) => x ?? h ?? null); }); return () => { on = false; }; }, [url]);
   useLayoutEffect(() => { if (was) box.current!.scrollTop = was.y; }, []);
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || hidden || document.querySelector('.hub-sheet')) return; e.stopPropagation(); if (list) setList(false); else onClose(); };
+    const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || hidden) return; e.stopPropagation(); if (list) setList(false); else onClose(); };
     addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true);
   }, [onClose, list, hidden]);
   useEffect(() => (hidden ? undefined : backCloses(onClose)), [hidden]);

@@ -104,3 +104,10 @@ export async function builtWith(db: D1Database, url: string, place = '', since =
   return { url, name: (times > 1 ? times * 2 >= rows.length : rows.length < 2) ? most : repoName(url), works: rows[0]?.works ?? 0, makers: [...makers.values()].sort((a, b) => b.works - a.works),
     pages: listed.map((r) => ({ id: r.id, title: r.title, color: r.color, ...count(r.id), ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), tr: r.tr, tiffin: r.subject, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.maker ? { maker: { name: r.maker, picture: r.picture ?? '' } } : {}) })) };
 }
+
+/** How many works of the Lounge stand on each of these projects, in their order. */
+export async function worksOn(db: D1Database, urls: readonly string[], place = '', since = 0): Promise<number[]> {
+  const keys = urls.map(sourceKey), n = new Map((await db.prepare(`SELECT s.url, COUNT(*) AS n FROM page_open_sources s JOIN pages p ON COALESCE(p.copy_of, p.id) = s.page_id WHERE s.url IN (${keys.map(() => '?').join(',')}) AND ${LISTED} GROUP BY s.url`)
+    .bind(...keys, since, place).all<{ url: string; n: number }>()).results.map((r) => [r.url, r.n]));
+  return keys.map((k) => n.get(k) ?? 0);
+}
