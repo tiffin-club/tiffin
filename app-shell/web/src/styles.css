@@ -398,7 +398,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .second-of { position: relative; animation: turn-in 240ms var(--ease) backwards; }
 .ask-with { flex: none; width: 24px; height: 32px; margin-right: 4px; border-radius: var(--r-s); overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
 .ask-with img { width: 100%; height: 100%; object-fit: cover; }
-@supports (transition-timing-function: linear(0, 1)) { :root { --spring: linear(0, .144, .408, .653, .829, .937, .993, 1.015, 1.02, 1.017, 1.011, 1.007, 1.003, 1.001, 1); } }
+@supports (transition-timing-function: linear(0, 1)) { :root { --sheet: linear(0, .109, .308, .501, .655, .769, .849, .902, .938, .961, .976, .985, .991, .994, .997, .998, 1); --spring: linear(0, .144, .408, .653, .829, .937, .993, 1.015, 1.02, 1.017, 1.011, 1.007, 1.003, 1.001, 1); } }
 @media (prefers-reduced-motion: reduce) { .second-of { animation: none; } .ask-was i:first-child { transition: none; } }
 /* Where the line is not over the work, a press on the ⋯ sets the work back and brings it: a dot there says that something waits in it. */
 .focus-more[data-news] i { position: relative; }
@@ -559,7 +559,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @keyframes lit-in { from { opacity: 0; } }
 /* What is asked first, and all that was let (PhoneAsk.tsx, Permissions.tsx). */
 .may-veil { position: fixed; z-index: 45; inset: 0; background: rgb(0 0 0 / .32); touch-action: none; animation: lit-in 240ms; }
-.may { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--keys, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 28px 24px 24px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: may-up 340ms var(--ease) both; }
+.may { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--keys, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 28px 24px 24px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: may-up 640ms var(--sheet, var(--ease)); }
 .may[data-keys] { bottom: calc(var(--keys) + 8px); }
 .may-head { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .may-head h3 { max-width: 300px; margin: 20px 0 0; font-size: var(--fs-11); line-height: 26px; font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
@@ -1213,7 +1213,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu[data-details] > :nth-child(2) { animation-delay: 40ms; }
 .more-menu[data-details] > :nth-child(3) { animation-delay: 80ms; }
 .more-menu[data-details] > :nth-child(n+4) { animation-delay: 120ms; }
-@keyframes sheet-up { from { transform: translate(-50%, 24px); opacity: 0; } }
+@keyframes sheet-up { from { transform: translate(-50%, 110%); } }
 .sheet-grip { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--track); }
 .more-menu .made-by { padding: 8px 16px 4px; color: var(--t3); font-size: var(--fs-2); }
 .more-menu .made-by span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
@@ -1244,12 +1244,11 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil, .more-menu[data-details] > * { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
-.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--card); color: var(--t1); animation: sheet-up 360ms var(--ease) both; overscroll-behavior: contain; }
+.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--card); color: var(--t1); animation: sheet-up 640ms var(--sheet, var(--ease)) both; overscroll-behavior: contain; }
 :root[data-shell='screen'] .comments { position: absolute; }
 /* Dragged down (sheet.ts): it follows the finger by translate alone, selects and presses nothing, and settles on Vaul's curve. */
 .comments[data-drag] { user-select: none; -webkit-user-select: none; animation: none; }
 .comments[data-drag] > * { pointer-events: none; }
-.comments[data-settle] { transition: translate 500ms cubic-bezier(.32, .72, 0, 1); }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
 /* Under the work in its frame (a phone's work screen): the frame gives way to 245 px, and the handle takes the words up to its top. */
 .app[data-view][data-said] :is(.reel, .player-stage) { bottom: auto; height: round(29dvh, 1px); }
@@ -1316,7 +1315,7 @@ body[data-player-full] { overflow: hidden; }
 .c-send { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--t1); color: var(--card); transition: transform .24s var(--ease); }
 .c-send[data-empty] { background: var(--raised); color: var(--t3); }
 .c-send:active { transform: scale(.96); }
-@media (prefers-reduced-motion: reduce) { .comments, .comments[data-settle] { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .comments { animation: none; } }
 
 /* Profile (settings), ported from Campsite's: one page over the app, a column of groups, rows the whole width of it. */
 .pf { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--deep); animation: pf-in 360ms var(--ease); }
@@ -1377,7 +1376,7 @@ body[data-player-full] { overflow: hidden; }
 .pf-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: var(--fs-4); }
 .pf-field button { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--on-t1); }
 .pf-veil { position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, .5); }
-.pf-sheet { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 16px; background: var(--card); border-radius: var(--r-l); animation: sheet-up 320ms var(--ease) both; }
+.pf-sheet { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 16px; background: var(--card); border-radius: var(--r-l); animation: sheet-up 640ms var(--sheet, var(--ease)) both; }
 .pf-sheet b { font-size: var(--fs-4); font-weight: 500; text-align: center; padding-bottom: 4px; }
 .pf-sheet button { height: 52px; border-radius: var(--r-full); font-size: var(--fs-4); }
 .pf-danger { background: var(--red); color: var(--on-red); font-weight: 500; }
@@ -2813,7 +2812,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker .work-maker { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 0; font-size: var(--fs-2); line-height: 18px; }
 /* A page on GitHub, over what it was asked from. */
 .hub-veil { position: fixed; inset: 0; z-index: 71; background: rgb(0 0 0 / .3); animation: fade 240ms var(--ease); }
-.hub-sheet { position: fixed; z-index: 72; left: 0; right: 0; top: max(44px, var(--safe-top)); bottom: 0; display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: #1c1c1e; color: var(--t1); outline: 0; animation: up-in 480ms var(--ease); }
+.hub-sheet { position: fixed; z-index: 72; left: 0; right: 0; top: max(44px, var(--safe-top)); bottom: 0; display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: #1c1c1e; color: var(--t1); outline: 0; animation: up-in 640ms var(--sheet, var(--ease)); }
 :root[data-look='light'] .hub-sheet { background: #f2f2f6; }
 @keyframes up-in { from { transform: translateY(102%); } }
 .hub-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 4px 8px; font-size: var(--fs-4); }
@@ -3229,7 +3228,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @keyframes tree-arm { from { stroke-dashoffset: 1; } }
 .tree-veil { position: absolute; inset: 0; z-index: 8; background: rgb(0 0 0 / .32); animation: fade .24s; }
 .tree[data-side] .tree-veil { background: rgb(0 0 0 / .12); }
-.tree-with { position: absolute; z-index: 9; left: 8px; right: 8px; bottom: 8px; max-height: 600px; padding: 12px 20px 16px; border-radius: var(--r-stage); background: var(--card); animation: tree-up .34s var(--ease); }
+.tree-with { position: absolute; z-index: 9; left: 8px; right: 8px; bottom: 8px; max-height: 600px; padding: 12px 20px 16px; border-radius: var(--r-stage); background: var(--card); animation: tree-up 640ms var(--sheet, var(--ease)); }
 .tree:not([data-small], [data-side]) .tree-with { left: calc(50% - 240px); right: calc(50% - 240px); }
 .tree[data-side] .tree-with { left: auto; right: var(--e); bottom: auto; top: calc(var(--y) + 68px); width: 340px; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px var(--shade); transform-origin: 100% 0; animation: tree-in .34s var(--ease); }
 .tree-with b { font-size: var(--fs-4); font-weight: 500; line-height: 22px; }
@@ -3490,7 +3489,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 
 /* Sharing a work (ShareSheet.tsx): the card it goes as, and the ways. */
 .share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
-.share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up .34s var(--ease); }
+.share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
 @keyframes share-up { from { transform: translateY(110%); } }
 .share-card { align-self: center; padding: 8px; border-radius: 22px; background: #fff; color: #161614; box-shadow: 0 0 0 1px rgb(22 22 20 / .06), 0 16px 40px -12px rgb(22 22 20 / .34); }
 .share-card > i { display: block; width: 192px; height: 240px; border-radius: var(--r-thumb); }

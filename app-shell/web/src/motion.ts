@@ -5,6 +5,7 @@
 export interface Spring { stiffness: number; damping: number }
 export const SPRINGS = {
   cube: { stiffness: 169, damping: 26, ms: 560 },
+  sheet: { stiffness: 196, damping: 28, ms: 640 },
   tray: { stiffness: 225, damping: 24, ms: 520 },
   lens: { stiffness: 576, damping: 38.4, ms: 305 },
   lead: { stiffness: 1156, damping: 57.12, ms: 205 },

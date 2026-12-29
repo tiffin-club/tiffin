@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { mayDrag, released, SETTLE_MS } from './sheet.js';
+import { letGo, mayDrag, released } from './sheet.js';
 
 /** Drag `panel` down to close it, unless it is `fixed` (a column beside the stage). A touch on `list` drags only where `mayDrag` says; a field keeps its touch. */
 export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, onClose: () => void, fixed = false): void {
@@ -9,15 +9,16 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
     const el = panel.current;
     if (!el || fixed) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let y0 = 0, can = false, on = false, dy = 0, pts: [number, number][] = [], scrolledAt = -Infinity, done = 0;
+    let y0 = 0, can = false, on = false, dy = 0, pts: [number, number][] = [], scrolledAt = -Infinity, done = 0, goes: Animation | null = null;
     const scrolled = (e: Event): void => { scrolledAt = e.timeStamp; };
     const put = (px: number): void => { el.style.translate = px ? `0 ${px}px` : ''; };
+    /** Caught on its way, it stays where it is caught. */
+    const caught = (): number => { const y = goes ? parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') || 0 : 0; clearTimeout(done); goes?.cancel(); goes = null; put(y); return y; };
     const start = (e: TouchEvent): void => {
       const t = e.target as Element, l = list.current;
       if (e.touches.length !== 1 || t.closest('input, textarea, [contenteditable], .c-menu')) { can = false; return; }
-      y0 = e.touches[0]!.clientY; dy = 0; on = false; pts = [[e.timeStamp, y0]];
-      can = !l || !l.contains(t) || mayDrag(l.scrollTop, scrolledAt, e.timeStamp);
-      delete el.dataset.settle;
+      const held = caught(); y0 = e.touches[0]!.clientY - held; dy = held; on = false; pts = [[e.timeStamp, y0 + held]];
+      can = held > 0 || !l || !l.contains(t) || mayDrag(l.scrollTop, scrolledAt, e.timeStamp);
     };
     const move = (e: TouchEvent): void => {
       if (!can) return;
@@ -25,7 +26,7 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
       if (!on) {
         if (d < -6) { can = false; return; }
         if (d <= 6) return;
-        on = true; el.dataset.drag = '';
+        on = true; el.dataset.drag = ''; el.style.animation = 'none'; // Its way in is over: let go, it does not come up again.
         getSelection()?.removeAllRanges();
       }
       if (e.cancelable) e.preventDefault();
@@ -35,14 +36,14 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
       put(dy);
     };
     const end = (e: TouchEvent, cancel = false): void => {
-      if (!on) { can = false; return; }
+      if (!on) { can = false; if (!dy) return; }
       on = false; can = false; delete el.dataset.drag;
       const a = pts[0]!, b = pts[pts.length - 1]!, v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
       const close = !cancel && released(dy, v, el.offsetHeight) === 'close';
       if (still.matches) { put(0); if (close) shut.current(); return; }
-      el.dataset.settle = '';
-      put(close ? el.offsetHeight : 0);
-      if (close) done = window.setTimeout(() => shut.current(), SETTLE_MS);
+      const w = letGo(dy, v, el.offsetHeight, close);
+      put(close ? el.offsetHeight : 0); goes = el.animate({ translate: w.steps.map((y) => `0 ${y}px`) }, { duration: w.ms });
+      if (close) done = window.setTimeout(() => shut.current(), w.gone);
     };
     const up = (e: TouchEvent): void => end(e);
     const lost = (e: Event): void => end(e as TouchEvent, true);
@@ -53,7 +54,7 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
     el.addEventListener('touchend', up);
     el.addEventListener('touchcancel', lost);
     return () => {
-      clearTimeout(done);
+      clearTimeout(done); goes?.cancel();
       l?.removeEventListener('scroll', scrolled);
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
