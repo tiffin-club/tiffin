@@ -108,12 +108,12 @@ function engineOf(name) {
 }
 
 /** Runs every class in every mode against `base`; returns the lines to print, and whether all passed. */
-/** Wakes the app's marks and presses the talk; tried again where the marks stepped back under the press. */
+/** Wakes the app's marks and has the curtain down, by New in the drawer; tried again where the marks stepped back under the press. */
 export async function pressTalk(page, tries = 4) {
   for (let i = 1; ; i++) {
     await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
     await page.waitForTimeout(220);
-    try { await page.click('[aria-label="Connect your agents"]', { timeout: 5000 }); return i; } catch (e) { if (i >= tries) throw e; }
+    try { if (!await page.$('.drawer[data-on]')) await page.click('.menu', { timeout: 5000 }); await page.waitForTimeout(500); await page.click('.drawer-new', { timeout: 5000 }); return i; } catch (e) { if (i >= tries) throw e; }
   }
 }
 
@@ -153,7 +153,7 @@ export async function run({ base, engine = 'chromium', out }) {
       const label = `${c.name} · ${m.name} · ${look} · ${c.width}x${c.height} -> ${c.width}x${c.keys}`;
       try {
         await page.goto(base.replace(/\/$/, '') + '/', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('[aria-label="Connect your agents"]', { timeout: 20000 });
+        await page.waitForSelector('.menu', { timeout: 20000 });
         // The app's marks step back 2.5 s after the opening mark lifts with no hand on it (App.tsx CALM_AFTER). On a slow host the mark
         // lifts late, so wait for it to go, then touch the app to bring the marks back, and press at once.
         await page.waitForSelector('#opening', { state: 'detached', timeout: 20000 }).catch(() => undefined);

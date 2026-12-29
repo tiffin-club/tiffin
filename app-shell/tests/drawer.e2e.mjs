@@ -21,6 +21,8 @@ try {
     const [m, bar] = await app.evaluate(() => ['.menu', '.tabs'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }));
     if (name === 'phone') check(m.join() === '71,760,52,56' && bar.join() === '71,760,248,56', `phone: the button is the first place of the bar ${m} | ${bar}`);
     else check(m[2] === m[3] && m[1] === bar[1] && m[2] === (app.viewportSize().width < 1200 ? 48 : 56), `desk: the button is round and on the line of the bar ${m} | ${bar}`);
+    const top = await app.locator('.header .end > *').evaluateAll((l) => l.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(Math.min(r.width, r.height)), e.getAttribute('href')]; }));
+    check(top.map((t) => t[0]).join() === (name === 'phone' ? 'You' : 'tiffin on GitHub,You') && top.every((t) => t[1] >= 44), `${name}: at the top right ${JSON.stringify(top)}`);
     const at = () => app.evaluate(() => { const l = document.querySelector('.strip'); return [l.scrollTop, document.querySelector('.work .card').dataset.page]; });
     await app.locator('.strip').evaluate((l) => l.scrollTo(0, 420)); await wait(400); const was = await at();
     check((await box.getAttribute('inert')) !== null, `${name}: put away, nothing in it is reached`);
@@ -59,6 +61,10 @@ try {
     if (p === ana) { await open.click(); await wait(500); check(await box.locator('.drawer-saved button').count() === 1, 'phone: what was saved stands in it'); await box.locator('h4 button').click(); await wait(400); check((await app.locator('.index-which [aria-pressed=true]').textContent()) === 'Saved', 'phone: and Saved opens on them'); await app.locator('.index-back').click(); await wait(400); }
     await open.click(); await wait(500); await box.locator('.drawer-channels button', { hasText: 'd3' }).click(); await app.locator('.maker').waitFor({ timeout: 6000 }); check(true, `${name}: a project's page opens from it`); await app.locator('.maker-close').click(); await wait(500);
     await open.click(); await wait(500); await box.locator('.drawer-new').click(); await wait(900); check(await app.locator('.curtain[data-stage=open], .curtain').first().isVisible(), `${name}: New has the curtain down`); await p.shot('new');
+    await app.keyboard.press('Escape'); await wait(900); await app.locator('.work-counts [aria-label=Comments]').first().click(); await app.locator('.comments').waitFor({ timeout: 6000 }); check(true, `${name}: what is said of a work opens from its card`); await p.shot('comments');
     check(p.errors.length === 0, `${name}: no error on the page ${p.errors.join(' | ')}`);
   }
+  // With no account: the drawer and New are there all the same.
+  const out = await ana.app.context().browser().newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }), q = await out.newPage(); await q.goto(BASE + '/'); await q.locator('.work .card').first().waitFor({ timeout: 12_000 }); await q.waitForTimeout(1200); if (await q.locator('.signin').count()) await q.keyboard.press('Escape'); await q.waitForTimeout(500);
+  await q.locator('.menu').click(); await q.waitForTimeout(600); check(await q.locator('.drawer-kinds button').count() === 5 && !(await q.locator('.drawer-saved').count()), 'signed out: the kinds, and nothing saved'); await q.locator('.drawer-new').click(); await q.locator('.curtain[data-state=open]').waitFor({ timeout: 5000 }); check(true, 'signed out: New has the curtain down'); await out.close();
 } finally { await done(); }

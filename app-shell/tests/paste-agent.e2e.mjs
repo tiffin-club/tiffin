@@ -1,6 +1,7 @@
 // Paste to any agent in the curtain, Connect your agents, in a real browser over the real worker (web/src/PasteAgent.tsx): only a person
 // signed in has it, only a tap makes a code, the line hangs on the cloth and leaves four ways, and an agent that hands the code in is seen to be in.
 //   node tests/paste-agent.e2e.mjs        (SHOTS=<dir> to keep screenshots)
+import { agents } from './two.mjs';
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -28,7 +29,7 @@ async function at([name, width, height], signed, look = 'dark') {
   // Before the page is opened: its own first calls would each be given a device, and the sign-in begun on another.
   if (signed) for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) { const r = await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data }); if (!r.ok()) fail(`${tag}: not signed in, ${path} ${r.status()}`); }
   await p.goto(BASE + '/');
-  const box = p.locator('.curtain-body'), pair = box.locator('.pair'), open = async () => { await p.locator('.header [aria-label="Connect your agents"]').click(); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500); };
+  const box = p.locator('.curtain-body'), pair = box.locator('.pair'), open = async () => { await agents(p); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500); };
   /** Nothing runs out of the curtain sideways, and no two of its parts lie on each other. */
   const whole = async (when) => { const bad = await p.evaluate(() => {
     const c = document.querySelector('.curtain-body'), t = c.querySelector('.talk'), b = c.getBoundingClientRect(), out = [];
@@ -44,7 +45,7 @@ async function at([name, width, height], signed, look = 'dark') {
     if (new URL(q.url()).searchParams.has('agents')) fail(`${tag}: the address still asks for the curtain`);
     if (await line.count()) fail(`${tag}: sent here by an agent that cannot use a line, a line is offered`);
     if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/paste-${tag}-agents.png` });
-    if (signed) { await q.keyboard.press('Escape'); await q.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' }); await q.locator('.header [aria-label="Connect your agents"]').click(); await line.waitFor(); }
+    if (signed) { await q.keyboard.press('Escape'); await q.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' }); await agents(q); await line.waitFor(); }
     await q.close(); }
   if (!signed) {
     if (await pair.count()) fail(`${tag}: signed out, a code is offered`);
@@ -89,7 +90,7 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
   await ctx.route(/chatgpt\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'Codex' }));
   const p = await ctx.newPage(); p.setDefaultTimeout(8000); const shot = (n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` }) : undefined);
   for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data });
-  await p.goto(BASE + '/'); await p.locator('.header [aria-label="Connect your agents"]').click(); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500);
+  await p.goto(BASE + '/'); await agents(p); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500);
   await p.locator('.curtain-body .pair').click(); const cl = p.locator('.cl-paste'); await cl.waitFor(); await p.waitForTimeout(3200); await shot('1');
   const came = ctx.waitForEvent('page'); came.catch(() => undefined);
   const way = await p.evaluate(() => new Promise((done) => {
