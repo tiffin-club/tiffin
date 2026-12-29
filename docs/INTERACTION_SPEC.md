@@ -49,6 +49,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work
    or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
+   It is one page all the way (owner 12-28, `lent.ts`): the card, the reel, the whole screen, the hands and the grid again show the same frame, never loaded again, so what it plays goes on.
+   Where works turn as paper, a cube or a fade, with reduced motion, and for a work of slides, the reel loads its own.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 **Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`

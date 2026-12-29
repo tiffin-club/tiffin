@@ -31,9 +31,12 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   function said(t) {
     let out = found.get(t);
     if (out !== undefined) return out;
+    // A text of many lines is known line by line, and keeps its breaks: whole where not every line is.
+    const rows = /\S\s*\n\s*\S/.test(t) ? t.split('\n') : [], each = rows.map((l) => (/\S/.test(l) ? said(l) : l));
     // A count alone needs no words, only its size as this tongue writes it.
     const k = keyOf(t), w = k && (/\p{L}/u.test(k.key) ? words.get(k.key) || words.get(rawOf(k)) : k.key);
     out = w ? /^\s*/.exec(t)[0] + filled(w, k.nums, to) + /\s*$/.exec(t)[0] : null;
+    if (rows.length && (!each.includes(null) || (out === null && each.some((l) => l && /\S/.test(l))))) out = rows.map((l, i) => each[i] ?? l).join('\n');
     if (found.size > MOST) found.clear();
     found.set(t, out);
     return out;
