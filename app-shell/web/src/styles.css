@@ -1851,6 +1851,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .waits { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: #1c1c1e; box-shadow: inset 0 0 0 1px var(--line); animation: card-late 200ms var(--ease) both; }
 :root[data-look='light'] .waits { background: #fff; }
 .waits > canvas { position: absolute; }
+/* A layer of its own while it fades, or Safari draws it over Play and the sound's switch. */
+.slot > .waits { z-index: 1; }
 .cover-face:has(> .waits) { position: relative; }
 .slot:has(> .card-live:is([data-drawn], [data-focus])) > .waits { opacity: 0; transition: opacity 240ms ease-out; }
 /* Play's glass bends the picture that is not there yet: plain until it has opened. */
