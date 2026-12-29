@@ -5,7 +5,7 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
 import { goesOn, RESTS, asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
-import { change as onChange, forgetUndone, heldPicture, needsWord, UPON_MAX } from './confirm.js';
+import { change as onChange, changesWait, forgetUndone, heldPicture, needsWord, UPON_MAX } from './confirm.js';
 import { became, waitsAgain } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
 import { forgetGiven } from '../ask/says.js';
@@ -698,11 +698,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
     // Until then the page plays as it was, for all but its maker. A change lands by itself once it passes (2026-12-28,
-    // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`) or where it names
+    // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`, or all of them: `changesWait`) or where it names
     // something of somebody's own the work did not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
-    const reaches = by.startsWith('app:') && await needsWord(env, was, by, true);
-    const brings = reaches && b.hold !== true ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
-    const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || (reaches && (b.hold === true || brings.length > 0));
+    const reaches = by.startsWith('app:') && await needsWord(env, was, by, true), first = reaches && (b.hold === true || await changesWait(env.DB, personId));
+    const brings = reaches && !first ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
+    const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || first || brings.length > 0;
     if (looks || yours) {
       const name = nextName(), pipe = by.startsWith('app:') && b.pipe ? b.pipe as KeepAsked : prior?.change.pipe;
       const under = yours && apart ? [...(await shownOf(env.R2, was.id, apart, was.lounge_at !== null) === apart.name ? [apart.name] : []), ...(prior?.change.upon ?? [])] : [], upon = under.slice(0, UPON_MAX);

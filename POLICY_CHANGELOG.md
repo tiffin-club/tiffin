@@ -4,6 +4,17 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-29: a person can have every change to their works wait for their yes
+
+**Why.** A change an app sends goes live by itself once its check passes. Whoever wants to see each one first had to have their agent
+say so every time.
+
+**What changes.** Settings has one switch, "Wait for my yes", off unless the person turns it on. With it on, a change an app sends to
+a work others can open stays with the person alone until they press Everyone, as one sent with `hold` does. The day's data of a page
+(`set_page_data`) is not such a change, and goes on as it did.
+
+**Effect.** For changes sent after it is turned on; nothing that is up is taken back. Held by `app-shell/tests/changes-wait.test.ts`.
+
 ## 2026-12-29: a page names only open source that is on GitHub
 
 **Why.** A page's Details name the open source it stands on, each with its address. The address was taken as it was sent: one

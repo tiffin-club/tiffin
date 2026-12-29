@@ -59,7 +59,7 @@ export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'loung
 
 export interface Asking { email: string; state: 'asked' | 'approved' | 'rejected' | null }
 export interface Me {
-  /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean; /** Whether their new works let others make spin-offs in the Lounge. */ spins?: boolean;
+  /** Whether their works stay in Mine; there only where works go to the Lounge by themselves. */ onlyMe?: boolean; /** Whether their new works let others make spin-offs in the Lounge. */ spins?: boolean; /** Whether a change an app sends to a work of theirs waits for their yes. */ changesWait?: boolean;
   person: { name: string; googleName: string; email: string; picture: string; topics: string[]; /** How their pages turn (turning.ts); null: never chosen on the account. */ turn?: string | null } | null;
   /** A new account with no agent yet: it brings one before it goes on (OneAgent.tsx). */ needsAgent?: boolean;
   joining: { name: string; email: string } | null;
@@ -244,6 +244,7 @@ export const api = {
   removePhoto: () => post<{ ok: boolean }>('/api/photo/remove'),
   spins: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/spins', { on }),
   onlyMe: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/only-me', { on }),
+  changesWait: (on: boolean) => post<{ ok: boolean; on: boolean }>('/api/changes-wait', { on }),
   turn: (turn: string) => post<{ ok: boolean; turn: string }>('/api/turn', { turn }),
   wipe: () => post<{ ok?: true; error?: string }>('/api/delete'),
   marks: async (): Promise<Marks> => (await fetch('/api/marks', { credentials: 'same-origin' })).json() as Promise<Marks>,
