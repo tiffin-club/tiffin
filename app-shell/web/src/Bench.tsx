@@ -38,9 +38,11 @@ interface Does2 { onPlay: (c: Cover) => void; onMore: (id: string) => void; onCh
 function Lies({ c, card, p, stand, asked, own, does }: { c: Cover; card: Card; p: PageInfo | undefined; stand: (Stand & { open: boolean }) | undefined; asked: string | undefined; own: PageInfo[]; does: Does2 }): JSX.Element {
   const { versions, spins } = numbersOf(c, own), nodes = useVersions(c), chapters = c.count > 1 && !c.lined ? lineOfCover(c) : undefined, [seen, setSeen] = useState<string | null>(null), rests = useRef(0);
   const own1 = c.cover ? shotFor(c.cover) : c.color;
-  const rows: Row[] = chapters ? chapters.map((x, i) => ({ key: x.id, n: i + 1, name: x.title, when: '', color: x.color, ...(x.cover ? { picture: x.cover } : {}), now: x.id === c.id, go: () => does.onChapter(c, x.id) })).reverse()
+  const had: Row[] = chapters ? chapters.map((x, i) => ({ key: x.id, n: i + 1, name: x.title, when: '', color: x.color, ...(x.cover ? { picture: x.cover } : {}), now: x.id === c.id, go: () => does.onChapter(c, x.id) })).reverse()
     : nodes ? nodes.map((n) => ({ key: String(n.version), n: n.version, name: n.words ?? n.changed ?? c.subject, when: n.at ? dayName(n.at) : '', color: c.color, ...(n.current && c.cover ? { picture: shotFor(c.cover) } : n.picture ? { picture: n.picture } : {}), ...(n.likes ? { likes: n.likes } : {}), now: n.current, go: () => does.onVersion(c, n) }))
     : [{ key: 'now', n: 1, name: asked ?? c.subject, when: dayName(c.latest), color: c.color, ...(c.cover ? { picture: shotFor(c.cover) } : {}), now: true, go: () => does.onPlay(c) }];
+  // What waits for their word is the first of its versions, and what plays for everyone stands behind it.
+  const w = !chapters && c.waits, rows: Row[] = w ? [{ key: 'waits', n: versions, name: w.said ?? c.subject, when: dayName(w.at), color: c.color, ...(w.picture ? { picture: w.picture } : {}), now: true, go: () => does.onPlay(c) }, ...had.map((r) => ({ ...r, now: false, ...(r.now ? { picture: w.plays ? shotFor(w.plays) : undefined } : {}), ...(r.key === 'now' ? { name: c.subject, when: '' } : {}) }))] : had;
   useEffect(() => { setSeen(null); return () => clearTimeout(rests.current); }, [c.id]);
   const rest = (r: Row | null): void => { clearTimeout(rests.current); if (!r) { setSeen(null); return; } rests.current = window.setTimeout(() => setSeen(r.picture ?? null), BENCH.rest); };
   const shows = seen ?? own1, at = (e: { target: EventTarget }): Row | undefined => rows.find((r) => r.key === (e.target as Element).closest<HTMLElement>('.bench-row')?.dataset.at);

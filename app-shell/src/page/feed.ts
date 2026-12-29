@@ -1,6 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { fillFeats, fillKinds } from './feat.js';
 import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
+import { waitingFirst } from './waiting.js';
 import type { By } from '../store/curator.js';
 import { followedOf, followOf, builtWith, makerOf } from './maker.js';
 import { LOUNGE_SEARCHED, loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
@@ -109,7 +110,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/mine/tiffins' && request.method === 'GET' && env.DB) {
     const p = await personOf(request, env.DB);
     if (p) await fillKinds({ ...env, DB: env.DB }, p.id, placeOf(env)).catch(() => undefined);
-    return json({ tiffins: p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [] });
+    const all = p ? await mineTiffins(env.DB, p.id, placeOf(env)) : [];
+    return json({ tiffins: env.R2 ? await waitingFirst({ ...env, DB: env.DB, R2: env.R2 }, all, placeOf(env)) : all });
   }
   if (path === '/api/feed' && request.method === 'GET') {
     if (!env.DB) return json({ pages: house });
