@@ -1461,8 +1461,9 @@ export function App(): JSX.Element {
   };
   // The person's own page to the Lounge, or back (owner 12-13): the row turns at once, a refusal turns it back; the Lounge's shelf is asked again.
   const [sent, setSent] = useState<Record<string, boolean>>({});
-  // A page the Lounge itself lists is in the Lounge, though the Lounge's own list carries no mark for it (opened from there or by a link).
-  const isIn = (p: PageInfo): boolean => sent[p.id] ?? (mineNow(p).lounge === true || lounge.some((x) => x.id === p.id));
+  // A page the Lounge itself lists is in the Lounge, though the Lounge's own list carries no mark for it (opened from there or by a link). Of one of
+  // their own Mine says it: the work an address names is held among the Lounge's too, to be shown (`stand`), wherever it is.
+  const isIn = (p: PageInfo): boolean => sent[p.id] ?? (ownOf(p) ? ownOf(p)!.lounge === true : p.lounge === true || lounge.some((x) => x.id === p.id));
   /** Sent, and there by itself once tiffin's check of it passes (src/page/checks.ts); the lists say when it is. */
   const [waits, setWaits] = useState<Record<string, boolean>>({});
   const ownOf = (p: PageInfo): PageInfo | undefined => mine.find((x) => x.id === p.id && !x.kept);
