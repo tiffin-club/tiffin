@@ -20,11 +20,13 @@ concurrency:
   group: speed-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  iphone:
-    runs-on: macos-26
-    timeout-minutes: 40
-    env:
-      HOST: ${{ inputs.host || 'https://staging.tiffin.club' }}
+  # Built on Linux: two files here differ by their case alone, which a Mac's disk takes for one.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      names: ${{ steps.b.outputs.names }}
+      rounds: ${{ steps.b.outputs.rounds }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,30 +34,61 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: app-shell/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: app-shell
       - name: The builds
+        id: b
+        env:
+          BUILDS: ${{ inputs.builds }}
+          ROUNDS: ${{ inputs.rounds }}
         run: |
-          [ -f .speed ] && . ./.speed
-          BUILDS="${{ inputs.builds }}"; BUILDS="${BUILDS:-$WANTED}"; ROUNDS="${{ inputs.rounds }}"; echo "ROUNDS=${ROUNDS:-${WANTED_ROUNDS:-3}}" >> "$GITHUB_ENV"
-          (cd app-shell && npm ci --no-audit --no-fund >/dev/null)
-          mkdir -p "$RUNNER_TEMP/d"; port=4801; args="live=$HOST"
+          if [ -f .speed ]; then . ./.speed; fi
+          names=""
           for c in $BUILDS; do
             sha=$(git rev-parse --verify -q "origin/$c" || git rev-parse "$c"); n=$(echo "$c" | tr -c 'A-Za-z0-9\n' '-')
             git worktree add -q "$RUNNER_TEMP/w-$n" "$sha"; ln -s "$PWD/app-shell/node_modules" "$RUNNER_TEMP/w-$n/app-shell/node_modules"
-            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$RUNNER_TEMP/d/$n" >/dev/null)
-            nohup node tools/iphone/speed-serve.mjs "$RUNNER_TEMP/d/$n" $port "$HOST" > "$RUNNER_TEMP/$n.log" 2>&1 &
-            args="$args $n=http://localhost:$port"; port=$((port+1))
+            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$n" >/dev/null)
+            names="$names $n"
           done
-          [ -n "$NO_LIVE" ] && args="${args#live=* }"
-          echo "ARGS=$args" >> "$GITHUB_ENV"
+          node -e 'require("./app-shell/node_modules/esbuild").buildSync({ entryPoints: ["app-shell/web/src/pace.ts"], bundle: true, format: "iife", globalName: "PACE", target: "es2022", outfile: "built/pace.js" })'
+          echo "names=$names" >> "$GITHUB_OUTPUT"; echo "rounds=${ROUNDS:-3}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: built
+          retention-days: 3
+  iphone:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOST: ${{ inputs.host || 'https://staging.tiffin.club' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: built
       - name: An iPhone
         run: |
-          xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone | head -20
           ID=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).devices,a=Object.entries(d).filter(([k])=>/iOS/.test(k)).sort((x,y)=>y[0].localeCompare(x[0],"en",{numeric:true})).flatMap(([k,v])=>v.map(x=>({...x,k})));const p=a.find(x=>/^iPhone \d+ Pro$/.test(x.name))||a[0];console.error(p.name,p.k);console.log(p.udid)})')
           xcrun simctl boot "$ID" || true; xcrun simctl bootstatus "$ID" -b | tail -2
-          sudo safaridriver --enable; nohup safaridriver -p 4444 > "$RUNNER_TEMP/driver.log" 2>&1 &
-          sleep 3
+          sudo safaridriver --enable; (nohup safaridriver -p 4444 > "$RUNNER_TEMP/driver.log" 2>&1 &)
+          port=4801; args="live=$HOST"
+          for n in ${{ needs.build.outputs.names }}; do
+            (nohup node tools/iphone/speed-serve.mjs "built/$n" $port "$HOST" > "$RUNNER_TEMP/$n.log" 2>&1 &)
+            args="$args $n=http://localhost:$port"; port=$((port+1))
+          done
+          echo "ARGS=$args" >> "$GITHUB_ENV"; sleep 3
       - name: Timed
-        run: node tools/iphone/speed.mjs $ARGS --rounds "$ROUNDS" --simulator --out speed 2>&1 | tee speed.log; cat speed/speed.md >> "$GITHUB_STEP_SUMMARY"
+        run: node tools/iphone/speed.mjs $ARGS --rounds ${{ needs.build.outputs.rounds }} --simulator --clock built/pace.js --out speed 2>&1 | tee speed.log; cat speed/speed.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         run: tail -20 "$RUNNER_TEMP"/*.log
       - uses: actions/upload-artifact@v4

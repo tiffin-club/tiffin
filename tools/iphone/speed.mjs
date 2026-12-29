@@ -1,9 +1,9 @@
 // How fast the app answers a hand on an iPhone: the same presses, one after another, in the simulator's own Safari, timed by the app's own clock
 // (app-shell/web/src/pace.ts), which is planted where a build has none. It is the iPhone's browser on a Mac's processor: two builds are held
 // against each other by it, and a real phone's own times are told by the phone (app-shell/src/beat/pace.ts).
-//   node tools/iphone/speed.mjs <name>=<url> [<name>=<url> …] [--rounds 3] [--out dir] [--driver http://127.0.0.1:4444] [--simulator]
+//   node tools/iphone/speed.mjs <name>=<url> [<name>=<url> …] [--rounds 3] [--out dir] [--driver http://127.0.0.1:4444] [--simulator] [--clock pace.js]
 // Each round goes through every build in turn, so what else the machine does falls on all of them alike.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,8 +73,9 @@ async function round(d, url, clock, note, shot) {
 async function main(argv) {
   const at = (k, or) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : or), builds = argv.filter((a) => /^[\w-]+=https?:/.test(a)).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1).replace(/\/$/, '')]);
   if (!builds.length) { console.log('usage: speed.mjs <name>=<url> [--rounds n] [--out dir] [--driver url] [--simulator]'); return 2; }
-  const app = fileURLToPath(new URL('../../app-shell/', import.meta.url)), { buildSync } = createRequire(app)('esbuild');
-  const clock = buildSync({ entryPoints: [join(app, 'web/src/pace.ts')], bundle: true, write: false, format: 'iife', globalName: 'PACE', target: 'es2022' }).outputFiles[0].text;
+  // The clock as one plain script: given, or made of the app's own file.
+  const made = () => { const app = fileURLToPath(new URL('../../app-shell/', import.meta.url)); return createRequire(app)('esbuild').buildSync({ entryPoints: [join(app, 'web/src/pace.ts')], bundle: true, write: false, format: 'iife', globalName: 'PACE', target: 'es2022' }).outputFiles[0].text; };
+  const clock = at('--clock') ? readFileSync(at('--clock'), 'utf8') : made();
   const out = at('--out', 'speed'), rounds = Number(at('--rounds', 3)), rows = [], notes = []; mkdirSync(out, { recursive: true });
   const caps = argv.includes('--simulator') ? { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } : {};
   for (let i = 0; i < rounds; i++) for (const [name, url] of i % 2 ? [...builds].reverse() : builds) {
