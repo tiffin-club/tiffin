@@ -24,7 +24,6 @@ interface PageInfo { id: string; title: string; tiffin: string; color: string; l
 const DAY = 24 * 3600_000, PER_TICK = 3;
 const LOUNGE = /^t-([a-z0-9-]{1,48})(?:\.([1-9]\d?))?$/;
 const PLAY = /^\/play\/f-([a-z0-9]{12})(?:\.([1-9]\d?))?$/;
-const json = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const newId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 const keyOf = (id: string): string => `forks/${id}.json`;
 
