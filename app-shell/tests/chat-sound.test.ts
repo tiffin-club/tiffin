@@ -19,7 +19,7 @@ class Ctx { state = 'running'; currentTime = 0; destination = new End(this); cre
 class Offline extends Ctx {}
 
 function frame(name: string | undefined) {
-  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
+  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; vol = 1; get volume(): number { return this.vol; } set volume(v: number) { this.vol = v; } get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
   const N = class extends Node_ {}, posts: { tiffin: string }[] = [], clips: Media[] = [];
   Object.defineProperties(N.prototype, { connect: { value: Node_.prototype.connect, writable: true }, disconnect: { value: Node_.prototype.disconnect, writable: true } });
   let added: ((l: { addedNodes: unknown[] }[]) => void) | null = null;
@@ -63,7 +63,8 @@ describe('a page in a chat starts silent, by the name its frame was given', () =
     expect([song.real, song.muted, film.real, film.muted]).toEqual([true, false, true, true]);
     f.sound(true); expect([song.real, film.real]).toEqual([false, true]);
     film.muted = false; expect([film.real, film.muted]).toEqual([false, false]);
-    f.sound(false); expect([song.real, film.real, film.muted]).toEqual([true, true, false]);
+    // It goes out over FADE_MS (src/play/sound.ts), and is muted then; the page's own volume is as the page has it all the while.
+    f.sound(false); await new Promise((r) => setTimeout(r, 200)); expect([song.real, film.real, film.muted, song.volume]).toEqual([true, true, false, 1]);
   });
 
   it('says it has something to be heard only when it has: a film that is muted by its page has not', () => {

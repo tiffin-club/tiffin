@@ -466,14 +466,14 @@ type Uniform = number | number[];
 /** The light, the camera's film and the floor. Throws where there is no WebGL 2. */
 export class Studio {
   private g: WebGL2RenderingContext;
-  private body: Program;
-  private first: Program;
-  private cast: Program;
-  private ground: Program;
-  private thread: Program;
-  private hole: Program;
-  private floor: Program;
-  private water: Program;
+  private body: () => Program;
+  private first: () => Program;
+  private cast: () => Program;
+  private ground: () => Program;
+  private thread: () => Program;
+  private hole: () => Program;
+  private floor: () => Program;
+  private water: () => Program;
   private waves: WebGLTexture;
   private quad: Poured;
   private dyn: Poured;
@@ -482,12 +482,15 @@ export class Studio {
   private S = 2048;
   private L: V3;
   private LM: M4;
-  constructor(private cv: HTMLCanvasElement) {
-    const g = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
+  private sent: WebGLProgram[] = [];
+  /** `few`: for what may not hold anything up. Only what things and their shadows need is compiled now, the rest when it is first asked for, and a machine that would draw without its graphics does not get one. */
+  constructor(private cv: HTMLCanvasElement, few = false) {
+    const g = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: few });
+    if (few && g && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(g.getParameter(g.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER)))) throw new Error('drawn without graphics');
     if (!g) throw new Error('no webgl2');
     this.g = g;
     // All are sent to be compiled before any is asked about, so that a phone may work on them side by side.
-    const mk = (a: string, b: string): (() => Program) => {
+    const send = (a: string, b: string): WebGLProgram => {
       const p = g.createProgram();
       for (const [t, s] of [
         [g.VERTEX_SHADER, a],
@@ -499,25 +502,33 @@ export class Studio {
         g.attachShader(p, h);
       }
       g.linkProgram(p);
+      this.sent.push(p);
+      return p;
+    };
+    const mk = (a: string, b: string, now = !few): (() => Program) => {
+      let p = now ? send(a, b) : null, known: Program | null = null;
       return () => {
+        if (known) return known;
+        p ??= send(a, b);
         if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(p) ?? 'not linked');
         const u: Program['u'] = {};
         for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) {
           const n = g.getActiveUniform(p, i)!.name;
           u[n] = g.getUniformLocation(p, n);
         }
-        return { p, u };
+        return known = { p, u };
       };
     };
-    const body = mk(VS, FS), first = mk(DVS, SFS), cast = mk(SVS, SFS), ground = mk(GVS, GFS), thread = mk(LVS, LFS), hole = mk(HVS, HFS), floor = mk(TVS, TFS), water = mk(WVS, WFS);
-    this.body = body();
-    this.first = first();
-    this.cast = cast();
-    this.ground = ground();
-    this.thread = thread();
-    this.hole = hole();
-    this.floor = floor();
-    this.water = water();
+    this.body = mk(VS, FS, true);
+    this.first = mk(DVS, SFS, true);
+    this.cast = mk(SVS, SFS, true);
+    this.ground = mk(GVS, GFS, true);
+    this.water = mk(WVS, WFS, true);
+    this.thread = mk(LVS, LFS);
+    this.hole = mk(HVS, HFS);
+    this.floor = mk(TVS, TFS);
+    // Where they do not come, there is no Studio: whoever asked for one stands without it.
+    if (!few) for (const p of [this.body, this.first, this.cast, this.ground, this.thread, this.hole, this.floor, this.water]) p();
     this.quad = this.mesh({ v: [-1, -1, 0, 0, 0, 0, 0, 0, 1, -1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 0, 0, 0], ix: [0, 1, 2, 0, 2, 3], lathe: 0 });
     this.dyn = this.mesh({ v: [0, 0, 0, 0, 0, 0, 0, 0], ix: [0], lathe: 0 }, true);
     const S = this.S;
@@ -554,6 +565,11 @@ export class Studio {
       h = 1 / 1.75,
       c: V3 = [0.12, 0.72, -0.12];
     this.LM = [x[0] * h, y[0] * h, -z[0] * 0.25, 0, x[1] * h, y[1] * h, -z[1] * 0.25, 0, x[2] * h, y[2] * h, -z[2] * 0.25, 0, -V.dot(x, c) * h, -V.dot(y, c) * h, V.dot(z, c) * 0.25, 1];
+  }
+  /** What was sent is compiled: drawing now holds nothing else up. Where that cannot be asked, it is said to be. */
+  ready(): boolean {
+    const g = this.g, x = g.getExtension('KHR_parallel_shader_compile');
+    return !x || g.isContextLost() || this.sent.every((p) => g.getProgramParameter(p, x.COMPLETION_STATUS_KHR));
   }
   mesh(m: Mesh, dyn = false): Poured {
     const g = this.g,
@@ -602,14 +618,14 @@ export class Studio {
   /** Only how near they are. */
   private near(T: Thing[], vp: M4): void {
     const g = this.g;
-    g.useProgram(this.first.p);
+    g.useProgram(this.first().p);
     g.colorMask(false, false, false, false);
     g.depthFunc(g.LESS);
-    this.set(this.first, { uVP: vp });
+    this.set(this.first(), { uVP: vp });
     for (const t of T) {
-      this.set(this.first, { uM: t.M, uR: t.R });
+      this.set(this.first(), { uM: t.M, uR: t.R });
       for (const p of t.parts) {
-        this.set(this.first, { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1, uWob: p.mat.wob || 0 });
+        this.set(this.first(), { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1, uWob: p.mat.wob || 0 });
         g.bindVertexArray(p.m.a);
         g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
       }
@@ -620,10 +636,10 @@ export class Studio {
   /** One of them, in its light. */
   private light(t: Thing & { tile: number[] }): void {
     const g = this.g;
-    this.set(this.body, { uM: t.M, uR: t.R, uLamp: t.lamp || [0, 0, 0, 0], uTile: t.tile, uFog: t.fog, uMade: t.made });
+    this.set(this.body(), { uM: t.M, uR: t.R, uLamp: t.lamp || [0, 0, 0, 0], uTile: t.tile, uFog: t.fog, uMade: t.made });
     for (const p of t.parts) {
       const m = p.mat;
-      this.set(this.body, {
+      this.set(this.body(), {
         uO: p.O,
         uLathe: p.m.lathe,
         uTurn: p.turn ?? 1,
@@ -657,16 +673,16 @@ export class Studio {
     g.viewport(0, 0, this.S, this.S);
     g.clearDepth(1);
     g.clear(g.DEPTH_BUFFER_BIT);
-    g.useProgram(this.cast.p);
+    g.useProgram(this.cast().p);
     const n = T.length > 4 ? 3 : T.length > 1 ? 2 : 1,
       q = this.S / n;
     g.enable(g.POLYGON_OFFSET_FILL);
     g.polygonOffset(1.5, 2);
     T.forEach((t, i) => {
       g.viewport((i % n) * q, Math.floor(i / n) * q, q, q);
-      this.set(this.cast, { uLM: this.LM, uR: t.R });
+      this.set(this.cast(), { uLM: this.LM, uR: t.R });
       for (const p of t.parts) {
-        this.set(this.cast, { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1 });
+        this.set(this.cast(), { uO: p.O, uLathe: p.m.lathe, uTurn: p.turn ?? 1 });
         g.bindVertexArray(p.m.a);
         g.drawElements(g.TRIANGLES, p.m.n, g.UNSIGNED_INT, 0);
       }
@@ -689,27 +705,27 @@ export class Studio {
     g.disable(g.DEPTH_TEST);
     g.bindVertexArray(this.quad.a);
     if (sc.card) {
-      g.useProgram(this.floor.p);
-      this.set(this.floor, { ...all, uMade: 1 });
+      g.useProgram(this.floor().p);
+      this.set(this.floor(), { ...all, uMade: 1 });
       g.drawElements(g.TRIANGLES, 6, g.UNSIGNED_INT, 0);
     }
-    g.useProgram(this.ground.p);
-    this.set(this.ground, all);
+    g.useProgram(this.ground().p);
+    this.set(this.ground(), all);
     for (const t of T)
       if (t.made > 0) {
-        this.set(this.ground, { uM: t.M, uTile: t.tile, uFoot: t.foot, uGlow: t.glow, uC: t.warm || [1, 0.72, 0.4], uMade: t.made });
+        this.set(this.ground(), { uM: t.M, uTile: t.tile, uFoot: t.foot, uGlow: t.glow, uC: t.warm || [1, 0.72, 0.4], uMade: t.made });
         g.drawElements(g.TRIANGLES, 6, g.UNSIGNED_INT, 0);
       }
     if (wet) {
-      g.useProgram(this.water.p);
-      this.set(this.water, all);
+      g.useProgram(this.water().p);
+      this.set(this.water(), all);
       g.drawElements(g.TRIANGLES, 6, g.UNSIGNED_INT, 0);
     }
     g.enable(g.DEPTH_TEST);
     g.depthMask(true);
     if (sc.card) {
       g.disable(g.BLEND);
-      g.useProgram(this.hole.p);
+      g.useProgram(this.hole().p);
       this.pour(this.dyn, sc.card.shape);
       g.bindVertexArray(this.dyn.a);
       g.drawElements(g.TRIANGLES, this.dyn.n, g.UNSIGNED_INT, 0);
@@ -719,25 +735,25 @@ export class Studio {
     const whole = T.filter((t) => t.made >= 0.999),
       half = T.filter((t) => t.made > 0 && t.made < 0.999);
     this.near(whole, sc.vp);
-    g.useProgram(this.body.p);
-    this.set(this.body, all);
+    g.useProgram(this.body().p);
+    this.set(this.body(), all);
     g.depthFunc(g.LEQUAL);
     for (const t of whole) this.light(t);
     for (const t of half) {
       this.near([t], sc.vp);
-      g.useProgram(this.body.p);
+      g.useProgram(this.body().p);
       this.light(t);
     }
     g.depthFunc(g.LESS);
     if (sc.lines.length) {
       g.depthMask(false);
       if (!sc.card) g.disable(g.DEPTH_TEST);
-      g.useProgram(this.thread.p);
-      this.set(this.thread, { uVP: sc.vp, uPx: [2 / cv.width, 2 / cv.height] });
+      g.useProgram(this.thread().p);
+      this.set(this.thread(), { uVP: sc.vp, uPx: [2 / cv.width, 2 / cv.height] });
       for (const l of sc.lines) {
         this.pour(this.dyn, l);
         g.bindVertexArray(this.dyn.a);
-        this.set(this.thread, { uC: l.c, uAlpha: l.a, uW: l.w });
+        this.set(this.thread(), { uC: l.c, uAlpha: l.a, uW: l.w });
         g.drawElements(g.TRIANGLES, this.dyn.n, g.UNSIGNED_INT, 0);
       }
     }

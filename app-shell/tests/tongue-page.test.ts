@@ -45,6 +45,12 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<h1>해녀의 한 숨</h1><p>12초 남음</p><p>30초 남음</p><p>모르는 말</p>', TEXT)).toBe("The haenyeo's breath\n\n12 seconds left\n\n30 seconds left\n\n모르는 말");
     expect(await played('<p>a</p>', 'document.documentElement.lang')).toBe('en');
   });
+  it('has a text of many lines line by line, however the page sets it, and each number in its own', async () => {
+    const say = 'const t="해녀의 한 숨\\n12초 남음";', pre = 'style="white-space:pre-line"';
+    for (const put of ['h.innerHTML=t.replace(/\\n/g,"<br>")', 'h.textContent=t']) expect(await played(`<h1 id="h" ${pre}></h1><script>${say}${put}</script>`, TEXT), put).toBe("The haenyeo's breath\n12 seconds left");
+    // A line with no words in this tongue stands beside one that has them, as it does in an element of its own.
+    expect(await played(`<h1 ${pre}>해녀의 한 숨\n모르는 말</h1>`, TEXT)).toBe("The haenyeo's breath\n모르는 말");
+  });
   it('has them before it is painted, and before its own script reads them', async () => {
     expect(await played('<h1 id="h">해녀의 한 숨</h1><script>window.at=document.getElementById("h").textContent;requestAnimationFrame(()=>{window.first=document.getElementById("h").textContent})</script>', '[window.at,window.first].join("|")')).toBe("The haenyeo's breath|The haenyeo's breath");
   });

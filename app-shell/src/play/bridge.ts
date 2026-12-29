@@ -100,7 +100,7 @@ import { STORE_CLIENT } from './store.gen.js';
  * {tiffin:'tongue', lines, lang}, what it shows, and {tiffin:'tongue', tap:true}, that it was tapped (web/src/translator.ts).
  * {tiffin:'under', on} (the player's curtain is down over the page, web/src/Player.tsx): a still press on the page is not the page's; it is
  * said back as {tiffin:'under'}, and closes the curtain.
- * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
+ * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on, sings} (sings: only what it draws stands, its sound and its timers go on), {tiffin:'sound', on} and {tiffin:'touch'} (src/play/sound.ts), {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on, game}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,

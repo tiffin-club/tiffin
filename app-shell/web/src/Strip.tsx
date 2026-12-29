@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { leadGlass } from './leadglass.js';
 import { tintOf } from './initial.js';
 import type { PageInfo } from './api.js';
@@ -9,6 +9,8 @@ import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
 import { DeckFace } from './Deck.js';
 import { InPlace, useNear } from './InPlace.js';
+import { Sound } from './Sound.js';
+import { endLent, follow, lend, lentNow, onLent } from './lent.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
 import { cardOf, runIn } from './row.js';
@@ -42,7 +44,7 @@ const AWAY = 9;
 
 /**
  * The Lounge (feed.ts): the works in rows under the header, up and down, without an end (magazine.ts). Each is its picture, with
- * its name and its maker under it and nothing over it; the one scrolled to plays, muted and untouched. A tap on one opens the
+ * its name and its maker under it and nothing over it; the one scrolled to plays, heard and untouched. A tap on one opens the
  * reel on it (Reel.tsx), out of its card and over the whole screen; left, the reel goes back into the card of the work it stood on.
  */
 export const Strip = forwardRef<HTMLDivElement, {
@@ -61,7 +63,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   reel: string | null;
   onReel: (key: string) => void;
   /** What the reel needs of its own (Reel.tsx). */
-  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'picked' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
+  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'picked' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'onFace' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
   /** A work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */
@@ -147,7 +149,17 @@ export const Strip = forwardRef<HTMLDivElement, {
   const sheet = useRef<HTMLDivElement>(null), out = useRef<Step[] | null>(null), [last, setLast] = useState(reel), [home, setHome] = useState<string | null>(null);
   if (last !== reel) { setLast(reel); setHome(reel ? null : last); }
   const over = reel ?? home, held = quiet || over !== null;
+  const lent = useSyncExternalStore(onLent, lentNow);
+  /** Its frame goes along into the reel as it plays (lent.ts), where works are pushed on; paper, a cube and a fade draw a work through another. */
+  const gives = (m: Magazine<PageInfo>, slot: HTMLElement): void => { if (reeling.turn === 'push' && !still.current && !workOf(m).slides) lend(m.key, workOf(m).id, slot); };
   const open = (key: string, slot: HTMLElement): void => { out.current = growOf(heldOf(slot), box.current!.clientWidth); onReel(key); };
+  useLayoutEffect(() => {
+    if (!lent) return;
+    if (over === null) { endLent(); return; }
+    let on = 0; const go = (): void => { follow(); on = requestAnimationFrame(go); }; go();
+    return () => cancelAnimationFrame(on);
+  }, [over, lent?.key]);
+  useEffect(() => endLent, []);
   const going = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!home) {
@@ -173,11 +185,12 @@ export const Strip = forwardRef<HTMLDivElement, {
     const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
     const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
-        onClick={(e) => (onView ? onView(m.key) : open(m.key, e.currentTarget.parentElement!))}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
-      {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => open(m.key, e.currentTarget.parentElement!)}><LeadPlay />Play</button>}
-      {!p.slides && <Staged.Provider value={over ? AWAY : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} /></Staged.Provider>}
+        onClick={(e) => { gives(m, e.currentTarget.parentElement!); if (onView) onView(m.key); else open(m.key, e.currentTarget.parentElement!); }}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
+      {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!); }}><LeadPlay />Play</button>}
+      {!p.slides && <Staged.Provider value={over ? (lent?.key === m.key ? lent.far : AWAY) : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} lends={lent?.key === m.key} onTone={lent?.key === m.key ? reeling.onTone : undefined} onFace={reeling.onFace} voice /></Staged.Provider>}
+      {far === 0 && !p.slides && <Sound className="card-sound" />}
     </div>;
-    return <article key={m.key} className="work" data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
+    return <article key={m.key} className="work" data-lends={lent?.key === m.key ? '' : undefined} data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
       {next.length ? <div className="work-run">{next.map(({ c, n }) => <i key={c.id} aria-hidden="true" style={{ '--n': n, backgroundColor: c.color, ...(c.cover ? { backgroundImage: `url("${c.cover}")` } : {}) } as CSSProperties} />)}{slot}</div> : slot}
       {p.pile && !run.length && <Pile className="work-pile" page={p} pile={p.pile} still={quiet} onSpread={onSpread} />}
       <div className="work-say">
@@ -191,7 +204,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     </article>;
   };
   return <>
-    <div className="strip" ref={box} data-opening={opening ? '' : undefined} inert={over !== null}>
+    <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-lends={lent && over ? '' : undefined} inert={over !== null && !lent}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>
     {over !== null && magazines.length > 0 && <Reel {...reeling} magazines={row} start={over} from={out.current} quiet={quiet || !reel} news={news} onAt={(key) => { if (reel) onReel(key); }} onMenu={onRail} onStage={onStage} box={sheet} />}

@@ -3,6 +3,7 @@ import { tintOf } from './initial.js';
 import type { Me } from './api.js';
 import { Bubble, Grid, Person } from './icons.js';
 import { McpLogo } from './Connect.js';
+import { WORD } from './opening/name.js';
 
 /** Lounge: every page, its featured one first, and where the app opens. Mine: the person's uploads, saves, what was shared with them, and reads. The pill turns the cube between them (owner 2026-12-20). */
 /** 'none': a link's page that does not open is on stage (Shut.tsx), which is neither the Lounge nor Mine, so no tab is lit. */
@@ -12,7 +13,7 @@ export type Tab = 'living' | 'lounge' | 'mine' | 'like' | 'favorite' | 'none';
 export function Header({ living = false, fresh = 0, tab, onTab, index, onIndex, onMark, onAgents, onPerson, me, say }: { index?: boolean; /** Opens every work by its picture. */ onIndex?: () => void; /** What others showed them that they have not seen: Mine carries a mark. */ fresh?: number; /** Living stands before the Lounge (living.ts): hermes.tiffin.club alone. */ living?: boolean; /** What people say of the Lounge's work on stage: how much, whether it is open beside it, and the tap (from 720 px). */ say?: { count: number; on: boolean; onTap: () => void }; tab: Tab; onTab: (t: Tab) => void; /** The mark: what is new, else home, else the Lounge (logo.ts). */ onMark: () => void; onAgents: () => void; onPerson: () => void; me: Me | null }): JSX.Element {
   const p = me?.person;
   return <header className="header">
-    <button className="mark tap" type="button" aria-label="tiffin" onClick={onMark}><img src="/wordmark.png" alt="" width="46" height="20" /></button>
+    <button className="mark tap" type="button" aria-label="tiffin" onClick={onMark}><img src={WORD} alt="" width="46" height="20" /></button>
     <nav className="tabs" aria-label="Where you are" data-tab={tab} data-living={living ? '' : undefined}>
       <i className="thumb" aria-hidden="true" />
       {living && <button className="tap" type="button" aria-current={tab === 'living' ? 'location' : undefined} onClick={() => onTab('living')}>Living</button>}

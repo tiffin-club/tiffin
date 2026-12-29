@@ -42,10 +42,9 @@ describe('the Lounge plays in place', () => {
   // old one: Focus opened the same address before and after, and an iPhone showed the old page there (owner 12-21).
   const strip = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-  it('leaves every press to the card, mutes it, and shows it once drawn', () => {
-    // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts); still no autoplay.
-    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
-    expect(strip).not.toMatch(/className="card-live"[^>]*allow="[^"]*autoplay/);
+  it('leaves every press to the card, starts it silent, and shows it once drawn', () => {
+    // Made as Focus makes its frames, so Focus can take it as it stands (focus-goes-on.test.ts).
+    expect(strip).toMatch(/<iframe key=\{version\} ref=\{frame\} name=\{APP_FRAME\} className="card-live"[^>]*sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen"/);
     expect(css).toMatch(/\.card-live \{[^}]*pointer-events: none; opacity: 0;/);
     expect(css).toMatch(/\.card-live\[data-drawn\] \{ opacity: 1; \}/);
   });
