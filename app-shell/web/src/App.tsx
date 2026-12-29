@@ -73,6 +73,7 @@ import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, no
 import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
+import { Rests } from './Rests.js';
 import { copySoon } from './copy-soon.js';
 import { UploadButton } from './UploadButton.js';
 import { refusal, useUpload } from './upload.js';
@@ -313,12 +314,13 @@ export function App(): JSX.Element {
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   // The page playing says its colour at the top (bridge, tone): the ground behind it takes it, and what lies over it turns dark on a light one. The top layer does not.
   // It says those at its foot too, under the ✕ and the ⋯: what stands there follows them, and the top's until they are said.
-  const footed = useRef(false);
+  const footed = useRef(false), toned = useRef('');
   const tone = useCallback((c: string, at?: 'foot' | 'more') => {
     if (isSolid(c) && (at || !footed.current)) { footed.current = Boolean(at); for (const k of at ? [at] : ['foot', 'more']) document.documentElement.toggleAttribute('data-light-' + k, isLight(c)); }
-    if (at) return;
+    // A work says it again and again; on the page's root, said once more, everything is styled anew.
+    if (at || c === toned.current) return;
     if (!isSolid(c)) return;
-    document.documentElement.style.setProperty('--tone', c);
+    document.documentElement.style.setProperty('--tone', c); toned.current = c;
     document.documentElement.toggleAttribute('data-light-page', isLight(c));
   }, []);
   const [bottom, setBottom] = useState(0);
@@ -1376,7 +1378,7 @@ export function App(): JSX.Element {
     const r = document.documentElement;
     r.toggleAttribute('data-floor', !showing && !closed);
     footed.current = false;
-    if (!showing) { r.style.removeProperty('--tone'); for (const k of ['page', 'foot', 'more']) r.removeAttribute('data-light-' + k); }
+    if (!showing) { r.style.removeProperty('--tone'); toned.current = ''; for (const k of ['page', 'foot', 'more']) r.removeAttribute('data-light-' + k); }
     else if (focus && page?.color) tone(page.color);
   }, [showing, focus, closed, page?.id]);
   const [shared, setShared] = useState<string | null>(null);
@@ -1754,9 +1756,9 @@ export function App(): JSX.Element {
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
-            <MineCovers own={mine.filter((p) => !p.kept)} level={levelOf} onReach={(p, all) => reachTo(p, all ? 2 : 0)} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links]}><MineCovers own={mine.filter((p) => !p.kept)} level={levelOf} onReach={(p, all) => reachTo(p, all ? 2 : 0)} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
-              empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
+              empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
           </div>
         </div>
         {/* Opened from any other list, the reel stands over that one: the same reel, along its works. */}

@@ -97,7 +97,7 @@ describe('how it is played', () => {
   });
   it('the folded part lifts off with its own shadow, the fold casts one on the work beneath, which waits in shade', () => {
     expect(css).toMatch(/\.leaf-lift \{ filter: drop-shadow\(/);
-    expect(leaves).toMatch(/className="leaf-back" style=\{\{ \.\.\.leaf\.look, transform: mirrorOf\(open\), clipPath: clipOf\(open\.revealed\) \}\}/);
+    expect(leaves).toMatch(/className="leaf-back" style=\{\{ \.\.\.leaf\.look\(\), transform: mirrorOf\(open\), clipPath: clipOf\(open\.revealed\) \}\}/);
     expect(leaves).toMatch(/className="leaf-shade"/);
     expect(read('Pages.tsx')).toMatch(/<div className="lift" aria-hidden="true"/);
   });
@@ -110,7 +110,7 @@ describe('how it is played', () => {
     expect(stayOn(['a'], [], 0)).toBe(0);
     expect(stayOn([], ['a'], 0)).toBe(0);
     // Worked out from the list before, as it renders: kept in a ref written in that same render it was always the new list's own.
-    expect(leaves).toMatch(/if \(was\.join\(' '\) !== ids\.join\(' '\)\) \{ setWas\(ids\); const to = stayOn\(was, ids, at\);/);
+    expect(leaves).toMatch(/if \(was !== ids && \(was\.length !== ids\.length \|\| was\.some\(\(x, i\) => x !== ids\[i\]\)\)\) \{ setWas\(ids\); const to = stayOn\(was, ids, at\);/);
   });
   it('puts back a drag the system took away, and never turns on it (#570)', () => {
     expect(leaves).toMatch(/onPointerCancel=\{cancel\}/);

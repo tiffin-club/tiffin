@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type RefObject, type WheelEvent } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent as Key, type PointerEvent as Press, type ReactNode, type RefObject, type WheelEvent } from 'react';
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
 import { leafPose, letGo, restOf, stayOn } from './leaf.js';
 import { SLOP } from './shield.js';
@@ -22,8 +22,8 @@ export const Staged = createContext(0);
  * part lifts off the leaf with its own soft shadow. A card is a picture, never a playing page, so it may be drawn twice.
  */
 
-/** One work: its id, how its card looks (its picture or colour, for the paper's back), and the card itself. */
-export type Leaf = { id: string; look: CSSProperties; node: ReactNode };
+/** One work: its id, how its card looks (its picture or colour, for the paper's back), and the card itself; made for the few near the screen, of the hundreds the Lounge goes round. */
+export type Leaf = { id: string; look: () => CSSProperties; node: () => ReactNode };
 /** A turn asked for from outside: one work on (1) or back (-1), by a button; or straight to a work, with no turn. */
 export type Hand = { go: (d: 1 | -1) => void; to: (id: string) => void };
 
@@ -65,8 +65,10 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
   const n = leaves.length;
   // The work on stage stays the same work when the list changes under it (a refill, a read moved on).
   // Set as it renders, so no other work is ever drawn or loaded in between (owner 12-23: another work came up by itself).
-  const ids = leaves.map((l) => l.id), [was, setWas] = useState(ids);
-  if (was.join(' ') !== ids.join(' ')) { setWas(ids); const to = stayOn(was, ids, at); if (to !== at) setAt(to); }
+  const ids = useMemo(() => leaves.map((l) => l.id), [leaves]), [was, setWas] = useState(ids), made = useMemo(() => new Map<string, ReactNode>(), [leaves]);
+  /** The card itself, one and the same for as long as the list is: a turn draws the leaves at every step, and nothing on them. */
+  const nodeOf = (l: Leaf): ReactNode => { if (!made.has(l.id)) made.set(l.id, l.node()); return made.get(l.id); };
+  if (was !== ids && (was.length !== ids.length || was.some((x, i) => x !== ids[i]))) { setWas(ids); const to = stayOn(was, ids, at); if (to !== at) setAt(to); }
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
     const take = (): void => setSize({ w: el.clientWidth || 390, h: el.clientHeight || 844 });
@@ -188,21 +190,21 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
     const pose = rel === 2 && !(played === 'push' && s > 1) ? null : lie ? leafPose(played, rel * -lie, s * -lie, 'across', w, h) : leafPose(played, rel, s, way, w, h);
     // A neighbour not in the turn is kept, unseen, so its picture is there the moment the turn begins.
     const staged = rel === 0 || beside.current.has(leaf.id) && !left.current.has(leaf.id) ? stagedOf(parent, rel, way) : parent + (left.current.has(leaf.id) ? 1 : 2);
-    if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{leaf.node}</Staged.Provider></div>); continue; }
+    if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{nodeOf(leaf)}</Staged.Provider></div>); continue; }
     const f = pose.fold, open = f && f.visible.length ? f : null;
     const lit = open ? { cast: rampOf(w, h, open.m, open.n), flap: rampOf(w, h, open.m, [-open.n[0], -open.n[1]]) } : null;
     // How far the leaf over it has gone: the work beneath is in shade until it is uncovered.
     const depth = played === 'paper' ? (s > 0 ? 1 - s : 1 + s) : 0;
     shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden={rel !== 0 || undefined} inert={rel !== 0 || undefined}
       style={{ ...pose.style, clipPath: f ? clipOf(f.visible) : undefined }}>
-      <Staged.Provider value={staged}>{leaf.node}</Staged.Provider>
+      <Staged.Provider value={staged}>{nodeOf(leaf)}</Staged.Provider>
       {pose.under && depth > 0 && <i className="leaf-shade" aria-hidden="true" style={{ opacity: Math.round(.55 * depth * 100) / 100 }} />}
     </div>);
     if (open && lit) {
       const k = Math.sin(Math.PI * clamp(rel === -1 ? 1 + s : s, 0, 1));
       shown.push(<i key={`${leaf.id}-cast`} className="leaf-cast" aria-hidden="true" style={{ zIndex: 2, clipPath: clipOf(open.revealed), opacity: Math.round(k ** .6 * 100) / 100, background: `linear-gradient(${lit.cast.deg}deg, rgba(0,0,0,.6) ${lit.cast.from}px, rgba(0,0,0,.22) ${lit.cast.from + 60}px, rgba(0,0,0,0) ${lit.cast.from + 220}px)` }} />);
       shown.push(<div key={`${leaf.id}-flap`} className="leaf-lift" aria-hidden="true" style={{ zIndex: 4, opacity: open.flap.length ? 1 : 0 }}>
-        <i className="leaf-back" style={{ ...leaf.look, transform: mirrorOf(open), clipPath: clipOf(open.revealed) }} />
+        <i className="leaf-back" style={{ ...leaf.look(), transform: mirrorOf(open), clipPath: clipOf(open.revealed) }} />
         <i className="leaf-veil" style={{ clipPath: clipOf(open.flap), background: `linear-gradient(${lit.flap.deg}deg, rgba(255,250,240,.2) ${lit.flap.from}px, rgba(14,12,10,.5) ${lit.flap.from + 3}px, rgba(14,12,10,.74) ${lit.flap.from + 140}px, rgba(14,12,10,.6) ${lit.flap.from + 420}px)` }} />
       </div>);
     }

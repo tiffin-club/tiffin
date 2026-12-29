@@ -1686,13 +1686,23 @@
   // A page that paints its top with a picture (a knitted pattern, a photo, a canvas) states no colour in CSS. What the band
   // under the status bar needs is the colour of what is there: the average of that picture, so the page runs under the band
   // as one screen instead of ending at a light bar (a knitted page in the light look).
+  // One look at a picture answers the top and both marks at the foot: reading a canvas back stops the page and the app with it
+  // on a phone, where they share a thread. A look is good for as long as one round of asking.
+  var pixelsOf = new WeakMap();
+  function lookAt(src) {
+    var now = Date.now(), last = pixelsOf.get(src);
+    if (last && now - last.at < 200) return last.p;
+    var d = document.createElement("canvas");
+    d.width = d.height = 8;
+    var g = d.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, 0, 8, 8);
+    var p = g.getImageData(0, 0, 8, 8).data;
+    pixelsOf.set(src, { at: now, p: p });
+    return p;
+  }
   function average(src, row) {
     try {
-      var d = document.createElement("canvas");
-      d.width = d.height = 8;
-      var g = d.getContext("2d");
-      g.drawImage(src, 0, 0, 8, 8);
-      var p = g.getImageData(0, 0, 8, 8).data, r = 0, gr = 0, b = 0, n = 0;
+      var p = lookAt(src), r = 0, gr = 0, b = 0, n = 0;
       for (var i = row ? row * 32 : 0; i < (row ? row * 32 + 32 : p.length); i += 4) { if (p[i + 3] < 200) continue; r += p[i]; gr += p[i + 1]; b += p[i + 2]; n++; }
       return n ? "rgb(" + Math.round(r / n) + ", " + Math.round(gr / n) + ", " + Math.round(b / n) + ")" : "";
     } catch (_) { return ""; }
@@ -1719,9 +1729,9 @@
   // The colour under the app's marks at the foot: a page light above and dark below is not one colour. The first thing painted there
   // that says or shows one: a shape's fill, a box's colour or gradient, a picture's own at that height. One that cannot be read says nothing.
   // Last the body, whose ground fills the screen where the body itself is shorter. `mark`: where one of them stands.
-  function footTone(mark) {
+  function footTone(mark, soon) {
     var y = mark[1], all = document.elementsFromPoint ? document.elementsFromPoint(mark[0], y) : [];
-    function there(e) { var r = e.getBoundingClientRect(); return pictureAverage(e, Math.max(1, Math.min(7, Math.floor((y - r.top) / r.height * 8)))); }
+    function there(e) { if (soon) return null; var r = e.getBoundingClientRect(); return pictureAverage(e, Math.max(1, Math.min(7, Math.floor((y - r.top) / r.height * 8)))); }
     if (all.indexOf(document.body) < 0) all = [].slice.call(all).concat(document.body || []);
     for (var i = 0; i < all.length; i++) {
       var e = all[i], tag = e.tagName.toLowerCase();
@@ -1743,33 +1753,41 @@
   var told = "";
   function say2(c, again) { if (c && (again || c !== told)) { told = c; say({ tiffin: "tone", c: c }); } }
   // Under the ✕ and under the ⋯: they stand at two heights where the page's words send one of them up. At their usual place till the app says.
-  var footed = "", marks = null;
-  function sayFoot(again) {
-    Promise.all((marks || [[34, innerHeight - 44], [innerWidth - 34, innerHeight - 44]]).map(footTone)).then(function(c) {
+  var footed = "", footedAs = null, marks = null;
+  function sayFoot(again, soon) {
+    Promise.all((marks || [[34, innerHeight - 44], [innerWidth - 34, innerHeight - 44]]).map(function(m) { return footTone(m, soon); })).then(function(c) {
+      if (c.indexOf(null) >= 0) { if (!footedAs) return; c = footedAs; }
       if (!again && c.join() === footed) return;
-      footed = c.join();
+      footed = c.join(); footedAs = c;
       say({ tiffin: "foot", c: c[0], more: c[1] });
     }, function() {});
   }
-  function sayTone(again) {
-    sayFoot(again);
+  // `soon`: the work is just being opened, and the app is moving. What its CSS says, or what was read before, is said now; a picture
+  // is read once the opening is over (sayLater), since reading one back holds up the frames it is drawn in.
+  function sayTone(again, soon) {
+    if (!soon && Date.now() < openingTill) { soon = true; sayLater(); }
+    sayFoot(again, soon);
     var c = tone();
+    if (!c && soon) { say2(told, again); return; }
     if (c) { say2(c, again); return; }
     pixelTone().then(function(p) { say2(p, again); }, function() {});
   }
+  var rereads = 0, openingTill = 0;
+  function sayLater() { clearTimeout(rereads); rereads = setTimeout(function() { sayTone(true); }, Math.max(620, openingTill - Date.now() + 20)); }
+  ADD.call(window, "message", function(e) { if (e.source === parent && e.data && /^(pause|away|stage|seek)$/.test(e.data.tiffin)) openingTill = Date.now() + 600; });
   ADD.call(window, "message", function(e) {
     var d = e.data;
-    if (e.source === parent && d && d.tiffin === "foot" && Array.isArray(d.at) && d.at.length === 2) { marks = d.at; sayFoot(); }
+    if (e.source === parent && d && d.tiffin === "foot" && Array.isArray(d.at) && d.at.length === 2) { marks = d.at; sayFoot(false, true); sayLater(); }
   });
   addEventListener("load", function() {
-    sayTone(true);
+    sayTone(true, true);
     setTimeout(function() { sayTone(true); }, 600);
     setTimeout(function() { sayTone(true); }, 2000);
     setTimeout(function() { sayTone(true); }, 3000);
     try { new MutationObserver(function() { setTimeout(sayTone, 400); setTimeout(sayTone, 900); setTimeout(sayTone, 1400); }).observe(document.body, { attributes: true, attributeFilter: ["class"] }); } catch (_) {}
   });
   ADD.call(window, "message", function(e) {
-    if (e.source === parent && e.data && e.data.tiffin === "seek") setTimeout(function() { sayTone(true); }, 50);
+    if (e.source === parent && e.data && e.data.tiffin === "seek") { setTimeout(function() { sayTone(true, true); }, 50); sayLater(); }
   });
   // Sound (src/sound/bridge.ts): a page asks and the app decides. The mood is kept and said again when the app sets the page on stage,
   // since a neighbour's words are not heard until it is the one playing.
