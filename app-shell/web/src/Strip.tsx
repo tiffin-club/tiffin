@@ -9,6 +9,7 @@ import { growOf, type Held, shrinkOf, type Step } from './shield.js';
 import { Staged } from './Leaves.js';
 import { DeckFace } from './Deck.js';
 import { InPlace, useNear } from './InPlace.js';
+import { Sound } from './Sound.js';
 import { endLent, follow, lend, lentNow, onLent } from './lent.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { workOf, type Magazine } from './magazine.js';
@@ -43,7 +44,7 @@ const AWAY = 9;
 
 /**
  * The Lounge (feed.ts): the works in rows under the header, up and down, without an end (magazine.ts). Each is its picture, with
- * its name and its maker under it and nothing over it; the one scrolled to plays, muted and untouched. A tap on one opens the
+ * its name and its maker under it and nothing over it; the one scrolled to plays, heard and untouched. A tap on one opens the
  * reel on it (Reel.tsx), out of its card and over the whole screen; left, the reel goes back into the card of the work it stood on.
  */
 export const Strip = forwardRef<HTMLDivElement, {
@@ -186,7 +187,8 @@ export const Strip = forwardRef<HTMLDivElement, {
       <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onClick={(e) => { gives(m, e.currentTarget.parentElement!); if (onView) onView(m.key); else open(m.key, e.currentTarget.parentElement!); }}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
       {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!); }}><LeadPlay />Play</button>}
-      {!p.slides && <Staged.Provider value={over ? (lent?.key === m.key ? lent.far : AWAY) : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} lends={lent?.key === m.key} onTone={lent?.key === m.key ? reeling.onTone : undefined} onFace={reeling.onFace} /></Staged.Provider>}
+      {!p.slides && <Staged.Provider value={over ? (lent?.key === m.key ? lent.far : AWAY) : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} lends={lent?.key === m.key} onTone={lent?.key === m.key ? reeling.onTone : undefined} onFace={reeling.onFace} voice /></Staged.Provider>}
+      {far === 0 && !p.slides && <Sound className="card-sound" />}
     </div>;
     return <article key={m.key} className="work" data-lends={lent?.key === m.key ? '' : undefined} data-plays={far === 0 ? '' : undefined} data-pile={run.length ? undefined : p.pile?.of.length} data-run={run.length ? '' : undefined}>
       {next.length ? <div className="work-run">{next.map(({ c, n }) => <i key={c.id} aria-hidden="true" style={{ '--n': n, backgroundColor: c.color, ...(c.cover ? { backgroundImage: `url("${c.cover}")` } : {}) } as CSSProperties} />)}{slot}</div> : slot}

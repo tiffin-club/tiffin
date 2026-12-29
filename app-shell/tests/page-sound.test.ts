@@ -186,11 +186,5 @@ describe('the app, while the page on stage sounds', () => {
     // While the page hears the microphone it does both, whatever it sounds meanwhile, and what it was before after.
     const type = () => (nav as unknown as { audioSession: { type: string } }).audioSession.type; pageSound(false, nav); pageHears(true, nav); pageSound(true, nav); expect(type()).toBe('play-and-record'); pageHears(true, nav); pageHears(false, nav); expect(type()).toBe('play-and-record'); pageHears(false, nav); expect(type()).toBe('playback'); pageSound(false, nav);
   });
-
-  it('hears it only from the page on stage, and lets go as the stage changes', () => {
-    const src = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/m\.tiffin === 'audio'\) \{ if \(e\.source === win\(\)\) pageSound\(true\)/);
-    expect(src).toMatch(/useEffect\(\(\) => \(\) => \{ setMood\(null\); pageSound\(false\); \}, \[current\?\.id\]\)/);
-  });
 });
 

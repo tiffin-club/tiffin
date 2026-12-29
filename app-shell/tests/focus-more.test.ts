@@ -16,7 +16,7 @@ describe('the ⋯ of Focus, for the rail', () => {
   it('is there whenever the work has the screen, and only then: hidden by default, gone once the work is set back and the rail stands there', () => {
     expect(css).toMatch(/^\.held \{[^}]*opacity: 0; visibility: hidden; pointer-events: none;/m);
     expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
-    expect(css).toMatch(/\.app\[data-back\] :is\(\.focus-more, \.focus-hand\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
+    expect(css).toMatch(/\.app\[data-back\] :is\(\.focus-more, \.focus-sound, \.focus-hand\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
   });
   it('the marks at the foot rise when the page has words there, the line with Pause and the hand as one mark', () => {
     const pages = read('../web/src/Pages.tsx');

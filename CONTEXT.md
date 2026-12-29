@@ -200,7 +200,9 @@ _Avoid_: widget, artifact, chart (it is any of these)
 **Sound**:
 A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
 tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
-(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In an AI app's chat it starts silent, and
+(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In the app the one work on
+the screen is heard, from the first touch anywhere in the app, in the Lounge as in the whole screen, and one switch turns them all off
+(web/src/sound/heard.ts, owner 2026-12-28). In an AI app's chat it starts silent, and
 the card's one button turns it on (owner 2026-12-28): the platform's to do, so a page carries nothing for it. A connected agent is told so
 (SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
 started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
