@@ -29,3 +29,22 @@ try {
     import(files[0]).catch(function () {});
   }
 } catch (e) {}
+/* The app's own code or style was not there: as a release comes up, the page and the files it names can be of two of them. The mark stays, and once
+   the page as it is now has its files it is loaded again, where it was opened; three times at most, until one opens whole. Nothing is loaded again with no network. */
+try { (function () {
+  var KEY = 'tiffin.again', short = false, own = /\/assets\/main-[\w-]+\.(?:js|css)/, all = /\/assets\/[\w-]+\.(?:js|css)/g;
+  function count() { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return 3; } }
+  function there(f) { return fetch(f).then(function (r) { if (!r.ok) throw 0; }); }
+  function look(n) {
+    setTimeout(function () {
+      fetch('/', { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) { var f = t.match(all); if (!f) throw 0; return Promise.all(f.map(there)); })
+        .then(function () { sessionStorage.setItem(KEY, count() + 1); location.reload(); }, function () { if (n < 60) look(n + 1); });
+    }, n < 5 ? 1000 : 3000);
+  }
+  document.addEventListener('error', function (e) {
+    var at = e.target && (e.target.src || e.target.href);
+    if (short || !at || at.indexOf(location.origin + '/assets/main-') || !own.test(at)) return;
+    short = true; if (count() < 3) look(0);
+  }, true);
+  addEventListener('load', function () { if (!short) try { sessionStorage.removeItem(KEY); } catch (e) {} });
+})(); } catch (e) {}
