@@ -1,5 +1,6 @@
 import { BOUNDARY } from '../make/boundary.js';
 import { ON_IPHONE, VIEWPORTS, WIDE, WIDE_NAME } from '../make/critic.js';
+import { STAGES } from '../make/stages.js';
 import { EMPTY, READS, TAKE_AWAY } from '../make/kept.js';
 import { FORMAT, LINKS, MAGAZINE, QUALITY, REPORTED, TAGGED } from '../make/magazine.js';
 import { PLAY } from '../make/safe.js';
@@ -88,6 +89,7 @@ export const FRAME = {
   holds: { plays: FLOOR, phone: ON_IPHONE, card: FORMAT, app: BOUNDARY, links: LINKS },
   budget: BUDGET,
   sizes: SIZES,
+  stages: STAGES,
   how_people_read: { lines: READS, change: TAKE_AWAY, empty: EMPTY },
   in_the_page: IN_THE_PAGE,
   chapter: CHAPTER_IS,
