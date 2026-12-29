@@ -1899,7 +1899,7 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .slot[data-breath] .card { animation: card-breath 5s ease-in-out infinite; }
 @keyframes card-breath { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.1) saturate(1.06); } }
 @media (prefers-reduced-motion: reduce) { .slot[data-breath] .card { animation: none; } }
-.maker { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: var(--deep); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); animation: maker-in 240ms cubic-bezier(.22, 1, .36, 1) both; }
+.maker { position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain; background: var(--deep); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); animation: maker-in 240ms cubic-bezier(.22, 1, .36, 1) backwards; }
 @keyframes maker-in { from { opacity: 0; transform: translateY(16px); } }
 @media (prefers-reduced-motion: reduce) { .maker { animation: none; } }
 /* The head is one short row that stays as the works pass under it: face, name over its counts, and the close button at the end. */
@@ -2761,7 +2761,6 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-works .slot { gap: 0; }
 .maker-works .card-name { display: block; margin-top: 8px; padding: 0; font-size: var(--fs-4); line-height: 22px; }
 .maker-follow { min-width: 84px; }
-.maker[data-lib] .maker-follow { padding: 0 20px; }
 .maker-follow:not([aria-pressed='true']) { color: var(--deep); }
 .maker-said { display: -webkit-box; margin: 4px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; text-wrap: pretty; }
 .maker-acts { flex: none; display: flex; }
@@ -2800,12 +2799,98 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-lead[data-long] .card-name { font-size: clamp(17px, 2.1342cqi, 28px); }
 .maker-lead .maker-said { display: block; }
 .app:has(.maker) .tabs .thumb { opacity: 0; }
-/* An open source project's page stands as a maker's does. */
-.maker-face.maker-hub { background: none; color: var(--t1); }
-.maker-hub svg { width: 100%; height: 100%; }
-.maker[data-lib]:not([data-wide]) h2 { white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-6); line-height: 26px; max-height: 52px; }
-.maker-works[data-one] { grid-template-columns: minmax(0, 1fr); }
-.maker-works[data-one] .card-name { margin-top: 16px; font-size: var(--fs-7); line-height: 33px; }
+/* An open source project's page (Library.tsx): its name over the work people love most, whose it is, and the others in rows filled to their end. */
+.lib { --ux: clamp(.72px, 100vh / 900, 1.2px); padding: calc(var(--head-y) + 68px) 0 calc(var(--safe-bottom) + 112px); }
+.lib :is(h2, h3, p) { margin: 0; }
+.lib > :is(section, header, footer) { margin: 0 24px; }
+.lib > section { margin-bottom: 80px; }
+.lib-head { display: grid; justify-items: start; position: relative; }
+.lib-head > span { font-size: var(--fs-3); line-height: 20px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.lib-head h2 { font-size: var(--fs-13); line-height: 52px; font-weight: 500; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.lib-is { position: relative; display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 12px; border-radius: 50%; background: #2374f7; color: #fff; vertical-align: .18em; transition: transform 160ms var(--ease); }
+.lib-is::after { content: ''; position: absolute; inset: -8px; }
+.lib-is:active { transform: scale(.96); }
+.lib-is svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.lib-who { display: grid; gap: 4px; padding: 8px 0 6px; animation: lib-who 280ms var(--ease); }
+@keyframes lib-who { from { opacity: 0; transform: translateY(-8px); } }
+.lib-who button { display: flex; align-items: center; gap: 12px; min-height: 44px; text-align: left; }
+/* A face in it. */
+.lib .who { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-2); font-style: normal; font-weight: 500; color: #fff; }
+.lib-who .who { width: 36px; height: 36px; font-size: var(--fs-3); }
+.lib-who b { display: block; font-size: var(--fs-4); line-height: 20px; font-weight: 500; }
+.lib-who em { font-size: var(--fs-8); line-height: 20px; font-style: normal; color: var(--t2); }
+.lib-hub { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-4); line-height: 24px; color: var(--t1); text-decoration: none; transition: transform 160ms var(--ease); }
+.lib-hub:active { transform: scale(.985); }
+.lib-hub > span { min-width: 0; overflow-wrap: anywhere; }
+.lib-hub > svg { flex: none; }
+.lib-hub > svg:last-child { opacity: .7; }
+.lib .card { display: block; width: 100%; border-radius: var(--r-m); background-size: cover; }
+.lib .card::before { content: none; }
+.lib-cover > .card { height: min(100vw * .8242, 40vh); min-height: 240px; border-radius: var(--r-l); }
+.lib-say { padding-top: 14px; }
+.lib-name { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.lib-name h3 { min-width: 0; font-size: var(--fs-4); line-height: 22px; font-weight: 500; overflow-wrap: anywhere; word-break: keep-all; }
+.lib-name .card-rest { display: block; font-size: var(--fs-2); line-height: 18px; font-weight: 400; color: var(--t3); }
+.lib-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; color: var(--t2); }
+.lib-say > p { margin-top: 4px; font-size: var(--fs-3); line-height: 22px; color: var(--t2); word-break: keep-all; text-wrap: pretty; }
+.lib-foot { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 6px; font-size: var(--fs-2); line-height: 22px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.lib-foot button { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; margin: 0 -8px; }
+.lib-foot b { font-weight: 400; }
+.lib-foot button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
+.lib-foot .lib-by { flex: 0 1 auto; min-width: 44px; justify-content: flex-start; gap: 8px; margin: 0; }
+.lib-by span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-foot .lib-play { margin: 0 0 0 auto; padding: 0 20px 0 16px; gap: 8px; border-radius: var(--r-full); background: var(--t1); color: var(--deep); font-size: var(--fs-4); font-weight: 500; }
+.lib-play svg { width: 16px; height: 16px; }
+.lib-cover .lib-name h3 { font-size: var(--fs-7); line-height: 33px; }
+.lib-cover .lib-more { margin-top: -6px; }
+/* On a phone: two, the second lower; one at the right; two the other way round; one across. */
+.lib-set:is([data-as='two'], [data-as='owt']) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.lib-set .card { aspect-ratio: 163 / 204; }
+.lib-set .slot:nth-child(2) { margin-top: 56px; }
+.lib-set[data-as='two'] .slot:last-child .card, .lib-set[data-as='owt'] .slot:first-child .card { aspect-ratio: 163 / 215; }
+.lib-set[data-as='right'] { width: calc((100% - 48px) * .74); margin-left: auto; }
+.lib-set[data-as='right'] .card { aspect-ratio: 253 / 315; }
+.lib-set[data-as='across'] .card { aspect-ratio: 1 / 1.1; }
+.lib-set:is([data-as='right'], [data-as='across']) h3 { font-size: var(--fs-12); line-height: 28px; }
+.lib-set:is([data-as='two'], [data-as='owt']) .lib-by { margin-right: auto; }
+.lib-set:is([data-as='two'], [data-as='owt']) .lib-by span { display: none; }
+.lib-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 24px; }
+.lib-row .card { aspect-ratio: 4 / 5; max-height: 62vh; border-radius: var(--r-l); }
+.lib-row .lib-by { margin-right: auto; }
+.lib-row[data-few] h3 { font-size: var(--fs-12); line-height: 28px; }
+.lib-hands { position: absolute; z-index: 3; right: 24px; top: var(--head-y); min-width: 48px; height: 48px; display: flex; align-items: center; justify-content: flex-end; }
+.lib-hands .who { width: 32px; height: 32px; font-size: var(--fs-2); box-shadow: 0 0 0 2px var(--deep); }
+.lib-hands .who + .who { margin-left: -10px; }
+.lib-veil { position: fixed; inset: 0; z-index: 11; background: rgb(0 0 0 / .3); animation: fade 240ms var(--ease); }
+.lib .maker-close { position: fixed; z-index: 3; }
+.lib-with .wl > button { text-align: left; }
+.lib-with .tp i { background-color: var(--tint, var(--raised)); }
+.lib-with.tree-with { position: fixed; z-index: 12; bottom: max(8px, var(--safe-bottom)); }
+.lib[data-room='mid'] .lib-with { left: calc(50% - 240px); right: calc(50% - 240px); }
+.app:has(.lib-with) .header { opacity: 0; pointer-events: none; }
+.lib[data-room='mid'] .lib-cover > .card { height: 42vh; }
+/* Beside the work: the name at the top and what is said of the cover at its foot. */
+.lib:is([data-room='side'], [data-room='big']) { --lm: 40px; padding-top: 108px; padding-bottom: 24px; }
+.lib[data-room='big'] { --lm: max(56px, (100vw - 1680px) / 2); }
+.lib:is([data-room='side'], [data-room='big']) > :is(section, header, footer) { margin-inline: var(--lm); }
+.lib:is([data-room='side'], [data-room='big']) > section { margin-bottom: calc(136 * var(--ux)); }
+.lib:is([data-room='side'], [data-room='big']) .maker-close { left: 40px; top: 28px; width: 56px; height: 56px; }
+.lib:is([data-room='side'], [data-room='big']) > .lib-cover { display: grid; grid-template-columns: clamp(300px, 30%, 420px) minmax(0, 1fr); column-gap: 24px; margin-bottom: 72px; }
+.lib[data-room='big'] > .lib-cover { column-gap: 3.7%; }
+.lib:is([data-room='side'], [data-room='big']) .lib-cover > .card { height: max(56vh, 100vh - 216px); }
+.lib[data-room='big'] .lib-cover > .card { height: max(56vh, 100vh - 248px); }
+.lib[data-room='big'] .lib-row { gap: 28px; }
+.lib-side { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-width: 0; }
+.lib-side .lib-head h2 { font-size: max(var(--fs-20), 56 * var(--ux)); line-height: 1.12; }
+.lib-side .lib-is { width: 40px; height: 40px; }
+.lib-side .lib-is svg { width: 24px; height: 24px; }
+.lib-side .lib-say { padding: 0; --ux: clamp(.72px, 100vh / 900, 1px); }
+.lib-side .lib-name h3 { font-size: max(var(--fs-19), 44 * var(--ux)); line-height: 1.18; }
+.lib:is([data-room='side'], [data-room='big']) .lib-hands { top: 32px; right: var(--lm); }
+.lib:is([data-room='side'], [data-room='big']) .lib-with { left: auto; right: var(--lm); bottom: auto; top: 88px; width: 340px; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px var(--shade); transform-origin: 100% 0; animation: tree-in .34s var(--ease); }
+.lib:is([data-room='side'], [data-room='big']) .lib-veil { background: none; }
+.lib-end { padding: 4px 0 56px; }
+@media (prefers-reduced-motion: reduce) { .lib :is(.lib-who, .lib-veil, .lib-with) { animation: none; } }
 .maker .paid { margin-top: 2px; color: var(--t1); }
 .maker-line { display: flex; align-items: center; margin-top: 4px; }
 .work-maker + .maker-acts { margin: 0 -10px 0 auto; }

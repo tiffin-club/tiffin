@@ -13,6 +13,7 @@ import { pilesOf, type Pile } from './line.js';
 import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
+import { countsFor } from './counts.js';
 import { stewardsOf } from './steward.js';
 import { drawerOf, sourcesFor } from './drawer.js';
 import { isKind, kindsOf, type Kind } from './kinds.js';
@@ -69,7 +70,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/built' && request.method === 'GET') {
     const of = repoOf(url.searchParams.get('url'));
     if (!env.DB || !of) return json({ error: 'NOT_FOUND' }, 404);
-    const db = near(request, env.DB), [built, by] = await Promise.all([builtWith(db, of, placeOf(env), loungeSince(env)), stewardsOf(db, of)]);
+    const db = near(request, env.DB), asker = (await personOf(request, env.DB))?.id ?? null, [built, by] = await Promise.all([builtWith(db, of, placeOf(env), loungeSince(env), asker), stewardsOf(db, of, placeOf(env), loungeSince(env))]);
     return json(by.length ? { ...built, stewards: by } : built);
   }
   // What the drawer opens into: the kinds that hold a work, and whose pages stand under them (src/page/drawer.ts).
@@ -150,17 +151,9 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     if (!mine) pages = await inTongue(db, pages, tongueOf(url.searchParams.get('hl') ?? ''));
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = await asking;
-    // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
-    // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
     const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(db, listed);
-    const ids = [...new Set([...groups.values()].flat())], pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
-    const counts = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
-      .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
-    const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
-      .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
-    const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
-    const [paid, slid] = await Promise.all([paidFor(db, groups), slidesFor(db, listed)]);
-    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), likes: sum(counts, x.id), comments: sum(said, x.id) });
+    const [paid, slid, counts] = await Promise.all([paidFor(db, groups), slidesFor(db, listed), countsFor(db, groups, asker?.id)]);
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), ...counts(x.id) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
