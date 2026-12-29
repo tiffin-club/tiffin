@@ -14,6 +14,7 @@ import { talkFor, WORDS, stepOr } from './who.js';
 import { ShareSheet } from './ShareSheet.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import type { Opening } from './opening/open.js';
+import { lateIn } from './late.js';
 import { shotFor } from './badge.js';
 import { asWritten, onWords, playAsWritten, renamed } from './tongue.js';
 import { namesNow, onNames, turnedHere } from './translator.js';
@@ -700,6 +701,8 @@ export function App(): JSX.Element {
     if (lounge.length) { const p = document.documentElement.dataset.open === undefined ? null : featuredNow.current && lounge.find((x) => x.id === featuredNow.current); if (p) lift.current.after(pictured(p.cover && shotFor(p.cover))); else lift.current.now(); }
     return () => lift.current?.cancel();
   }, []);
+  // A card whose picture is late has something stand in it until it comes.
+  useEffect(() => lateIn(document.body), []);
   // A link's front stays until its work has drawn (below), not only loaded; any other mark goes on the first frame.
   const first = useCallback(() => { if (!fronted()) lift.current?.now(); }, []);
   // A new release while the app stood open (P2-24): coming back to it, it loads the new one, where nothing of theirs is open (release.ts).

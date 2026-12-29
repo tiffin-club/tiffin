@@ -1847,6 +1847,16 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 /* In a card: laid out on a whole screen and drawn small from its top (feed.ts drawnIn), so growing into Focus moves nothing in it. */
 .work .card-live { inset: 0 auto auto 0; width: var(--fw, 100%); height: var(--fh, 100%); transform-origin: 0 0; transform: translateX(var(--fx, 0px)) scale(var(--s, 1)); }
 /* The app has just opened (opened.ts, owner 12-22): the first work comes up from its own colour. */
+/* A card whose picture is late: one of the objets stands in it (opening/waits.ts), over its colour and under what lies on it. */
+.waits { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: #1c1c1e; box-shadow: inset 0 0 0 1px var(--line); animation: card-late 200ms var(--ease) both; }
+:root[data-look='light'] .waits { background: #fff; }
+.waits > canvas { position: absolute; }
+.cover-face:has(> .waits) { position: relative; }
+.slot:has(> .card-live:is([data-drawn], [data-focus])) > .waits { opacity: 0; transition: opacity 240ms ease-out; }
+/* Play's glass bends the picture that is not there yet: plain until it has opened. */
+.slot:has(> .waits):not(:has(> .card-live[data-drawn])) > .glass { opacity: 0; }
+.slot:has(> .waits):not(:has(> .card-live[data-drawn])) > .lead-play { color: var(--t1); }
+.slot:has(> .waits):not(:has(> .card-live[data-drawn])) > .lead-play::before { display: block; }
 @media (prefers-reduced-motion: no-preference) { .strip[data-opening] .slot[data-lead]:not([data-bare]) > .card { animation: card-late 360ms var(--ease) both; } }
 @keyframes card-late { from { opacity: 0; } }
 .slot > .membrane { z-index: 2; }
