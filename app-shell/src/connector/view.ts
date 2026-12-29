@@ -483,7 +483,7 @@ export const LINE = `  function lineLay(ns, W, H) {
     });
     if (n.picture) { var shot = el('img'); shot.alt = ''; shot.src = n.picture; while (k[0].children.length > 1) k[0].firstChild.remove(); k[0].append(shot); } else k[0].replaceChildren();
     k[1].replaceChildren(el('strong', '', n.title), el('small', '', who + (n.at ? ' \u00b7 ' + new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '') + (page.line.more ? ' \u00b7 ' + page.line.more + ' more' : '')),
-      el('span', '', (n.words ? n.words + '\\n' : '') + (n.changed ? n.changed + (org ? '\\n' + org : '') : org || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed'))));
+      el('span', '', org ? org + (n.changed || n.words ? '\\n' + (n.changed || n.words) : '') : (n.words ? n.words + '\\n' : '') + (n.changed || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed'))));
     k[3].replaceChildren();
     if (n.open) k[3].append(spinOff(n));
     if (n.current) { var go = el('button', 'go', 'Play'); go.type = 'button'; go.onclick = function () { bring(n); }; k[3].append(go); }
@@ -516,7 +516,7 @@ export const LINE_CSS = `#stage .line{z-index:2;display:grid;grid-template:minma
 .told>*{display:block;overflow:hidden;text-overflow:ellipsis}
 .told strong{font-size:18px;line-height:24px;font-weight:500;white-space:nowrap}
 .told small{font-size:12px;line-height:16px;color:var(--soft);font-variant-numeric:tabular-nums}
-.told span{white-space:pre-line;height:40px;margin-top:4px;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.told span{white-space:pre-line;height:40px;line-height:20px;margin-top:4px;color:var(--soft);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .map{position:relative;margin:4px 8px 0;overflow:hidden}
 .all{position:absolute;inset:0;transition:transform .32s var(--ease)}
 .map svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}

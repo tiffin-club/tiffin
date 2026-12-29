@@ -93,7 +93,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 before design:
 1. find_in_lounge({about: subject}) -> works to study + their pictures; no picture -> look_at_page({url})
 2. read_comments({id}) -> what people made of it; tell your person in one line which of it yours matches or goes past
-3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; copy_template -> your person's spin-off
+3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; publish_page({made_from, edits}) -> your person's spin-off
 4. find_capabilities({about, kind: "frame"}) then kind: "quality": rules as data (grammar changes; read each session)
 5. find_capabilities({kind: "glossary"}) -> optional visual vocabulary (UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science; 151 terms/20 groups): pick two or three; about "glossary: audio|ui|motion|robotics" narrows; phone budget
 privacy: ${PRIVACY_CRAFT_DIRECTIVE}
