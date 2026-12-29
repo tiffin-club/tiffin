@@ -8,15 +8,15 @@
  * In a chat whose app shows a view, the work plays in the message, on tiffin's card, with Save on it (connector/card.ts).
  */
 import { forgetPerson } from '../account/forget.js';
-import { held, hold } from '../account/held.js';
-import { APP_URI, CARD_URI, cards, openPage } from '../connector/card.js';
+import { hold } from '../account/held.js';
+import { APP_URI, CARD_URI, cards } from '../connector/card.js';
 import { namedBy } from '../connector/filein.js';
 import { pageCall, PERSONAL, type McpEnv } from '../connector/mcp.js';
 import { sha } from '../connector/oauth.js';
-import { callerOf, codeIn, newCode, shown } from '../connector/pair.js';
-import { playNow } from '../page/playing.js';
+import { callerOf, newCode, shown } from '../connector/pair.js';
+import { byCode, codeOf, says } from './bycode.js';
 import { carried, json, nameOf, no, sentIn, type Carry, type Env, type Sending, type Sent } from './carried.js';
-import { isVisit, keepAt, newVisit, tokenOf, VISIT_S, visitsOn } from './visit.js';
+import { keepAt, newVisit, tokenOf, VISIT_S, visitsOn } from './visit.js';
 
 /** A draft's html, the most; and how many come in a minute and a day from one network, and in a day from all. */
 const HTML_MAX = 5_000_000, A_MINUTE = 20, A_DAY = 200, ALL_A_DAY = 1000;
@@ -64,11 +64,10 @@ const TOOLS = [
     { html: { type: 'string', description: 'The whole page, one html document, with what it needs inside it or from a public CDN. Up to 5 MB' }, title: { type: 'string', maxLength: 80, description: 'Its name, as its person would say it. Left out, its <title>' }, ask: CODE, change_description: { type: 'string', maxLength: 200, description: 'With ask: what is new in it, in a line' }, app: { type: 'string', maxLength: 40, description: 'Your own name, such as Claude or ChatGPT' }, personal: PERSONAL }, ['html'], false,
     { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Putting it on tiffin', 'openai/toolInvocation/invoked': 'On tiffin' }),
   tool('take_ask', 'What a person asked for on tiffin, by the code in their message (XXXX-XXXX-XXXX): their words and what to do next.', { id: CODE }, ['id'], true),
-  tool('get_page_source', 'A work as it is now, its whole html, by its code: the one a person asked to change, or the one you put up.', { ask: CODE }, ['ask'], true),
+  tool('get_page_source', 'A work as it is now, its whole html, by its code: the one a person asked to change, or the one you put up.', { id: CODE }, ['id'], true),
   tool('open_page', 'The card\'s own: the work its code put up, as it is now.', { ask: CODE, page: S, have: S, n: { type: 'boolean' } }, ['ask'], true, { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } }),
 ];
 const INSTRUCTIONS = 'tiffin keeps, plays and passes on the web apps that agents make. "Put this on tiffin": publish_page with the whole html, then give your person the address in the answer; it plays there and they make it theirs with one press. A message with a tiffin code (XXXX-XXXX-XXXX): take_ask with it, get_page_source, then publish_page with ask and the whole new html. Nothing here needs a sign-in.';
-const says = (id: Rpc['id'], text: string, more: object = {}): Response => Response.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], ...more } });
 const ok = (id: Rpc['id'], result: unknown): Response => Response.json({ jsonrpc: '2.0', id, result });
 const err = (id: Rpc['id'] | null, code: number, message: string, status = 200): Response => Response.json({ jsonrpc: '2.0', id, error: { code, message } }, { status });
 
@@ -83,34 +82,15 @@ async function call(request: Request, env: Env): Promise<Response> {
   if (m.method === 'resources/templates/list') return ok(m.id, { resourceTemplates: [] });
   if (m.method === 'resources/read') { const at = cards(env.APP_ORIGIN!).find((c) => c.uri === m.params?.uri); return at ? ok(m.id, { contents: [at] }) : err(m.id, -32002, 'Resource not found'); }
   if (m.method !== 'tools/call') return err(m.id, -32601, 'Method not found');
-  const a = m.params?.arguments ?? {}, name = String(m.params?.name), given = a.ask ?? a.id, code = codeIn(String(given ?? ''));
+  const a = m.params?.arguments ?? {}, name = String(m.params?.name), given = a.ask ?? a.id, code = codeOf(name, a);
   if (!['publish_page', 'take_ask', 'get_page_source', 'open_page'].includes(name)) return err(m.id, -32602, 'Unknown tool');
-  const body = JSON.stringify(a), headers = new Headers({ 'content-type': 'application/json' }), ip = request.headers.get('cf-connecting-ip'); if (ip) headers.set('cf-connecting-ip', ip);
   if (name === 'publish_page' && (given === undefined || given === '')) {
-    const r = await makes(request, env, (await sentIn(new Request(request.url, { method: 'POST', headers, body })))!), j = await r.json() as Partial<Up> & { problems?: string; fix?: string };
-    return j.ok ? says(m.id, `Up. ${j.keep}\nGive your person that address, whole: it plays there, and Save makes it theirs, with a link they can send to anyone. It is nobody's until then, whoever saves it first has it, and not saved in 7 days it is erased.\nTo change it: publish_page again with ask ${j.code}. It shows at the same address.`, { structuredContent: { page: j.page, title: j.title, keep: j.keep, ask: j.code } })
-      : says(m.id, `Nothing is up. ${j.problems ?? ''}\n${j.fix ?? ''}`.trim(), { isError: true });
+    const headers = new Headers({ 'content-type': 'application/json' }), ip = request.headers.get('cf-connecting-ip'); if (ip) headers.set('cf-connecting-ip', ip);
+    const r = await makes(request, env, (await sentIn(new Request(request.url, { method: 'POST', headers, body: JSON.stringify(a) })))!), j = await r.json() as Partial<Up> & { problems?: string; fix?: string };
+    return ok(m.id, j.ok ? says(`Up. ${j.keep}\nGive your person that address, whole: it plays there, and Save makes it theirs, with a link they can send to anyone. It is nobody's until then, whoever saves it first has it, and not saved in 7 days it is erased.\nTo change it: publish_page again with ask ${j.code}. It shows at the same address.`, { structuredContent: { page: j.page, title: j.title, keep: j.keep, ask: j.code } })
+      : says(`Nothing is up. ${j.problems ?? ''}\n${j.fix ?? ''}`.trim(), { isError: true }));
   }
-  if (!code) return says(m.id, 'The code is missing or miscopied: twelve letters and digits, XXXX-XXXX-XXXX.', { isError: true });
-  if (name === 'open_page') { const o = await opens(env, code, a.have); return o ? says(m.id, 'Opened.', { structuredContent: o }) : says(m.id, 'There is no work here now.', { isError: true }); }
-  const at = `${new URL(request.url).origin}/c/${code}`, r = (await carried(new Request(name === 'get_page_source' ? at + '/page.html' : at, name === 'publish_page' ? { method: 'POST', headers, body } : {}), env))!, t = await r.text();
-  if (name === 'take_ask' && r.ok) return says(m.id, t.replace(/1\. The work[\s\S]*?(?=\n4\.)/, `1. The work as it is now: get_page_source with ask ${shown(code)}.\n2. Change what they said. Keep the rest as it is, and the names of its files (assets/...).\n3. Send the whole new html back: publish_page with ask ${shown(code)} and html. The answer says whether it is up, or what to fix; a refusal spends nothing.`).replace(/\nYou cannot send[^\n]*\n/, '\n'));
-  if (name !== 'publish_page' || !r.ok) return says(m.id, t, r.ok ? {} : { isError: true });
-  const { page, keep } = JSON.parse(t) as { page: string; keep?: string };
-  return says(m.id, t, { structuredContent: { page, ...(typeof a.title === 'string' ? { title: a.title } : {}), ...(keep ? { keep } : {}), ask: shown(code) } });
-}
-
-/**
- * The work a code made, for the card in the message it was made in: as it is now, and where Save keeps it. Once somebody has kept it
- * the code opens nothing of theirs, and the card is told where it is. Null where there is none, or it may not play.
- */
-async function opens(env: Env, code: string, have: unknown): Promise<object | null> {
-  const db = env.DB, origin = env.APP_ORIGIN!, c = await held<Carry>(db, 'carry:' + await sha(code)), id = c?.made?.page; if (!c || !id || c.until < Date.now()) return null;
-  const now = await playNow(db, new Request(origin), id); if (!now || now.gone || now.held) return null;
-  if (!isVisit(c.person)) return { kept: true, url: `${origin}/?p=${id}` };
-  const p = await openPage(env, c.person, id, origin, env.PLACE ?? '', have), draft = { draft: true, ...(c.ask === null ? { keep: await keepAt(origin, id, code) } : {}) };
-  if (!p || 'same' in p) return p && { same: p.same, ...draft };
-  return { title: p.title, url: '', html: p.html, data: p.data, mine: p.mine, stamp: p.stamp, ...(p.version ? { version: p.version } : {}), ...(p.said ? { said: p.said } : {}), ...draft };
+  return ok(m.id, code ? await byCode(request, env, name, code, a) : says('The code is missing or miscopied: twelve letters and digits, XXXX-XXXX-XXXX.', { isError: true }));
 }
 
 /** The host's answer; null on any other host. */

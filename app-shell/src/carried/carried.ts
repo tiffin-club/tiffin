@@ -50,7 +50,7 @@ async function lineFor(env: Env, c: Pick<Carry, 'person' | 'app'> & { ask: strin
   const db = env.DB, was = await held<string>(db, 'carries:' + c.ask); if (was) await drop(db, was);
   const code = newCode(), key = 'carry:' + await sha(code), until = Date.now() + TAKE_S * 1000;
   await hold(db, key, { ...c, until } satisfies Carry, TOLD_S); await hold(db, 'carries:' + c.ask, key, TOLD_S);
-  return { code: shown(code), until, line: `I was watching "${title}" on tiffin. What I would change: ${words}\nMake me that version. The work and how to send it back: ${env.APP_ORIGIN}/c/${shown(code)}\nIf you cannot open that address, make nothing and only tell me so. If you can open it and cannot send, give me the whole new html file and I will put it on tiffin myself.` };
+  return { code: shown(code), until, line: `I was watching "${title}" on tiffin. What I would change: ${words}\nMake me that version. The work and how to send it back: ${env.APP_ORIGIN}/c/${shown(code)}\nIf you have tiffin's tools, take_ask with the code in that address does the same. If you can do neither, make nothing and only tell me so. If you can open it and cannot send, give me the whole new html file and I will put it on tiffin myself.` };
 }
 /** What an AI is called, as it says or as its person picked it. */
 export const nameOf = (app: unknown): string => (typeof app === 'string' && /^[\w .-]{1,40}$/.test(app) ? app : 'an AI');

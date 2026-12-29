@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { carried } from '../src/carried/carried.js';
 import { NAMES, visitsDue } from '../src/carried/keeps.js';
+import { takePair } from '../src/connector/pair.js';
 import { coverMissing } from '../src/page/covers.js';
 import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
@@ -86,5 +87,23 @@ describe('a visit', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.split(/^\[env\.(\w+)\]$/m).map((x, i, all) => (/VISITS = "on"/.test(x) ? all[i - 1] ?? '' : null)).filter((x) => x !== null)).toEqual(['staging', 'hermes']);
     const w = place({ VISITS: undefined }); expect([await carried(new Request(ORIGIN + '/api/carried'), w.env), await carried(new Request(ORIGIN + '/c/2222-2222-2222'), w.env)]).toEqual([null, null]);
+  });
+  it('has a line an AI may answer by tiffin\'s tools, connected to whoever it is: the draft is the visit\'s, and nothing of the account is touched', async () => {
+    const w = place(), of = await work(w), a = await ask(w, '/api/carried', { method: 'POST', body: JSON.stringify({ page: of, words: 'At night', app: 'ChatGPT' }) }), code = a.j.code as string, n = w.count('pages');
+    expect(a.j.line).toMatch(/take_ask/);
+    const said = (await w.call('take_ask', { id: code })).out.content![0]!.text!; expect([said.includes('"At night"'), said.includes(`get_page_source with id ${code}`), said.includes('curl')]).toEqual([true, true, false]);
+    expect((await w.call('get_page_source', { id: `${ORIGIN}/c/${code}` })).out.content![0]!.text).toContain('<html');
+    const up = (await w.call('publish_page', { ask: code, html: html('Night'), title: 'Night' })).out; await w.rest();
+    const id = up.structuredContent!.page as string; expect([up.isError, page(w, id)!.made_by.slice(0, 2), page(w, id)!.link_gen, w.count('pages') - n]).toEqual([undefined, 'v_', -1, 1]);
+    // Sent by update_page, as an app that knows its own page's id would: the same work a version on.
+    expect((await w.call('update_page', { id, ask: code, html: html('Dawn'), change_description: 'At dawn' })).out.structuredContent).toMatchObject({ page: id }); expect(w.count('pages') - n).toBe(1);
+    expect(JSON.stringify((await w.call('open_page', { page: id, ask: code })).out)).toContain('Dawn'); expect((await w.call('open_page', { page: id })).out.isError).toBe(true);
+    expect((await w.call('take_ask', { id: 'ABCD-EFGH-JKLM' })).out.isError).toBe(true);
+  });
+  it('has a code the pairing address knows for what it is: told where it goes, and counted as no guess', async () => {
+    const w = place(), of = await work(w), a = await ask(w, '/api/carried', { method: 'POST', body: JSON.stringify({ page: of, words: 'At night', app: 'Codex' }) }), code = a.j.code as string;
+    const pair = async (c: string) => (await takePair(new Request(ORIGIN + '/oauth/pair', { method: 'POST', body: JSON.stringify({ code: c, client_name: 'Codex' }) }), w.db, null, ORIGIN)).json() as Promise<Record<string, string>>;
+    const said = await pair(code); expect([said.reason, said.error_description!.includes(`${ORIGIN}/c/${code}`), w.count('pair_misses'), said.access_token]).toEqual(['ONE_WORK', true, 0, undefined]);
+    await ask(w, '/api/carried/stop', { method: 'POST', body: JSON.stringify({ ask: a.j.ask }), headers: { cookie: a.cookie } }); expect([(await pair(code)).reason, w.count('pair_misses')]).toEqual(['UNKNOWN', 1]);
   });
 });
