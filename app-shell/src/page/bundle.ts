@@ -228,7 +228,7 @@ export function httpsLinks(html: string): { html: string; advice: string[] } {
   return { html: out, advice: changed.size ? [`links to http:// were made https:// so they open from tiffin (${[...changed].slice(0, 3).join(', ')}); check each still opens`] : [] };
 }
 
-const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
+export const newId = (): string => 'pg_' + Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(36).padStart(2, '0')).join('');
 const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
   const s = v.replace(/\s+/g, ' ').trim();
@@ -478,7 +478,7 @@ const mayBranch = (b: Record<string, unknown>): boolean | undefined => [b.spin_o
  * Publishes a page in one call: checks it, brings its files home, keeps it in R2 and its card in D1. Nothing is kept
  * when any part of it is refused.
  */
-export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string, /** The work this is a spin-off of (remix.ts); an agent says it as made_from, which is asked after (line.ts cameFrom). */ parent: From | null = null): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string; /** The change it is, where it stands apart (next.ts). */ next?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
+export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, b: Record<string, unknown>, get: Fetch = fetch, by = 'person', into?: string, /** The work this is a spin-off of (remix.ts); an agent says it as made_from, which is asked after (line.ts cameFrom). */ parent: From | null = null, /** The id a new page is to have, where one is held for it (src/ask/sent.ts). */ as: string = newId()): Promise<[(Manifest & { gates?: Gates; changed?: Changed; version?: number; notice?: string; /** The change it is, where it stands apart (next.ts). */ next?: string }) | { error: string; faults?: Fault[]; gates?: Gates; repair?: { line: string }; polish?: Polish[]; shots?: string[] }, number]> {
   // The html is kept as sent (sent.html), so the pictures written into it lose their place first.
   if (typeof b.html === 'string') b = { ...b, html: stripGpsInline(b.html) };
   // An update (P0-1, updatePage below): the page its maker named, changed in place once it passes the same gate.
@@ -607,7 +607,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The same upload sent again makes no second page: an AI app that gave up waiting for the check sends it again (review
   // 12-21: Glass and Kudos Garden went up twice). It is answered with the page. A connected app's upload is the same one
   // wherever it is filed and however it is titled (owner 12-22); a tiffin made just now for it is let go of again.
-  const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets, hidden) : null;
+  const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets, hidden, as) : null;
   if (fresh && 'again' in fresh) {
     if (fresh.tiffin !== tiffin.id) await env.DB.prepare('DELETE FROM tracks WHERE id = ? AND made_at >= ? AND NOT EXISTS (SELECT 1 FROM pages WHERE track_id = tracks.id)').bind(tiffin.id, began).run();
     if (sent && fresh.again === 'up') await followed(env, fresh.id, sent);
@@ -716,7 +716,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     return [{ ...out, ...said }, 200];
   }
 
-  const id = fresh?.id ?? newId(), now = Date.now();
+  const id = as, now = Date.now();
   // The card's picture where the maker gave none: the first screen the check just shot, kept now with the page (critic.ts
   // coverOf). No box is woken again for it: a page the check shot blank (3D with no GPU) is left to the clock (covers.ts).
   const pic = cover ?? (card ? COVER_NAME : null);
@@ -797,7 +797,7 @@ const CLAIM_MS = 10 * 60_000;
  * title first); from tiffin's own makers, which start a page from the same template on purpose, only one of the same
  * maker, tiffin and title.
  */
-async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, by: string, track: string, title: string, html: string, data: string, assets: Asset[], hidden: boolean): Promise<(Manifest & { again: 'up' | 'checking'; link?: string }) | { id: string; claim: string }> {
+async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, by: string, track: string, title: string, html: string, data: string, assets: Asset[], hidden: boolean, id: string): Promise<(Manifest & { again: 'up' | 'checking'; link?: string }) | { id: string; claim: string }> {
   const htmlSha = await shaOf(html), dataSha = await shaOf(data), files = await filesOfAssets(assets);
   const same = (a: Files, b: Files): boolean => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
   const origin = env.APP_ORIGIN ?? '';
@@ -812,7 +812,6 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
   const claim = `pending/${personId}/${await shaOf([placeOf(env), ...(whole ? [] : [by, track, title]), htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
   const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean; track?: string; title?: string }>() : null)).catch(() => null);
   if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: held.track ?? track, made_by: personId, title: held.title ?? title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id, held.hidden ? -1 : 1)), again: 'checking' };
-  const id = newId();
   await env.R2.put(claim, JSON.stringify({ id, at: Date.now(), track, title, ...(hidden ? { hidden } : {}) }), { httpMetadata: { contentType: 'application/json' } });
   return { id, claim };
 }

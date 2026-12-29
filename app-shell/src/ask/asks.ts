@@ -251,7 +251,7 @@ export async function stopAsk(db: D1Database, person: string, id: string, now = 
 export async function sayTo(db: D1Database, person: string, id: string, to: unknown, now = Date.now()): Promise<{ ask: Ask } | { error: 'NOT_FOUND' | 'NOT_CONNECTED' | 'TAKEN' }> {
   const app = await named(db, person, to);
   if (app === false) return { error: 'NOT_CONNECTED' };
-  const r = await db.prepare(`UPDATE asks SET state = 'waiting', for_app = ?3, app = NULL, taken_at = NULL, heard_at = NULL, told_app = NULL, told_at = NULL, model = NULL, thinking = NULL, asking = NULL WHERE id = ?1 AND person_id = ?2
+  const r = await db.prepare(`UPDATE asks SET state = 'waiting', for_app = ?3, app = NULL, taken_at = NULL, heard_at = NULL, told_app = NULL, told_at = NULL, model = NULL, thinking = NULL, asking = NULL, sent = NULL, sent_at = NULL, making = NULL WHERE id = ?1 AND person_id = ?2
     AND (state = 'waiting' OR (state = 'taken' AND (heard_at <= ?4 OR asking IS NOT NULL))) RETURNING *`).bind(id, person, app, now - QUIET_MS).first<AskRow>();
   if (r) return { ask: view(r) };
   return { error: await db.prepare("SELECT 1 FROM asks WHERE id = ? AND person_id = ? AND state = 'taken'").bind(id, person).first() ? 'TAKEN' : 'NOT_FOUND' };
@@ -379,7 +379,7 @@ export async function movedOn(env: Env, a: Answers): Promise<string | null> {
 }
 
 /** The page is up: the ask came to this. Nothing where the person stopped it meanwhile. */
-export async function arrived(db: D1Database, app: string, a: Answers, made: { page: string; version: number | null; /** The change it is, where that waits. */ next?: string | null; said: string | null }, on: RunsOn = {}, now = Date.now()): Promise<void> {
+export async function arrived(db: D1Database, app: string, a: Pick<Answers, 'id'>, made: { page: string; version: number | null; /** The change it is, where that waits. */ next?: string | null; said: string | null }, on: RunsOn = {}, now = Date.now()): Promise<void> {
   await db.prepare("UPDATE asks SET state = 'done', app = ?2, model = CASE WHEN ?8 IS NULL AND app = ?2 THEN model ELSE ?8 END, thinking = CASE WHEN ?8 IS NULL AND app = ?2 THEN thinking ELSE ?9 END, taken_at = COALESCE(taken_at, ?6), heard_at = ?6, ended_at = ?6, made_id = ?3, made_version = ?4, made_next = ?7, said = ?5 WHERE id = ?1 AND state IN ('waiting', 'taken') AND (for_app IS NULL OR for_app = ?2)")
     .bind(a.id, app, made.page, made.version, made.said ? oneLine(made.said) : null, now, made.next ?? null, on.model ?? null, on.model ? on.thinking ?? null : null).run();
 }
