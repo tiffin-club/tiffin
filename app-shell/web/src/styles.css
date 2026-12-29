@@ -3662,6 +3662,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
+/* No colour is there before its own: it does not change under the words. */
+.about[data-live] > .about-work { transition: opacity .2s var(--ease); }
+.about[data-live]:not([data-ready]) > .about-work { opacity: 0; }
 .about .about-words h1 { font-size: var(--fs-7); line-height: 34px; }
 .about .about-words h1[data-long] { font-size: var(--fs-6); line-height: 28px; }
 .about-words:focus { outline: none; }
