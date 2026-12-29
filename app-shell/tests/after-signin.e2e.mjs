@@ -64,7 +64,9 @@ async function at([name, width, height], look = 'dark', { calm = false, ring = t
   for (const [path, data] of [['/api/age', { year: 1990 }], ['/api/join', {}]]) await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data });
   me = { needsAgent: true }; await p.goto(BASE + '/'); await whole('agent');
   if (await room.locator('.mcp-url').count()) fail(`${tag}: an address stands beside the line`);
-  await room.locator('.pair').click(); const line = room.locator('.pair-line'); await line.waitFor(); await whole('line');
+  await room.locator('.pair').click(); const line = p.locator('.cl-paste'); await line.waitFor(); await p.waitForTimeout(800); await shot('line');
+  // It hangs over this page: what a finger finds at its code and at its button is the line's own.
+  const under = await p.evaluate(() => ['.cl-back', '.cl-code', '.cl-copy'].filter((q) => { const r = document.querySelector(q).getBoundingClientRect(); return !document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(q); })); if (under.length) fail(`${tag}: the line is not on top, at ${under.join(', ')}`);
   const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await line.innerText())?.[0]; if (!code) fail(`${tag}: no code in the line`);
   const r = await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name: 'Pickle' }) }); if (!r.ok) fail(`${tag}: the code was refused`);
   me = {}; await room.waitFor({ state: 'detached', timeout: 60000 }).catch(async () => fail(`${tag}: an agent is in and the app does not open; here is ${JSON.stringify(await p.evaluate(async () => (await fetch('/api/me')).json()))}, paired ${JSON.stringify(await p.evaluate(async () => (await fetch('/api/connectors/pair', { headers: { 'x-tiffin': '1' } })).text()))}`)); await p.waitForTimeout(600); await shot('in');

@@ -6,12 +6,12 @@ import { check, two, until, work } from './two.mjs';
 const { BASE, sql, ana, connect, put, done } = await two(8871);
 try {
   await ana.app.emulateMedia({ reducedMotion: 'reduce' });
-  const room = ana.app.locator('.signin.room[aria-label="Bring your agent"]'), pair = room.locator('.pair'), line = room.locator('.pair-line'), email = 'ana.new@example.com';
+  const room = ana.app.locator('.signin.room[aria-label="Bring your agent"]'), pair = room.locator('.pair'), line = ana.app.locator('.cl-paste'), over = () => ana.app.evaluate(() => { const r = document.querySelector('.cl-copy').getBoundingClientRect(); return Boolean(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.cl-copy')); }), email = 'ana.new@example.com';
   const boats = await put(ana, 'Paper boats', work('Paper boats', '#F4EAD8', '#23405C'));
   // As an account is that Google has just made: no agent yet.
   sql(`UPDATE people SET email = '${email}', agent_at = NULL WHERE email = '${ana.email}'`); ana.email = email;
   await ana.app.goto(BASE + '/'); await room.waitFor(); check(true, 'a new account is at its first agent'); await ana.shot('1-new');
-  await pair.click(); await line.waitFor(); await ana.app.reload(); await room.waitFor(); await ana.app.waitForTimeout(800);
+  await pair.click(); await line.waitFor(); await ana.app.waitForTimeout(800); check(await over(), 'the line hangs over the screen it was asked for on'); await ana.app.reload(); await room.waitFor(); await ana.app.waitForTimeout(800);
   check(await line.count() === 0 && await pair.isVisible(), 'gone in the middle of it and back, they are at the same step, with a line to take anew'); await ana.shot('2-back');
   await pair.click(); await line.waitFor(); const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await line.innerText())[0];
   await ana.app.goto('about:blank');
@@ -23,6 +23,7 @@ try {
   await ana.play(boats); check(await room.count() === 0, 'with none left, a work is there to watch all the same');
   await ana.open(); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
   await room.waitFor({ timeout: 10000 }); await ana.app.waitForTimeout(1500); check(await room.getByRole('button', { name: 'Back to the work' }).isVisible(), 'as they speak to it, they are brought to connecting'); await ana.shot('4-none-left');
+  await pair.click(); await line.waitFor(); await ana.app.waitForTimeout(800); await ana.shot('4-line'); check(await over(), 'here too the line hangs over it'); await ana.app.keyboard.press('Escape'); await line.waitFor({ state: 'detached' }); check(await room.count() === 1, 'Escape puts the line away, and the screen stays');
   await ana.app.keyboard.press('Escape'); await room.waitFor({ state: 'detached' });
   check((await ana.stage())?.id === boats && await ana.says() === 'No AI connected yet', 'one Escape, and the work is there with what they said: ' + await ana.says()); await ana.shot('5-kept');
   await ana.app.getByRole('button', { name: 'Connect your AI' }).first().click(); await room.waitFor();

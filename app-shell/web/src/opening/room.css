@@ -18,6 +18,10 @@
 .room .mcp-still .mcp-icon { width: 100%; }
 .room .mcp-said { background: var(--floor); }
 .room h1 { max-width: 10em; }
+/* The line hangs on the cloth (PasteAgent.tsx, cloth.ts), which comes down over this page too; what is under this page stays where it is. */
+body[data-signin] .cloth-veil { z-index: 2147482991; }
+body[data-signin] .cloth { z-index: 2147482992; }
+body[data-signin] .app { transform: none !important; }
 /* Joining, as the curtain has it (Join.tsx, Wheels.tsx), in this page's own words and button. */
 .room .form { width: 100%; align-items: stretch; gap: 16px; }
 .room .form .from-agent { align-items: center; }
