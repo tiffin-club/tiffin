@@ -107,9 +107,9 @@ export async function follow(env: WordsEnv, id: string, sent: Sent = {}, now = D
   await env.DB!.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'ready', '[]', ?4, 0, NULL, ?5)
     ON CONFLICT(page_id) DO UPDATE SET version = ?2, engine = ?3, state = 'ready', made = ?4, next_at = NULL, at = ?5 WHERE page_words.version <= ?2`).bind(id, page.version, ENGINE, JSON.stringify(made), now).run();
   // Its picture in each tongue it was just sent, or had one in before it changed (front.ts); one with the words from before goes.
-  const old = TONGUES.filter((t) => before[t]?.front && made[t]?.front === undefined).map((t) => frontAt(id, t));
+  const old = TONGUES.filter((t) => before[t]?.shot && made[t]?.shot === undefined).map((t) => frontAt(id, t));
   if (old.length) await env.R2.delete(old);
-  await Promise.all(TONGUES.filter((t) => made[t]?.n && made[t]!.front === undefined && (sent[t] || before[t]?.front)).map((t) => askFront(env, id, t, now, now)));
+  await Promise.all(TONGUES.filter((t) => made[t]?.n && made[t]!.shot === undefined && (sent[t] || before[t]?.shot)).map((t) => askFront(env, id, t, now, now)));
 }
 /** The same after a version is made: the page is up, and words that could not follow it are no reason to say it is not. */
 export const followed = (env: WordsEnv, id: string, sent?: Sent): Promise<void> =>
