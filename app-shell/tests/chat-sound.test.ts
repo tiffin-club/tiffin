@@ -4,7 +4,7 @@ import { openText } from '../src/connector/open.js';
 import { pickers } from '../src/connector/picker.js';
 import { skillText } from '../src/connector/skill.js';
 import { SOUND_DIRECTIVE } from '../src/make/audio.js';
-import { SOUND_CLIENT } from '../src/play/sound.js';
+import { FADE, SOUND_CLIENT, swell } from '../src/play/sound.js';
 import { SOUND_ON } from '../src/sound/catalog.js';
 
 /*
@@ -14,7 +14,7 @@ import { SOUND_ON } from '../src/sound/catalog.js';
  */
 class Node_ { to: Node_[] = []; constructor(public context: Ctx) {} connect(to: Node_): Node_ { this.to.push(to); return to; } disconnect(to?: Node_): void { this.to = to ? this.to.filter((x) => x !== to) : []; } }
 class End extends Node_ {}
-class Gain extends Node_ { gain = { value: 1, setTargetAtTime(v: number) { this.value = v; } }; }
+class Gain extends Node_ { gain = { value: 1, over: 0, cancelScheduledValues() {}, setValueCurveAtTime(c: Float32Array, _t: number, s: number) { this.over = s; this.value = c.at(-1)! < 1e-6 ? 0 : c.at(-1)!; } }; }
 class Ctx { state = 'running'; currentTime = 0; destination = new End(this); createGain(): Gain { return new Gain(this); } resume(): Promise<void> { return Promise.resolve(); } suspend(): Promise<void> { return Promise.resolve(); } }
 class Offline extends Ctx {}
 
@@ -51,6 +51,17 @@ describe('a page in a chat starts silent, by the name its frame was given', () =
     f.sound(true, {}); expect(g.gain.value).toBe(0);
   });
 
+  it('goes and comes at equal power, so one that takes over from another is as loud all the way, and starts from where it stands', () => {
+    expect(FADE).toEqual({ out: 120, in: 150, leave: 80, clean: 20 });
+    // Both begin at once: the least of the two together, as power, until the first is gone.
+    let least = 9; for (let ms = 0; ms <= 150; ms++) least = Math.min(least, swell(1, false, Math.min(1, ms / FADE.out)) ** 2 + swell(0, true, ms / FADE.in) ** 2);
+    expect(least).toBeGreaterThanOrEqual(.75); expect(swell(.4, true, 0)).toBe(.4); expect(swell(.4, false, 0)).toBe(.4); expect(swell(.4, true, 1)).toBe(1);
+    const f = frame('tiffin-loud'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination); const g = o.to[0] as Gain;
+    const says = (on: boolean, ms?: number): number => { f.w.dispatchEvent(Object.assign(new Event('message'), { data: { tiffin: 'sound', on, ms }, source: f.w.parent })); return Math.round(g.gain.over * 1000); };
+    expect([says(false, FADE.out), says(true), says(false)]).toEqual([120, 150, 80]);
+    // Held as another takes over, it is stopped only once it has gone out, and does not begin to go anew.
+    says(true); says(false, FADE.out); g.gain.over = 0; expect((f.w as unknown as { tiffinFade: (on: boolean) => number }).tiffinFade(true)).toBe(FADE.out + FADE.clean); expect(g.gain.over).toBe(0);
+  });
   it('a sound worked out off line is worked out as it was', () => {
     const f = frame('tiffin-quiet'), c = new Offline(), o = f.node(c);
     o.connect(c.destination); expect(o.to).toEqual([c.destination]); expect(f.posts).toEqual([]);
@@ -63,7 +74,7 @@ describe('a page in a chat starts silent, by the name its frame was given', () =
     expect([song.real, song.muted, film.real, film.muted]).toEqual([true, false, true, true]);
     f.sound(true); expect([song.real, film.real]).toEqual([false, true]);
     film.muted = false; expect([film.real, film.muted]).toEqual([false, false]);
-    // It goes out over FADE_MS (src/play/sound.ts), and is muted then; the page's own volume is as the page has it all the while.
+    // It goes out over FADE (src/play/sound.ts), and is muted then; the page's own volume is as the page has it all the while.
     f.sound(false); await new Promise((r) => setTimeout(r, 200)); expect([song.real, film.real, film.muted, song.volume]).toEqual([true, true, false, 1]);
   });
 
