@@ -159,6 +159,13 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played(split(), '[...document.querySelectorAll("span")].map(s=>s.textContent).join("|")')).toBe("The\u00a0|haenyeo's\u00a0|breath||||");
     expect(await played(split('a'), 'document.querySelectorAll("span").length + "|" + [...document.querySelectorAll("span")].map(s=>s.textContent).join("").replace(/\\u00a0+/g," ")', {}, { head: '<style>.a{position:absolute}</style>' })).toBe("7|The haenyeo's breath");
   });
+  it('is a word to each where the letters stand one under another, none broken inside', async () => {
+    const down = `<div>${[...'위로위로'].map((c, i) => `<i style="position:absolute;left:0;width:28px;font:24px/28px sans-serif;top:${i * 28}px">${c}</i>`).join('')}</div>`, ask = 'JSON.stringify([...document.querySelectorAll("i")].map((e)=>[e.textContent,e.scrollHeight]))';
+    expect(JSON.parse(await played(down, ask, { words: { 위로위로: 'Up and up' } }) as string)).toEqual([['Up', 28], ['and', 28], ['up', 28], ['', 0]]);
+    expect(JSON.parse(await played(down, ask, { to: 'ja', words: { 위로위로: '上へ' } }) as string).map(([t]: [string]) => t)).toEqual(['上', 'へ', '', '']);
+    // Turned to the original and back, the page has its own letters, and nothing set on them.
+    expect(await played(down, '[...document.querySelectorAll("i")].map((e)=>e.textContent+e.style.overflowWrap).join("|")', { words: { 위로위로: 'Up and up' } }, { app: 'setTimeout(()=>frames[0].postMessage({tiffin:"tongue",off:true},"*"),50)', ms: 500 })).toBe('위|로|위|로');
+  });
   it('keeps the words of a cut sentence apart', async () => {
     expect(await played('<p>둥글게 <b>열둘</b>의 이야기</p>', TEXT)).toBe('Round twelve stories');
   });

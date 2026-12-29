@@ -101,14 +101,17 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       const w = lines().get(close(cells.map(written).join('')));
       if (!w) continue;
       lay(w, '');
-      const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
-      const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
+      // Letters that each have their own place: a word to each where they stand one under another, for it is read across.
+      const placed = /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), at = placed ? cells.map((c) => c.parentElement.getBoundingClientRect()) : [];
+      const under = at.length && at.every((r, i) => !i || (Math.abs(r.left - at[0].left) < 2 && r.top > at[i - 1].top)), apart = !SPACED || (placed && !under), parts = apart ? [...w] : w.split(' '), all = cells.length;
+      const share = (i) => ((under || !apart) && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
       let left = parts.length;
       gaps.forEach((c) => write(c, written(c), ''));
       cells.forEach((c, i) => {
         const mine = share(i);
         left -= mine.length;
-        write(c, written(c), (mine.join(apart ? '' : ' ') + (!apart && mine.length && left ? ' ' : '')).replace(/ /g, NBSP));
+        write(c, written(c), (mine.join(apart ? '' : ' ') + (!apart && !under && mine.length && left ? ' ' : '')).replace(/ /g, NBSP));
+        if (placed) { alone.add(c); sides.unobserve(c.parentElement); c.parentElement.style.setProperty('overflow-wrap', 'normal'); }
       });
       return true;
     }
@@ -431,7 +434,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       if (w) was.delete(n);
       if (!p) return;
       last.delete(p);
-      if (alone.has(n)) p.style.removeProperty('font-size-adjust');
+      if (alone.has(n)) ['font-size-adjust', 'overflow-wrap'].forEach((k) => p.style.removeProperty(k));
     };
     if (root.nodeType === 3) { one(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 11) return;
