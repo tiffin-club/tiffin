@@ -1,16 +1,16 @@
 import { useEffect, useRef, type CSSProperties, type JSX, type PointerEvent as Press } from 'react';
 import { GitHub, Out } from './icons.js';
 
-/** An open source project, and how many works of the Lounge stand on it; none said, it is only a way to GitHub. */
+/** An open source project, and how many works of the Lounge stand on it; not said, it is only a way to GitHub. */
 export interface Source { name: string; url: string; works?: number }
 const HELD_MS = 460, DRIFT = 10;
 
 /**
  * An open source project by its name, and how many works stand on it here: a press opens them, and one held as long as GitHub takes to be
- * meant opens its page there, as the finger lifts (a browser lets no page be opened by a clock). With no work here a press goes there too.
+ * meant opens its page there, as the finger lifts (a browser lets no page be opened by a clock). A work's own code has no page here, and a press goes there.
  */
 export function SourceName({ b, n, onSource }: { b: Source; n: number; onSource?: (b: Source) => void }): JSX.Element {
-  const stop = useRef<(() => void) | null>(null), was = useRef(false), here = Boolean(b.works && onSource);
+  const stop = useRef<(() => void) | null>(null), was = useRef(false), here = b.works !== undefined && Boolean(onSource);
   useEffect(() => () => stop.current?.(), []);
   const down = (e: Press<HTMLAnchorElement>): void => {
     was.current = false; if (!here || e.button) return;

@@ -80,19 +80,19 @@ export async function pairsTick(db: D1Database, now = Date.now()): Promise<void>
 }
 
 /** The line a person pastes, in the language their browser asks for: the agent answers in the one it is written to in. It says itself what one that can send nothing does, since that one may read no page either: it names the place its person connects it, and no app. */
-const lineOf = (origin: string, code: string, ko: boolean): string => ko
+const lineOf = (origin: string, code: string, ko: boolean, on: string | null = null): string => (on ? ko ? `${on} 로 첫 작품을 만들어 tiffin에 올려 줘. ` : `Make the first work with ${on} and put it on tiffin. ` : '') + (ko
   ? `${origin}/mcp/skill 을 먼저 읽고, 아래 1회용 페어링 코드로 내 tiffin 계정에 연결한 뒤 작업해 줘. 코드는 5분 동안, 내가 새 코드를 만들기 전까지만 쓸 수 있어. 네가 웹에 요청을 보낼 수 없다면, 나에게 ${origin}/?agents 에서 너를 연결하라고만 답해 줘.\n페어링 코드: ${code}`
-  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. It lasts five minutes, or until I make a newer one. If you cannot send web requests, only tell me to connect you at ${origin}/?agents.\nPairing code: ${code}`;
+  : `Read ${origin}/mcp/skill first, connect to my tiffin account with this one-time pairing code, then start. It lasts five minutes, or until I make a newer one. If you cannot send web requests, only tell me to connect you at ${origin}/?agents.\nPairing code: ${code}`);
 
 /** A new code for this person, in the place of any they made and did not use. */
-export async function makePair(request: Request, db: D1Database, person: string, origin: string, now = Date.now()): Promise<Response> {
+export async function makePair(request: Request, db: D1Database, person: string, origin: string, now = Date.now(), /** The open source project its first work is to be made with (repo.ts). */ on: string | null = null): Promise<Response> {
   const code = newCode(), expires_at = now + LIVES_MS;
   await db.batch([
     db.prepare('DELETE FROM app_pairs WHERE expires_at < ?').bind(now - DAY),
     db.prepare('UPDATE app_pairs SET replaced_at = ? WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL AND expires_at > ?').bind(now, person, now),
     db.prepare('INSERT INTO app_pairs (hash, person_id, expires_at) VALUES (?, ?, ?)').bind(await sha(code), person, expires_at),
   ]);
-  return json({ code: shown(code), expires_at, prompt: lineOf(origin, shown(code), /^ko\b/i.test(request.headers.get('accept-language') ?? '')) });
+  return json({ code: shown(code), expires_at, prompt: lineOf(origin, shown(code), /^ko\b/i.test(request.headers.get('accept-language') ?? ''), on) });
 }
 
 /** Whether a code of theirs still waits for its agent, and once none does, the name of the one that took the last: the screen that shows it lets go (web/src/PasteAgent.tsx). */

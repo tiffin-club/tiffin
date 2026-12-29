@@ -1,7 +1,7 @@
 // The open source a work stands on: a press on a name opens what else stands on it here, a held one or the other button its page on GitHub.
 //   node tests/source.e2e.mjs        (SHOTS=<dir> to keep screenshots; SWAP=1 for a phone)
 import { check, two, until, work } from './two.mjs';
-const t = await two(8877), { ana, ben, sql } = t;
+const t = await two(8877, { vars: ['GH_OAUTH_CLIENT_ID:e2e', 'GH_OAUTH_CLIENT_SECRET:e2e'] }), { ana, ben, sql } = t;
 try {
   const tide = { name: 'tide-loom', url: 'https://github.com/Marlow-Works/tide-loom', license: 'MIT' }, lone = { name: 'quiet', url: 'https://github.com/nightjar/quiet' };
   const make = async (title, open_source) => (await ana.j('/api/pages', 'POST', { title, subject: title, color: '#23405a', html: work(title, '#23405a', '#fff'), open_source })).id;
@@ -20,7 +20,7 @@ try {
   const box = async (q, i = 0) => { const r = await page.locator(q).nth(i).boundingBox(); return [r.x, r.y, r.width, r.height].map(Math.round); }, near = (a, w, off = 2) => a.every((v, i) => w[i] === null || Math.abs(v - w[i]) <= off);
   check((await page.locator('h2').textContent()) === 'tide-loom' && (await page.locator('.lib-head > span').textContent()) === '10 works made with' && (await page.locator('[data-page]').count()) === 10, 'its name, over how many works are made with it');
   check((await page.locator('[data-page]').first().getAttribute('data-page')) === two2 && (await page.locator('.lib-cover b').first().textContent()) === '2', 'the most loved is the cover, with how loved it is');
-  check((await page.locator('.lib-head .lib-hub').getAttribute('href')) === tide.url && (await page.locator('.lib-end').textContent()) === 'Marlow-Works/tide-loom', 'whose it is goes to GitHub, and its address stands at the end');
+  check((await page.locator('.lib-head .lib-hub').getAttribute('href')) === tide.url && (await page.locator('.lib-end .lib-hub').textContent()) === 'Marlow-Works/tide-loom', 'whose it is goes to GitHub, and its address stands at the end');
   // Each where the design has it: a phone's clock is none here, so all stands higher by what it takes.
   const up = phone ? 32 : 0, at = phone ? { name: [24, 132 - up, null, 52], hub: [24, 184 - up, null, 44], cover: [24, 228 - up, 342, 321], faces: [312, 44 - up, 54, 48] } : { name: [56, 128, null, 63], hub: [56, 191, null, 44], cover: [535, 108, null, 652] };
   for (const [k, q] of [['name', 'h2'], ['hub', '.lib-head .lib-hub'], ['cover', '.lib-cover > .card'], ['faces', '.lib-hands']]) if (at[k]) { const r = await box(q); check(near(r, at[k], k === 'cover' && !phone ? 60 : 2), `${k} at ${r}`); }
@@ -30,10 +30,21 @@ try {
   await page.locator('.lib-hands').click(); const who = b.locator('.lib-with button'); await who.first().waitFor(); await b.waitForTimeout(500); check((await who.count()) === 2 && /ana/i.test(await who.first().textContent()), 'who made them, the one who made most first'); await ben.shot('hands');
   await b.keyboard.press('Escape'); await until(async () => !(await who.count()), 'Escape puts the list away alone'); check(await page.isVisible(), 'and the page stands');
   await page.locator('.lib-hands').click(); await who.first().waitFor(); await who.first().click(); await b.locator('.maker:not(.lib)').waitFor(); await b.locator('.maker:not(.lib) .maker-close').click(); await page.waitFor(); check((await who.count()) === 2, 'Back from a person is the list they were pressed in'); await b.keyboard.press('Escape'); await until(async () => !(await who.count()), 'it goes');
-  await page.locator('.maker-close').click(); await until(async () => !(await page.count()), 'Back');
+  await page.locator('.maker-close').click(); await until(async () => !(await page.count()), 'Back'); await open.waitFor(); if (phone) { await names.first().waitFor(); check((await names.count()) === 2, 'the work is there, its names open as they were'); }
+  // Nobody runs it here yet: at the end of it, whoever does can say so, on GitHub.
+  const yours = b.locator('.lib-yours'), said = []; await b.context().route(/^https:\/\/github\.com\/login/, (x) => { said.push(x.request().url()); return x.fulfill({ contentType: 'text/html', body: '<p>GitHub</p>' }); });
+  await b.goto(t.BASE + '/?of=Marlow-Works/tide-loom'); await page.waitFor(); check(new URL(b.url()).search === '', 'its own address opens it'); await yours.click(); await b.waitForURL(/^https:\/\/github\.com\/login\/oauth\/authorize/); check(said.length === 1, 'and GitHub is asked at a press of theirs');
+  await b.goto(t.BASE + '/?steward=NOT_STEWARD&of=Marlow-Works/tide-loom'); await b.getByText('GitHub says somebody else runs it').waitFor(); check(await page.isVisible() && !(await page.locator('.lib-is').count()), 'back without it: why, on the same page');
+  // One nothing is made with: the curtain is down, and the line to an AI names it.
+  await b.goto(t.BASE + '/?of=nightjar/unmade'); await b.locator('.lib-none').waitFor(); await b.waitForTimeout(600); check((await page.locator('h2').textContent()) === 'unmade' && (await page.locator('.lib-head > span').textContent()) === 'Made with' && (await yours.count()) === 1, 'nothing made with it yet');
+  const st = await page.locator('.lib-stage').boundingBox(), h = b.viewportSize().height; check(Math.round(st.height) === Math.round(h * (phone ? .56 : .6)) + 40 && Math.round(st.y) === 0, `its curtain hangs ${Math.round(st.height)}`); await ben.shot('none');
+  if (phone) for (const [q, w] of [['.lib-none h2', [20, null, null, 52]], ['.lib-first', [20, null, 249, 52]], ['.lib-yours', [281, null, 89, 52]]]) check(near(await box(q), w, 3), `${q} at ${await box(q)}`);
+  await page.locator('.lib-first').click(); await b.locator('.cl-six').waitFor(); await b.waitForTimeout(900); check(/^Make the first work with https:\/\/github\.com\/nightjar\/unmade and put it on tiffin\./.test(await b.evaluate(() => navigator.clipboard.readText())), 'the line names it'); await ben.shot('none-line');
+  await b.keyboard.press('Escape'); await until(async () => !(await b.locator('.cl-six').count()), 'the cloth goes up'); await b.goto(t.BASE + '/'); await b.locator('.work').first().waitFor();
+  if (phone) await b.locator(`.work:has([data-page="${one}"]) .work-more`).first().click(); else await b.locator(`.work .card[data-page="${one}"]`).first().click();
   // Somebody GitHub says runs it.
   sql(`INSERT INTO library_stewards (url, person_id, repo_id, owner_id, github_id, login, role, at, until) SELECT '${tide.url.toLowerCase()}', made_by, 1, 1, 1, 'ana', 'owner', 1, ${Date.now() + 1e9} FROM pages WHERE id = '${one}'`);
-  await open.waitFor(); if (phone) { await names.first().waitFor(); check((await names.count()) === 2, 'the work is there, its names open as they were'); } else if (!(await names.count())) await open.click(); await b.waitForTimeout(600);
+  await open.waitFor(); if (!(await names.count())) await open.click(); await b.waitForTimeout(600);
   check((await names.first().locator('i').textContent()) === '10' && (await names.nth(1).locator('i').textContent()) === '1' && !(await itself.locator('i').count()), 'how many works stand on each, and none is said of its own code'); await ben.shot('names');
   // A held name goes to GitHub as the finger lifts, and so does a press on its own code.
   const cdp = await b.context().newCDPSession(b), r = await names.first().boundingBox(), at2 = { x: r.x + 20, y: r.y + 20 }, tab = (go) => Promise.all([b.context().waitForEvent('page', { timeout: 8000 }), go()]).then(async ([p]) => { const u = p.url() === 'about:blank' ? await p.waitForURL(/github/, { timeout: 4000, waitUntil: 'commit' }).then(() => p.url(), () => p.evaluate(() => location.href).catch(() => '')) : p.url(); await p.close(); return u; });

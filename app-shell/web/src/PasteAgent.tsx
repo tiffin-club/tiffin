@@ -88,6 +88,21 @@ export function PasteAgent({ on = true, onPaired, children }: {
   </div>;
 }
 
+/** The first work of an open source project: the line names it, and hangs on the cloth as any other does. */
+export function MakeFirst({ url, out }: { url: string; /** Signed out: the way in comes first. */ out?: () => void }): JSX.Element {
+  const [line, setLine] = useState<Line | null>(null), [copied, setCopied] = useState<{ ok: boolean } | null>(null), [busy, setBusy] = useState(false), here = useRef(true), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const hand = (): void => {
+    if (out) { out(); return; } if (busy) return; setCopied(null);
+    if (alive(line)) { void copySoon(Promise.resolve(line.text)).then((ok) => setCopied({ ok })); return; }
+    // Its code takes the place of the one in hand, which ends with it.
+    const at = Date.now(), made = api.pair(url).then((r) => r.prompt); kept = null; setBusy(true); clothLit(); void copySoon(made).then((ok) => { if (here.current) setCopied({ ok }); });
+    void made.then((text) => { if (here.current) setLine({ text, until: at + LIVES * 1000 }); }, () => undefined).then(() => { if (here.current) setBusy(false); });
+  };
+  return <><button className="lib-first" type="button" ref={button} aria-busy={busy} onClick={hand}>Make the first</button>
+    {line && <OnCloth line={line} copied={copied} onHand={hand} waits={api.pairWaits} onClose={() => { setLine(null); setCopied(null); button.current?.focus({ preventScroll: true }); }} />}</>;
+}
+
 /** What is carried over with the line, where it is more than a code: what they would change, and the work's own picture. */
 export interface Carries { words: string; cover?: string; color: string; name: string }
 /** The line, on the cloth. */

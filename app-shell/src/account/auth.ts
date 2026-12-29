@@ -58,7 +58,7 @@ export function deviceCookie(request: Request): { device: string; set: string[] 
  */
 // A phone pairing a TV (web/src/tv/PairPage.tsx) signs in on the way and comes back to the code it scanned: /tv/pair?c=XXXX.
 const TV_THEN = /^\/tv\/pair\?c=\d{4}$/;
-const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || /^\/in\/[A-Za-z0-9_-]{22}$/.test(t) || PAGE_THEN.test(t) || TV_THEN.test(t) };
+const THEN = { test: (t: string): boolean => t === '/mcp/doctor' || /^\/oauth\/authorize\?ask=[A-Za-z0-9_-]+$/.test(t) || /^\/in\/[A-Za-z0-9_-]{22}$/.test(t) || PAGE_THEN.test(t) || PROJECT_THEN.test(t) || TV_THEN.test(t) };
 const thenOf = async (db: D1Database, device: string): Promise<string | null> => {
   const t = await take<string>(db, 'then:' + device);
   return t && THEN.test(t) ? t : null;
@@ -71,8 +71,10 @@ const thenOf = async (db: D1Database, device: string): Promise<string | null> =>
  */
 const THEN_S = 900;
 const PAGE_THEN = /^\/\?p=(?:pg_[a-z0-9]{12,32}|t-[a-z0-9-]{1,48}(?:\.[1-9]\d?)?)(?:&mine=1|&like=1)?(?:&k=[0-9a-z]{1,12}\.[A-Za-z0-9_-]{43})?$/;
+/** An open source project's own page (web/src/Library.tsx), by its owner and name on GitHub. */
+const PROJECT_THEN = /^\/\?of=[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const holdThen = async (db: D1Database, device: string, then: string | null): Promise<void> => {
-  if (then && (PAGE_THEN.test(then) || TV_THEN.test(then))) await hold(db, 'then:' + device, then, THEN_S);
+  if (then && (PAGE_THEN.test(then) || PROJECT_THEN.test(then) || TV_THEN.test(then))) await hold(db, 'then:' + device, then, THEN_S);
 };
 
 /**
