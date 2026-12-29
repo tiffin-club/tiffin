@@ -19,6 +19,8 @@ try {
   await touch('touchEnd'); await until(async () => (await at(L)).y === 0, 'it goes back'); await p.waitForTimeout(500); s = await at(L); check(s.y === 0 && !s.mark && !asked && !s.over, `let go before the hold it lies as before, and nothing opened ${JSON.stringify(s)}`);
   // Far enough.
   await drag(260); await until(async () => (await at(L)).y >= 72, 'down where the finger is'); s = await at(L); check(s.y >= 72 && s.mark === 1, `further, the umbrella is open ${JSON.stringify(s)}`); await shot('2-open');
+  // Its canopy is there to be seen, not its handle alone: light over the dark ground.
+  { const u = await p.evaluate(() => { const r = [...document.querySelectorAll('.pull .rib-out')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.getBoundingClientRect()).filter((r) => r.width); return r.length ? [Math.min(...r.map((x) => x.left)), Math.max(...r.map((x) => x.right)), Math.min(...r.map((x) => x.top)), Math.max(...r.map((x) => x.bottom))] : null; }); check(u && u[1] - u[0] > 24 && u[1] - u[0] < 60 && u[3] - u[2] < 50, `the umbrella has its canopy ${u}`); }
   await touch('touchEnd'); await p.waitForTimeout(230); s = await at(L); check(s.busy && s.veils > 0, `let go, the pictures lie under glass ${JSON.stringify(s)}`); await shot('3-glass');
   await p.waitForTimeout(330); await shot('4-light'); await until(async () => !(await at(L)).busy, 'it is done'); s = await at(L); check(s.y === 0 && !s.veils && asked === 1 && !s.over, `asked for once, and nothing is left of it ${JSON.stringify([s, asked])}`); await shot('5-done');
   // Aside, or from further down the list, it is no pull.
