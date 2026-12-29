@@ -919,7 +919,7 @@ export const SAID: Record<string, string> = {
   PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html or upload_id, its assets and data), fix what its worst-first rows say, then call publish_page again.',
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
-  PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
+  PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds. The page is recorded as previewed, so publish_page is not blocked by this.',
   PREVIEW_TIMEOUT: 'The page was not seen in time: tiffin\'s preview browser (Chromium, software WebGL, no GPU) did not finish playing it in the time one call has. Nothing of its quality or gates was measured, so this says nothing about whether publish_page would keep it.',
   LOOK_LIMIT: 'Enough pages and clips looked at for today. Try again tomorrow.',
   NO_UPLOAD: 'There is no upload of this person\'s by that id (an upload is held for a day, for the person who started it). Start it again with start_page_upload.',

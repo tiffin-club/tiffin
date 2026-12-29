@@ -132,6 +132,8 @@ describe('preview_page before publish_page (src/page/previewed.ts)', () => {
     const html = '<!doctype html><html><head><title>Tide</title></head><body><main><h1>Tide table</h1><p>High 06:12</p></main></body></html>';
     const seen = await w.tool('staging', 'preview_page', { html });
     expect(seen.text).toMatch(/did not answer/);
+    // Said as well as kept: an agent that is not told takes the next refusal for a shut door and gives the work up.
+    expect(seen.text).toMatch(/publish_page is not blocked/);
     expect(seen.error).toBe(true);
     const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide table', html });
     expect(up.text).not.toMatch(/has not been through preview_page/);
