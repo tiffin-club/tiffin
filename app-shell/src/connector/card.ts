@@ -7,8 +7,9 @@ import { CARD_GLASS } from '../play/cardglass.gen.js';
 import { filesAt, pictureKey, type LinkEnv } from '../page/link.js';
 import { spunOf, type Line } from '../page/line.js';
 import { spinsAt } from '../page/door.js';
-import { standsOf, type Stands } from '../page/byitself.js';
+import { goesOn, standsOf, type Stands } from '../page/byitself.js';
 import { SEEN } from '../../web/src/seen-in.js';
+import { ARM_MS, FIRST_MS, RING, TEN, WORDS } from '../../web/src/stands.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 import { idsOf, madeFrom } from '../page/copy.js';
@@ -117,8 +118,15 @@ button:disabled{opacity:.5}
 .set>i{flex:none;width:48px;height:28px;padding:3px;border-radius:999px;background:var(--line);transition:background-color .2s var(--ease)}
 .set>i::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
 .set[aria-checked=true]>i{background:#2f9e5f}.set[aria-checked=true]>i::after{transform:translateX(20px)}
-.set>svg{width:22px;height:22px;color:var(--soft)}
-#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}
+.whr{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 20px 0 14px;border-radius:26px;font-size:15px;font-weight:500;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line);transition:transform .16s var(--ease)}.whr:active{transform:scale(.975)}
+.whr b{font-weight:500}.whr em{font-style:normal;font-weight:400;font-variant-numeric:tabular-nums;margin-left:6px;opacity:.78}
+.ww{display:grid;min-width:0;justify-items:start}.ww>span{grid-area:1/1;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .18s var(--ease),transform .24s var(--ease)}.ww>span+span{opacity:0;transform:translateY(8px)}
+.whr[data-arm] .ww>span{opacity:0;transform:translateY(-8px)}.whr[data-arm] .ww>span+span{opacity:1;transform:none}
+.rg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rgt{opacity:.26}
+.rgp{transform:rotate(-90deg);transform-origin:50%;stroke-dasharray:1 1.2;stroke-dashoffset:calc(1 - var(--q,0))}
+.rg0,.rg1,.rg2,.rg3{opacity:0;transform:scale(.6);transform-origin:50%;transition:opacity .18s var(--ease),transform .24s var(--ease)}.rg1,.rg2,.rg3{fill:currentColor}.rg1{stroke-width:1}.rg2{stroke:none}.rg3{stroke-width:1.5}
+.rg[data-st=goes] .rg0,.rg[data-st=rest] .rg1,.rg[data-st=in] .rg2,.rg[data-st=held] .rg3{opacity:1;transform:none}.rg[data-st=held] .rg3{transform:scale(1.2)}.rg[data-st=held] :is(.rgt,.rgp){opacity:0}
+.rg[data-st=goes]:not([data-still]) .rgp{animation:goes 600s steps(300) var(--dl,0ms) both}@keyframes goes{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .looked{display:flex;gap:6px;color:var(--soft);font-style:normal}.looked>i{position:relative;display:grid}.looked svg{width:18px;height:18px}
 .looked [data-has=unchecked] svg{stroke-dasharray:2.4 2.8;opacity:.6}
 .looked [data-has=fix]::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#f0a63c}
@@ -242,21 +250,38 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   still.onerror = function () { still.hidden = true; glass.picture(''); if (frame && frame.className === 'on') begun(); };
 
   /** Where a work of theirs that goes to the Lounge by itself stands, and until when. */
-  function standAt(of, o) { stands[of] = o.lounge ? { lounge: o.lounge, at: Date.now() + (o.left || 0), kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000); }
+  function standAt(of, o) {
+    // Asked again and the same, it stands as it is drawn: what a press has said of it stays.
+    var was = stands[of], at = o.lounge === 'goes' ? Date.now() + (o.left || 0) : 0; if (was && was.lounge === o.lounge && Math.abs(was.at - at) < 3000) at = was.at;
+    stands[of] = o.lounge ? { lounge: o.lounge, left: o.lounge === 'rest' ? o.left || 0 : 0, at: at, kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000);
+  }
   /** One thing they can turn on or off, with what stands before it. */
   function row(name, label, on, does, small, first) {
     var t = el('span', '', label), b = press('set', label, t, does); b.id = name; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on));
     if (small) t.append(el('small', '', small)); if (first) b.prepend(first); b.append(el('i')); return b;
   }
   function again(name) { draw(); var n = document.getElementById(name); if (n) n.focus({ preventScroll: true }); }
-  /** Its place in the Lounge: a new one goes by itself unless it is turned off, and the ring fills until it does. */
+  /** Its place in the Lounge, one button as in the app (web/src/stands.ts): a new one goes by itself unless it is held, and the ring fills until it does. */
   function loungeRow() {
-    var of = page.id, s = !theirs[of] && stands[of], ring = null; if (!s) return null;
-    if (s.lounge === 'goes') { ring = mark(''); ring.innerHTML = '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'; }
-    var on = s.lounge !== 'asks' && s.lounge !== 'out', b = row('lounge', 'To the Lounge', on, function () {
+    var of = page.id, s = !theirs[of] && stands[of]; if (!s) return null;
+    var st = s.lounge === 'asks' || s.lounge === 'out' ? 'held' : s.lounge === 'waits' ? 'goes' : s.lounge, w = WORDS[st], left = Math.max(0, Math.min(TEN, s.left)), timed = s.lounge === 'goes';
+    if (timed) left = Math.max(0, Math.min(TEN, s.at - Date.now()));
+    var more = function () { return timed ? 'in ' + Math.max(1, Math.ceil((s.at - Date.now()) / 60000)) + ' min' : s.lounge === 'asks' ? s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : ''; };
+    var ring = mark(''), b = el('button', 'whr'), words = el('span', 'ww'), one = el('span', '', ''), two = el('span', '', st === 'in' || st === 'held' ? w[2] : ''), em = el('em', '', more()), armed = 0;
+    ring.setAttribute('class', 'rg'); ring.setAttribute('data-st', st); if (st === 'goes' && !timed) ring.setAttribute('data-still', ''); ring.innerHTML = RING;
+    ring.style.setProperty('--q', String(st === 'goes' && !timed ? 0 : st === 'goes' || st === 'rest' ? 1 - left / TEN : 1)); ring.style.setProperty('--dl', Math.round(left - TEN) + 'ms');
+    one.append(el('b', '', w[0])); if (em.textContent) one.append(em); two.setAttribute('aria-hidden', 'true'); words.append(one, two); b.append(ring, words); b.type = 'button'; b.id = 'lounge'; b.setAttribute('data-st', st);
+    var name = function () { b.setAttribute('aria-label', w[1] + (em.textContent ? (st === 'goes' ? ' ' : ', ') + em.textContent : '') + '. ' + w[2]); }; name();
+    if (timed) b.again = function () { em.textContent = more(); name(); };
+    b.onclick = function () {
+      // In the Lounge, or held, it says first what it would do, and does it when pressed again.
+      if (st === 'in' || st === 'held') {
+        if (!armed) { armed = Date.now(); b.setAttribute('data-arm', ''); b.setAttribute('aria-label', w[2]); setTimeout(function () { armed = 0; b.removeAttribute('data-arm'); name(); }, ${ARM_MS}); return; }
+        if (Date.now() - armed <= ${FIRST_MS}) return;
+      }
       b.disabled = true;
-      tool('page_action', { page: of, lounge: !on }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } again('lounge'); }, function () { again('lounge'); });
-    }, s.lounge === 'asks' ? s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : '', ring);
+      tool('page_action', st === 'rest' ? { page: of, lounge: true, by_itself: true } : { page: of, lounge: st === 'held' }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } again('lounge'); }, function () { again('lounge'); });
+    };
     return b;
   }
   /** Whether others may make spin-offs of a page of theirs in the Lounge. */
@@ -268,7 +293,9 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
       tool('page_action', { page: of, spins: !on }).then(function (r) { var o = got(r); if (!o || o.spins !== !on) { spins[of] = on; again('spins'); } }, function () { spins[of] = on; again('spins'); });
     });
   }
-  var SEEN = ${JSON.stringify(SEEN)};
+  var SEEN = ${JSON.stringify(SEEN)}, WORDS = ${JSON.stringify(WORDS)}, RING = ${JSON.stringify(RING)}, TEN = ${TEN};
+  // The minutes it says go by themselves.
+  setInterval(function () { var b = document.getElementById('lounge'); if (b && b.again) b.again(); }, 5000);
   function own() { return !theirs[page.id]; }
   function open() { return !!(theirs[page.id] && theirs[page.id].open); }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
@@ -315,7 +342,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (!page) return;
     root.toggleAttribute('data-over', !!over);
     var f = footOf(), vs = versions(), now = was || page.version, at = vs.find(function (n) { return String(n.version) === String(now); }), pend = own() && f && f.change, held = f && !was && (f.change || f.is !== 'idle' && f.is !== 'done');
-    var l = f && f.look && !was && (owed(f.look) || glance) ? f.look : null, lr = loungeRow(), sr = spinRow(), settled = lr && stands[page.id].lounge !== 'asks' && stands[page.id].lounge !== 'goes' && stands[page.id].lounge !== 'waits', rest = (settled ? 1 : 0) + (sr ? 1 : 0) + (page.line ? 1 : 0);
+    var l = f && f.look && !was && (owed(f.look) || glance) ? f.look : null, lr = loungeRow(), sr = spinRow(), settled = lr && stands[page.id].lounge !== 'asks' && stands[page.id].lounge !== 'goes' && stands[page.id].lounge !== 'rest' && stands[page.id].lounge !== 'waits', rest = (settled ? 1 : 0) + (sr ? 1 : 0) + (page.line ? 1 : 0);
     var who1 = held && f.by ? f.by : was || !own() ? null : (f && f.by) || null, by = at && at.by && at.by !== 'person' ? at.by.replace('app:', '') : null;
     if (!who1 && own() && by) who1 = (f && f.ais.find(function (a) { return a.name === by; })) || { name: by, say: by };
     if (!own()) who1 = { name: '', say: page.by || theirs[page.id].maker || '?' };
@@ -539,7 +566,7 @@ export interface Door extends Stands { spins?: boolean; /** What stands at its f
 /** What the Lounge counts of a page of theirs: hearts, what people said, views, and every spin-off of it that is in the Lounge; `spun`, the works that came of it and of those in turn, and `at` how many by version. */
 export interface Counts { likes: number; comments: number; views: number; spin_offs: number; spun: number; at: Record<number, number> }
 /** What the person can press on the card here, by the words they read: Everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
-export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
+export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, held on its way, or not going. */ to_the_lounge?: 'in' | 'rest' | 'waits' | 'goes' | 'asks' | 'out' }
 export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its picture as it stands. */ picture?: string; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 /** A page's counts, read beside the card's own; never one of the page's own views, as in the app (views.ts). */
@@ -593,14 +620,14 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */
-export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown } & Parameters<typeof onFoot>[3], place: string, chat?: Chat): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | Awaited<ReturnType<typeof onFoot>> | null> {
+export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown; /** With `lounge` true: held on its way, it goes on with what it had left. */ by_itself?: unknown } & Parameters<typeof onFoot>[3], place: string, chat?: Chat): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | Awaited<ReturnType<typeof onFoot>> | null> {
   const db = env.DB, row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
   if (chat && (args.keep !== undefined || args.undo !== undefined || args.ask !== undefined || args.hide !== undefined)) return onFoot(env, person, (await rowOf(db, row.id, place))!, args, place, chat);
   if (typeof args.spins === 'boolean') return (await allowRemix(db, person, row.id, args.spins)) ? { spins: args.spins } : null;
   // Only a work that was to go by itself, or was kept back, has its place in the Lounge on the card (byitself.ts).
   if (typeof args.lounge === 'boolean') {
-    const was = await standsOf(db, row.id), went = was.lounge ? await loungeWord(env, person, row.id, args.lounge, 'press') : null;
+    const on = args.lounge === true && args.by_itself === true, was = on ? {} : await standsOf(db, row.id), went = on ? await goesOn(env, row.id).then((left) => (left === null ? null : {})) : was.lounge ? await loungeWord(env, person, row.id, args.lounge, 'press') : null;
     if (!went || 'error' in went) return null;
     const [spins, stands] = await Promise.all([spinsAt(db, row.id), standsOf(db, row.id)]);
     return { ...(spins === null ? {} : { spins }), ...stands };

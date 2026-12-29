@@ -4,7 +4,7 @@ import { genreOf } from '../make/genre.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { aboutOf, type About } from './tags.js';
 import { changeOf, dropLook, dropNext, keepLook, namesOf, nextAsset, nextData, nextFile, nextIndex, nextName, nextOf, NEXT_PATH, putNext, readNext, shownOf, uponOf, WAITS_FOR_WORD, type Look } from './next.js';
-import { asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
+import { goesOn, RESTS, asks as asksFor, begin, bringsOwn, broughtBy, DAY, byItselfOn, creditOf, first as firstWord, onlyMe, reread, saidOf, sends, stoppedBefore, stops, type ByItselfEnv } from './byitself.js';
 import { change as onChange, forgetUndone, heldPicture, needsWord, UPON_MAX } from './confirm.js';
 import { became, waitsAgain } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
@@ -1367,7 +1367,7 @@ const PAGES_SHOWN = 120, TIFFINS_SHOWN = 60, LOUNGE_SHOWN = 60;
 /** How far back find_in_lounge reads (find.ts): further than the feed shows, so an older work is still found. */
 export const LOUNGE_SEARCHED = 400;
 
-const autoShown = (a: { state: string; due: number; kinds: string[] }, now: number): { goes: number } | { asks: string[] } => (a.state === 'goes' ? { goes: Math.max(0, a.due - now) } : { asks: a.kinds });
+const autoShown = (a: { state: string; due: number; at: number; kinds: string[] }, now: number): { goes: number } | { rest: number } | { asks: string[] } => (a.state === 'goes' ? { goes: Math.max(0, a.due - now) } : a.state === 'stopped' ? { rest: a.due - a.at } : { asks: a.kinds });
 
 /** The data a page plays with for this person: its owner's is that of the change they are shown, where one waits. */
 const dataFor = async (env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, person: string): Promise<unknown> =>
@@ -1377,16 +1377,16 @@ const dataFor = async (env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, pers
  * tiffin's name. Each tiffin's newest page is taken before any tiffin's second, so the rail (built from these) has a disk
  * for every tiffin, even one whose pages are older than another's latest dozen.
  */
-export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; /** When it was made: Focus goes along a tiffin first to latest (web/src/magazine.ts). */ made: number; color: string; likes: number; subtitle?: string; cover?: string; lounge?: true; /** Goes to the Lounge once its look passes. */ waits?: true; /** A change of it waits for their word (confirm.ts). */ yours?: true; /** Goes there by itself, in so many ms (byitself.ts). */ goes?: number; /** Kept here for what was seen in it, until its maker says. */ asks?: string[]; uploaded?: true; journal?: true }[]> {
-  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND c.lounge = 1 AND c.state IN ('waiting', 'stuck')) AS waits, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND ${WAITS_FOR_WORD}) AS yours, (SELECT json_object('state', a.state, 'due', a.due_at, 'kinds', json(COALESCE(a.kinds, '[]'))) FROM lounge_auto a WHERE a.page_id = id AND a.state IN ('goes', 'asks')) AS auto FROM (
+export async function pagesOf(db: D1Database, personId: string, place: string): Promise<{ id: string; title: string; tiffin: string; tr: string; /** When it was made: Focus goes along a tiffin first to latest (web/src/magazine.ts). */ made: number; color: string; likes: number; subtitle?: string; cover?: string; lounge?: true; /** Goes to the Lounge once its look passes. */ waits?: true; /** A change of it waits for their word (confirm.ts). */ yours?: true; /** Goes there by itself, in so many ms (byitself.ts). */ goes?: number; /** Held on its way by its maker, with so many ms left. */ rest?: number; /** Kept here for what was seen in it, until its maker says. */ asks?: string[]; uploaded?: true; journal?: true }[]> {
+  const rows = (await db.prepare(`SELECT id, title, subtitle, subject, tr, color, cover, lounge_at, made_at, r, origin, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND c.lounge = 1 AND c.state IN ('waiting', 'stuck')) AS waits, EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = id AND ${WAITS_FOR_WORD}) AS yours, (SELECT json_object('state', a.state, 'due', a.due_at, 'at', a.at, 'kinds', json(COALESCE(a.kinds, '[]'))) FROM lounge_auto a JOIN pages p ON p.id = a.page_id WHERE a.page_id = z.id AND (a.state IN ('goes', 'asks') OR ${RESTS})) AS auto FROM (
       SELECT p.id, p.title, p.subtitle, t.subject, t.id AS tr, p.color, p.cover, p.lounge_at, p.made_at, p.rowid AS r, p.origin,
         ROW_NUMBER() OVER (PARTITION BY p.track_id ORDER BY p.made_at DESC, p.rowid DESC) AS k,
         DENSE_RANK() OVER (ORDER BY t.last DESC, t.id) AS n
       FROM pages p JOIN (SELECT t.id, t.subject, MAX(q.made_at) AS last FROM tracks t JOIN pages q ON q.track_id = t.id WHERE t.person_id = ? AND q.made_by = ? AND q.place = ? AND q.hidden_at IS NULL AND q.mine_hidden_at IS NULL AND q.disabled_at IS NULL AND q.deleted_at IS NULL AND q.origin != 'share' GROUP BY t.id) t ON t.id = p.track_id
-      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.mine_hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.origin != 'share')
+      WHERE p.made_by = ? AND p.place = ? AND p.hidden_at IS NULL AND p.mine_hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.origin != 'share') z
     WHERE k <= ? AND n <= ? ORDER BY k, made_at DESC LIMIT ?`).bind(personId, personId, place, personId, place, PAGES_A_TIFFIN, TIFFINS_SHOWN, PAGES_SHOWN).all<{ id: string; title: string; subtitle: string | null; subject: string; tr: string; color: string; cover: string | null; lounge_at: number | null; made_at: number; r: number; origin: string; waits: number; yours: number; auto: string | null }>()).results, now = Date.now();
   // Its picture, where it has one, so its card in Mine shows the page (iPhone, 12-13).
-  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : r.waits ? { waits: true as const } : r.auto ? autoShown(JSON.parse(r.auto) as { state: string; due: number; kinds: string[] }, now) : {}), ...(r.yours ? { yours: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
+  return rows.sort((a, b) => b.made_at - a.made_at || b.r - a.r).map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.lounge_at ? { lounge: true as const } : r.waits ? { waits: true as const } : r.auto ? autoShown(JSON.parse(r.auto) as { state: string; due: number; at: number; kinds: string[] }, now) : {}), ...(r.yours ? { yours: true as const } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...(r.origin === 'journal' ? { journal: true as const } : {}) }));
 }
 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
@@ -1876,6 +1876,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const on = !(plainObject(body) && body.on === false);
     const v = can({ kind: 'person', person: p.id }, 'lounge', row);
     if (!v.ok) return json({ error: v.error }, v.status);
+    // Held on its way, it is let go on with what it had left (byitself.ts).
+    if (on && plainObject(body) && body.by_itself === true) { const left = await goesOn(env, id); return left === null ? json({ error: 'NOT_HELD' }, 409) : json({ ok: true, lounge: 'goes', left }); }
     // It is played for everyone there once its look has passed, and goes by itself when it does (src/page/checks.ts).
     if (on) {
       await sends(env.DB, id).run();
