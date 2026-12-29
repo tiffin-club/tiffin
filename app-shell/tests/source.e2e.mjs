@@ -40,6 +40,9 @@ try {
   const st = await page.locator('.lib-stage').boundingBox(), h = b.viewportSize().height; check(Math.round(st.height) === Math.round(h * (phone ? .56 : .6)) + 40 && Math.round(st.y) === 0, `its curtain hangs ${Math.round(st.height)}`); await ben.shot('none');
   if (phone) for (const [q, w] of [['.lib-none h2', [20, null, null, 52]], ['.lib-first', [20, null, 249, 52]], ['.lib-yours', [281, null, 89, 52]]]) check(near(await box(q), w, 3), `${q} at ${await box(q)}`);
   await page.locator('.lib-first').click(); await b.locator('.cl-six').waitFor(); await b.waitForTimeout(900); check(/^Make the first work with https:\/\/github\.com\/nightjar\/unmade and put it on tiffin\./.test(await b.evaluate(() => navigator.clipboard.readText())), 'the line names it'); await ben.shot('none-line');
+  // Signed out, the same press leads through the sign-in and back to here.
+  const out = await (await b.context().browser().newContext({ viewport: b.viewportSize(), hasTouch: phone })).newPage(); await out.goto(t.BASE + '/?of=nightjar/unmade'); await out.locator('.lib-first').click(); const way = out.locator('.signin'); await way.waitFor();
+  check((await out.locator('.cl-six').count()) === 0, 'signed out, the way in comes first'); await way.locator('button, a').filter({ hasText: /test|Google/i }).first().click(); await out.locator('.lib-first').waitFor({ timeout: 20000 }); check(/unmade/.test(await out.locator('.lib h2').textContent()), 'and back to here'); await out.context().close();
   await b.keyboard.press('Escape'); await until(async () => !(await b.locator('.cl-six').count()), 'the cloth goes up'); await b.goto(t.BASE + '/'); await b.locator('.work').first().waitFor();
   if (phone) await b.locator(`.work:has([data-page="${one}"]) .work-more`).first().click(); else await b.locator(`.work .card[data-page="${one}"]`).first().click();
   // Somebody GitHub says runs it.
