@@ -2865,8 +2865,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
-.pile-where { display: flex; margin: 14px 0 0; }
-.pile-where .whr { background: var(--fill); }
+.pile-where { display: flex; margin: 2px 0 -8px; }
+.pile-where .whr { height: 44px; padding: 0 12px 0 0; gap: 8px; font-size: var(--fs-2); }
+.pile-where .rg { width: 20px; height: 20px; }
 /* Where a work stands to the Lounge: a ring that fills while it can still be held, and the mark of what a press does. */
 .whr { position: relative; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 20px 0 14px; border-radius: var(--r-full); color: inherit; font-size: var(--fs-3); font-weight: 500; white-space: nowrap; touch-action: manipulation; transition: transform .16s var(--ease), background-color .18s; }
 .whr:active { transform: scale(.975); }
