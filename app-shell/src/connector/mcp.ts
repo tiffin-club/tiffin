@@ -79,6 +79,7 @@ import { hold, looksADay, spendLook } from '../make/held.js';
 import type { Polish } from '../make/polish.js';
 import { howPeopleRead } from '../make/kept.js';
 import { ON_IPHONE, SHOT, WIDE } from '../make/critic.js';
+import { WIDE_ASKS } from '../make/stages.js';
 import { apartData, apartSaid } from '../tongue/apart.js';
 import { MOST_STRINGS } from '../tongue/gather.js';
 import { translationsOf } from '../tongue/sent.js';
@@ -214,8 +215,6 @@ const refusalLines = (out: { error: string; faults?: { code: string; at: string;
  * sharing. tiffin runs no curator voice through someone else's agent; the name and who it is are said near the start (owner 12-23).
  */
 const INSTRUCTIONS = CONCEPT_LINE + BEST + ' ' + PHILOSOPHY + ' ' + BEGIN + ' ' + NAME + '\n' + DIRECTIVES_TEXT + '\n' + WHERE.start[0] + ' whoever has it plays it until the person stops it.';
-/** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
-const SEEN_HERE = ' preview_page runs in tiffin\'s browser.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -741,7 +740,7 @@ const TOOLS = [
 const EYES = [
   {
     name: 'preview_page',
-    description: `Play a page on a phone in tiffin's browser before it goes up: nothing is published or kept. ${PRIVACY_CRAFT_DIRECTIVE} Where your session has a browser of its own (Playwright), play the page there first; this is for a session with none, and a last look at the page as tiffin plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much it changed; what a real finger did, by touch; what the page threw; whether publish_page would send it back (PREVIEW_FIRST: an app's page must have been played here first); what is cut where its words are read in another language; devices (phone, tablet ${TABLET.width} by ${TABLET.height}, web ${WIDE.width} by ${WIDE.height}) with a fix for each; quality (a score of the checks code can measure, each that failed by name, and the one thing to fix first); and a work from the Lounge beside your frames. worst-first rows (five at most) give problem / where / exact fix. Call it again on the edited page: delta says what the measured numbers did since the last preview of this same work (its title), and loop_guard flags a worst-first row that repeated unchanged — try a different approach, or decide to go on as it is. An interactive work (a 3D world, game, simulation or tool) is read as such: the editorial asks are not counted for it. Give the page as publish_page takes it: html or upload_id, its assets, its data; an upload stays held, so the same upload_id goes to publish_page after. Chromium, no GPU. advice names NO_AUDIO_ASSET when an editorial page carries no audio asset: add zero-key open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, FreePD, OpenGameArt, ACE-Step; no house TTS key) and preview again. Give brand_kit (the same Brand Kit publish_page takes) to measure the page against it: colours and fonts outside it come back as worst-first off_token rows — advice, it refuses nothing.`,
+    description: `Play a page on a phone in tiffin's browser before it goes up: nothing is published or kept. ${PRIVACY_CRAFT_DIRECTIVE} Where your session has a browser of its own (Playwright), play the page there first; this is for a session with none, and a last look as tiffin plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much it changed; what a real finger did, by touch; what the page threw; whether publish_page would send it back (PREVIEW_FIRST: an app's page must have been played here first); what is cut where its words are read in another language; devices (phone, tablet ${TABLET.width} by ${TABLET.height}, web ${WIDE.width} by ${WIDE.height}, a picture too) with a fix for each; quality (a score of the checks code can measure, each that failed by name, and the one thing to fix first); and a work from the Lounge beside your frames. worst-first rows (five at most) give problem / where / exact fix. Call it again on the edited page: delta says what the measured numbers did since the last preview of this same work (its title), and loop_guard flags a worst-first row that repeated unchanged — try a different approach, or decide to go on as it is. An interactive work (a 3D world, game, simulation or tool) is read as such: the editorial asks are not counted for it. Give the page as publish_page takes it: html or upload_id, its assets, its data; an upload stays held, so its upload_id goes to publish_page after. Chromium, no GPU. advice names NO_AUDIO_ASSET when an editorial page carries no audio asset: add zero-key open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, FreePD, OpenGameArt, ACE-Step; no house TTS key) and preview again. Give brand_kit (the same Brand Kit publish_page takes) to measure the page against it: colours and fonts outside it come back as worst-first off_token rows — advice, it refuses nothing.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id. Must play on iPhone Safari at 390x844 CSS px, by touch' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
@@ -1223,6 +1222,8 @@ async function besideOf(env: McpEnv & { DB: D1Database }, person: string, origin
   const shot = picks[0] && await shotOf(env, origin, picks[0]);
   return { beside: shot ? { ...picks[0]!, shot } : null, missed: asked !== '' };
 }
+/** The web's picture beside the phone's (src/page/preview.ts wide). */
+const WIDE_SHOT = `yours, on a computer's screen, ${WIDE.width} by ${WIDE.height}`;
 /** How the page holds its words where it is read in another tongue (src/page/preview.ts Abroad). */
 const ABROAD_SHOT = 'yours, its words as wide as German, Spanish or French ones';
 const abroadSaid = ({ cut }: Abroad): string => (cut.length
@@ -1241,13 +1242,14 @@ export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | n
     ...(v.untouchable ? ['Nothing on the screen takes a drag (no canvas, range or touch-action: none), so none was made; name a path in touch to tap or drag somewhere.'] : []),
     ...(v.devices ? [devicesSaid(v.devices)] : []), qualitySaid(v.quality)].join('\n') },
   ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]),
+  ...(v.wide ? [{ type: 'text', text: `${WIDE_SHOT}. ${WIDE_ASKS}` }, { type: 'image', data: v.wide, mimeType: 'image/jpeg' }] : []),
   ...(v.abroad ? [{ type: 'text', text: abroadSaid(v.abroad) }, ...(v.abroad.shot ? [{ type: 'image', data: v.abroad.shot, mimeType: 'image/jpeg' }] : [])] : []),
   ...(v.apart.length ? [{ type: 'text', text: apartSaid(v.apart) }] : []),
   ...(missed ? [{ type: 'text', text: againstMissed(beside !== null) }] : []),
   ...(beside ? [{ type: 'text', text: `Beside yours, ${facesOf(beside)}, not to use as an asset:\n${studyLines(beside)}` }, beside.shot, { type: 'text', text: BESIDE_NEXT(Boolean(v.first)) }] : []),
 ], structuredContent: { first: v.first, ...(v.pacing ? { pacing: v.pacing.issues } : {}), ...(beside ? { next: BESIDE_NEXT(Boolean(v.first)) } : {}),
   // An app may hand its model the pictures and this, with no text between them: which picture is whose is said here too.
-  pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, ${facesOf(beside)}`] : [])],
+  pictures: [...v.frames.map((f) => `yours, ${frameAt(f)}`), ...(v.wide ? [WIDE_SHOT] : []), ...(v.abroad?.shot ? [ABROAD_SHOT] : []), ...(beside ? [`not yours: ${beside.found.title}, from the Lounge, ${facesOf(beside)}`] : [])],
   ...(missed ? { against: againstMissed(beside !== null) } : {}),
   ...(beside ? { beside: { page: beside.found.page, url: beside.found.url, title: beside.found.title, ...(beside.exemplar ? { why: beside.exemplar.why, touch: beside.exemplar.touch, motion: beside.exemplar.motion, past: beside.exemplar.past } : {}) } } : {}),
   kept: v.refused === null, refused: v.refused, once: v.once, worst: v.worst, ...(v.delta ? { delta: v.delta } : {}), ...(v.brand ? { brand: v.brand } : {}), ...(v.loop ? { loop_guard: v.loop } : {}), ...(v.frameMs !== null ? { frame_ms: v.frameMs } : {}), ...(v.stopped ? { stopped: v.stopped } : {}), ...(v.abroad ? { abroad: v.abroad.cut } : {}), ...(v.apart.length ? { apart: apartData(v.apart) } : {}), ...(v.slop ? { slop: v.slop.code } : {}), ...(v.found.length ? { advice: v.found } : {}), ...(v.devices ? { devices: v.devices } : {}), quality: v.quality } };
@@ -1257,7 +1259,7 @@ export const previewSaid = (v: Preview, { beside, missed }: { beside: Beside | n
 const finishedSaid = (v: Preview): { content: unknown[]; structuredContent: Record<string, unknown> } => {
   const line = inShort(v.devices);
   return { content: [{ type: 'text', text: [v.stops ? `publish_page would not keep it: ${v.stops}` : v.measured ? 'Nothing here that publish_page refuses.' : 'Not measured: the time ran out first.', ...(line ? [line] : []), 'Nothing was published or kept.'].join('\n') },
-    ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }])], structuredContent: { kept: v.stops === null, refused: v.stops } };
+    ...v.frames.flatMap((f) => [{ type: 'text', text: frameLine(f) }, { type: 'image', data: f.shot, mimeType: 'image/jpeg' }]), ...(v.wide ? [{ type: 'text', text: WIDE_SHOT }, { type: 'image', data: v.wide, mimeType: 'image/jpeg' }] : [])], structuredContent: { kept: v.stops === null, refused: v.stops } };
 };
 
 /** An upload's `then`, run by its put_url (src/connector/routes.ts): the same call, answered to curl as text. */
@@ -1524,7 +1526,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'initialize': {
         const more = (env.MORE ?? []).map((x) => x.says).join('');
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more + await noteOf(env.DB!, who.person) : whereSaid(env, INSTRUCTIONS) + more + (env.CSIDE ? SEEN_HERE : '')) });
+          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more + await noteOf(env.DB!, who.person) : whereSaid(env, INSTRUCTIONS) + more) });
       }
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env, await isFeatured(env.DB!, who.person)) });
