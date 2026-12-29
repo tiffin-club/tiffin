@@ -95,9 +95,11 @@ export async function makePair(request: Request, db: D1Database, person: string,
   return json({ code: shown(code), expires_at, prompt: lineOf(origin, shown(code), /^ko\b/i.test(request.headers.get('accept-language') ?? '')) });
 }
 
-/** Whether a code of theirs still waits for its agent: the screen that shows it lets go once it is taken (web/src/PasteAgent.tsx). */
+/** Whether a code of theirs still waits for its agent, and once none does, the name of the one that took the last: the screen that shows it lets go (web/src/PasteAgent.tsx). */
 export async function waits(db: D1Database, person: string, now = Date.now()): Promise<Response> {
-  return json({ waits: Boolean(await db.prepare('SELECT 1 FROM app_pairs WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL AND expires_at > ?').bind(person, now).first()) });
+  if (await db.prepare('SELECT 1 FROM app_pairs WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL AND expires_at > ?').bind(person, now).first()) return json({ waits: true });
+  const by = await db.prepare("SELECT a.name FROM audit_log l JOIN apps a ON a.id = l.target WHERE l.at > ? AND l.actor = ? AND l.action = 'oauth.paired' ORDER BY l.at DESC LIMIT 1").bind(now - LIVES_MS, person).first<{ name: string }>();
+  return json({ waits: false, ...(by ? { by: by.name } : {}) });
 }
 
 /** What was sent: JSON, or a form, as /oauth/token takes. */

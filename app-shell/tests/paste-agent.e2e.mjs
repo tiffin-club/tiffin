@@ -58,10 +58,10 @@ async function at([name, width, height], signed, look = 'dark') {
   const cl = p.locator('.cl-paste'), copy = cl.locator('.cl-copy'), app = () => p.evaluate(() => document.querySelector('.app').getBoundingClientRect().top), gone = async (how) => { await cl.waitFor({ state: 'detached' }).catch(() => fail(`${tag}: ${how} did not close the line`)); if (await app()) fail(`${tag}: the app stayed down after ${how}`); };
   const down = async (b) => { await b.click(); await cl.waitFor(); await p.waitForTimeout(800); };
   await down(pair); await shot('line');
-  const text = `${await cl.locator('.cl-line').innerText()} ${await cl.locator('.cl-code').innerText()}`, code = codeIn(text);
+  const text = await cl.locator('.cl-line').textContent(), code = codeIn(text);
   if (calls.filter((c) => c === 'POST').length !== 1 || !code || !text.includes('/mcp/skill')) fail(`${tag}: one tap gave ${calls} and "${text}"`);
-  const laid = await p.evaluate(() => { const r = ['.cl-back', '.cl-paste h2', '.cl-line', '.cl-code', '.cl-copy'].map((q) => document.querySelector(q).getBoundingClientRect()); return { in: r.every((b) => b.left >= 0 && b.right <= innerWidth), apart: r.slice(2).every((b, i) => b.top >= r[i + 1].bottom), foot: r[4].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
-  if (!laid.in || !laid.apart || (height > 640 && laid.foot > laid.hem) || !(await app())) fail(`${tag}: the line does not lie whole on the cloth: ${JSON.stringify(laid)}`);
+  const laid = await p.evaluate(() => { const r = ['.cl-back', '.cl-paste h2', '.cl-six', '.cl-slip'].map((q) => document.querySelector(q).getBoundingClientRect()); return { in: r.every((b) => b.left >= 0 && b.right <= innerWidth), apart: r.slice(2).every((b, i) => b.top >= r[i + 1].bottom - 1), short: document.querySelector('.cl-fold').offsetHeight < 60, foot: r[3].bottom, hem: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
+  if (!laid.in || !laid.apart || laid.short || (height > 640 && laid.foot > laid.hem) || !(await app())) fail(`${tag}: the line does not lie whole on the cloth: ${JSON.stringify(laid)}`);
   // Back, a press under it, Escape and a pull up: four ways out, and each time the same line comes back, for the one pasted already would end with a new one.
   await cl.locator('.cl-back').click(); await gone('Back');
   await down(pair); await p.mouse.click(width / 2, height - 12); await gone('a press under it');
@@ -69,7 +69,7 @@ async function at([name, width, height], signed, look = 'dark') {
   await down(pair); { const y = laid.hem - 12; await p.mouse.move(width / 2 + 40, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(width / 2 + 40, y - i * 16, { steps: 2 }); await p.mouse.up(); } await gone('a pull up');
   await down(pair); if (calls.filter((c) => c === 'POST').length !== 1 || codeIn(await cl.innerText()) !== code) fail(`${tag}: opened again it is another line: ${calls}`);
   await hand(code, tag, 'Pickle');
-  await copy.getByText('Connected').waitFor(); await shot('connected'); await gone('an agent coming in');
+  await cl.getByText('Pickle is here').first().waitFor(); await shot('connected'); await gone('an agent coming in');
 
   // Profile > AI apps has the same one, and the agent's row comes by itself.
   const n = calls.length; await p.waitForTimeout(4500); if (calls.length !== n) fail(`${tag}: closed, it still asks`);
@@ -82,8 +82,42 @@ async function at([name, width, height], signed, look = 'dark') {
   await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await gone('an agent coming in');
   await ctx.close();
 }
+/** One press on a face: the line is copied, narrows into the face and is gone, the AI opens half a second after, and coming back the title and a ring say which. */
+async function slips([name, width, height], reducedMotion = 'no-preference') {
+  const tag = `${name}-slip-${reducedMotion}`, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900, reducedMotion, permissions: ['clipboard-read', 'clipboard-write'] });
+  await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); localStorage.setItem('tiffin.look', 'light'); } catch { /* none */ } });
+  await ctx.route(/chatgpt\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'Codex' }));
+  const p = await ctx.newPage(); p.setDefaultTimeout(8000); const shot = (n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` }) : undefined);
+  for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data });
+  await p.goto(BASE + '/'); await p.locator('.header [aria-label="Connect your agents"]').click(); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500);
+  await p.locator('.curtain-body .pair').click(); const cl = p.locator('.cl-paste'); await cl.waitFor(); await p.waitForTimeout(3200); await shot('1');
+  const came = ctx.waitForEvent('page'); came.catch(() => undefined);
+  const way = await p.evaluate(() => new Promise((done) => {
+    const s = document.querySelector('.cl-slip'), a = s.getBoundingClientRect(), l = []; let t0 = performance.now(); const was = window.open; window.open = (...x) => { l.opened = performance.now() - t0; return was.apply(window, x); };
+    t0 = performance.now(); document.querySelector('[data-goes=codex]').click();
+    const f = () => { const now = performance.now() - t0, r = s.getBoundingClientRect(); l.push([now, r.width / a.width, r.height / a.height, Number(getComputedStyle(s).opacity)]); if (now < 700) requestAnimationFrame(f); else done({ l, opened: l.opened }); }; f(); }));
+  const to = await came; if (new URL(to.url()).href !== 'https://chatgpt.com/codex') fail(`${tag}: it opened ${to.url()}`);
+  const pasted = await p.evaluate(() => navigator.clipboard.readText()).catch(() => ''); if (!pasted.includes(await cl.locator('.cl-code b').textContent())) fail(`${tag}: what is copied is "${pasted}"`);
+  if (reducedMotion === 'reduce') { if (way.opened > 60) fail(`${tag}: with less motion it still waits ${way.opened} ms`); }
+  else {
+    if (Math.abs(way.opened - 510) > 60) fail(`${tag}: the AI opened at ${way.opened} ms`);
+    const near = (ms) => way.l.reduce((a, b) => (Math.abs(b[0] - ms) < Math.abs(a[0] - ms) ? b : a)), mid = near(110), end = near(400);
+    if (!(mid[1] < .85 && mid[1] > .6 && mid[2] > mid[1] && mid[3] === 1) || !(end[1] < .3 && end[3] === 0)) fail(`${tag}: on its way the line was ${mid} and then ${end}`);
+  }
+  await p.bringToFront(); await p.waitForTimeout(700); await shot('2');
+  const is = await p.evaluate(() => ({ h: document.querySelector('.cl-paste h2').textContent, on: [...document.querySelectorAll('.cl-ai')].map((e) => getComputedStyle(e).opacity).join() }));
+  if (is.h !== 'Paste in Codex' || is.on !== '0.5,0.5,1,0.5,0.5,0.5') fail(`${tag}: come back it says ${JSON.stringify(is)}`);
+  // All of the line, unfolded over its code, and folded again.
+  await cl.locator('.cl-code').click(); await p.waitForTimeout(700); await shot('3');
+  const all = await p.evaluate(() => { const f = document.querySelector('.cl-fold').getBoundingClientRect(), b = document.querySelector('.cl-body').getBoundingClientRect(), c = document.querySelector('.cl-copy').getBoundingClientRect(); return { h: f.height, top: b.top, foot: c.bottom, y: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
+  if (all.h < 60 || all.foot > all.y) fail(`${tag}: unfolded, the line lies ${JSON.stringify(all)}`);
+  await cl.locator('.cl-code').click(); await p.waitForTimeout(700); if (await p.evaluate(() => document.querySelector('.cl-fold').offsetHeight)) fail(`${tag}: it does not fold again`);
+  await ctx.close();
+}
 try {
   await up();
+  // One after another: they share one clipboard.
+  await slips(SIZES[0]); await slips(DESK); await slips(SIZES[0], 'reduce');
   await Promise.all([at(SIZES[0], false), at(DESK, false), ...SIZES.map((s) => at(s, true))]);
   await Promise.all([at(SIZES[0], true, 'light'), at(DESK, true, 'light')]);
   console.log('paste ok: signed in alone, one code a tap, four ways out of the line, an agent seen to come in, nothing asked once closed');
