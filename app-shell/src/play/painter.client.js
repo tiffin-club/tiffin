@@ -144,7 +144,7 @@
       try { gr.addColorStop(Math.min(1, Math.max(0, flat[i].at)), flat[i].c); } catch (e) { /* a colour the canvas does not read */ }
     }
   }
-  var images = new Map();
+  var images = new Map(), dirty = true, soil = function () { dirty = true; };
   function imageOf(url, R) {
     var e = images.get(url);
     if (!e) {
@@ -672,8 +672,7 @@
   }
 
   window.__tiffinPainter = function () {
-    var list = null, dirty = true;
-    var soil = function () { dirty = true; };
+    var list = null; dirty = true;
     ["scroll", "resize", "load", "input", "change", "focusin", "focusout", "pointerdown", "pointerup"].forEach(function (k) { addEventListener(k, soil, { capture: true, passive: true }); });
     new MutationObserver(soil).observe(D, { subtree: true, childList: true, attributes: true, characterData: true });
     function moving() { try { return D.getAnimations().some(function (a) { return a.playState === "running"; }); } catch (e) { return false; } }
