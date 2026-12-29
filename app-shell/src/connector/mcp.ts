@@ -2,6 +2,7 @@ import { waitsFor } from '../page/confirm.js';
 import { markOf, PROPOSED } from '../ask/proposed.js';
 import { answersIn, ANSWER_MAX, giftsFor } from '../ask/says.js';
 import { type Before, answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, setWorking, takeAsk, unfinishedOf, waitingOf, wentOn, WORKING_MAX, type Answers, type Others, type RunsOn } from '../ask/asks.js';
+import { cameTo, notSent, sending, sentKey, wasSent, type Came } from '../ask/sent.js';
 import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
 import { ANSWERS_MOST, idsSaid, underIt } from '../marks/answered.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
@@ -42,7 +43,7 @@ import { keepMiss, missed } from './misses.js';
 import { namedBy } from './filein.js';
 import { FILM_READ, isFilm } from './film.js';
 import { appMay, bearer, connected, sha, type Scope } from './oauth.js';
-import { askedPrivate, base64Of, historyOf, loungeWord, pagesIn, patchData, publishPage, putTranslations, restoreData, revertPage, rowOf, saysKeep, updatePage, type Row } from '../page/bundle.js';
+import { askedPrivate, base64Of, historyOf, loungeWord, newId, pagesIn, patchData, publishPage, putTranslations, restoreData, revertPage, rowOf, saysKeep, updatePage, type Row } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
 import { nextOf } from '../page/next.js';
 import { current, versionOf } from '../page/versions.js';
@@ -865,6 +866,14 @@ async function answering(env: McpEnv & { DB: D1Database; R2: R2Bucket }, person:
   return a;
 }
 
+/** An ask that is made already, told to the app that sends for it again: what it came to, and its link. */
+const cameSaid = (c: Came, change = false): unknown => {
+  const where = `${c.link ? `Its link: ${c.link}` : `It has no link and plays for them alone, signed in`}\nid: ${c.page}\ntiffin: ${c.tiffin}`;
+  return { ...(text(change ? `${c.title} already has this change: you sent it before, and nothing was changed again. ${where}`
+    : c.same ? `${c.title} is already up: it is what you sent for this ask before, so nothing new was made. ${where}\nTo change it, use update_page with id ${c.page}.`
+    : `This ask came to ${c.title} already, so nothing new was made, and what you sent now is not kept. ${where}\nWhere this is that work sent again, it is up: give them its link. To put another in its place, use update_page with id ${c.page}; for a work beside it, send it with no ask.`, !change && !c.same) as object), structuredContent: { page: c.page, title: c.title, link: c.link } };
+};
+
 /** A picture goes back to the agent itself only when it is small enough to read in a tool result. */
 const SMALL = 200_000;
 /** The largest picture of a page's version an answer carries: tiffin's own shots are far under it, a cover its maker gave may not be. */
@@ -1080,12 +1089,16 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const note = typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) : '';
     if (!note) return (text('Say what you changed in change_description, in one line the person would read, and send it again.', true));
     const at = { ...env, DB: env.DB!, R2: env.R2 };
+    // Sent before for the same ask, its answer lost: it is answered with what it came to, and nothing is changed twice (src/ask/sent.ts).
+    const key = await sentKey('update_page', args), before = async (): Promise<Came | null> => { const c = by.startsWith('app:') ? await cameTo(at, person, by.slice(4), args.ask, key, note) : null; return c?.same && c.page === String(args.id ?? '').trim() ? c : null; };
+    const came = await before(); if (came) return cameSaid(came, true);
     const up = await fromUploads(env.R2, person, args);
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
     const made = madeSaid(up.args, sourceOf(by));
     const ask = await answering(at, person, by, String(args.id ?? '').trim(), args.ask);
     if (ask && 'refused' in ask) return text(ask.refused, true);
-    const moved = ask && await movedOn(at, ask);
+    const moved = ask && await movedOn(at, ask), since = moved !== null && await before();
+    if (since) return cameSaid(since, true);
     if (moved !== null) return text(`Not changed: the page moved on since you took this ask${moved ? ` ("${quoted(moved, 200)}")` : ''}. Read it again with get_page_source, put your change upon it as it is now, and send it again.`, true);
     // Only what changes was sent: put into the page as the app read it, it goes on from here as the whole page would.
     if (args.edits !== undefined) {
@@ -1101,8 +1114,10 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
     const asked = idsSaid(args.answers), answers = await underIt(at.DB, String(args.id ?? '').trim(), asked), none = asked.filter((x) => !answers.includes(x));
-    const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, answers, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by);
-    if ('error' in out) return refusedWith(out, refusalLines(out));
+    if (ask && await sending(at, ask, key, null)) return text(`Not changed: what was sent for this ask a moment ago is being put in place now. Wait a minute, read the page again with get_page_source, and send only what it still lacks.`, true);
+    const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, answers, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by).catch(async (e: unknown) => { if (ask) await notSent(at.DB, ask, key); throw e; });
+    if ('error' in out) { if (ask) await notSent(at.DB, ask, key); return refusedWith(out, refusalLines(out)); }
+    if (ask) await wasSent(at.DB, ask, key);
     await line?.keep(null);
     await dropUploads(env.R2, person, up.used);
     console.log(JSON.stringify({ level: 'info', event: 'page.update', page: out.id, by, files: out.changed?.files ?? 0, data: out.changed?.data ?? false }));
@@ -1118,6 +1133,10 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
     const at = { ...env, DB: env.DB!, R2: env.R2 };
+    // An ask comes to one work: sent for again, its answer lost, it is answered with that one and its link, before anything is read of what it was made from (src/ask/sent.ts).
+    const key = name === 'publish_page' && by.startsWith('app:') && isAsk(args.ask) ? await sentKey('publish_page', args) : null;
+    const before = async (): Promise<Came | null> => (key ? await cameTo(at, person, by.slice(4), args.ask, key, typeof args.change_description === 'string' ? args.change_description : null) : null);
+    const came = await before(); if (came) return cameSaid(came);
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
@@ -1140,8 +1159,12 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (ask && 'refused' in ask) return text(ask.refused, true);
     const parent = ask ? named && /@/.test(String(given.made_from)) ? named : (named ?? await cameFrom(at, person, ask.seen)) && { id: ask.page, version: ask.version } : named;
     if (ask && !parent) return text(ASK_SAID.SHUT, true);
-    const [out] = name === 'publish_page' ? await publishPage(at, person, given, get, by, undefined, parent) : await patchData(at, person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null, undefined, saidOf(args.personal));
-    if (!('error' in out)) await dropUploads(env.R2, person, up.used);
+    // The page it is to be is held for the ask, so one sent beside it makes no other.
+    const id = newId(), hidden = askedPrivate(given.private), other = ask && key && await sending(at, ask, key, { id, hidden });
+    if (other) { const c = await before(); return c ? cameSaid(c) : text(`This ask is being put up already: what was sent for it a moment ago is still playing on tiffin's phone screens. Do not send it again now.${other.link ? ` Its link, which plays once it is up: ${other.link}` : ''}${other.page ? `\nid: ${other.page}` : ''}\nSend it once more in a few minutes only if my_tiffins does not list it by then.`); }
+    const letGo = async (): Promise<void> => { if (ask && key) await notSent(at.DB, ask, key); };
+    const [out] = name === 'publish_page' ? await publishPage(at, person, given, get, by, undefined, parent, id).catch(async (e: unknown) => { await letGo(); throw e; }) : await patchData(at, person, String(args.id ?? ''), args.data, by, typeof args.change_description === 'string' ? args.change_description.trim().slice(0, 200) || null : null, undefined, saidOf(args.personal));
+    if ('error' in out) await letGo(); else await dropUploads(env.R2, person, up.used);
     // A pipe (src/track/sources.ts): the page is kept from its API with no model, its tiffin read daily.
     const piped = pipe && !('error' in out) ? await pipe(out) : null;
     // The quiet return (src/make/polish.ts): between tiffin and the agent, once; the person's chat shows no card for it.
@@ -1153,7 +1176,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if ('error' in out) return refusedWith(out, refusalLines(out));
     // The same upload sent again made nothing new (src/page/bundle.ts sameUpload): it is told so, with the link.
     const again = 'again' in out ? (out as { again: 'up' | 'checking' }).again : null;
-    if (ask && !again) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null }, made ?? {});
+    // Of a page that is up already, that is what the ask came to; of one another call is still playing, it is not known yet.
+    if (again === 'checking') await letGo();
+    else if (ask) await arrived(at.DB, by.slice(4), ask, { page: out.id, version: 1, said: typeof given.change_description === 'string' ? given.change_description : null }, made ?? {});
     // Which app put it up, kept as its origin. Any app the person let change pages may change it (owner 12-21).
     if (app && name === 'publish_page' && !again) await env.DB!.prepare('UPDATE pages SET made_app = ? WHERE id = ? AND made_app IS NULL').bind(app, out.id).run();
     if (again) return { ...(text(again === 'up'
