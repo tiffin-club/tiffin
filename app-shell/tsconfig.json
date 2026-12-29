@@ -10,6 +10,7 @@
     "tests/camera.test.ts",
     "tests/deck.test.ts",
     "tests/details-view.test.ts",
+    "tests/draft.test.ts",
     "tests/family.test.ts",
     "tests/first-asks.test.ts",
     "tests/hearing.test.ts",

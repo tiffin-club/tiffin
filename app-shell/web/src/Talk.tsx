@@ -4,6 +4,7 @@ import { AGENT_LINKS, markFor } from './agents.js';
 import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second, takesMore } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
+import { draftOf, keepDraft, MOST } from './draft.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
 import { sayStands } from './grows.js';
 import { layOver } from './inplace.js';
@@ -25,24 +26,16 @@ import { lastHeard, lastOf, leftOf, standSays, stateOf, talkAt, turnsOf, type Ta
  * them, and what it asks back is answered there. tiffin says nothing itself: every line is the person's or the AI's.
  */
 
-/** The most that is said at once, how many pictures and files go with it, and how big one may be (src/ask/says.ts). */
-const MOST = 4000, FILES = 10, FILE_SIZE = 10_000_000, ALL_SIZE = 25_000_000;
+/** How many pictures and files go with what is said, and how big one may be (src/ask/says.ts). */
+const FILES = 10, FILE_SIZE = 10_000_000, ALL_SIZE = 25_000_000;
 /** How long what was said aloud stands before it goes, in ms: as long as the ring takes to close (styles.css). */
 export const SURE_MS = 2400;
-/** What was written about a work and not sent, for as long as the app is open. */
-export const draftOf = (page: string): string => drafts.get(page)?.trim() ?? '';
-const drafts = new Map<string, string>(), brought = new Map<string, Second>(), given = new Map<string, Gift[]>();
-/** What was written goes along to the sign-in and is there again after it, in this tab (opening/reach.ts `connect`). */
-const TAKEN = 'tiffin.draft';
-export function takeDraft(page: string, store: Pick<Storage, 'setItem' | 'removeItem'> = sessionStorage): void {
-  try { const words = draftOf(page); if (words) store.setItem(TAKEN, JSON.stringify({ page, words })); else store.removeItem(TAKEN); } catch { /* A tab that keeps nothing: they write it again. */ }
-}
-export function draftBack(page: string, store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): void {
-  try { const d = JSON.parse(store.getItem(TAKEN) ?? 'null') as { page: string; words: string } | null; store.removeItem(TAKEN); if (d?.page === page && typeof d.words === 'string' && !draftOf(page)) drafts.set(page, d.words.slice(0, MOST)); } catch { /* Not ours. */ }
-}
+const brought = new Map<string, Second>(), given = new Map<string, Gift[]>();
 interface Gift { file: File; /** Its picture, where it is one. */ url?: string }
 const giftOf = (file: File): Gift => ({ file, ...(file.type.startsWith('image/') ? { url: URL.createObjectURL(file) } : {}) });
 
+/** Whether what they said went; held, it waits for them to sign in, and is their draft until it goes. */
+export type Went = boolean | 'held';
 /** Why what they said did not go. */
 export const askMiss = (why: string | undefined, to: string | null): string => (why === 'ASK_LIMIT' ? 'Too many wait already' : why === 'TOO_MANY_FILES' ? 'Up to 10 at once' : why === 'FILE_TOO_BIG' ? 'Up to 10 MB each, 25 MB in all' : why === 'NOT_CONNECTED' && to ? `${nameOf(to)} is not connected now` : 'That did not go through');
 
@@ -56,14 +49,14 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   on: AsksOn | null; ais: readonly Ai[]; /** The same, with what each is at; none where nobody is signed in. */ mates: readonly Mate[] | null; to: string | null; /** Said before, and to be said again. */ words?: string | undefined;
   /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; /** By a finger that is still down, which came down at this height. */ held?: number | undefined; /** Opened on what was said, not on what is to be. */ room?: boolean | undefined;
   /** The key its link carries. */ pageKey: string | null; /** What they had on the stage before it, the last first; none where nobody is signed in. */ seen: readonly string[] | null; /** Opened to put another work with it. */ bring?: boolean | undefined;
-  onMiss: (why: Miss) => void; /** Where the microphone is turned on, said. */ onWhere: (line: string) => void; onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null, files: File[]) => Promise<boolean>; /** Over what is open. */ onMore: (a: Ask, words: string, files: File[]) => Promise<boolean>;
+  onMiss: (why: Miss) => void; /** Where the microphone is turned on, said. */ onWhere: (line: string) => void; onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null, files: File[]) => Promise<Went>; /** Over what is open. */ onMore: (a: Ask, words: string, files: File[]) => Promise<Went>;
   onStop: (a: Ask) => void; /** What no AI is on, to this one. */ onGive: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** The change that waits for their word, taken back. */ onUndo?: () => void;
   onConnect: () => void; onCopied: (app: string) => void; onPlay: () => void; /** More than may go with words, or too big. */ onRefused: (why: 'TOO_MANY_FILES' | 'FILE_TOO_BIG') => void; onClose: () => void;
 }): JSX.Element {
   const [mode, setMode] = useState<TalkMode>(speak && hears && voiceMay() && phoneSays('mic') !== 'denied' ? 'speak' : opened ? 'room' : 'type'), [over, setOver] = useState(Boolean(opened)), [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), [keys, setKeys] = useState(0);
-  const [text, setText] = useState(() => words ?? drafts.get(page) ?? ''), [files, setFiles] = useState<Gift[]>(() => given.get(page) ?? []), field = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [tall, setTall] = useState(1);
+  const [text, setText] = useState(() => words ?? draftOf(page)), [files, setFiles] = useState<Gift[]>(() => given.get(page) ?? []), field = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [tall, setTall] = useState(1);
   // Words that were put there and not touched are nobody's draft.
-  const put0 = useRef(words); useEffect(() => { if (text.trim() && text !== put0.current) drafts.set(page, text); else drafts.delete(page); }, [text, page]);
+  const put0 = useRef(words); useEffect(() => { keepDraft(page, text === put0.current ? '' : text); }, [text, page]);
   useEffect(() => { if (files.length) given.set(page, files); else given.delete(page); }, [files, page]);
   const [ground, setGround] = useState<Ground | null>(null); useEffect(() => { let is = true; void groundFrom(cover, color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [cover, color]);
 
@@ -155,8 +148,9 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     const t = w.trim(), gifts = mode === 'type' ? files : []; if ((!t && !second && !gifts.length) || sending.current) return;
     quiet(); sending.current = true; setGoing({ key: 'going', words: t || (second ? 'Put these two together' : gifts[0]!.url ? 'With a picture' : 'With a file'), files: gifts.map((g, n) => ({ n, name: g.file.name, ...(g.url ? { image: true as const } : {}), src: g.url ?? '' })), its: [] }); setOver(true); setMode('room');
     const more = over && last && takesMore(last) && aim === app, ok = await (more ? onMore(last, t, gifts.map((g) => g.file)) : onSay(t, aim, second, gifts.map((g) => g.file))); sending.current = false; setGoing(null); setTurned(false);
+    if (ok === 'held') return;
     if (!ok) { setText(t); setOver(over); setMode('type'); return; }
-    brought.delete(page); setSecond(null); drafts.delete(page); setText(''); if (gifts.length) setFiles([]);
+    brought.delete(page); setSecond(null); keepDraft(page, ''); setText(''); if (gifts.length) setFiles([]);
   };
   const says = useRef(say); says.current = say;
   useEffect(() => { if (mode !== 'sure') return; const t = window.setTimeout(() => void say(whole(heard!)), SURE_MS); return () => clearTimeout(t); }, [mode]);
