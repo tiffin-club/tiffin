@@ -160,5 +160,3 @@ export function pacingOf(html: string, files: readonly { name: string; bytes?: U
   if (TIMED.test(code) && !LOOPING.test(code)) add('V5', 'a timed page (tiffinTime) with no loop or next-variation hook found in its code', 'its clock and code', 'cut on the exact frame the payoff lands and snap straight back to the first frame at 0 s, or into the next variation / spin-off');
   return { issues, checked: ['V1', 'V2', 'V3', 'V4', 'V5'] };
 }
-/** One pacing issue as a single line of advice, as preview_page and publish_page give it. */
-export const pacingFix = (p: PacingIssue): string => p.says;

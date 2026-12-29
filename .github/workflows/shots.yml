@@ -15,7 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: tablet, run: "node tests/live-line.mjs" }
+          - { n: phone, run: "node tests/reach.e2e.mjs" }
+          - { n: tablet, run: "node tests/none-left.e2e.mjs && SWAP=1 node tests/none-left.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell
@@ -24,9 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - if: matrix.was
+        run: git fetch -q --depth 1 origin main && git checkout FETCH_HEAD -- web/src
+      - run: npm ci && npm run build
       - run: |
           npm i --no-save --no-audit --no-fund playwright@1.63.0
-          npx playwright install --with-deps chromium webkit
+          npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/shots"
       - run: export SHOTS="$RUNNER_TEMP/shots"; ${{ matrix.run }}
       - name: The pictures, on a branch of their own
