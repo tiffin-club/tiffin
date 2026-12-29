@@ -6,7 +6,7 @@ import { faceOf } from './badge.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
 import { Where } from './Where.js';
-import type { Does, Stand } from './stands.js';
+import { told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 
 const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
@@ -45,7 +45,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
   plays: Plays;
   asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void;
 }): JSX.Element {
-  // The one on its way keeps its place and its switch once that is settled, for as long as they stay.
+  // The one on its way keeps its place once that is settled, for as long as they stay.
   const due = useRef<string | null>(null), mine = (c: Cover | null): PageInfo | undefined => (c?.own ? own.find((p) => p.id === c.id) : undefined);
   const goes = (c: Cover | null): boolean => { const p = mine(c); return p !== undefined && ['goes', 'rest'].includes(stands(p).st); }, next = covers.find(goes);
   if (next && !goes(covers.find((c) => c?.id === due.current) ?? null)) due.current = next.id;
@@ -75,7 +75,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
-      {hero && its && at && !c?.yours && !its.journal && (its.id === due.current || at.st !== 'in') ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
+      {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */
