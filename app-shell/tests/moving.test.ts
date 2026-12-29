@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parseAst } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aloneNow, followsHands, LEFT_MS, movingNow, moves, onceStill, onAlone, setAlone, SETTLES_MS } from '../web/src/moving.js';
 
@@ -96,5 +97,15 @@ describe('what is not seen is not painted', () => {
   it('the shadow of a hundred small works is a picture of one, never blurred for each', () => {
     const rule = css.match(/\.old-hand > i\.pile-back, \.old-hand > \.pile-front \{[^}]*\}/)![0];
     expect(rule).toContain("border-image: url('./soft-old.png') 80 / 40px / 16px"); expect(rule.match(/box-shadow:[^;]*/)![0]).toBe('box-shadow: 0 0 0 1.5px var(--deep)');
+  });
+});
+
+describe('the bridge is one function', () => {
+  // A second `var laid` beside `function laid` is no error, and the first is gone: what a live pipe says never reached the page (12-29).
+  it('in which no name is given twice', () => {
+    type Node = { type: string; expression?: Node; callee?: Node; body?: Node[] | { body: Node[] }; id?: { name: string }; declarations?: { id: { name: string } }[] };
+    const file = parseAst(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8')) as unknown as { body: Node[] }, whole = file.body[0]!.expression!.callee!.body as { body: Node[] };
+    const names = whole.body.flatMap((s) => s.type === 'FunctionDeclaration' ? [s.id!.name] : s.type === 'VariableDeclaration' ? s.declarations!.map((d) => d.id.name) : []);
+    expect(names.length).toBeGreaterThan(100); expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 });
