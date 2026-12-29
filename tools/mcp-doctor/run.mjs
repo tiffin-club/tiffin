@@ -47,7 +47,7 @@ export const STEPS = [
     must(tools.length, 'the list is empty');
     must(new Set(names).size === names.length, 'two tools share a name');
     for (const t of tools) { must(/^[a-zA-Z0-9_-]{1,64}$/.test(t.name), `${t.name}: not a name every app takes`); try { v.getValidator(t.inputSchema); } catch (e) { throw new Error(`${t.name}: its schema does not compile: ${e.message}`); } }
-    for (const n of ['publish_page', 'start_page_upload', 'my_tiffins']) must(names.includes(n), `${n} is not in it`);
+    for (const n of ['publish_page', 'start_page_upload', 'my_tiffins', 'page_status']) must(names.includes(n), `${n} is not in it`);
     return `${tools.length} tools, ${Math.round(JSON.stringify(tools).length / 1024)} KB`;
   }],
   ['uses one', 'my_tiffins in mcp.ts', async (c) => { const r = await c.client.callTool({ name: 'my_tiffins', arguments: {} }); must(!r.isError, r.content?.[0]?.text); await c.client.close(); }],
