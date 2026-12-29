@@ -156,6 +156,25 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   }
 
   /**
+   * Where a letter's place is moved to, once the page shows it. What the page sets it by, its left edge (0), its middle or
+   * its right one (1), is seen by making it wider for a moment. Only where the page's places are as wide as its letters were.
+   */
+  const seats = new WeakMap(), seated = new IntersectionObserver((es) => es.forEach(({ target: e, isIntersecting }) => {
+    // And once more when the page has had time to lay itself out for its typeface.
+    if (isIntersecting) { seated.unobserve(e); seat(e); setTimeout(() => seat(e), 300); }
+  }));
+  function seat(e) {
+    const own = seats.get(e), was = e.getBoundingClientRect(), mid = (r) => (r.left + r.right) / 2;
+    if (!own || !was.width) return;
+    let by = 0;
+    set([e], () => { const had = e.style.paddingRight; e.style.paddingRight = '20px'; const r = e.getBoundingClientRect(); by = r.width > was.width ? Math.round(1 - 2 * (mid(r) - mid(was)) / (r.width - was.width)) / 2 : 0; e.style.paddingRight = had; });
+    // How far apart the first and the last place in sight are set, beside how far their letters were.
+    const there = own.line.filter((l) => l.getClientRects().length), [a, b] = [there[0], there[there.length - 1]].map((l) => { const r = l.getBoundingClientRect(); return [mid(r) + (by - 0.5) * l.offsetWidth - parseFloat(getComputedStyle(l).marginLeft), r.top, seats.get(l).at(by)]; });
+    const apart = a[2] === b[2] ? 1 : Math.hypot(b[0] - a[0], b[1] - a[1]) / ((b[2] - a[2]) * parseFloat(getComputedStyle(e).fontSize));
+    if (Math.abs(apart - 1) > 0.1) { e.style.marginLeft = ''; return; }
+    e.style.marginLeft = own.move(by).toFixed(3) + 'em';
+  }
+  /**
    * Lines set one letter to an element, all of them in one place, each letter put where it goes by the page. They are told
    * apart by the lines that are known, where those are nearly all of it. A letter's place is as wide as the letter was, so
    * what comes in it is set smaller; a line that would be too small for that stays as the page wrote it.
@@ -182,17 +201,29 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     const high = ink.measureText('x').actualBoundingBoxAscent / 100 || 0.5;
     for (const [i, l] of sets) {
       // The spaces the page left in it too: the words are other ones.
-      const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c).replace(/ /g, NBSP))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
+      const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
       if (!(small >= 0.45)) continue;
       lay(w, '');
-      const mine = own.map(() => '');
-      let k = 0, end = rooms[0], at = 0;
+      // Set as a word is: a letter goes to the place its middle comes over where the word stands in the middle of the line's room, and is moved to where it is in the word (seat).
+      const mine = own.map(() => ''), from = own.map(() => 0), size = Math.min(1, small), spare = room - wide(w) * size, line = own.map((c) => c.parentElement);
+      let k = 0, end = rooms[0], head = '', left = 0;
       for (const c of w) {
-        const to = at + wide(c) * room / wide(w);
-        while (k < own.length - 1 && (at + to) / 2 > end) end += rooms[++k];
-        mine[k] += c; at = to;
+        // As far as the letters before it go, set together: some stand closer than each alone.
+        const at = wide(head) * size;
+        while (k < own.length - 1 && spare / 2 + at + wide(c) * size / 2 > end) end += rooms[++k];
+        // A space at either end of what a place holds is where it stands, not in it: it may be of another typeface.
+        if (!mine[k] && c !== ' ') from[k] = at;
+        if (mine[k] || c !== ' ') mine[k] += c;
+        head += c;
       }
-      own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); alone.add(c); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
+      own.forEach((c, k) => {
+        const e = line[k], says = mine[k].trimEnd(), start = left;
+        left += rooms[k];
+        run.set(c, true); write(c, written(c), says.replace(/ /g, NBSP)); alone.add(c); sides.unobserve(e);
+        if (small < 1) e.style.setProperty('font-size-adjust', (small * high).toFixed(3));
+        seats.set(e, { line, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
+        if (says) seated.observe(e);
+      });
     }
     return run.get(n);
   }
@@ -387,8 +418,15 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   // A typeface that comes later sets every line wider or narrower than it was measured.
   if (document.fonts) document.fonts.addEventListener('loadingdone', () => {
     [...sized.keys()].forEach((e) => { undo(e); fit(e); });
-    const w = document.createTreeWalker(document.body || document.documentElement, 4);
-    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && p.says !== p.was && !alone.has(n)) { sides.unobserve(n.parentElement); sides.observe(n.parentElement); } }
+    const w = document.createTreeWalker(document.body || document.documentElement, 4), apart = [];
+    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && alone.has(n)) apart.push(n); else if (p && p.says !== p.was) { sides.unobserve(n.parentElement); sides.observe(n.parentElement); } }
+    // Letters set by themselves are shared out anew: what goes to each place is told by how wide they are.
+    if (off || !apart.length) return;
+    heard(eye.takeRecords());
+    apart.forEach(back);
+    runs = new WeakMap();
+    apart.forEach((n) => { tries.delete(n.parentElement.parentElement); put(n); });
+    eye.takeRecords();
   });
 
   /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
@@ -471,7 +509,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       if (w) was.delete(n);
       if (!p) return;
       last.delete(p);
-      if (alone.has(n)) ['font-size-adjust', 'overflow-wrap'].forEach((k) => p.style.removeProperty(k));
+      if (alone.has(n)) { seats.delete(p); ['font-size-adjust', 'overflow-wrap', 'margin-left'].forEach((k) => p.style.removeProperty(k)); }
     };
     if (root.nodeType === 3) { one(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 11) return;

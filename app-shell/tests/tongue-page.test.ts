@@ -157,6 +157,17 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // Letters that are no lines are not read as if they were.
     expect(await played(`<div>${[...'가나오름다라마바사아자차카타'].map((c) => `<b>${c}</b>`).join('')}</div>`, TEXT, { words })).toBe('가나오름다라마바사아자차카타');
   });
+  it('has the letters of such a line side by side as in a word, whether the page sets each by its middle or its edge, and shows it at once or later', async () => {
+    const LINES = ['옹기 뚜껑', '빗방울 자리'], words = { '옹기 뚜껑': 'Onggi Lid', '빗방울 자리': 'A seat for rain' };
+    const build = (by: string, later: boolean, pitch = 0): string => `<div id="w"></div><script>const m=document.createElement('canvas').getContext('2d');m.font='40px serif';${JSON.stringify(LINES)}.forEach((s,i)=>{let x=30;[...s].forEach((ch)=>{const e=document.createElement('span'),wide=${pitch}||m.measureText(ch).width;e.textContent=ch;e.dataset.l=i;e.style.cssText='position:absolute;left:0;top:0;white-space:pre;font:40px/1 serif;transform:translate('+(x+${by === '-50%' ? 'wide/2' : 0})+'px,'+(i*60)+'px) translate(${by},0)${later ? ';display:none' : ''}';x+=wide;w.append(e)})});${later ? "setTimeout(()=>document.querySelectorAll('span').forEach((e)=>{e.style.display='block'}),120)" : ''}</script>`;
+    const set = async (body: string): Promise<[number, number, string][][]> => JSON.parse(await played(body, 'JSON.stringify([0,1].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].filter((e)=>e.textContent.trim()).map((e)=>{const r=e.getBoundingClientRect();return [r.left,r.right,e.style.marginLeft]})))', { words }, { ms: 600 }) as string);
+    // Beside the one before it, or a space from it.
+    for (const [by, later] of [['-50%', true], ['-50%', false], ['0', false]] as const) {
+      for (const line of await set(build(by, later))) line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 3 || Math.abs(gap - 10) < 3, `${by} ${later} ${JSON.stringify(line)}`).toBe(true); });
+    }
+    // Where the page gives every letter the same room, a space too, each stays where the page put it.
+    expect((await set(build('-50%', false, 40))).flat().map((l) => l[2]).join('')).toBe('');
+  });
   it('is text and never markup', async () => {
     expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
   });
