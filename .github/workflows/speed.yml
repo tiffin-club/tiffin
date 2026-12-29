@@ -88,9 +88,10 @@ jobs:
           done
           echo "ARGS=$args" >> "$GITHUB_ENV"; sleep 3
       - name: Timed
+        timeout-minutes: 25
         run: node tools/iphone/speed.mjs $ARGS --rounds ${{ needs.build.outputs.rounds }} --simulator --clock built/pace.js --out speed 2>&1 | tee speed.log; cat speed/speed.md >> "$GITHUB_STEP_SUMMARY"
       - if: always()
-        run: tail -20 "$RUNNER_TEMP"/*.log
+        run: mkdir -p speed; cp "$RUNNER_TEMP"/*.log speed.log speed/ 2>/dev/null || true; tail -20 "$RUNNER_TEMP"/*.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

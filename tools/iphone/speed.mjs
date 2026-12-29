@@ -20,15 +20,16 @@ export function table(rows) {
 /** The WebDriver a browser is asked by. */
 class Driver {
   constructor(at) { this.at = at; this.id = null; }
-  async ask(method, path, body) {
-    const r = await fetch(this.at + path, { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), v = (await r.json()).value;
+  async ask(method, path, body, ms = 45000) {
+    // A browser that has stopped answering is given up, and the round with it.
+    const r = await fetch(this.at + path, { method, signal: AbortSignal.timeout(ms), headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), v = (await r.json()).value;
     if (v?.error) throw new Error(`${path}: ${v.error}: ${String(v.message).slice(0, 200)}`); return v;
   }
-  async open(caps) { this.id = (await this.ask('POST', '/session', { capabilities: { alwaysMatch: caps } })).sessionId; }
+  async open(caps) { this.id = (await this.ask('POST', '/session', { capabilities: { alwaysMatch: caps } }, 240000)).sessionId; }
   do(method, path, body) { return this.ask(method, `/session/${this.id}${path}`, body); }
   js(script, ...args) { return this.do('POST', '/execute/sync', { script, args }); }
   go(url) { return this.do('POST', '/url', { url }); }
-  close() { return this.ask('DELETE', `/session/${this.id}`).catch(() => undefined); }
+  close() { return this.ask('DELETE', `/session/${this.id}`, undefined, 20000).catch(() => undefined); }
   finger(...actions) { return this.do('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions }] }); }
 }
 
@@ -81,12 +82,12 @@ async function main(argv) {
   for (let i = 0; i < rounds; i++) for (const [name, url] of i % 2 ? [...builds].reverse() : builds) {
     const d = new Driver(at('--driver', 'http://127.0.0.1:4444'));
     try {
-      await d.open(caps); await d.do('POST', '/timeouts', { pageLoad: 60000, script: 30000 }).catch(() => undefined);
+      const from = Date.now(); await d.open(caps); console.log(`${name} ${i}: open in ${Date.now() - from} ms`); await d.do('POST', '/timeouts', { pageLoad: 60000, script: 30000 }).catch(() => undefined);
       const shot = async (n) => { const png = await d.do('GET', '/screenshot').catch(() => null); if (png) writeFileSync(join(out, `${name}-${i}-${n.replace(/\W+/g, '-')}.png`), Buffer.from(png, 'base64')); };
       await round(d, url, clock, (say, row) => { if (say) { notes.push(`${name} ${i}: ${say}`); console.log(`  - ${name} ${i}: ${say}`); } else { rows.push({ name, round: i, ...row }); console.log(JSON.stringify({ name, round: i, ...row })); } }, shot);
       await shot('end');
     } catch (e) { notes.push(`${name} ${i}: ${e.message}`); console.log(`  - ${name} ${i}: ${e.message}`); }
-    await d.close(); await sleep(800);
+    await d.close(); await sleep(800); writeFileSync(join(out, 'speed.json'), JSON.stringify({ rows, notes }, null, 1));
   }
   const t = table(rows), names = builds.map(([n]) => n), cell = (c) => (c?.n ? `${c.p} / ${c.g} / ${c.s}` : '-');
   const md = [`First frame / longest still / stuck over 50 ms, ms, the middle of ${rounds} rounds`, '', `| | ${names.join(' | ')} |`, `|---|${names.map(() => '---').join('|')}|`, ...t.map((r) => `| ${r.step} | ${names.map((n) => cell(r.by[n])).join(' | ')} |`)].join('\n');
