@@ -6,9 +6,9 @@ import { Back, Find } from './icons.js';
 import { backCloses } from './opener.js';
 import { titleParts } from './titleparts.js';
 
-/** Which works the index shows: every Lounge work, the person's uploads, or what they saved. */
-export type Which = 'all' | 'mine' | 'saved';
-const NAMES: [Which, string][] = [['all', 'All'], ['mine', 'Mine'], ['saved', 'Saved']];
+/** Which works the index shows: every Lounge work, the person's uploads, or what they played or saved. */
+export type Which = 'all' | 'mine' | 'played' | 'saved';
+const NAMES: [Which, string][] = [['all', 'All'], ['mine', 'Mine'], ['played', 'Played'], ['saved', 'Saved']];
 
 /** Every work by its picture and name, narrowed by what is typed. */
 export function Index({ at = 'all', works, onOpen, onClose, hidden = false }: { /** Which it opens on. */ at?: Which; works: Record<Which, PageInfo[]>; onOpen: (which: Which, id: string) => void; onClose: () => void; /** A work opened from here stands over it: it waits where it was. */ hidden?: boolean }): JSX.Element {

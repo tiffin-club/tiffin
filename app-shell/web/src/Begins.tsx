@@ -1,6 +1,6 @@
 import { useMemo, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { PageInfo } from './api.js';
-import { besideIt } from './begins.js';
+import { besideIt, ROW } from './begins.js';
 import { faceOf } from './badge.js';
 import { Who } from './Beside.js';
 import { lean } from './hand.js';
@@ -12,7 +12,7 @@ type Opens = (line: PageInfo[], id: string) => void;
 /** Works of others in Mine: what the person played, and what they saved. A row with nothing in it is not there. */
 export const Rows = ({ of, onOpen }: { of: { name: string; works: PageInfo[] }[]; onOpen: Opens }): JSX.Element => <div className="beg-rows">{of.filter((r) => r.works.length > 0).map((r) => <section key={r.name} aria-label={r.name}>
   <h3>{r.name}</h3>
-  <div className="beg-row">{r.works.map((p) => <button key={p.id} className="tap" type="button" data-page={p.id} aria-label={p.title} onClick={() => onOpen(r.works, p.id)}>
+  <div className="beg-row">{r.works.slice(0, ROW).map((p) => <button key={p.id} className="tap" type="button" data-page={p.id} aria-label={p.title} onClick={() => onOpen(r.works, p.id)}>
     <i style={faceOf(p, '').look} /><b>{titleParts(p.title).name}</b>{p.maker && <span><Who name={p.maker.name} picture={p.maker.picture} />{p.maker.name}</span>}
   </button>)}</div>
 </section>)}</div>;
