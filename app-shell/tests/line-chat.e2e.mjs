@@ -23,7 +23,7 @@ const own = { at: `${A}@3`, more: 0, nodes: [
 const lounge = { at: C, more: 0, nodes: [step(C, null, 'Harbour under snow', 0, 0, { maker: 'mina', current: true }), step(D, null, 'Snow, for two', 1, 1, { maker: 'theo', current: true, made_from: C })] };
 const mine = { [A]: { title: 'Harbour', html: html('a', 2), stamp: 'a.1', version: 3, line: own }, [B]: { title: 'Harbour at night', html: html('b', 3), stamp: 'b.1', version: 2, line: { ...own, at: `${B}@2` } } };
 /** Theirs, made from a work they came to by its link: alone in its line, which names that one. */
-const linked = { at: `${E}@1`, more: 0, from: { id: F, title: 'Harbour at noon' }, nodes: [step(E, 1, 'Harbour at dusk', 0, 0, { made_from: F, changed: 'The sun goes down', current: true })] };
+const linked = { at: `${E}@1`, more: 0, from: { id: F, title: 'Harbour at noon' }, nodes: [step(E, 1, 'Harbour at dusk', 0, 0, { made_from: F, words: 'Make it later in the day', changed: 'The sun goes down', current: true })] };
 mine[E] = { title: 'Harbour at dusk', html: html('e', 2), stamp: 'e.1', version: 1, line: linked };
 const open = { [C]: { page: C, html: html('c', 4), data: null, line: lounge }, [D]: { page: D, html: html('d', 1), data: null, line: { ...lounge, at: D } } };
 
@@ -130,7 +130,8 @@ try {
       const c = await opened(card, { page: E, title: 'Harbour at dusk' }, {}, { width: 390, height: 844 }), v = c.view;
       await until('the page playing', async () => (await is(v)) === 'e');
       await spread(v); await fits(v, 'made by a link'); await shot(c, 'line-linked');
-      same([await v.locator('.step').count(), await v.locator('.told span').textContent()], [1, 'The sun goes down\nMade from Harbour at noon'], 'what it was made from, by name');
+      same([await v.locator('.step').count(), await v.locator('.told span').textContent()], [1, 'Made from Harbour at noon\nThe sun goes down'], 'what it was made from, by name');
+      same(await v.locator('.told span').evaluate((e) => e.scrollHeight <= e.clientHeight), true, 'and nothing of it cut');
       await v.locator('.step[aria-checked=true]').press('ArrowLeft'); same(await v.locator('.step[aria-checked=true]').count(), 1, 'nowhere to go from there');
       await c.page.context().close();
     })(),
