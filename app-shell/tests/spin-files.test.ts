@@ -19,7 +19,7 @@ const hex = (t: string): string => createHash('sha256').update(t).digest('hex');
 /** A picture told from another by its last byte. */
 const png = (n: number): string => Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, n]).toString('base64');
 type Out = { content: { type: string; text?: string }[]; isError?: boolean; structuredContent?: { page?: string } };
-type Box = { files: { name: string; base64: string }[]; loads: { steps: Record<string, unknown>[] }[] };
+type Box = { page?: string; files: { name: string; base64: string }[]; loads: { steps: Record<string, unknown>[] }[] };
 /** Each step answered by what it is, as the browser does. */
 const ANSWERS = (b: Box): Response => Response.json({ outs: b.loads.map(({ steps }) => ({ ok: true, errors: [], asked: [], seen: steps.filter((s) => s.shot).map((_, i) => ({ moved: i ? 0.25 : null, flat: false })), outputs: steps.map((s) => { const e = String(s.eval ?? '');
   return s.shot ? '/9j/AAAA' : s.touch ? [[10, 10], [80, 20]] : e.includes('tiffinseek') ? [1.5, false] : e.includes('checkVisibility') ? 'Ben' : e.includes('__tiffinT0') ? 7 : e.includes('__tiffinFrames') ? 4 : []; }) })) });
@@ -105,5 +105,60 @@ describe('a work made from another', () => {
   it('is told of, where its code is read and where an ask is taken, that they come with it', async () => {
     const w = await world(), [, c] = await w.boat(), read = text(await w.ai('Ben', 'get_page_source', { id: c }));
     expect(read).toMatch(/publish_page with made_from pg_[a-z0-9]+/); expect(read).toMatch(/its files come with it/i); expect(read).not.toContain('copy_template');
+  });
+});
+
+describe('a work made from another by what changes in it', () => {
+  const EDIT = [{ find: '<p>Ana</p>', put: '<p>Ben</p>' }];
+  const html = (w: Awaited<ReturnType<typeof world>>, id: string): string => new TextDecoder().decode(w.kept.get(`pages/${id}/index.html`));
+  it('is the original with that in it and its files, and leaves the original as it is', async () => {
+    const w = await world(), [a, c] = await w.boat(), was = html(w, a), id = await w.put('Ben', { made_from: c, edits: EDIT });
+    expect(html(w, id)).toContain('<p>Ben</p>'); expect(html(w, id)).not.toContain('<p>Ana</p>'); expect(html(w, id)).toContain('A low sun');
+    expect(w.files(id)).toEqual({ 'sun.png': 1, 'sound/oar.png': 2 }); expect([html(w, a), html(w, c)]).toEqual([was, was]);
+  });
+  it('may change a text file of it too', async () => {
+    const w = await world(), js = (s: string): string => Buffer.from(s).toString('base64');
+    const [, c] = await w.boat({ html: floorPage('<p>Ana</p><script src="assets/sail.js"></script>'), assets: [{ name: 'assets/sail.js', base64: js("document.title = 'white';") }, { name: 'assets/sun.png', base64: png(1) }] });
+    const id = await w.put('Ben', { made_from: c, edits: [...EDIT, { file: 'sail.js', find: 'white', put: 'violet' }] });
+    expect(new TextDecoder().decode(w.kept.get(`pages/${id}/assets/sail.js`))).toBe("document.title = 'violet';"); expect(w.files(id)).toHaveProperty('sun.png', 1);
+  });
+  it('comes to the ask it was made for, and sent again is answered with the same work', async () => {
+    const w = await world(), [, c] = await w.boat(), { ask } = await w.app('Ben', `/api/pages/${c}/asks`, { words: 'Put my name on it' }) as unknown as { ask: { id: string } };
+    const told = text(await w.ai('Ben', 'take_ask', { id: ask.id })); expect(told).toMatch(/publish_page, made_from pg_[a-z0-9]+ and ask ak_[a-z0-9]+\.[\s\S]*Send edits, only what changes/);
+    const send = { subject: 'Boats', title: 'Mine', made_from: c, ask: ask.id, edits: EDIT, change_description: 'Ben on it' }, one = await w.ai('Ben', 'publish_page', send), two = await w.ai('Ben', 'publish_page', send);
+    expect(one.structuredContent?.page).toMatch(/^pg_/); expect(two.structuredContent?.page).toBe(one.structuredContent?.page);
+    expect(w.raw.prepare('SELECT state, made_id FROM asks WHERE id = ?').get(ask.id)).toEqual({ state: 'done', made_id: one.structuredContent?.page });
+  });
+  it('is previewed so, and goes up as it was previewed', async () => {
+    const w = await world(), [, c] = await w.boat(); w.eyes(true);
+    const page = { made_from: c, edits: EDIT }, look = await w.ai('Ben', 'preview_page', page); expect(look.isError, text(look)).toBeFalsy();
+    expect(w.sent[0]!.page).toContain('<p>Ben</p>'); expect(w.sent[0]!.files.map((f) => f.name).sort()).toEqual(['sound/oar.png', 'sun.png']);
+    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', ...page }))).not.toContain('it has not been through preview_page');
+    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', made_from: c, edits: [{ find: '<p>Ana</p>', put: '<p>Bo</p>' }] }))).toContain('it has not been through preview_page');
+  });
+  it.each([
+    ['with no word of what it is made from', { made_from: undefined }, /made_from/],
+    ['beside the whole html', { html: floorPage('<p>x</p>') }, /not both/],
+    ['of words that do not stand there', { edits: [{ find: '<p>Zoe</p>', put: '' }] }, /is not there, letter for letter/],
+    ['of words that stand there twice', { edits: [{ find: 'section', put: 'div' }] }, /stands \d+ times there/],
+    ['of nothing', { edits: [] }, /edits is a list/],
+  ])('is not kept, nor previewed, and is told why: %s', async (_, more, why) => {
+    const w = await world(), [, c] = await w.boat(), args = { subject: 'Boats', title: 'Mine', made_from: c, edits: EDIT, ...more }, n = w.kept.size;
+    const r = await w.ai('Ben', 'publish_page', args); expect(r.isError, text(r)).toBe(true); expect(text(r)).toMatch(why); expect(w.kept.size).toBe(n);
+    w.eyes(true); const { subject: _s, title: _t, ...page } = args, look = await w.ai('Ben', 'preview_page', page); expect(look.isError).toBe(true); expect(text(look)).toMatch(why); expect(w.sent).toEqual([]);
+  });
+  it('is made of what plays, and never of what its maker has not shown yet', async () => {
+    const w = await world(), [a, c] = await w.boat();
+    await w.ai('Ana', 'update_page', { id: a, edits: [{ find: '<p>Ana</p>', put: '<p>Ana, not shown yet</p>' }], change_description: 'Not yet', hold: true });
+    const r = await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', made_from: c, edits: [{ find: 'not shown yet', put: 'seen' }] }); expect(text(r)).toMatch(/is not there, letter for letter/);
+    expect(html(w, await w.put('Ben', { made_from: c, edits: EDIT }))).toContain('<p>Ben</p>');
+  });
+  it('is not made of what its maker keeps closed', async () => {
+    const w = await world(), [a, c] = await w.boat(); await allowRemix(w.env.DB, 'Ana', a, false);
+    const r = await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', made_from: c, edits: EDIT }); expect(r.isError).toBe(true); expect(text(r)).toMatch(/made_from takes a page of theirs/);
+  });
+  it('is told of where a part of the original is looked for', async () => {
+    const w = await world(), [, c] = await w.boat();
+    expect(text(await w.ai('Ben', 'get_page_source', { id: c, find: ['Ana'] }))).toMatch(/publish_page with made_from pg_[a-z0-9]+ and edits/);
   });
 });
