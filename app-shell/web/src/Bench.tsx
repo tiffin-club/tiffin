@@ -9,7 +9,7 @@ import { Heart, Lock } from './icons.js';
 import { Soft } from './Light.js';
 import { lineOfCover } from './mine-open.js';
 import { behind, lean } from './hand.js';
-import { AT, Got, HANDS, numbersOf, Small, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
+import { AT, Got, HANDS, numbersOf, Shot, Small, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
 import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 import { useVersions } from './versions.js';
@@ -32,15 +32,15 @@ const framed = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-fl
   <div className="bench-wide"><Soft picture={p} n={3} /><Soft picture={p} n={3} /><Soft picture={p} n={3} /></div><img src={p} alt="" draggable={false} onLoad={(e) => e.currentTarget.toggleAttribute('data-lies', e.currentTarget.naturalWidth > 1.2 * e.currentTarget.naturalHeight)} /></>);
 const lit = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat" style={{ background: p }} /> : <Soft picture={p} n={8} />);
 
-interface Row { key: string; name: string; when: string; picture?: string; color: string; likes?: number; now?: boolean; go: () => void }
+interface Row { key: string; /** Which version or chapter it is. */ n: number | null; name: string; when: string; picture?: string; color: string; likes?: number; now?: boolean; go: () => void }
 interface Does2 { onPlay: (c: Cover) => void; onMore: (id: string) => void; onChange: ((c: Cover) => void) | undefined; onVersion: (c: Cover, n: LineNode) => void; onChapter: (c: Cover, id: string) => void; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined }
 
 function Lies({ c, card, p, stand, asked, own, does }: { c: Cover; card: Card; p: PageInfo | undefined; stand: (Stand & { open: boolean }) | undefined; asked: string | undefined; own: PageInfo[]; does: Does2 }): JSX.Element {
   const { versions, spins } = numbersOf(c, own), nodes = useVersions(c), chapters = c.count > 1 && !c.lined ? lineOfCover(c) : undefined, [seen, setSeen] = useState<string | null>(null), rests = useRef(0);
   const own1 = c.cover ? shotFor(c.cover) : c.color;
-  const rows: Row[] = chapters ? [...chapters].reverse().map((x) => ({ key: x.id, name: x.title, when: '', color: x.color, ...(x.cover ? { picture: x.cover } : {}), now: x.id === c.id, go: () => does.onChapter(c, x.id) }))
-    : nodes ? nodes.map((n) => ({ key: String(n.version), name: n.words ?? n.changed ?? c.subject, when: n.at ? dayName(n.at) : '', color: c.color, ...(n.current && c.cover ? { picture: shotFor(c.cover) } : n.picture ? { picture: n.picture } : {}), ...(n.likes ? { likes: n.likes } : {}), now: n.current, go: () => does.onVersion(c, n) }))
-    : [{ key: 'now', name: asked ?? c.subject, when: dayName(c.latest), color: c.color, ...(c.cover ? { picture: shotFor(c.cover) } : {}), now: true, go: () => does.onPlay(c) }];
+  const rows: Row[] = chapters ? chapters.map((x, i) => ({ key: x.id, n: i + 1, name: x.title, when: '', color: x.color, ...(x.cover ? { picture: x.cover } : {}), now: x.id === c.id, go: () => does.onChapter(c, x.id) })).reverse()
+    : nodes ? nodes.map((n) => ({ key: String(n.version), n: n.version, name: n.words ?? n.changed ?? c.subject, when: n.at ? dayName(n.at) : '', color: c.color, ...(n.current && c.cover ? { picture: shotFor(c.cover) } : n.picture ? { picture: n.picture } : {}), ...(n.likes ? { likes: n.likes } : {}), now: n.current, go: () => does.onVersion(c, n) }))
+    : [{ key: 'now', n: 1, name: asked ?? c.subject, when: dayName(c.latest), color: c.color, ...(c.cover ? { picture: shotFor(c.cover) } : {}), now: true, go: () => does.onPlay(c) }];
   useEffect(() => { setSeen(null); return () => clearTimeout(rests.current); }, [c.id]);
   const rest = (r: Row | null): void => { clearTimeout(rests.current); if (!r) { setSeen(null); return; } rests.current = window.setTimeout(() => setSeen(r.picture ?? null), BENCH.rest); };
   const shows = seen ?? own1, at = (e: { target: EventTarget }): Row | undefined => rows.find((r) => r.key === (e.target as Element).closest<HTMLElement>('.bench-row')?.dataset.at);
@@ -60,7 +60,7 @@ function Lies({ c, card, p, stand, asked, own, does }: { c: Cover; card: Card; p
       </div>
       <h3>{chapters ? 'Chapters' : 'Versions'}<em>{chapters ? c.count : versions}</em>{spins > 0 && <>Spin-offs<em>{spins.toLocaleString('en')}</em></>}</h3>
       <div className="bench-strip" onPointerOver={(e) => { if (e.pointerType === 'mouse') rest(at(e) ?? null); }} onPointerLeave={() => rest(null)} onFocus={(e) => { if (e.target.matches(':focus-visible')) setSeen(at(e)?.picture ?? null); }} onBlur={() => rest(null)}>
-        {rows.map((r) => <button key={r.key} className="bench-row tap" type="button" data-at={r.key} data-now={r.now ? '' : undefined} onClick={r.go}><i style={faceOf({ color: r.color, ...(r.picture ? { cover: r.picture } : {}) }, '').look} /><span><b>{r.name}</b><small>{r.when}{r.likes !== undefined && <><Heart size={14} />{r.likes}</>}</small></span></button>)}
+        {rows.map((r) => <button key={r.key} className="bench-row tap" type="button" data-at={r.key} data-now={r.now ? '' : undefined} onClick={r.go}><Shot color={r.color} n={r.n} {...(r.picture ? { picture: r.picture } : {})} /><span><b>{r.name}</b><small>{r.when}{r.likes !== undefined && <><Heart size={14} />{r.likes}</>}</small></span></button>)}
       </div>
     </div>
   </div>;

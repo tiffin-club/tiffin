@@ -3015,7 +3015,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-strip { display: flex; gap: 6px; min-height: 63px; margin: 6px -24px 0; padding: 0 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 24px; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x pan-y; }
 .pile-strip button { flex: none; scroll-snap-align: start; padding: 4px 0; animation: fade 240ms var(--ease) backwards; }
 .pile-strip button:first-child { margin-left: 4px; }
-.pile-strip i { display: block; width: 44px; height: 55px; border-radius: var(--r-s); background: center / cover var(--card); }
+.pile-strip i { width: 44px; height: 55px; border-radius: var(--r-s); background: center / cover var(--card); }
+.pile-strip i, .bench-row > i { display: grid; place-items: center; font-size: var(--fs-4); line-height: 1; font-weight: 500; font-style: normal; font-variant-numeric: tabular-nums; }
 .pile-strip [data-now] i { box-shadow: 0 0 0 2px var(--deep), 0 0 0 4px var(--t1); }
 /* Upright, the first one is smaller, for its versions under it, and the others stand three across. */
 @media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) {
