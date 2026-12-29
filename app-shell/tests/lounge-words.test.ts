@@ -61,6 +61,14 @@ describe('where a page goes, as an agent is told it', () => {
       expect(await put(key, {})).toContain(alone);
     }
   });
+  it('and in the answer that starts one, which is read last before it is sent', async () => {
+    const start = async (more: object, args: Record<string, unknown>): Promise<string> => { const w = world({ phone: 1000, rest: 1000 }, more as Record<string, unknown>), { out } = await w.call('start_page_upload', args); return out.content.map((c) => c.text).join('\n'); };
+    for (const args of [{ kind: 'html' }, { kind: 'bundle' }, { kind: 'bundle', then: { tool: 'publish_page', arguments: { subject: 'Tides', title: 'Tides' } } }]) {
+      const on = await start(ON, args), off = await start({}, args);
+      expect(on).toMatch(ITSELF); expect(on).toContain('personal'); expect(on).not.toMatch(ALONE);
+      expect(off).toMatch(ALONE); expect(off).not.toMatch(ITSELF);
+    }
+  });
   it('is said to the person too, as they let an app in', async () => {
     const page = (lounge: boolean): Promise<string> => consentPage({ app: 'Claude', back: 'https://claude.ai/api/mcp/auth_callback', who: 'a@b.c', csrf: 'x', scopes: ['pages:create'], lounge }).text();
     expect(await page(true)).toContain('Add pages to your Mine and the Lounge');

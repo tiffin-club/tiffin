@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openPage, pageAction } from '../src/connector/card.js';
 import { goNow, onlyMe, setOnlyMe, WAIT_MS } from '../src/page/byitself.js';
-import { ARM_MS, FIRST_MS, TEN, armed, minsOf, reads, ringOf, told, whereSays, type Stand } from '../web/src/stands.js';
+import { ARM_MS, FIRST_MS, TEN, armed, minsOf, onlyYours, reads, ringOf, told, whereSays, type Stand } from '../web/src/stands.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
 /* One button says where a work stands to the Lounge, and is the one place it is changed: held on its way, it goes on from there. */
@@ -35,6 +35,9 @@ describe('what the button says and does', () => {
   it('stands under the first work as a line of small words, a whole tap high and with nothing filled behind it', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), rule = /^\.pile-where \.whr \{([^}]*)\}/m.exec(css)?.[1] ?? '';
     expect(rule).toMatch(/height: 44px;/); expect(rule).toMatch(/font-size: var\(--fs-2\);/); expect(rule).not.toMatch(/background/);
+  });
+  it('a change that waits is told as a new version, never as if the work itself were hidden', () => {
+    expect([onlyYours({ open: true }, true), onlyYours({ open: false }, true), onlyYours({ open: false }, undefined)]).toEqual(['New version, only you', 'Only you', 'Only you']);
   });
   it('one work stands in one place', () => {
     expect(whereSays({ in: true, goes: 5 })).toEqual({ st: 'in' });
