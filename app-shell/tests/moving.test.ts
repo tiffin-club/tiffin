@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parseAst } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aloneNow, followsHands, LEFT_MS, movingNow, moves, onceStill, onAlone, setAlone, SETTLES_MS } from '../web/src/moving.js';
 
@@ -64,13 +65,25 @@ describe('a work while the app moves', () => {
     const { pins } = await import('../web/src/moving.js'); let tell = (): void => undefined, watching = true;
     vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { tell = f; } observe() {} disconnect() { watching = false; } });
     const place = { clientWidth: 369, clientHeight: 407 }, style: Record<string, unknown> = { removeProperty: (k: string) => { delete style[k]; } }, size = (): unknown => [style.width, style.height];
+    let hand = null as ((e: unknown) => void) | null; vi.stubGlobal('addEventListener', (_: string, f: (e: unknown) => void) => { hand = f; }); vi.stubGlobal('removeEventListener', () => { hand = null; });
     const off = pins({ parentElement: place, style } as never); expect(size()).toEqual(['369px', '407px']);
     moves(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell(); expect(size()).toEqual(['369px', '407px']);
     vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
     // Gone and back before the app was still: nothing is laid out at all.
     moves(); Object.assign(place, { clientWidth: 369, clientHeight: 407 }); tell(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell();
     vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    // It has room it does not fill, and a finger begins to draw it in: it fills it now.
+    moves(); Object.assign(place, { clientWidth: 400, clientHeight: 700 }); tell(); hand!({ buttons: 1, clientX: 5, clientY: 300 }); expect(size()).toEqual(['393px', '659px']);
+    hand!({ buttons: 1, clientX: 5, clientY: 280 }); expect([size(), hand]).toEqual([['400px', '700px'], null]);
     off(); expect([size(), watching]).toEqual([[undefined, undefined], false]);
+  });
+  it('one laid out anew as it waits draws the one frame of it, and waits on', () => {
+    const one = src.slice(src.indexOf('  function run(id, f, t) {'), src.indexOf('  window.requestAnimationFrame = frame;'));
+    let queue: ((t: number) => void)[] = [], n = 0; const RAF = (f: (t: number) => void): number => queue.push(f), turn = (): void => { const q = queue; queue = []; for (const f of q) f(0); };
+    const w = new Function('RAF', 'NOW', 'yields', `var still = false, lost = 0, cost = 0, gated = [];\n${one}\nreturn { drawsLaid, run, held: function() { return gated.length; } };`)(RAF, () => 0, () => true) as { drawsLaid(): void; run(id: number, f: () => void, t: number): void; held(): number };
+    const f = (): void => { n++; w.run(1, f, 0); };
+    w.run(1, f, 0); expect([n, w.held()]).toEqual([0, 1]);
+    w.drawsLaid(); turn(); turn(); expect([n, w.held()]).toEqual([1, 1]);
   });
 });
 
@@ -84,5 +97,15 @@ describe('what is not seen is not painted', () => {
   it('the shadow of a hundred small works is a picture of one, never blurred for each', () => {
     const rule = css.match(/\.old-hand > i\.pile-back, \.old-hand > \.pile-front \{[^}]*\}/)![0];
     expect(rule).toContain("border-image: url('./soft-old.png') 80 / 40px / 16px"); expect(rule.match(/box-shadow:[^;]*/)![0]).toBe('box-shadow: 0 0 0 1.5px var(--deep)');
+  });
+});
+
+describe('the bridge is one function', () => {
+  // A second `var laid` beside `function laid` is no error, and the first is gone: what a live pipe says never reached the page (12-29).
+  it('in which no name is given twice', () => {
+    type Node = { type: string; expression?: Node; callee?: Node; body?: Node[] | { body: Node[] }; id?: { name: string }; declarations?: { id: { name: string } }[] };
+    const file = parseAst(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8')) as unknown as { body: Node[] }, whole = file.body[0]!.expression!.callee!.body as { body: Node[] };
+    const names = whole.body.flatMap((s) => s.type === 'FunctionDeclaration' ? [s.id!.name] : s.type === 'VariableDeclaration' ? s.declarations!.map((d) => d.id.name) : []);
+    expect(names.length).toBeGreaterThan(100); expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 });

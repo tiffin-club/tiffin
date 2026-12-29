@@ -35,14 +35,22 @@ export const small = (): boolean => typeof matchMedia === 'function' && matchMed
 
 /**
  * A work beside the one looked at keeps the size it is laid out in, though its place changes under a press (its card to the whole screen, and
- * back): laid out anew it draws itself anew, whole, on the thread the press waits for. It takes its new size once the app is still. Undone, it fits its place.
+ * back): laid out anew it draws itself anew, whole, on the thread the press waits for. It takes its new size once the app is still,
+ * or as a finger begins to draw it in while its place has grown: it would come in short of its edges. Undone, it fits its place.
  */
 export function pins(f: HTMLElement): () => void {
   const place = f.parentElement, size = (): [number, number] => [f.parentElement?.clientWidth ?? 0, f.parentElement?.clientHeight ?? 0];
   if (!place || typeof ResizeObserver !== 'function') return () => undefined;
   let at = size(), off = (): void => undefined;
   const lay = (): void => { at = size(); if (at[0] && at[1]) { f.style.width = `${at[0]}px`; f.style.height = `${at[1]}px`; } };
-  const ro = new ResizeObserver(() => { const [w, h] = size(); off(); if (w !== at[0] || h !== at[1]) off = onceStill(lay); });
+  let from: PointerEvent | null = null;
+  const drawn = (e: PointerEvent): void => { if (!e.buttons) return; from ??= e; if (Math.hypot(e.clientX - from.clientX, e.clientY - from.clientY) > 10) { off(); lay(); } };
+  const waits = (): (() => void) => {
+    from = null; const [w, h] = size(), still = onceStill(() => { off(); lay(); }), grew = w > at[0] || h > at[1];
+    if (grew) addEventListener('pointermove', drawn, { capture: true, passive: true });
+    return () => { still(); removeEventListener('pointermove', drawn, { capture: true }); };
+  };
+  const ro = new ResizeObserver(() => { const [w, h] = size(); off(); if (w !== at[0] || h !== at[1]) off = waits(); });
   lay(); ro.observe(place);
   return () => { ro.disconnect(); off(); f.style.removeProperty('width'); f.style.removeProperty('height'); };
 }
