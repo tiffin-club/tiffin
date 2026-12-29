@@ -391,7 +391,7 @@ _Avoid_: link (that plays the page for whoever has it), node, permalink
 What a person has of tiffin (src/membership/tier.ts): **Free**, **Pro**, **Max** or **Team**. It is read each time from what they pay for, as whoever sells it for tiffin
 says, and is Pro too for a library's steward while somebody else's work in the Lounge stands on that library and names its licence. Publishing, playing,
 sharing and going on from a work ask for none, and one work may be as large for everyone. What a membership limits is how much a person's works
-weigh together and how often a month tiffin plays them to check them. Over it nothing is refused or taken down: the work is up, its link plays, and
+weigh together and how often a month tiffin's own browser plays something for them, a preview as well as a check. Over it nothing is refused or taken down: the work is up, its link plays, and
 its check waits, with its place in the Lounge. The limits hold only where the place says so (`MEMBERSHIPS`).
 _Avoid_: subscription (a page fixed to look at again), plan, account type, credits
 

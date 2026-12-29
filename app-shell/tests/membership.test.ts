@@ -99,7 +99,7 @@ describe('a work put up over the limit', () => {
   it('is up and plays by its link at once; its check waits, and so does its place in the Lounge', async () => {
     const w = world({ phone: 1000, rest: 1000 }, { MEMBERSHIPS: 'on', VAULT_SECRET: btoa('7'.repeat(32)) });
     w.raw.prepare("INSERT INTO spend (key, day, n) VALUES ('look:g_1', ?, ?)").run(new Date().toISOString().slice(0, 10), limitsOf('free').checks);
-    const r = (await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: html('tide'), lounge: true, model: 'claude-opus-5-6' })).out.content[0]!.text, id = /id: (pg_[a-z0-9]+)/.exec(r)![1]!;
+    const r = (await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: html('tide'), lounge: true, model: 'unknown' })).out.content[0]!.text, id = /id: (pg_[a-z0-9]+)/.exec(r)![1]!;
     expect(r).toMatch(/link: https:/);
     expect(r).toMatch(/this month/);
     expect([w.n.calls, w.page(id).lounge_at]).toEqual([0, null]);
