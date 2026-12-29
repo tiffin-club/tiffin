@@ -118,7 +118,7 @@ export function DetailsView({ d, cat, line, onLine, onLink, exportFrom, onAllowR
     ? <button className="row tap" type="button" data-danger="" data-armed={armed ? '' : undefined} aria-label={armed ? 'Stop link for good' : undefined} onClick={() => { if (reportTap(armed) === 'arm') setArmed(true); else { setArmed(false); onLink(true); } }}><span className="row-mark"><Hide /></span>Stop link</button>
     : <span className="row" data-done="">Link stopped</span>) : null;
   return <>
-    <div className="about">
+    <div className="more-about">
       {d.subtitle && <p className="says">{d.subtitle}</p>}
       {counts && <p className="counts">{counts}</p>}
       {(d.views ?? 0) > 0 && <small className="made-by">{d.byLink ?? 0} by link · {d.byLounge ?? 0} from the Lounge</small>}

@@ -21,7 +21,7 @@ const reads = async (name) => { for (const b of ['.about-back', '.about-play']) 
   check(by >= 4.5, `${name}: ${b} reads on its glass, ${by.toFixed(1)} to 1`); } };
 const now = async () => (await frames()).sort((a, b) => b.n - a.n)[0];
 try {
-  for (const [n, c] of [['Harbour', '#22605a'], ['Orchard', '#e9d3a4']]) { const id = (await ana.j('/api/pages', 'POST', { title: n, subject: n, color: c, html: html(n, c) })).id; sql(`UPDATE pages SET lounge_at = ${Date.now()}, link_gen = 1 WHERE id = '${id}'`); }
+  for (const [n, c] of [['Harbour', '#0b0b0b'], ['Orchard', '#e9d3a4']]) { const id = (await ana.j('/api/pages', 'POST', { title: n, subject: n, color: c, html: html(n, c) })).id; sql(`UPDATE pages SET lounge_at = ${Date.now()}, link_gen = 1 WHERE id = '${id}'`); }
   await p.goto(t.BASE + '/'); await until(() => p.evaluate(() => document.querySelector('.work .card-live[data-drawn]')), 'plays'); await p.waitForTimeout(1500);
   let w = await now(); await p.locator('.work-more').first().click(); await about.waitFor(); await see('lounge', w); await p.locator('.about-back').click(); await about.waitFor({ state: 'detached' }); await p.waitForTimeout(500);
   await p.locator('.work .card').first().click(); await p.waitForTimeout(1200); w = await now(); await p.locator('.view-more').click(); await about.waitFor(); await see('card', w); await p.locator('.about-back').click(); await about.waitFor({ state: 'detached' });
@@ -32,5 +32,11 @@ try {
   await p.evaluate(() => localStorage.setItem('tiffin.look', 'light')); await p.goto(t.BASE + '/'); await until(() => p.evaluate(() => document.querySelector('.work .card-live[data-drawn]')), 'plays, in the light'); await p.waitForTimeout(1500);
   await opened('.work-more', 'lounge-light'); await p.locator('.work .card').first().click(); await p.waitForTimeout(1200); await opened('.view-more', 'card-light');
   await p.locator('.view-play').first().click(); await p.waitForTimeout(1200); await opened('.focus-more', 'full-light'); await p.keyboard.press('r'); await p.waitForTimeout(1200); await opened('.focus-more', 'lying-light');
+  await p.keyboard.press('r'); await p.waitForTimeout(1200); await p.keyboard.press('ArrowDown'); await p.waitForTimeout(1800); await opened('.focus-more', 'black-light');
+  // On a wide screen Details are words on the panel's own glass: nothing of the phone's layer is behind them.
+  const w2 = t.ben.app; await w2.addInitScript(() => localStorage.setItem('tiffin.look', 'light')); await w2.goto(t.BASE + '/'); await until(() => w2.locator('.work .card').count(), 'the desk'); await w2.waitForTimeout(1500); await w2.locator('.lead-play, .work .card').first().click(); await w2.waitForTimeout(1500);
+  if (!(await w2.locator('.focus-more').isVisible().catch(() => false))) { await w2.locator('.beside-play, .view-play').first().click(); await w2.waitForTimeout(1500); }
+  await w2.locator('.focus-more').click(); await w2.waitForTimeout(700); await w2.getByText('Details', { exact: true }).first().click(); await w2.waitForTimeout(900); if (process.env.SHOTS) await w2.screenshot({ path: `${process.env.SHOTS}/desk-details.png` });
+  check(await w2.evaluate(() => { const e = document.querySelector('.more-menu .counts, .more-menu .made-by').parentElement; return getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'; }), 'Details on a wide screen lie on the panel alone');
   check(!ana.errors.length, `no error in the app ${ana.errors}`);
 } finally { await t.done(); }
