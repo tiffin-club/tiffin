@@ -1466,11 +1466,16 @@ export function App(): JSX.Element {
     setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
   };
   useEffect(() => onNames(nameBy), []);
-  /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. */
+  /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. The fronts turn once this one's has come: its place never stands empty. */
   const nameAnew = (p: PageInfo | undefined): void => {
-    void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(([all, one]) => {
+    const was = asWritten();
+    void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(async ([all, one]) => {
+      if (asWritten() !== was) return;
       if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
-      nameBy([...all, ...(one && !one.own ? [one.page] : [])]);
+      const read = [...all, ...(one && !one.own ? [one.page] : [])], front = all.find((x) => x.id === p?.id)?.cover;
+      nameBy(read.map(({ cover: _c, ...x }) => x));
+      await pictured(front && shotFor(front));
+      if (asWritten() === was) nameBy(read);
     });
   };
   // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
