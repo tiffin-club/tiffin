@@ -54,6 +54,25 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     const w = [...filled(words.get(order[a]), k.nums, to).replace(PLACE, '')];
     return w.slice(0, Math.ceil(w.length * k.key.length / order[a].length)).join('') + end;
   }
+  /** A line that comes out of noise letter by letter, as long as it will be from the first: as much of its translation as there is of it, and the noise after. */
+  function decoded(t) {
+    const k = JOINED.test(t) && keyOf(t);
+    if (!k) return null;
+    order = order || [...words.keys()].sort();
+    let a = 0, b = order.length, best = 0, line = '', noise = '';
+    while (a < b) { const m = (a + b) >> 1; if (order[m] < k.key) a = m + 1; else b = m; }
+    // The lines that begin as it does stand to either side of it, those that go with it the longest first.
+    for (const by of [-1, 1]) for (let j = by < 0 ? a - 1 : a, i; order[j]; j += by) {
+      for (i = 0; i < order[j].length && order[j][i] === k.key[i]; ) i++;
+      if (i <= best || !JOINED.test(k.key.slice(0, i))) break;
+      const rest = rawOf({ key: k.key.slice(i), nums: k.nums }), left = order[j].slice(i), most = left.replace(PLACE, '0').length;
+      // Noise is no letter of the page's own tongue, and stands where such letters will.
+      if (JOINED.test(rest) || !JOINED.test(left) || (left.includes('{') ? rest.length < most : rest.length !== most)) continue;
+      best = i; line = order[j]; noise = rest;
+    }
+    const w = line && [...filled(words.get(line), k.nums, to).replace(PLACE, '')];
+    return w ? w.slice(0, Math.floor(w.length * best / line.length)).join('') + noise : null;
+  }
   /** What is written right before a node on its line, with no space between: its last letter as the page wrote it. */
   function lead(n) {
     let p = n.previousSibling;
@@ -73,7 +92,25 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     laid.add(s);
   }
   const written = (n) => { const w = was.get(n); return w && w.says === n.data ? w.was : n.data; };
-  function write(n, t, says) { was.set(n, { was: t, says }); if (n.data !== says) n.data = says; if (says !== t && n.parentElement) sides.observe(n.parentElement); }
+  function write(n, t, says) {
+    const p = n.parentElement;
+    was.set(n, { was: t, says });
+    if (n.data !== says) n.data = says;
+    if (says === t || !p) return;
+    if (worded.has(p)) again(p); else { worded.add(p); sides.observe(p); }
+  }
+  /** A line that changes where it stands is measured anew once it has stood a moment: nothing else tells that it is cut now, or that it no longer is. */
+  const worded = new WeakSet(), stood = new Map();
+  function again(p) {
+    clearTimeout(stood.get(p));
+    stood.set(p, setTimeout(() => {
+      stood.delete(p);
+      if (off || !p.isConnected || [...p.childNodes].some((n) => alone.has(n))) return;
+      const by = [...sized].find(([, g]) => g.lines.some(([l]) => l === p));
+      if (by) undo(by[0]);
+      (by ? by[1].lines.map(([l]) => l) : [p]).forEach((l) => { goes.delete(l); sides.unobserve(l); sides.observe(l); });
+    }, 200));
+  }
 
   /** What is known, by its letters without a space between them. */
   function lines() {
@@ -101,20 +138,42 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       const w = lines().get(close(cells.map(written).join('')));
       if (!w) continue;
       lay(w, '');
-      const apart = !SPACED || /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), parts = apart ? [...w] : w.split(' '), all = cells.length;
-      const share = (i) => (!apart && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
+      // Letters that each have their own place: a word to each where they stand one under another, for it is read across.
+      const placed = /absolute|fixed/.test(getComputedStyle(cells[1].parentElement).position), at = placed ? cells.map((c) => c.parentElement.getBoundingClientRect()) : [];
+      const under = at.length && at.every((r, i) => !i || (Math.abs(r.left - at[0].left) < 2 && r.top > at[i - 1].top)), apart = !SPACED || (placed && !under), parts = apart ? [...w] : w.split(' '), all = cells.length;
+      const share = (i) => ((under || !apart) && parts.length <= all ? parts.slice(i, i + 1) : parts.slice(Math.floor(i * parts.length / all), Math.floor((i + 1) * parts.length / all)));
       let left = parts.length;
       gaps.forEach((c) => write(c, written(c), ''));
       cells.forEach((c, i) => {
         const mine = share(i);
         left -= mine.length;
-        write(c, written(c), (mine.join(apart ? '' : ' ') + (!apart && mine.length && left ? ' ' : '')).replace(/ /g, NBSP));
+        write(c, written(c), (mine.join(apart ? '' : ' ') + (!apart && !under && mine.length && left ? ' ' : '')).replace(/ /g, NBSP));
+        if (placed) { alone.add(c); sides.unobserve(c.parentElement); c.parentElement.style.setProperty('overflow-wrap', 'normal'); }
       });
       return true;
     }
     return false;
   }
 
+  /**
+   * Where a letter's place is moved to, once the page shows it. What the page sets it by, its left edge (0), its middle or
+   * its right one (1), is seen by making it wider for a moment. Only where the page's places are as wide as its letters were.
+   */
+  const seats = new WeakMap(), seated = new IntersectionObserver((es) => es.forEach(({ target: e, isIntersecting }) => {
+    // And once more when the page has had time to lay itself out for its typeface.
+    if (isIntersecting) { seated.unobserve(e); seat(e); setTimeout(() => seat(e), 300); }
+  }));
+  function seat(e) {
+    const own = seats.get(e), was = e.getBoundingClientRect(), mid = (r) => (r.left + r.right) / 2;
+    if (!own || !was.width) return;
+    let by = 0;
+    set([e], () => { const had = e.style.paddingRight; e.style.paddingRight = '20px'; const r = e.getBoundingClientRect(); by = r.width > was.width ? Math.round(1 - 2 * (mid(r) - mid(was)) / (r.width - was.width)) / 2 : 0; e.style.paddingRight = had; });
+    // How far apart the first and the last place in sight are set, beside how far their letters were.
+    const there = own.line.filter((l) => l.getClientRects().length), [a, b] = [there[0], there[there.length - 1]].map((l) => { const r = l.getBoundingClientRect(); return [mid(r) + (by - 0.5) * l.offsetWidth - parseFloat(getComputedStyle(l).marginLeft), r.top, seats.get(l).at(by)]; });
+    const apart = a[2] === b[2] ? 1 : Math.hypot(b[0] - a[0], b[1] - a[1]) / ((b[2] - a[2]) * parseFloat(getComputedStyle(e).fontSize));
+    if (Math.abs(apart - 1) > 0.1) { e.style.marginLeft = ''; return; }
+    e.style.marginLeft = own.move(by).toFixed(3) + 'em';
+  }
   /**
    * Lines set one letter to an element, all of them in one place, each letter put where it goes by the page. They are told
    * apart by the lines that are known, where those are nearly all of it. A letter's place is as wide as the letter was, so
@@ -142,17 +201,29 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     const high = ink.measureText('x').actualBoundingBoxAscent / 100 || 0.5;
     for (const [i, l] of sets) {
       // The spaces the page left in it too: the words are other ones.
-      const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c).replace(/ /g, NBSP))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
+      const own = every.slice(every.indexOf(cells[i]), every.indexOf(cells[i + l - 1]) + 1), rooms = own.map((c) => wide(written(c))), room = rooms.reduce((a, b) => a + b, 0), w = lines().get(text.slice(i, i + l)), small = room * 0.96 / wide(w);
       if (!(small >= 0.45)) continue;
       lay(w, '');
-      const mine = own.map(() => '');
-      let k = 0, end = rooms[0], at = 0;
+      // Set as a word is: a letter goes to the place its middle comes over where the word stands in the middle of the line's room, and is moved to where it is in the word (seat).
+      const mine = own.map(() => ''), from = own.map(() => 0), size = Math.min(1, small), spare = room - wide(w) * size, line = own.map((c) => c.parentElement);
+      let k = 0, end = rooms[0], head = '', left = 0;
       for (const c of w) {
-        const to = at + wide(c) * room / wide(w);
-        while (k < own.length - 1 && (at + to) / 2 > end) end += rooms[++k];
-        mine[k] += c; at = to;
+        // As far as the letters before it go, set together: some stand closer than each alone.
+        const at = wide(head) * size;
+        while (k < own.length - 1 && spare / 2 + at + wide(c) * size / 2 > end) end += rooms[++k];
+        // A space at either end of what a place holds is where it stands, not in it: it may be of another typeface.
+        if (!mine[k] && c !== ' ') from[k] = at;
+        if (mine[k] || c !== ' ') mine[k] += c;
+        head += c;
       }
-      own.forEach((c, k) => { run.set(c, true); write(c, written(c), mine[k].replace(/ /g, NBSP)); alone.add(c); sides.unobserve(c.parentElement); if (small < 1) c.parentElement.style.setProperty('font-size-adjust', (small * high).toFixed(3)); });
+      own.forEach((c, k) => {
+        const e = line[k], says = mine[k].trimEnd(), start = left;
+        left += rooms[k];
+        run.set(c, true); write(c, written(c), says.replace(/ /g, NBSP)); alone.add(c); sides.unobserve(e);
+        if (small < 1) e.style.setProperty('font-size-adjust', (small * high).toFixed(3));
+        seats.set(e, { line, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
+        if (says) seated.observe(e);
+      });
     }
     return run.get(n);
   }
@@ -220,7 +291,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     if (given.here && !p.closest(OWN) && sentenced(n)) return;
     if (letters(t).length === 1 && p.parentElement && (lettered(n) || inRun(n) || spelt(p))) return;
     let out = said(t);
-    if (out === null) out = typed(t, before);
+    if (out === null) out = typed(t, before) ?? decoded(t);
     if (out !== null && p.closest(OWN)) out = null;
     if (out !== null && SPACED && LETTER.test(t[0]) && LETTER.test(out[0])) { const l = lead(n); if (LETTER.test(l) && (JOINED.test(l) || JOINED.test(t[0]))) out = ' ' + out; }
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
@@ -231,7 +302,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
    * beside its own, where the page's own would not, is set smaller with the lines beside it, down to SMALL. It is looked at once
    * it stands still, and again from its own size where it has come to stand otherwise: a page lays itself out late, and moves.
    */
-  const SMALL = 0.6, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
+  const SMALL = 0.6, NEAR = 3, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
   let looks = 0;
   /** How far a box is out of the screen, to either side. */
   const out = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
@@ -253,7 +324,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     }
     return null;
   }
-  function textOff(e, room = 0) { const r = box(e), i = into(e, r, room); return Math.max(out(r), past(e, r), i ? i.far : -Infinity); }
+  function textOff(e, room = NEAR) { const r = box(e), i = into(e, r, room); return Math.max(out(r), past(e, r), i ? i.far : -Infinity); }
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
@@ -264,7 +335,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   function beside(e) {
     let row = e;
     while (out(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
-    const at = box(e), met = into(e, at, 0), all = new Set([e]);
+    const at = box(e), met = into(e, at, NEAR), all = new Set([e]);
     if (met) row = met.row;
     const w = document.createTreeWalker(row, 4);
     for (let n; (n = w.nextNode()); ) {
@@ -301,7 +372,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    const lines = beside(e), full = textOff(e), left = out(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : 0)), puts = [];
+    const lines = beside(e), full = textOff(e), left = out(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : NEAR)), puts = [];
     lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
     puts.forEach(([n, p]) => { n.data = p.was; });
     const own = lines.map((l, i) => textOff(l, room[i]));
@@ -347,8 +418,15 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   // A typeface that comes later sets every line wider or narrower than it was measured.
   if (document.fonts) document.fonts.addEventListener('loadingdone', () => {
     [...sized.keys()].forEach((e) => { undo(e); fit(e); });
-    const w = document.createTreeWalker(document.body || document.documentElement, 4);
-    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && p.says !== p.was && !alone.has(n)) { sides.unobserve(n.parentElement); sides.observe(n.parentElement); } }
+    const w = document.createTreeWalker(document.body || document.documentElement, 4), apart = [];
+    for (let n; (n = w.nextNode()); ) { const p = was.get(n); if (p && alone.has(n)) apart.push(n); else if (p && p.says !== p.was) { sides.unobserve(n.parentElement); sides.observe(n.parentElement); } }
+    // Letters set by themselves are shared out anew: what goes to each place is told by how wide they are.
+    if (off || !apart.length) return;
+    heard(eye.takeRecords());
+    apart.forEach(back);
+    runs = new WeakMap();
+    apart.forEach((n) => { tries.delete(n.parentElement.parentElement); put(n); });
+    eye.takeRecords();
   });
 
   /** What a screen or a reader aloud says of an element beside its text. A loading bar's is for the bridge, which reads it. */
@@ -431,7 +509,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       if (w) was.delete(n);
       if (!p) return;
       last.delete(p);
-      if (alone.has(n)) p.style.removeProperty('font-size-adjust');
+      if (alone.has(n)) { seats.delete(p); ['font-size-adjust', 'overflow-wrap', 'margin-left'].forEach((k) => p.style.removeProperty(k)); }
     };
     if (root.nodeType === 3) { one(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 11) return;
@@ -538,7 +616,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next
       // line. A line of Korean breaks between its words, and no line of Japanese begins with a small letter or a long mark.
       const own = new CSSStyleSheet();
-      own.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : 'body,body *{word-break:normal!important;line-break:strict}'));
+      own.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : `body,body *{word-break:normal!important;${to === 'ja' ? 'word-break:auto-phrase!important;' : ''}line-break:strict}`));
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, own];
       css = own;
       // Japanese and Chinese have their characters from the device (src/play/fonts.ts), from when there are any here.

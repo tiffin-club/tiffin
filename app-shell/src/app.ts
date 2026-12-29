@@ -12,6 +12,7 @@ import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
 import { shootFront } from './tongue/front.js';
 import { isFront, isWords, makeWords, readsIt, wordsDue, type FrontMsg, type WordsMsg } from './tongue/keep.js';
+import { followDue } from './tongue/sent.js';
 import { linkIn, loungeIn, saying } from './tongue/shown.js';
 import type { EngineEnv } from './tongue/translate.js';
 import { isTongue, tongueWanted, type Tongue } from './tongue/which.js';
@@ -215,6 +216,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       if (db && env.R2) ctx.waitUntil(once(db, 'lounge-due', () => goDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'lounge_by_itself', pages: d.length })); }));
       // Works somebody opened whose translation is still to make (src/tongue/keep.ts).
       if (db && env.R2) ctx.waitUntil(once(db, 'words-due', () => wordsDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'words_due', pages: d.length })); }));
+      // Works whose translations a change left behind (src/tongue/sent.ts).
+      if (db && env.R2) ctx.waitUntil(once(db, 'words-follow', () => followDue(env)).then((d) => { if (d?.length) console.log(JSON.stringify({ event: 'words_follow', pages: d.length })); }));
       // The lines a page's changes were told in, past their keeping (src/page/changes.ts); its versions all stay (src/page/versions.ts).
       if (db) ctx.waitUntil(once(db, 'changes', () => purgeChanges(db)));
       // A page 30 days in the Trash is erased (src/page/trash.ts).

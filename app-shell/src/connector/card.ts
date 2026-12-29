@@ -12,7 +12,7 @@ import { SEEN } from '../../web/src/seen-in.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 import { idsOf, madeFrom } from '../page/copy.js';
-import { shownTerms, type OpenSource } from '../page/terms.js';
+import { standsOn, type OpenSource } from '../page/terms.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -575,7 +575,7 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door, ...(await n()) };
   const [line, mine, last, counts, sources] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
-    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env, row.id, person, place), shownTerms(env.DB, row.id).then((t) => t.openSource ?? [])]);
+    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env, row.id, person, place), standsOn(env, row.id, next).then((l) => l ?? [])]);
   return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...(await pictureAt(env, row, last?.version ?? null, origin)), counts, ...(sources.length ? { open_source: sources } : {}), controls: controlsOf(foot, spins, stands), ...door };
 }
 
