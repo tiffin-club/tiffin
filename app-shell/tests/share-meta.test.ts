@@ -49,7 +49,7 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
     // The app says the same as the person goes on from work to work.
     expect(titleOf('One sheet')).toBe('One sheet · tiffin');
     expect(titleOf(null)).toBe('tiffin');
-    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/document\.title = titleOf\(focus && !closed \? page\?\.title : null\)/);
+    expect(readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8')).toMatch(/if \(closed \|\| !wanted\.current\) document\.title = titleOf\(focus && !closed \? page\?\.title : null\)/);
   });
   it('a named page is not answered from the plain shell\'s tag', async () => {
     const r = await open('?p=pg_abcdefghijkl');
