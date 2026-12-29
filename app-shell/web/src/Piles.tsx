@@ -1,11 +1,13 @@
-import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { Ask } from './asking.js';
 import { monthOf } from './sift.js';
-import type { Cover, PageInfo } from './api.js';
+import type { Cover, LineNode, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { behind, lean } from './hand.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
-import { Lock } from './icons.js';
+import { Heart, Lock } from './icons.js';
+import { SIDE } from './sidework.js';
+import { useVersions } from './versions.js';
 import { Where } from './Where.js';
 import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
@@ -13,6 +15,9 @@ import { Face as AiFace } from './AskTalk.js';
 export const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
 /** How many works stand as hands before the rest stand small. */
 export const HANDS = 5;
+/** The same on a phone: the first, and two rows of three. */
+const HANDS_UP = 7;
+const onSide = (f: () => void): (() => void) => { const m = matchMedia(SIDE); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 
 export interface Plays { of: (key: string) => boolean; over: (key: string) => void; out: () => void }
 /** A work as one small picture, on the one behind it. */
@@ -33,6 +38,13 @@ export function Up({ id, onSwitch }: { id: string; onSwitch: ((id: string | null
   useEffect(() => { if (!shows) return; to.current?.(id); return () => to.current?.(null); }, [shows, id]);
   return null;
 }
+/** What a work of theirs got back. */
+export const Got = ({ p, onMore }: { p: PageInfo; onMore: (id: string) => void }): JSX.Element => <button className="pile-got tap" type="button" aria-label={`${p.likes} likes, ${p.comments ?? 0} comments`} onClick={() => onMore(p.id)}><Heart size={20} />{p.likes}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round"><path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-7.500L7.500 20v-3.500H5a1.500 1.500 0 0 1-1.500-1.500V6.500A1.500 1.500 0 0 1 5 5z" /></svg>{p.comments ?? 0}</button>;
+/** Every version of the first one, the newest first, each pressed to be seen: where no bench has room for them. */
+function Strip({ c, onVersion }: { c: Cover; onVersion: (c: Cover, n: LineNode) => void }): JSX.Element {
+  const nodes = useVersions(c);
+  return <div className="pile-strip" role="group" aria-label="Versions">{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><i style={faceOf({ color: c.color, ...(n.current && c.cover ? { cover: c.cover } : n.picture ? { cover: n.picture } : {}) }, '').look} /></button>)}</div>;
+}
 /** How many versions it has, and how many works were made of it. */
 export const numbersOf = (c: Cover, own: PageInfo[]): { versions: number; spins: number } => ({ versions: Math.max(c.versions ?? 1, c.line?.length ?? 1), spins: own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) });
 export const versionsSaid = (n: number): string => (n === 1 ? '1 version' : `${n} versions`);
@@ -50,12 +62,12 @@ export function useOrder(covers: (Cover | null)[], received: Card | undefined, o
   return { mine, due: due.current, first: list.slice(0, hands), same, months: [...months] };
 }
 /** Mine as a column of hands of cards: the work that changed last, large, then the others two by two (every fifth across). */
-export function Piles({ rows, covers, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore }: {
+export function Piles({ rows, covers, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore, onVersion }: {
   /** Beside a work that stands alone. */ rows?: ReactNode; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
   plays: Plays;
-  asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void;
+  asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void; onVersion: (c: Cover, n: LineNode) => void;
 }): JSX.Element {
-  const { mine, first: hands, same, months } = useOrder(covers, received, own, stands, HANDS);
+  const side = useSyncExternalStore(onSide, () => matchMedia(SIDE).matches), { mine, first: hands, same, months } = useOrder(covers, received, own, stands, side ? HANDS : HANDS_UP);
   const pile = (c: Cover | null, i: number): JSX.Element => {
     const card = c ? show(c) : received!;
     const back = c ? behind(c) : card.faces.slice(1).map((f) => ({ color: '', look: f.look }));
@@ -73,14 +85,16 @@ export function Piles({ rows, covers, received, show, all, plays, asks, own, sta
       <div className="pile-head">
         <button className="pile-name tap" type="button" tabIndex={-1} onClick={(e) => open(e.currentTarget.closest('.pile')!.querySelector('.pile-hand')!)}>
           <b>{card.unseen && <i className="cover-new" />}{card.name}</b>
-          {(!hero || !asked) && c && c.lined && <span>{counts}</span>}
-          {!hero && (!c || !c.lined) && <span>{card.count && c && c.count > 1 ? `${card.count} · ${card.day}` : card.day}</span>}
+          {(!hero || !asked) && c && (c.lined || c.count < 2) && <span>{counts}</span>}
+          {!hero && (!c || (!c.lined && c.count > 1)) && <span>{card.count && c ? `${card.count} · ${card.day}` : card.day}</span>}
           {card.ai && <span className="pile-ai"><i className="ask-mark cover-ai" data-has={card.ai.has} aria-hidden="true"><AiFace app={card.ai.name} /></i>{AT[card.ai.has]}</span>}
         </button>
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
       {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || c?.yours) && <p className="pile-tag"><Lock />{onlyYours(at, c?.yours)}</p>}
+      {hero && its && at && at.open && !told(at) && !c?.yours && <Got p={its} onMore={onMore} />}
+      {hero && c && !side && versions > 1 && <Strip key={c.id} c={c} onVersion={onVersion} />}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */

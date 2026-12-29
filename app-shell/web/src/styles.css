@@ -2895,6 +2895,24 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @keyframes goes { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .beside-line > .rg { width: 18px; height: 18px; margin: 0 1px; }
 .pile-tag { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: var(--fs-2); line-height: 18px; font-weight: 500; }
+.pile-strip { display: flex; gap: 6px; min-height: 63px; margin: 6px -24px 0; padding: 0 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 24px; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x pan-y; }
+.pile-strip button { flex: none; scroll-snap-align: start; padding: 4px 0; animation: fade 240ms var(--ease) backwards; }
+.pile-strip button:first-child { margin-left: 4px; }
+.pile-strip i { display: block; width: 44px; height: 55px; border-radius: var(--r-s); background: center / cover var(--card); }
+.pile-strip [data-now] i { box-shadow: 0 0 0 2px var(--deep), 0 0 0 4px var(--t1); }
+/* Upright, the first one is smaller, for its versions under it, and the others stand three across. */
+@media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) {
+  .mfan .pile[data-hero] { --cw: 64%; --ar: 1 / .9; margin-bottom: 36px; }
+  .mfan .pile[data-hero] .pile-hand { margin-bottom: 14px; }
+  .mfan .pile-play { top: calc(84.5cqw - 16px - 52px); }
+  .mfan .piles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 14px; }
+  .mfan .piles > .pile, .mfan .piles > :nth-child(5n+3) { grid-column: auto; --cw: 78%; --ar: 1 / 1.06; }
+  .mfan .piles .pile-hand { margin-bottom: 8px; }
+  .mfan .piles .pile-name b { font-size: var(--fs-8); line-height: 20px; }
+  .mfan .piles .pile-head { gap: 0; }
+  .mfan .piles .pile-more { position: relative; width: 36px; margin: -12px -14px -12px 0; }
+  .mfan .piles .pile-more::after { content: ''; position: absolute; width: 44px; height: 44px; }
+}
 @media (min-width: 600px) {
   .lead-play { left: 28px; bottom: 28px; }
   .olds { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px 24px; }
@@ -3034,8 +3052,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .bench-head h2 { min-width: 0; margin: 0; font-size: var(--fs-19); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; }
 .bench-head .pile-more { display: grid; margin: 0; }
 .bench-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 22px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bench-got { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0; font-size: var(--fs-8); color: var(--t2); font-variant-numeric: tabular-nums; }
-.bench-got svg + svg { margin-left: 8px; }
+.pile-got { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0; font-size: var(--fs-8); color: var(--t2); font-variant-numeric: tabular-nums; }
+.pile-got svg + svg { margin-left: 8px; }
 .bench-do { display: flex; gap: 12px; }
 .bench-do button { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: var(--r-full); font-size: var(--fs-4); font-weight: 500; }
 .bench-play { background: var(--t1); color: var(--deep); }

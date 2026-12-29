@@ -38,6 +38,12 @@ try {
   await until(async () => await seen() === '2', 'the version pressed, and nothing over it');
   await app.mouse.click(68, 56); await until(async () => !(await app.locator('.app[data-view]').count()), 'Back: Mine'); await app.waitForTimeout(700); check(await title() === NAMES.at(-1), 'with the same on the bench'); await tap('.bench-row', 1); await until(async () => await seen() === '2', 'it again');
   await app.waitForTimeout(900); await shot('6-earlier');
+  // Upright: its versions in a strip under the first one, and the others three across.
+  await app.mouse.click(68, 56); await until(async () => !(await app.locator('.app[data-view]').count()), 'Mine once more');
+  await app.setViewportSize({ width: 390, height: 844 }); await app.locator('.mfan .pile-strip button').nth(2).waitFor({ timeout: 6000 }); await app.waitForTimeout(700); await shot('7-upright');
+  check(!(await app.locator('.mbench').count()), 'no bench upright'); check(await app.locator('.piles').evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 3, 'three across');
+  check((await box('.pile-strip i')).slice(2).join() === '44,55' && (await box('.pile-strip button'))[3] >= 44, 'a version is 44 by 55'); check(await app.locator('.mshelves').evaluate((e) => e.scrollWidth <= e.clientWidth), 'nothing hangs over the side');
+  await tap('.pile-strip button', 2); await until(async () => await seen() === '1', 'the first version pressed, and nothing over it'); await app.waitForTimeout(700); await shot('8-upright-version');
   // A change that waits for them: said on the bench, and theirs to see.
   await app.mouse.click(68, 56); await until(async () => !(await app.locator('.app[data-view]').count()), 'Mine at last');
   { sql('UPDATE people SET changes_wait = 1;'); const html = art(NAMES.at(-1), NAMES.length - 1, 3).replace('</h1>', ', 3</h1>'), f = await front(html); await ben.ai('update_page', { id: lead, html, ...f, change_description: 'A door in the hill' }); }
