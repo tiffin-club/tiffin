@@ -61,7 +61,7 @@ try {
   // Signed in by it, new to tiffin: back at the work, by its link, with what they pressed done.
   await Promise.all(Object.entries(ACTS).map(([act, [press, line, there]]) => told(act, async () => {
     const listed = ['save', 'comments', 'follow', 'connect'].includes(act), ctx = await browser.newContext(phone), p = await opened(ctx, listed ? links.open : links.own);
-    await press(p); await p.locator('.reach h1').waitFor({ timeout: 8000 });
+    await press(p).catch(async (e) => { console.log('BTN', act, e.message.split('\n').slice(0,4).join(' / '), await p.evaluate(() => [...document.querySelectorAll('button,a')].filter((b) => b.offsetWidth).map((b) => (b.className + ':' + (b.getAttribute('aria-label') || b.textContent)).slice(0, 60)).join(' | '))); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/fail-${act}.png` }); throw e; }); await p.locator('.reach h1').waitFor({ timeout: 8000 });
     if (await p.locator('.reach h1').innerText() !== line) bad.push(`${act}: it says ${await p.locator('.reach h1').innerText()}`);
     if (await p.locator('.more-menu, .comments, .maker').count()) bad.push(`${act}: something is left under it`);
     await Promise.all([p.waitForNavigation(), p.locator('.signin-go').click()]);
