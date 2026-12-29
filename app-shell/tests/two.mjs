@@ -32,8 +32,9 @@ export async function two(port, { open = false, vars = [] } = {}) {
     // Not a first look: the sign-in that greets a new device (web/src/opening/when.ts) would draw under all of this.
     await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } });
     const j = (path, method = 'GET', body) => app.evaluate(async ([p, m, b]) => (await fetch(p, { method: m, headers: { 'x-tiffin': '1', 'content-type': 'application/json' }, ...(b ? { body: JSON.stringify(b) } : {}) })).json().catch(() => null), [path, method, body]);
-    await app.goto(BASE + '/'); await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
-    const email = (await j('/api/me')).person.email;
+    // Signed in where no app is open: its own first calls, answered in between, would each bring a device, and the sign-in begun on one be asked after on another.
+    await app.goto(BASE + '/manifest.webmanifest'); await j('/auth/test', 'POST', {}); await j('/api/age', 'POST', { year: 1990 }); await j('/api/join', 'POST', {});
+    const email = (await j('/api/me')).person.email; await app.goto(BASE + '/');
     /** Their AI, connected: a call of one of the connector's tools, and its answer in words. */
     const ai = async (tool, args = {}) => { const r = await (await fetch(BASE + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json(); return r.result?.content?.map((c) => c.text ?? '').join('\n') ?? JSON.stringify(r); };
     const stage = async () => {
