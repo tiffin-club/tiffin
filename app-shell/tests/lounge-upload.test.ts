@@ -45,9 +45,9 @@ describe('publish_page and the Lounge', () => {
     }
   });
 
-  it('tells the app to ask the person, and to send true only on their yes', async () => {
+  it('tells the app to send true only where the person said so, and to ask nothing', async () => {
     const w = await world();
     const tool = (await w.call('tools/list', {})).tools!.find((t) => t.name === 'publish_page')!;
-    expect(tool.inputSchema.properties.lounge?.description).toMatch(/Ask the person/);
+    expect(tool.inputSchema.properties.lounge?.description).toMatch(/Only where the person said.*Ask nothing/);
   });
 });
