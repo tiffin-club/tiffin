@@ -12,6 +12,8 @@ import { feed } from '../src/page/feed.js';
 import { detailsOf } from '../src/page/views.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { pressKeep } from './press-keep.js';
+import { twinWorld } from './twin-world.js';
 
 /*
  * Owner 2026-12-28: a page says which open source it stands on — each project's name, repository and licence — and a
@@ -76,18 +78,17 @@ describe('a spin-off list merged by address', () => {
   it('a spin-off says its own list on update, merged with the inherited one: same address updated, a new one joins, [] takes the whole list off', async () => {
     const w = await world(), src = await w.put('ana', { open_source: [THREE, D3] });
     const copied = /id: (pg_[a-z0-9]+)/.exec((await w.call('ben', 'copy_template', { page: (w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(src), await allowRemix(w.db, 'ana', src, true), src) })).text)![1]!;
-    // The original is in the Lounge and stands on both, which each says beside its name (worksOn).
-    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, works: 1 }, { ...D3, works: 1 }]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([THREE, D3]);
     expect(w.index(copied)).toEqual([{ url: THREE.url, name: THREE.name, license: 'MIT', pos: 0 }, { url: D3.url, name: D3.name, license: 'ISC', pos: 1 }]);
     await updatePage(w.env, 'ben', copied, { html: floorPage('<p>ben dawn</p>'), change_description: 'Dawn', open_source: [OWN, { ...THREE, name: 'three' }] });
-    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three', works: 1 }, { ...D3, works: 1 }, OWN]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three' }, D3, OWN]);
     expect(w.index(copied).map((r) => [r.url, r.pos])).toEqual([[THREE.url, 0], [D3.url, 1], [OWN.url, 2]]);
     // Its own agent says it alone: merged into the list it has, with no new version.
     const before = (w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(copied) as { n: number }).n;
     const alone = await w.call('ben', 'update_page', { id: copied, open_source: [OTHER] });
     expect(alone.isError).toBeUndefined();
     expect(alone.text).toContain('name 4 open source');
-    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three', works: 1 }, { ...D3, works: 1 }, OWN, OTHER]);
+    expect((await w.details(copied, 'ben')).openSource).toEqual([{ ...THREE, name: 'three' }, D3, OWN, OTHER]);
     expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(copied) as { n: number }).n).toBe(before);
     // The original stays as it was.
     expect((await w.details(src, null)).openSource).toEqual([THREE, D3]);
@@ -198,56 +199,74 @@ describe('find_in_lounge reads the list through the reverse index', () => {
 });
 
 /*
- * One project's works (opensource.ts worksOn, feed.ts /api/source): what a press on an open source in a page's Details opens.
- * The Lounge's works that stand on it, as cards, and how many; and in Details, how many others there are before the press.
+ * One open source project as a thing of its own (maker.ts builtWith, /api/built): known by its address, with the works of the
+ * Lounge that stand on it and how many. What is not in the Lounge is not told there: a project only such pages stand on
+ * answers as one nobody ever named.
  */
-describe('the Lounge works that stand on one open source project', () => {
-  type Card = { id: string; title: string; likes: number; comments: number; tr: string; maker?: { name: string }; pile?: { n: number } };
-  type Answer = { status: number; body: { name?: string; url?: string; works?: number; pages?: Card[]; error?: string } };
-  const ask = async (w: Awaited<ReturnType<typeof world>>, url: string, env: object = {}): Promise<Answer> => {
-    const r = (await feed(new Request(`${ORIGIN}/api/source?url=${encodeURIComponent(url)}`), { ...w.env, ...env } as never))!;
-    return { status: r.status, body: await r.json() as Answer['body'] };
+describe('one open source project, and the Lounge works that stand on it', () => {
+  type Built = { url: string; name: string; works: number; pages: { id: string }[] };
+  const ask = async (env: object, url: string): Promise<{ status: number; body: Built }> => {
+    const r = (await feed(new Request(`${ORIGIN}/api/built?url=${encodeURIComponent(url)}`), env as never))!;
+    return { status: r.status, body: await r.json() as Built };
   };
-  const sent = (w: Awaited<ReturnType<typeof world>>, id: string, at: number): unknown => w.raw.prepare('UPDATE pages SET lounge_at = ? WHERE id = ?').run(at, id);
+  const NOBODY = 'https://github.com/nobody/nothing', unknown = { status: 200, body: { url: NOBODY, name: 'nothing', works: 0, pages: [] } };
+  type World = Awaited<ReturnType<typeof world>>;
+  const set = (w: World, id: string, sql: string): unknown => w.raw.prepare(`UPDATE pages SET ${sql} WHERE id = ?`).run(id);
 
-  it('are listed as the feed lists them, the latest sent first, to anyone signed out, by the address in any case', async () => {
-    const w = await world(), one = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [{ ...D3, name: 'D3.js' }] }), three = await w.put('ben', { open_source: [D3] }), other = await w.put('ana', { open_source: [OTHER] });
-    [one, two, three, other].forEach((id, i) => sent(w, id, i + 1));
-    w.raw.prepare("INSERT INTO marks (person_id, page_id, kind, at) VALUES ('ben', ?, 'like', 1)").run(one);
-    const { status, body } = await ask(w, 'https://github.com/D3/d3');
-    expect([status, body.name, body.url, body.works]).toEqual([200, 'd3', 'https://github.com/D3/d3', 3]);
-    expect(body.pages!.map((p) => [p.id, p.likes, p.comments])).toEqual([[three, 0, 0], [two, 0, 0], [one, 1, 0]]);
-    const lounge = (await (await feed(new Request(`${ORIGIN}/api/feed?tab=lounge`), w.env as never))!.json() as { pages: Card[] }).pages;
-    expect(body.pages).toEqual(lounge.filter((p) => p.id !== other));
+  it('are those the feed lists, the latest sent first, by its address however it is written', async () => {
+    const w = await world(), one = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [D3] }), other = await w.put('ana', { open_source: [OTHER] });
+    [one, two, other].forEach((id, i) => set(w, id, `lounge_at = ${i + 1}`));
+    for (const url of [D3.url, 'https://github.com/D3/d3', D3.url + '.git', D3.url + '/tree/main', D3.url + '/']) {
+      const { body } = await ask(w.env, url);
+      expect([body.name, body.works, body.pages.map((p) => p.id)], url).toEqual(['d3', 2, [two, one]]);
+    }
+    const lounge = (await (await feed(new Request(`${ORIGIN}/api/feed?tab=lounge`), w.env as never))!.json() as { pages: { id: string }[] }).pages;
+    expect(lounge.map((p) => p.id)).toEqual([other, two, one]);
+    expect((await ask(w.env, 'https://example.com/d3')).status).toBe(404);
   });
-  it('counts and names nothing outside the Lounge: a page in Mine, one taken back, hidden, in the Trash, of another place', async () => {
-    const w = await world(), open = await w.put('ana', { open_source: [D3] }), rest: string[] = [];
-    for (let i = 0; i < 5; i++) rest.push(await w.put('ben', { open_source: [{ ...D3, name: 'my secret chart kit' }, OTHER] }));
-    [open, ...rest.slice(1)].forEach((id, i) => sent(w, id, i + 1));
-    ["lounge_at = NULL", "hidden_at = 1", "deleted_at = 1", "place = 'hermes'"].forEach((set, i) => w.raw.prepare(`UPDATE pages SET ${set} WHERE id = ?`).run(rest[i + 1]!));
-    const { body } = await ask(w, D3.url);
-    expect([body.name, body.works, body.pages!.map((p) => p.id)]).toEqual(['d3', 1, [open]]);
-    // One only such pages stand on is as one nobody ever named.
-    const none = await ask(w, OTHER.url);
-    expect(none).toEqual({ status: 404, body: { error: 'NOT_FOUND' } });
-    expect(await ask(w, 'https://github.com/nobody/nothing')).toEqual(none);
-    expect((await ask(w, 'https://example.com/d3')).status).toBe(404);
-    // Where a twin's Lounge starts over, the works before it are not counted either.
-    expect((await ask(w, D3.url, { LOUNGE_SINCE: '1000' })).status).toBe(404);
+  it.each([
+    ['in Mine alone', 'lounge_at = NULL'], ['hidden by its maker', 'hidden_at = 1'], ['taken down', 'disabled_at = 1'], ['in the Trash', 'deleted_at = 1'],
+    ['of another place', "place = 'hermes'"], ['sent before the Lounge started over', 'lounge_at = 5'], ['another take', "take_of = (SELECT id FROM pages WHERE title = 'Harbour 1')"], ['held on reports', ''],
+  ])('a page %s is not listed, counted or named, and its project is as one nobody named', async (_, sql) => {
+    const w = await world(), env = { ...w.env, LOUNGE_SINCE: '10' }, open = await w.put('ana', { open_source: [D3] }), own = await w.put('ben', { open_source: [{ ...D3, name: 'my secret chart kit' }, OTHER] });
+    set(w, open, 'lounge_at = 20'); set(w, own, 'lounge_at = 30');
+    expect([(await ask(env, D3.url)).body.works, (await ask(env, OTHER.url)).body.works]).toEqual([2, 1]);
+    if (sql) set(w, own, sql); else w.raw.prepare("INSERT INTO page_reports (page_id, reporter, reason, at) VALUES (?, 'ana', 'child', 1)").run(own);
+    const { body } = await ask(env, D3.url);
+    expect([body.name, body.works, body.pages.map((p) => p.id)]).toEqual(['d3', 1, [open]]);
+    expect(await ask(env, OTHER.url)).toEqual({ status: 200, body: { ...unknown.body, url: OTHER.url, name: 'rapier.js' } });
+    expect(await ask(env, NOBODY)).toEqual(unknown);
+  });
+  it('a change of a Lounge work that waits for its maker says nothing of what it stands on until it is up', async () => {
+    const w = await twinWorld(), p = await w.page('staging', 'Tides', 'Tide clock', { open_source: [D3] }), env = w.envOf('staging');
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(p.id);
+    await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>two</p>'), change_description: 'Physics', open_source: [D3, OTHER], hold: true });
+    expect([(await ask(env, D3.url)).body.works, (await ask(env, OTHER.url)).body.works]).toEqual([1, 0]);
+    await pressKeep(env, p.id);
+    expect((await ask(env, OTHER.url)).body.pages.map((x) => x.id)).toEqual([p.id]);
   });
   it('a Lounge copy stands on what its original does, once', async () => {
-    const w = await world(), id = await w.put('ana', { open_source: [D3] }), copy = await copyIdOf(id);
-    const r = await pages(new Request(`${ORIGIN}/api/pages/${id}/share`, { method: 'POST', headers: { cookie: 'tf_sess=' + COOKIE('ana'), 'x-tiffin': '1' }, body: '{}' }), w.env);
-    expect(r!.status).toBe(200);
-    const { body } = await ask(w, D3.url);
-    expect([body.works, body.pages!.map((p) => p.id)]).toEqual([1, [copy]]);
-    // Neither the page nor its copy counts itself among the others.
-    for (const of of [id, copy]) expect((await w.details(of, 'ana')).openSource).toEqual([D3]);
+    const w = await world(), id = await w.put('ana', { open_source: [D3] });
+    expect((await pages(new Request(`${ORIGIN}/api/pages/${id}/share`, { method: 'POST', headers: { cookie: 'tf_sess=' + COOKIE('ana'), 'x-tiffin': '1' }, body: '{}' }), w.env))!.status).toBe(200);
+    const { body } = await ask(w.env, D3.url);
+    expect([body.works, body.pages.map((p) => p.id)]).toEqual([1, [await copyIdOf(id)]]);
   });
-  it('a page in its Details says how many others there are, and nothing where there is none', async () => {
-    const w = await world(), id = await w.put('ana', { open_source: [D3, OWN] }), two = await w.put('ben', { open_source: [D3] }), mine = await w.put('ben', { open_source: [OWN] });
-    [id, two].forEach((x, i) => sent(w, x, i + 1));
-    expect((await w.details(id, null)).openSource).toEqual([{ ...D3, works: 1 }, OWN]);
-    expect((await w.details(mine, 'ben')).openSource).toEqual([{ ...OWN, works: 1 }]);
+  it('goes by the name most of its works give it, and by its own on GitHub where they give it many', async () => {
+    const FONTS = 'https://github.com/google/fonts', w = await world();
+    const put = async (name: string, url: string, at: number): Promise<unknown> => set(w, await w.put('ana', { open_source: [{ name, url }] }), `lounge_at = ${at}`);
+    await put('Michroma (Google Fonts)', FONTS, 1); await put('Song Myung (Google Fonts)', FONTS, 2);
+    await put('MuJoCo', 'https://github.com/google-deepmind/mujoco', 3);
+    for (const [i, name] of ['VCSL', 'VCSL', 'Strings'].entries()) await put(name, 'https://github.com/sgossner/vcsl', 4 + i);
+    expect((await ask(w.env, FONTS)).body.name).toBe('google/fonts');
+    expect((await ask(w.env, 'https://github.com/google-deepmind/mujoco')).body.name).toBe('MuJoCo');
+    expect((await ask(w.env, 'https://github.com/sgossner/vcsl')).body.name).toBe('VCSL');
+  });
+  it('says how many there are where the list is cut short', async () => {
+    const w = await world(), id = await w.put('ana', { open_source: [D3] });
+    set(w, id, 'lounge_at = 1');
+    const cols = (w.raw.prepare("SELECT group_concat(name) AS c FROM pragma_table_info('pages') WHERE name != 'id'").get() as { c: string }).c;
+    for (let i = 0; i < 64; i++) { w.raw.prepare(`INSERT INTO pages (id, ${cols}) SELECT ?, ${cols} FROM pages WHERE id = ?`).run(`pg_more${i}`, id); w.raw.prepare('INSERT INTO page_open_sources (page_id, url, name, pos, at) VALUES (?, ?, ?, 0, 1)').run(`pg_more${i}`, D3.url, 'd3'); }
+    const { body } = await ask(w.env, D3.url);
+    expect([body.works, body.pages.length]).toEqual([65, 60]);
   });
 });

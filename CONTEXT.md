@@ -455,8 +455,7 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details, with how many other works of the Lounge stand on the same (`src/page/opensource.ts` `worksOn`;
-`/api/source` lists them), and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/terms.ts`), is named in its Details and comes with it too, and each project, known by its address, has the works of the Lounge that stand on it (`src/page/maker.ts` `builtWith`); the agent that sends a page is told which libraries its code loads that the list leaves out
 (`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative

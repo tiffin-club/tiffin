@@ -10,9 +10,8 @@ import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
 import { pilesOf, type Pile } from './line.js';
-import { sourceKey, worksOn } from './opensource.js';
-import { repoOf } from './repo.js';
 import { paidFor } from './terms.js';
+import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
 import { inTongue } from '../tongue/keep.js';
 import { tongueOf } from '../tongue/which.js';
@@ -53,21 +52,6 @@ export function byPosted<T>(sent: { at: number; pages: T[] }[], stores: { at: nu
   return [...sent, ...stores].sort((a, b) => b.at - a.at).flatMap((g) => g.pages);
 }
 
-/** What a card counts: its likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts), and its comments; and what it says beside them, who paid and its slides. */
-async function counter(db: D1Database, listed: readonly string[], asker: string | null): Promise<<T extends PageInfo>(x: T) => T> {
-  // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
-  // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
-  const groups = await groupsOf(db, listed);
-  const ids = [...new Set([...groups.values()].flat())], pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
-  const counts = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
-    .bind(asker ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
-  const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
-    .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
-  const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
-  const [paid, slid] = await Promise.all([paidFor(db, groups), slidesFor(db, listed)]);
-  return (x) => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), likes: sum(counts, x.id), comments: sum(said, x.id) });
-}
-
 /** Answers the lists; null for anything else. */
 export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, house = shops?.house ?? [];
@@ -80,8 +64,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   }
   // What stands on one open source project in the Lounge (src/page/maker.ts builtWith).
   if (path === '/api/built' && request.method === 'GET') {
-    const of = url.searchParams.get('url') ?? '';
-    if (!env.DB || of.length > 500 || !/^https:\/\/\S+$/.test(of)) return json({ error: 'NOT_FOUND' }, 404);
+    const of = repoOf(url.searchParams.get('url'));
+    if (!env.DB || !of) return json({ error: 'NOT_FOUND' }, 404);
     return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
@@ -94,20 +78,6 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     if (!/^(pg_[a-z0-9]{1,40}|t-[a-z0-9-]{1,48}(\.\d{1,2})?)$/.test(id)) return json({ error: 'NOT_FOUND' }, 404);
     const r = await followOf(env.DB, p.id, id, b?.on !== false);
     return r === 'ok' ? json({ ok: true, following: b?.on !== false }) : json({ error: r }, r === 'SELF' ? 409 : 404);
-  }
-
-  // The Lounge's works that stand on one open source project (src/page/opensource.ts), asked by the address a page's Details gives it: the
-  // cards /api/feed gives, the latest sent first, and how many they are in all. A project no work of the Lounge stands on is not told apart
-  // from one nobody ever named.
-  if (path === '/api/source' && request.method === 'GET') {
-    const project = repoOf(url.searchParams.get('url'));
-    if (!env.DB || !project) return json({ error: 'NOT_FOUND' }, 404);
-    const db = near(request, env.DB), place = placeOf(env), since = loungeSince(env);
-    const [on, sent, asker] = await Promise.all([worksOn(db, [project], place, since), loungePages(db, place, since, undefined, sourceKey(project)), personOf(request, env.DB)]);
-    const of = on.get(sourceKey(project));
-    if (!of) return json({ error: 'NOT_FOUND' }, 404);
-    const ids = sent.map((p) => p.id), [pages, counted, piles] = await Promise.all([inTongue(db, sent.map(({ at: _, ...p }) => p as PageInfo), tongueOf(url.searchParams.get('hl') ?? '')), counter(db, ids, asker?.id ?? null), pilesOf(db, place, ids)]);
-    return json({ name: of.name, url: project, works: of.works, pages: pages.map((p) => ({ ...counted(p), ...(piles.has(p.id) ? { pile: piles.get(p.id) } : {}) })) });
   }
 
   // A tiffin as a magazine (src/page/chapters.ts): its chapters for the sheet Focus and Mine open on it; Mine's covers; saving one.
@@ -164,8 +134,19 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     } else pages = nest(pages, takes);
     // Everyone's are named in the tongue of who asks; Mine as its person made it.
     if (!mine) pages = await inTongue(db, pages, tongueOf(url.searchParams.get('hl') ?? ''));
+    // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = await asking;
-    const counted = await counter(db, pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), asker?.id ?? null);
+    // Asked in pieces: D1 binds at most 100 values to one query, and Mine can bring more pages than that.
+    // Likes and words are the original's (copy.ts): each page listed is counted with its copy or original.
+    const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(db, listed);
+    const ids = [...new Set([...groups.values()].flat())], pieces = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+    const counts = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM marks WHERE kind = 'like' AND person_id != ? AND page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(asker?.id ?? '', ...part).all<{ page_id: string; n: number }>()).results))).flat();
+    const said = (await Promise.all(pieces.map(async (part) => (await db.prepare(`SELECT page_id, COUNT(*) AS n FROM comments WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
+      .bind(...part).all<{ page_id: string; n: number }>()).results))).flat();
+    const sum = (rows: { page_id: string; n: number }[], id: string): number => [...new Set(groups.get(id))].reduce((n, x) => n + (rows.find((c) => c.page_id === x)?.n ?? 0), 0);
+    const [paid, slid] = await Promise.all([paidFor(db, groups), slidesFor(db, listed)]);
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), likes: sum(counts, x.id), comments: sum(said, x.id) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
