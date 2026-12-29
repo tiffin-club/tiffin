@@ -37,6 +37,10 @@ export function stateOf(a: Ask, ais: readonly Hears[] | null, now = Date.now()):
   if (a.state === 'taken') return 'on';
   return standOf(a, ais, now) === 'asked' ? 'told' : 'none';
 }
+/** What they said last over a work, which the talk and the button to it both speak of. */
+export const lastOf = <A extends { at: number }>(mine: readonly A[]): A | undefined => [...mine].sort((a, b) => b.at - a.at)[0];
+/** How it stands, in the words the talk says it in. */
+export const standSays = (s: TalkState, who: string | null): string => ({ told: `Told ${who}`, on: `${who} is on it`, ask: `${who} asks`, done: `${who} changed it`, none: 'Not picked up yet', mute: `${who} went quiet`, fail: `${who} stopped`, stop: 'Stopped' })[s];
 
 export interface Its { key: string; said: string }
 /** One thing the person said, and what the AI said to it. */

@@ -305,7 +305,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app :is(.door, .beside-talk) .dots { flex: none; gap: 4px; width: 26px; height: 26px; margin: 0; }
 .app :is(.door, .beside-talk) .dots i { width: 6px; height: 6px; }
 .beside-talk .dots { margin-left: 12px !important; }
-@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i { animation: none; } }
+/* Told, the face breathes by itself; on it, it is still beside the dots, and breathes where a small button has no room for them. */
+@keyframes at-work { 50% { opacity: .4; } }
+.app .door[data-busy='told'] i > svg, .beside-talk > [data-busy='told'] > .by-ai, .app:is([data-small]:not([data-back]), [data-lie], [data-beside]:not([data-back])) .door[data-busy] i > svg { animation: at-work 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i, .app[class] .door[data-busy] i > svg, .beside-talk > [data-busy] > .by-ai { animation: none !important; } }
 .focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .focus-say i svg { width: 26px; height: 26px; }
 :root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
