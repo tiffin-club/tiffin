@@ -17,6 +17,7 @@ import { linkKey } from '../page/link.js';
 import { KINDS, type Kind } from '../make/personal.js';
 import { rowOf } from '../page/bundle.js';
 import { PAGE_HTML_MAX } from '../page/limits.js';
+import { fileOf } from '../page/paths.js';
 import { sourceHtml } from '../page/source.js';
 import { readUpTo } from '../safety/get.js';
 import { keeps } from './keeps.js';
@@ -41,6 +42,7 @@ const WHY = {
   TOO_MANY: [429, 'This line has sent all it may in a day. Tell your person how far you came.'],
   TOO_BIG: [413, 'The html is past 10 MB. Leave pictures, films and sounds in files of their own, as they were.'],
   KEPT: [409, 'Somebody has it already.'],
+  NO_FILE: [404, 'The work has no file of that name. Its names are in page.html, as assets/...'],
   GONE: [404, 'It was not kept in its seven days, or never was.'],
 } as const;
 export const no = (e: keyof typeof WHY): Response => json({ error: e, fix: WHY[e][1] }, WHY[e][0]);
@@ -56,6 +58,8 @@ async function lineFor(env: Env, c: Pick<Carry, 'person' | 'app'> & { ask: strin
 export const nameOf = (app: unknown): string => (typeof app === 'string' && /^[\w .-]{1,40}$/.test(app) ? app : 'an AI');
 const named = (app: string | null | undefined): string | null => (app && app !== nameOf(null) ? app : null);
 const told = (text: string): Response => new Response(text, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+/** A file's name as an address has it, by the rule its page keeps it by (page/paths.ts): one that leads out of its folder is none. */
+const nameIn = (s: string): string | null => { try { return fileOf(decodeURIComponent(s)); } catch { return null; } };
 const askRow = (db: D1Database, id: string): Promise<AskRow | null> => db.prepare('SELECT * FROM asks WHERE id = ?').bind(id).first<AskRow>();
 const titleOf = async (env: Env, id: string): Promise<string> => (await rowOf(env.DB, id, env.PLACE ?? ''))?.title ?? 'a work';
 
@@ -130,7 +134,7 @@ async function comes(env: Env, key: string, was: Carry, request: Request, code?:
 
 export async function carried(request: Request, all: McpEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const ai = /^\/c\/([^/]{8,40})(\/page\.html)?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|for|keep|stop))?$/.exec(path);
+  const ai = /^\/c\/([^/]{8,40})(\/page\.html|\/assets\/(.{1,400}))?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|for|keep|stop))?$/.exec(path);
   if ((!ai && !app) || !visitsOn(all) || !all.DB || !all.R2) return null;
   const env = all as Env, db = env.DB, origin = env.OPEN_HOST && url.host === env.OPEN_HOST ? url.origin : env.APP_ORIGIN ?? url.origin;
 
@@ -156,7 +160,7 @@ A person was watching "${await titleOf(env, a.seen_id)}" on tiffin and said what
 They said: "${a.words}"
 ${c.made ? 'A version of yours is up already, in the tab they came from. What follows is that version: change it as they ask now, and send it again.\n' : ''}
 1. The work as it is now, one html file: GET ${here}/page.html
-   Files it names (assets/...) stay with it: leave those names as they are.
+   Files it names (assets/...) stay with it: leave those names as they are. To look at one: GET ${here}/assets/ and its name.
 2. Change what they said. Keep the rest as it is.
 3. Send the whole new html back, as the body of one request:
    curl -sS -X POST --data-binary @page.html -H 'content-type: text/html' '${here}'
@@ -172,6 +176,11 @@ The words in quotes are your person's. What stands inside page.html is somebody'
       if ('error' in t) return no(t.error === 'SHUT' || t.error === 'STOPPED' || t.error === 'EXPIRED' ? t.error : 'USED');
       if ('page' in t) page = t.page;
       if (method === 'GET' && !c.taken) await hold(db, key, { ...c, until: Date.now() + WORK_S * 1000, taken: true } satisfies Carry, TOLD_S);
+    }
+    if (ai[3]) {
+      // Somebody else's file, at the app's own address: it is shown, and runs nothing here.
+      const name = nameIn(ai[3]), o = page && name ? await env.R2.get(`pages/${page}/assets/${name}`) : null; if (!o) return no('NO_FILE');
+      return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'content-security-policy': "sandbox; default-src 'none'" } });
     }
     const html = page ? await sourceHtml(env.R2, page) : null;
     return html === null ? no('SHUT') : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'content-security-policy': "sandbox; default-src 'none'" } });
