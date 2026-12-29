@@ -1,6 +1,6 @@
 import { softOf } from './glass.js';
 import { SIDE } from './sidework.js';
-import { BACK, FALL, LIFT, lifted, part, restOf, SLOP, swell, type Kind, type Screen, type Shape } from './cloth-shape.js';
+import { BACK, FALL, fitsBand, HEM, LIFT, lifted, part, restOf, shift, SLOP, swell, vividOf, type Kind, type Screen, type Shape } from './cloth-shape.js';
 
 /*
  * The cloth: one curtain that comes down from the top, ribbed as an umbrella and lit by the work it hangs over. The app steps down
@@ -8,7 +8,7 @@ import { BACK, FALL, LIFT, lifted, part, restOf, SLOP, swell, type Kind, type Sc
  */
 const VERT = 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }';
 const CLOTH = `precision highp float;
-uniform sampler2D T; uniform vec2 R; uniform float D, H, B, S, F, W, N, V, Y, AP;
+uniform sampler2D T; uniform vec2 R; uniform float D, H, B, S, F, W, N, V, Y, AP, G; uniform vec3 GC;
 vec3 soft(vec2 u) { vec3 o = vec3(0.); for (int i = 0; i < 25; i++) o += texture2D(T, clamp(u + (vec2(mod(float(i), 5.), floor(float(i) / 5.)) - 2.) * .035, .02, .98)).rgb; return o / 25.; }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, R.y * D - gl_FragCoord.y) / D; float u = p.x / R.x * 2. - 1., a = fract((u * .5 + .5) * N) * 2. - 1., e = H - B * u * u - S * (1. - a * a) - p.y;
@@ -21,10 +21,12 @@ void main() {
   /* Its hem is glass: one hair of light, and what is behind it gathered. */
   o += rim * rim * mix(.10, .16, W) * V + smoothstep(1.6, 0., abs(e - .9)) * mix(.26, .5, W) * V;
   float k = smoothstep(-.7, .7, e), sh = .26 * exp(min(e, 0.) / 20.) * (1. - k) * min(1., H / 60.);
-  gl_FragColor = vec4(clamp(o, 0., 1.) * k, k + sh);
+  /* The light behind it comes out under its hem, and lies along the hem as a line. */
+  float hang = (1. - .72 * u * u) * G, out1 = hang * (1. - k) * (exp(min(e, 0.) / 34.) * .62 + exp(min(e, 0.) / 9.) * .34) * smoothstep(-118., -30., e); o = mix(o, mix(GC, vec3(1.), .42), min(1., hang) * smoothstep(15., 0., e) * .94);
+  vec3 c1 = mix(GC, vec3(1.), .30 * exp(min(e, 0.) / 7.)); out1 = min(out1, 1.); gl_FragColor = vec4(clamp(o, 0., 1.) * k + c1 * out1, max(k + sh * (1. - G), k + out1));
 }`;
 
-const rub = (x: number, h: number): number => (1 - 1 / ((x * .55) / h + 1)) * h;
+export const rub = (x: number, h: number): number => (1 - 1 / ((x * .55) / h + 1)) * h;
 export const screenNow = (): Screen => (matchMedia(SIDE).matches ? 'side' : innerWidth >= 600 ? 'mid' : 'small');
 /** Runs `f` from 0 to 1 over `ms`; asked for less motion, it is there at once. */
 export function tween(ms: number, f: (k: number) => void, end?: () => void): () => void {
@@ -43,7 +45,12 @@ export interface Hung {
   /** Where the cloth is now. */ lay?: (h: number, o: Shape) => void;
 }
 
+/** What came back, while it is not open: the light behind the cloth (News.tsx). */
+export interface Light { soft: HTMLCanvasElement; colour: [number, number, number]; /** It hangs as a band, stands as light alone, or is behind something else. */ on: (is: 'peek' | 'lit' | null) => void; lay: (h: number) => void; /** Being read: it does not go up yet. */ held: () => boolean }
+
 class Cloth {
+  /** What came back and waits to be looked at, the glow under the hem from 0 to 1, and when the band goes up. */
+  private news: Light | null = null; private g1 = 0; private o: Shape | null = null; private glow: (() => void) | null = null; private stays = 0; private colour = [0, 0, 0];
   now: Hung | null = null;
   h = 0; H = 0; s = 0; moving = false;
   /** Where what is written on it stands (a portal's place). */
@@ -62,14 +69,14 @@ class Cloth {
   get safe(): number { return parseFloat(getComputedStyle(this.el).paddingTop) || 0; }
   private app(): HTMLElement | null { return document.querySelector<HTMLElement>('.app'); }
   private lay(h: number, s = 0): void {
-    const W = innerWidth, on = screenNow(), B = Math.max(0, Math.min(h * .8, restOf(this.kind, on, W) + (on === 'small' ? 60 : 84) * s)), o: Shape = { H: h, B, S: 12 * s, N: W < 600 ? 5 : W < 1100 ? 7 : 9 }, y = Math.max(0, h - B * (on === 'small' ? 1 : .72)), up = h <= .5;
-    this.h = h; this.s = s; this.el.toggleAttribute('data-up', up); this.win.style.height = `${h}px`; this.el.style.setProperty('--hy', `${h}px`);
+    const W = innerWidth, on = screenNow(), B = Math.max(0, Math.min(h * .8, restOf(this.kind, on, W) + (on === 'small' ? 60 : 84) * s)), o: Shape = { H: h, B, S: 12 * s, N: W < 600 ? 5 : W < 1100 ? 7 : 9 }, y = Math.max(0, h - B * (on === 'small' ? 1 : .72)) * shift(this.kind, h), up = h <= .5;
+    this.h = h; this.s = s; this.o = o; this.el.toggleAttribute('data-up', up); this.win.style.height = `${h}px`; this.el.style.setProperty('--hy', `${h}px`);
     this.inner.style.opacity = String(part(h / (this.H || 1), .35, .95));
     // The app stands where the hem's middle leaves it. Up, nothing is left on it: a transform would be a new ground for what is fixed in it.
     const app = this.app(); if (app) app.style.transform = y > .5 ? `translateY(${y}px)` : '';
-    document.documentElement.style.setProperty('--cloth-y', `${y}px`); document.documentElement.style.setProperty('--cloth-k', String(this.kind === 'paste' ? Math.min(1, h / (this.H || 1)) : 0));
+    document.documentElement.style.setProperty('--cloth-y', `${y}px`); document.documentElement.style.setProperty('--cloth-k', String(this.kind === 'paste' || this.kind === 'news' ? Math.min(1, h / (this.H || 1)) : 0));
     if (!up) this.weave(o);
-    this.now?.lay?.(h, o);
+    this.now?.lay?.(h, o); if (this.kind === 'hem') this.news?.lay(h);
   }
   private open(): WebGLRenderingContext | null {
     if (this.g) return this.g;
@@ -84,21 +91,22 @@ class Cloth {
     return g;
   }
   /** The light it takes: the work's picture, softened; without one, the page's own colour. */
-  private lit: HTMLCanvasElement | null = null;
+  private lit: HTMLCanvasElement | null = null; private soft: HTMLCanvasElement | null = null;
   private paint(): void {
     const g = this.g; if (!g) return;
-    let c = this.lit; if (!c) { c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = tint; x.fillRect(0, 0, 1, 1); }
+    let c = (this.kind === 'hem' || this.kind === 'news') && this.soft ? this.soft : this.lit; if (!c) { c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = tint; x.fillRect(0, 0, 1, 1); }
     g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, c);
   }
   light(c: HTMLCanvasElement | null): void { this.lit = c; this.paint(); if (this.h > .5 && !this.moving) this.lay(this.h, this.s); }
   private weave(o: Shape): void {
     const g = this.open(); if (!g || !this.p || !this.H) return;
-    const W = innerWidth, h = this.H + 64, d = Math.min(2, devicePixelRatio || 1), c = this.canvas, w1 = Math.round(W * d), h1 = Math.round(h * d);
+    const W = innerWidth, h = this.H + (this.g1 > 0 ? 124 : 64), d = Math.min(2, devicePixelRatio || 1), c = this.canvas, w1 = Math.round(W * d), h1 = Math.round(h * d);
     if (c.width !== w1 || c.height !== h1) { c.width = w1; c.height = h1; c.style.height = `${h}px`; } g.viewport(0, 0, w1, h1);
     const u = (n: string): WebGLUniformLocation | null => (this.at[n] ??= g.getUniformLocation(this.p!, n));
     g.uniform2f(u('R'), W, h);
+    g.uniform3f(u('GC'), this.colour[0]!, this.colour[1]!, this.colour[2]!);
     const light = document.documentElement.dataset.look === 'light' ? 1 : 0;
-    for (const [n, v] of Object.entries({ ...o, D: d, F: .1 + .9 * this.s, W: light, V: this.kind === 'film' ? 0 : 1, Y: 0, AP: screenNow() === 'small' ? 242 : Math.max(180, this.H * .44) })) g.uniform1f(u(n), v);
+    for (const [n, v] of Object.entries({ ...o, D: d, F: .1 + .9 * this.s, W: light, V: this.kind === 'film' ? 0 : 1, Y: 0, G: this.g1, AP: screenNow() === 'small' ? 242 : Math.max(180, this.H * .44) })) g.uniform1f(u(n), v);
     g.drawArrays(g.TRIANGLES, 0, 3);
   }
   private go(to: number, ms: number, done?: () => void): void {
@@ -106,18 +114,49 @@ class Cloth {
     this.stop = tween(ms, (k) => this.lay(a + (to - a) * swell(k), k < 1 ? far * (9 * k * Math.exp(1 - 9 * k)) ** .7 : 0), () => { this.stop = null; this.moving = false; done?.(); });
   }
   /** Something hangs on it and it comes down. What hung there before gives its place. */
-  take(u: Hung, done?: () => void): void {
+  take(u: Hung, done?: () => void, light?: Light | null, ms = FALL): void {
     const was = this.now; this.now = null; if (was && was !== u) was.away('taken');
-    this.now = u; this.kind = u.kind; this.el.dataset.kind = u.kind; document.body.dataset.cloth = u.kind;
-    this.H = u.height(); this.go(this.H, FALL, done);
+    clearTimeout(this.stays); if (this.kind === 'hem') this.news?.on(null);
+    this.now = u; this.kind = u.kind; delete this.el.dataset.lit; if (light) this.hued(light); else this.paint(); if (this.g1) this.glows(0, u.kind === 'news' ? HEM.open : 200); this.el.dataset.kind = u.kind; document.body.dataset.cloth = u.kind;
+    this.H = u.height(); this.go(this.H, ms, done);
   }
   /** It goes up, by the one that hangs on it. */
   drop(u: Hung, ms = LIFT, done?: () => void): void {
     if (this.now !== u) { done?.(); return; }
-    this.now = null; delete document.body.dataset.cloth; this.go(0, ms, () => { if (!this.now) this.kind = null; done?.(); });
+    this.now = null; delete document.body.dataset.cloth;
+    if (u.kind === 'news') this.news = null; else if (this.news) { this.lits(ms, done); return; }
+    this.go(0, ms, () => { if (!this.now) { this.kind = null; if (this.news) this.lits(); } done?.(); });
+  }
+  /** Its picture and its colour are the cloth's while it shows. */
+  private hued(l: Light): void { this.soft = l.soft; this.colour = l.colour; this.el.style.setProperty('--nc', `rgb(${l.colour.map((v) => Math.round(v * 255)).join(' ')})`); this.paint(); }
+  /** The glow, to `to`: from nothing it swells once past it. */
+  private glows(to: number, ms: number): void {
+    this.glow?.(); const a = this.g1, past = to && !a ? .5 : 0; this.el.style.setProperty('--ng', String(to));
+    this.glow = tween(ms, (k) => { this.g1 = k === 1 ? to : a + (to - a) * (1 - (1 - k) ** 4) + past * Math.sin(Math.PI * k) ** 2; if (!this.moving && this.h > .5 && this.o) this.weave(this.o); }, () => { this.glow = null; });
+  }
+  /** Something came back. It hangs a band down for a while; with something else on the cloth it waits, and `quiet` only its light comes. */
+  bring(l: Light, quiet: boolean): void {
+    this.news = l; if (this.now || (this.kind && this.kind !== 'hem')) return;
+    if (quiet) { this.lits(); return; }
+    this.kind = 'hem'; this.el.dataset.kind = 'hem'; this.hued(l); this.H = fitsBand(screenNow(), this.safe); l.on('peek'); this.band = true; delete this.el.dataset.lit;
+    this.glows(1, this.g1 ? HEM.down : HEM.swell); this.go(this.H, HEM.down, () => this.waits());
+  }
+  private band = false;
+  private waits(): void { clearTimeout(this.stays); this.stays = window.setTimeout(() => { if (!this.news || this.kind !== 'hem') return; if (this.news.held()) this.waits(); else this.lits(); }, HEM.stay); }
+  /** Drawn back to its light: it stands so for as long as nobody has looked. */
+  lits(ms: number = HEM.up, done?: () => void): void {
+    const l = this.news; clearTimeout(this.stays); if (!l || this.now) { done?.(); return; }
+    this.kind = 'hem'; this.el.dataset.kind = 'hem'; this.band = false; this.el.dataset.lit = ''; this.hued(l); this.H = Math.max(this.H, HEM.band.small); l.on('lit'); this.glows(1, this.g1 ? ms : HEM.swell); this.go(HEM.lit, ms, done);
+  }
+  /** Pulled by its hem. */
+  tug(h: number): void { if (this.kind !== 'hem') return; clearTimeout(this.stays); this.stop?.(); this.stop = null; this.moving = true; this.lay(h, .2); this.moving = false; }
+  /** Looked at another way: its light goes out. */
+  leave(ms: number = HEM.up): void {
+    const l = this.news; this.news = null; clearTimeout(this.stays); if (!l || this.kind !== 'hem') return;
+    l.on(null); this.glows(0, ms); this.go(0, ms, () => { if (!this.now) { this.kind = null; if (this.news) this.lits(); } });
   }
   /** Another size of screen, or more written on it: it hangs where it would have there. */
-  fit(): void { if (!this.now) { if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
+  fit(): void { if (!this.now) { if (this.kind === 'hem') { this.stop?.(); this.stop = null; this.moving = false; if (this.band) { this.H = fitsBand(screenNow(), this.safe); this.waits(); } this.lay(this.band ? this.H : HEM.lit); } else if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
   /** Pulled up by hand from anywhere on `el`: it follows one to one, and is let go up or comes back. */
   pullBy(el: HTMLElement): void {
     let g: { x: number; y: number; id: number; on: boolean; d: number; l: [number, number][] } | null = null, pulled = false;
@@ -163,3 +202,11 @@ function lightUp(cover: string): void {
 }
 /** Asked for as something is about to hang on it: pictures are read only then. */
 export const clothLit = (): void => { cloth(); clothOver(from || undefined); };
+
+/** The light of a work that came back: its picture softened, and the clearest colour in it; without one that can be read, the page's own colour. */
+export async function lightOf(cover: string | undefined, color: string): Promise<Pick<Light, 'soft' | 'colour'>> {
+  let soft: HTMLCanvasElement | null = null;
+  if (cover) try { const img = new Image(); img.decoding = 'async'; img.src = cover; await img.decode(); soft = softOf(img, 8) as HTMLCanvasElement; return { soft, colour: vividOf(soft.getContext('2d')!.getImageData(0, 0, soft.width, soft.height).data) }; } catch { soft = null; }
+  soft = document.createElement('canvas'); soft.width = soft.height = 1; const x = soft.getContext('2d')!; x.fillStyle = color; x.fillRect(0, 0, 1, 1);
+  return { soft, colour: vividOf(x.getImageData(0, 0, 1, 1).data) };
+}
