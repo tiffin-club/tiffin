@@ -46,6 +46,12 @@ export async function keepViews(db: D1Database, views: readonly ViewMsg[]): Prom
     WHERE EXISTS (SELECT 1 FROM pages WHERE id = ?1) AND (?2 LIKE 'v:%' OR EXISTS (SELECT 1 FROM people WHERE id = ?2)) ON CONFLICT DO NOTHING`).bind(original.get(v.view)!, v.viewer, Math.floor(v.at / DAY), v.via, v.at)));
 }
 
+/** Its maker opened it, in full: once a day, and never one of its views. Kept on the original, as they are; `home`, from the app on a Home Screen. */
+export async function opened(db: D1Database, page: string, home: boolean, now = Date.now()): Promise<void> {
+  await db.prepare(`INSERT INTO own_opens (page_id, day, home, at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM pages WHERE id = ?1)
+    ON CONFLICT (page_id, day) DO UPDATE SET home = MAX(home, excluded.home), at = excluded.at`).bind(await originalOf(db, page), Math.floor(now / DAY), home ? 1 : 0, now).run();
+}
+
 export interface Details {
   /** Its one line, as its maker gave it. */
   subtitle?: string;

@@ -171,6 +171,9 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
       expect(line.every((l) => l[2]), JSON.stringify(line)).toBe(true);
       line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 8 || Math.abs(gap - 15) < 8, JSON.stringify(line)).toBe(true); });
     }
+    // A little further apart than the letters are: what comes in their places is one word yet, its parts no further from each other.
+    const wide = (await set(build('0', false).replaceAll('x+=wide', 'x+=wide*1.08'))).map((line) => line.slice(1).map(([left], i) => left - line[i]![1]));
+    for (const gaps of wide) for (const gap of gaps) expect(Math.abs(gap) < 1.6 || Math.abs(gap - 10) < 1.6, JSON.stringify(wide)).toBe(true);
     // Where the page gives every letter the same room, a space too, each stays where the page put it.
     expect((await set(build('-50%', false, 40))).flat().map((l) => l[2]).join('')).toBe('');
   });

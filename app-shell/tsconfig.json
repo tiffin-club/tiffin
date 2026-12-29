@@ -5,5 +5,5 @@
     "types": ["@cloudflare/workers-types", "node"], "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/share-card.test.ts", "tests/sound-engine.test.ts", "tests/turn-setting.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/line-strip.test.ts", "tests/family.test.ts", "tests/talkplace.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts", "tests/tongue-app.test.ts", "tests/pause.test.ts", "tests/camera.test.ts", "tests/pageask-send.test.ts", "tests/first-asks.test.ts", "tests/jelly.test.ts", "tests/sidework.test.ts", "tests/deck.test.ts", "tests/buttons.test.ts", "tests/reach-ring.test.ts", "tests/opening-aisle.test.ts", "tests/opening-ring.test.ts"]
+  "exclude": ["tests/share-card.test.ts", "tests/sound-engine.test.ts", "tests/turn-setting.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/line-strip.test.ts", "tests/family.test.ts", "tests/talkplace.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts", "tests/tongue-app.test.ts", "tests/pause.test.ts", "tests/camera.test.ts", "tests/pageask-send.test.ts", "tests/first-asks.test.ts", "tests/jelly.test.ts", "tests/sidework.test.ts", "tests/deck.test.ts", "tests/buttons.test.ts", "tests/reach-ring.test.ts", "tests/opening-aisle.test.ts", "tests/opening-ring.test.ts", "tests/opening-edges.test.ts"]
 }

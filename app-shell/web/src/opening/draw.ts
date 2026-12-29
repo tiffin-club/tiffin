@@ -163,6 +163,8 @@ export function lathe(P: V2[], seg = 72): Mesh {
         l = Math.hypot(x, y) || 1;
       return [x / l, y / l];
     });
+  // Whichever way its profile is told, it looks outward.
+  if (P.reduce((sum, p, i) => sum + (i ? p[0] * (N[i]![0] * p[0] + N[i]![1] * p[1]) * Math.hypot(p[0] - P[i - 1]![0], p[1] - P[i - 1]![1]) : 0), 0) < 0) for (const n of N) [n[0], n[1]] = [-n[0], -n[1]];
   const len = [0];
   for (let i = 1; i < P.length; i++) len.push(len[i - 1]! + Math.hypot(P[i]![0] - P[i - 1]![0], P[i]![1] - P[i - 1]![1]));
   for (let h = 0; h < 2; h++)
@@ -395,10 +397,13 @@ void main(){
   float occ=mix(1.,sh,.35)*low;vec3 seen=room(R,r);if(uCd.x>0.&&dot(W,vec3(0.,uCd.z,uCd.w))>0.)seen=mix(seen,uCc*1.15,stops(W,R,.03+r*.55));vec3 spec=(seen+uDark*metal*vec3(.16,.155,.15)*(.55+.45*R.y))*fs*occ;
   if(metal>.5){vec3 h=normalize(uL+v);float a2=max(r*r*r*r,.0004),nh=max(dot(n,h),0.),dd=nh*nh*(a2-1.)+1.;spec+=c*key*min(6.,a2/(3.14*dd*dd))*.22;}
   spec=mix(spec,spec*(.30+.95*spec/max(fs,vec3(.02))),(1.-uDark)*max(metal*.7,step(1.2,coat)*.9));
+  /* In the dark one more light, behind them to the right: it takes only the side the first one leaves, and is what parts them from the dark they stand in. At an edge the faces that just turn away are seen too: they look outward as they do, never further round than the edge, and only what is plainly seen from inside looks the other way. */
+  if(uDark>0.){vec3 m=normalize(N);float q=dot(m,v);if(q<-.25){m=-m;q=-q;}m=normalize(m-v*min(q,0.));float e=1.-max(q,0.);
+    spec+=uDark*smoothstep(-.05,.7,dot(m,vec3(.66,.36,-.66)))*mix(.6,1.,low)*mix(pow(e,4.5)*(vec3(.15)+c*3.6)+.10*c/(c+.2)+.004,(pow(e,5.)*1.6+.10)*c,metal);}
   vec3 col=dif*(1.-.45*min(1.,glow)*(1.-uDark))+spec+c*glow*mix(.62,1.,uDark)*mix(1.,.34,smoothstep(.62,1.02,O.y))*(.6+.4*nv)*vec3(1.,.90,.78);
     col=col*(1.+col*.05)/(1.+col*.18)*1.08;
   vec3 s=pow(clamp(col,0.,1.),vec3(1./2.2));s+=(hash(gl_FragCoord.xy+7.)-.5)/255.;
-  s=mix(s,pow(uFloor,vec3(1./2.2)),uFog);float g=uMade;F=vec4(s*g,g);}`;
+  s=mix(s,pow(uFloor,vec3(1./2.2)),uFog*mix(1.,.5,uDark));float g=uMade;F=vec4(s*g,g);}`;
 /* The same places and nothing else: what is nearest is settled before anything is lit, so that no light is worked out for what cannot be seen. */
 const DVS =
   HEAD +
@@ -421,8 +426,8 @@ void main(){vec2 w=wave(W.xz);vec3 O=vec3(Q.x+w.x*.22,0.,Q.z+w.y*.22);float d=le
   /* A shadow falls only where the way to the light goes by the objet, never wider than this nor taller. */
   vec2 to=uL.xz/uL.y*1.3;float by=length(O.xz+to*clamp(-dot(O.xz,to)/dot(to,to),0.,1.)),s=0.;if(by<.95)s=1.-lit(vec3(O.x,.002,O.z),.018+.05*clamp(d/1.4,0.,1.),.002);float near=exp(-pow(d/(uFoot*1.18),4.))*.55+.2*exp(-d*d/(uFoot*uFoot*3.));
   /* On the floor of a card the light is that floor's own. */
-  float own=1.-step(1e-4,uCd.x);vec3 pool=own*uDark*vec3(.024,.0235,.023)*exp(-d*d*.9)*uMade*edge;
-  float a=clamp(s*mix(.20,.62,uDark)+near*mix(.30,.62,uDark),0.,.85)*edge*uMade;vec3 g=uC*uGlow*exp(-d*d*1.1)*edge*uMade*mix(.10,.34,uDark);a+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max((uFloor*.12+pool)*a+(pool+g)*(1.-a)+(1.-own)*edge*(hash(gl_FragCoord.xy+3.)-.5)/255.,0.),max(0.,a));}`;
+  float own=1.-step(1e-4,uCd.x);vec3 pool=own*uDark*vec3(.060,.0585,.057)*exp(-d*d*.85)*uMade*edge;
+  float a=clamp(s*mix(.20,.62,uDark)+near*mix(.30,.62,uDark),0.,.85)*edge*uMade;vec3 g=uC*uGlow*exp(-d*d*1.1)*edge*uMade*mix(.10,.34,uDark);a+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max((uFloor*.12+pool)*a+(pool+g)*(1.-a)+max(1.-own,uDark)*edge*(hash(gl_FragCoord.xy+3.)-.5)/255.,0.),max(0.,a));}`;
 /* The floor the card stands on: the pool of light it stands in, its shadow, the dark where it touches, and its light given back by the polish. */
 const TVS = HEAD + `layout(location=0)in vec3 p;uniform mat4 uVP;out vec3 V;void main(){V=vec3(p.x*7.,0.,p.y*7.);gl_Position=uVP*vec4(V,1.);}`;
 const TFS =
@@ -449,8 +454,8 @@ float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)
 void main(){vec2 w=wave(W.xz);if(dot(w,w)<${(FLAT * FLAT).toExponential()})discard;
   vec2 e=abs((W.xz-uWv.xy)*uWv.zw)*2.;float edge=smoothstep(1.,.7,e.x)*smoothstep(1.,.7,e.y);
   vec3 v=normalize(W-uEye),n=normalize(vec3(-w.x,1.,-w.y)),R=reflect(v,n);float up=R.y/max(.05,length(R.xz))+v.y/max(.05,length(v.xz)),side=dot(w,vec2(.8,-.3)),fr=.10+.90*pow(1.-max(0.,dot(-v,n)),3.);
-  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34)*smoothstep(3.2,1.,up);dim/=dim+.5;
-  vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.6*dim*fr,uDark)*edge;
+  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34);lit*=mix(1.,1.5*lit/(lit+.06),uDark)*smoothstep(3.2,1.,up);dim/=dim+.5;
+  vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.3*dim*fr,uDark)*edge;
   l+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max(uFloor*mix(.36,.1,uDark)*a+l,0.),clamp(a+(hash(gl_FragCoord.yx)-.5)/255.,0.,1.));}`;
 /* The line everything starts from. */
 const LVS =
