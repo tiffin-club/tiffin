@@ -5,6 +5,7 @@ import { canSee, LINK_DAYS, linkKey, linkOpens } from '../src/page/link.js';
 import { sharedShell } from '../src/page/share.js';
 import { stores } from '../src/store/routes.js';
 import { d1 } from './d1.js';
+import { linkedOf } from '../web/src/reach.js';
 
 /*
  * Owner 12-17: a page's id is not its key. A page in Mine plays for its owner, signed in, and for anyone else only by
@@ -58,6 +59,14 @@ describe('a page in Mine is its owner\'s; its link is not its key', () => {
     }
     expect((await w.nobody.go('/api/pages/pg_000000000000000000')).status).toBe(404);
     expect((await w.stranger.go(`/api/pages/${w.id}/load`)).status).toBe(404);
+  });
+
+  it('opened by its link, it has its picture in the app: its owner, and whoever has the link', async () => {
+    const w = await world(), key = ((await (await w.owner.go('/api/feed?tab=mine')).json()) as { pages: { id: string; key?: string }[] }).pages[0]!.key!;
+    const read = async (who: typeof w.owner, k: string | null): Promise<string | undefined> => linkedOf(w.id, await (await who.go(`/api/pages/${w.id}${k ? `?k=${key}` : ''}`)).json() as never, k)!.page.cover;
+    expect(await read(w.owner, null)).toBeUndefined();
+    w.raw.prepare("UPDATE pages SET cover = 'tiffin-front.jpg' WHERE id = ?").run(w.id); await w.env.R2.put(`pages/${w.id}/assets/tiffin-front.jpg`, 'a picture');
+    for (const [who, k] of [[w.owner, null], [w.owner, key], [w.stranger, key], [w.nobody, key]] as const) { const at = await read(who, k); expect(at).toMatch(/^\/play\/pg_/); expect((await who.go(at!, { dest: 'image' })).status).toBe(200); }
   });
 
   it('the owner\'s Mine carries each page\'s key, and the link with it plays for anyone, with no day it ends', async () => {

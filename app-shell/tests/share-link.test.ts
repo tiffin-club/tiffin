@@ -11,6 +11,7 @@ describe('a page a link names, that no feed brought', () => {
       .toEqual({ page: { id: 'pg_a', title: 'Tide', tiffin: 'Sea', color: '#123', likes: 0 }, own: true });
     expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' } }))
       .toEqual({ page: { id: 'pg_a', title: 'Tide', tiffin: 'Sea', color: '#123', likes: 0 }, own: false });
+    expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' }, cover: null })?.page).not.toHaveProperty('cover');
     expect(linkedOf('pg_a', null)).toBeNull();
     expect(linkedOf('pg_a', { error: 'NOT_FOUND' })).toBeNull();
   });
