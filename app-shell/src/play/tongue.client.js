@@ -271,7 +271,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
    * beside its own, where the page's own would not, is set smaller with the lines beside it, down to SMALL. It is looked at once
    * it stands still, and again from its own size where it has come to stand otherwise: a page lays itself out late, and moves.
    */
-  const SMALL = 0.6, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
+  const SMALL = 0.6, NEAR = 3, ROOM = 4, due = new Map(), sized = new Map(), goes = new WeakMap(), alone = new WeakSet();
   let looks = 0;
   /** How far a box is out of the screen, to either side. */
   const out = (r) => (r.width ? Math.max(r.right - innerWidth, -r.left) : 0);
@@ -293,7 +293,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     }
     return null;
   }
-  function textOff(e, room = 0) { const r = box(e), i = into(e, r, room); return Math.max(out(r), past(e, r), i ? i.far : -Infinity); }
+  function textOff(e, room = NEAR) { const r = box(e), i = into(e, r, room); return Math.max(out(r), past(e, r), i ? i.far : -Infinity); }
   /** Where a line stands, and how the page sets what it is in. */
   function stands(e) {
     const r = e.getBoundingClientRect(), p = e.parentElement, o = p && p.getBoundingClientRect();
@@ -304,7 +304,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   function beside(e) {
     let row = e;
     while (out(row.getBoundingClientRect()) > 1 && row.parentElement && row.parentElement !== document.body) row = row.parentElement;
-    const at = box(e), met = into(e, at, 0), all = new Set([e]);
+    const at = box(e), met = into(e, at, NEAR), all = new Set([e]);
     if (met) row = met.row;
     const w = document.createTreeWalker(row, 4);
     for (let n; (n = w.nextNode()); ) {
@@ -341,7 +341,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     for (let up = e; up && up !== document.body; up = up.parentElement) if (up.scrollWidth > up.clientWidth && /auto|scroll/.test(getComputedStyle(up).overflowX)) return;
     // What the page has written since is put over first: what is done here is not the page's.
     heard(eye.takeRecords());
-    const lines = beside(e), full = textOff(e), left = out(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : 0)), puts = [];
+    const lines = beside(e), full = textOff(e), left = out(box(e)) >= full, room = lines.map((l) => (textOff(l) > 1 ? ROOM : NEAR)), puts = [];
     lines.forEach((l) => l.childNodes.forEach((n) => { const p = was.get(n); if (p && p.says === n.data) puts.push([n, p]); }));
     puts.forEach(([n, p]) => { n.data = p.was; });
     const own = lines.map((l, i) => textOff(l, room[i]));

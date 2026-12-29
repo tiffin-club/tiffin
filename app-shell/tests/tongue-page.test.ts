@@ -113,6 +113,9 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // Labels hung over the points of a line, each as wide as its words.
     const hung = await at(`<div style="position:relative;margin:40px 20px">${['시점', '흰 돌', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${40 + i * 72}px;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div>`);
     expect(hung[0]![1]!).toBeLessThan(hung[1]![0]!); expect(hung[1]![1]!).toBeLessThan(hung[2]![0]!);
+    // Two that touch read as one word: each is as far from the other as it may be, and no smaller than that takes.
+    const touch = await at(`<div style="position:relative;margin:40px 20px">${['시점', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${i ? 'calc(var(--w) + 1px)' : 0};white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div><script>const b=document.createElement('button');b.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font-size:16px;padding:0;border:0';b.textContent='Point of view';document.body.append(b);document.body.style.setProperty('--w',b.getBoundingClientRect().width+'px');b.remove()</script>`);
+    expect(touch[1]![0]! - touch[0]![1]!).toBeGreaterThanOrEqual(2); expect(touch[0]![2]).toBeLessThan(16); expect(touch[0]![2]).toBeGreaterThan(14);
     // One that runs out into nothing, one that is no control's, and words the page itself has over each other, stand as they are.
     expect((await at(`<p data-t style="width:40px;white-space:nowrap;font-size:16px;margin:40px 20px">시점</p>`))[0]![2]).toBe(16);
     expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
