@@ -111,7 +111,25 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/visitor.e2e.mjs
         if: ${{ !cancelled() }}
+  # Screens of the app itself, beside the plays: together they outlast the time a job has.
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app-shell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-shell/package-lock.json
+      - run: npm ci
+      # The version the box plays pages with (cside/box/package.json).
+      - run: npm i --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
       - run: node tests/bench.e2e.mjs
-        if: ${{ !cancelled() }}
       - run: node tests/source.e2e.mjs && SWAP=1 node tests/source.e2e.mjs
         if: ${{ !cancelled() }}
