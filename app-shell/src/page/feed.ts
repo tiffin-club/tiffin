@@ -13,6 +13,7 @@ import { pilesOf, type Pile } from './line.js';
 import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
+import { stewardsOf } from './steward.js';
 import { drawerOf, sourcesFor } from './drawer.js';
 import { isKind, kindsOf, type Kind } from './kinds.js';
 import { inTongue } from '../tongue/keep.js';
@@ -64,11 +65,12 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const m = await makerOf(near(request, env.DB), id, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null);
     return m ? json(m) : json({ error: 'NOT_FOUND' }, 404);
   }
-  // What stands on one open source project in the Lounge (src/page/maker.ts builtWith).
+  // What stands on one open source project in the Lounge (src/page/maker.ts builtWith), and who runs it (steward.ts). Where nobody said so, nothing is said of it.
   if (path === '/api/built' && request.method === 'GET') {
     const of = repoOf(url.searchParams.get('url'));
     if (!env.DB || !of) return json({ error: 'NOT_FOUND' }, 404);
-    return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
+    const db = near(request, env.DB), [built, by] = await Promise.all([builtWith(db, of, placeOf(env), loungeSince(env)), stewardsOf(db, of)]);
+    return json(by.length ? { ...built, stewards: by } : built);
   }
   // What the drawer opens into: the kinds that hold a work, and whose pages stand under them (src/page/drawer.ts).
   if (path === '/api/drawer' && request.method === 'GET') {

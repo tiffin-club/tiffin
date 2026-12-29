@@ -137,6 +137,7 @@ dead_letter_queue = "tiffin-words-dlq"
 # twin and opens nothing (src/gate.ts); ANTHROPIC_API_KEY, the house rail (src/model/rails/house.ts) and the translations (src/tongue/translate.ts); OPENROUTER_API_KEY, the translations by OpenRouter instead, set by hand; GOOGLE_CLIENT_ID and
 # GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
 # ELEVENLABS_API_KEY, speech in the talk (src/hear/hear.ts); OPENAI_SIWC_CLIENT_ID (and _SECRET), a person's own ChatGPT plan;
+# GH_OAUTH_CLIENT_ID and GH_OAUTH_CLIENT_SECRET, who runs a library, asked of GitHub (src/page/steward.ts), without which nobody is asked;
 # VAULT_SECRET, the vault and the links of private pages (src/page/link.ts); TWIN_PEOPLE, who may sign in to a twin
 # (src/account/auth.ts twinLets). None is ever written here.
 [env.staging]
