@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, takesMore, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -30,6 +30,9 @@ describe('an ask in one line', () => {
     // By the model it said it is, where it said one.
     expect(lineOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' }, [], T + 60_000)).toBe('Claude Opus 5.6 is on it'); expect(madeByOf({ ...taken, model: 'claude-opus-5-6', thinking: 'medium' })).toBe('Claude Opus 5.6 · Medium'); expect(madeByOf(taken)).toBe('Claude');
     expect(lineOf(taken, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
+    // What the AI that has it last said of how its work goes (take_ask with working) is what the line says, while it stands.
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T + 60_000 } }, [], T + 61_000)).toBe('Making the sea warmer.');
+    expect(lineOf({ ...taken, working: { said: 'Making the sea warmer.', at: T } }, [], T + QUIET_MS + 60_000)).toBe('No word from Claude for 11m');
     expect(QUIET_MS).toBe(SERVERS);
   });
   it('says an app was sent it, which is not that it is on it, and hands it over again where that app does not take it', () => {
@@ -37,6 +40,11 @@ describe('an ask in one line', () => {
     expect(lineOf(told, [], T + 1000)).toBe('Sent to ChatGPT'); expect(lineOf(told, [], T + TOLD_MS)).toBe('No answer from ChatGPT');
     expect(toHand([told, ask({ id: 'b' }), ask({ id: 'c', state: 'taken', app: 'Claude', heard: T })], T + 1000).map((a) => a.id)).toEqual(['b']);
     expect(toHand([told], T + TOLD_MS)).toEqual([told]);
+  });
+  it('puts what is said next with the ask one is at, and not with one that nobody took', () => {
+    const at = (d: Partial<Ask>, late: number): boolean => takesMore(ask(d), T + late);
+    expect(at({ at: T }, 1000)).toBe(true); expect(at({ at: T }, TOLD_MS)).toBe(false); expect(at({ at: T - TOLD_MS, told: { app: 'ChatGPT', at: T } }, 1000)).toBe(true); expect(at({ at: T, told: { app: 'ChatGPT', at: T } }, TOLD_MS)).toBe(false);
+    expect(at({ at: T, state: 'taken', app: 'Claude' }, 10 * TOLD_MS)).toBe(true);
   });
   it('was sent to nobody where the one it was said to does not hear by itself, whoever else does', () => {
     const ais = [{ name: 'ChatGPT', hears: true }, { name: 'Aside' }];
@@ -56,7 +64,7 @@ describe('an ask in one line', () => {
   });
   it('says who sees what came, while its check has not passed', () => {
     const came = (check?: 'yours' | 'waits' | 'no') => ask({ state: 'done', made: { page: 'pg_1', version: null, ...(check ? { check } : {}) } });
-    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Yours alone until you keep it', 'Yours alone until its check passes', 'Yours alone: its check did not pass', '']);
+    expect([came('yours'), came('waits'), came('no'), came()].map(heldLine)).toEqual(['Only you', 'Only you until its check passes', 'Only you: its check did not pass', '']);
   });
 });
 
@@ -129,18 +137,11 @@ describe('where it is', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
   it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
     expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
-    expect(app).toMatch(/askPage = focus && !closed && \(!withHermes \|\| ofMine\) && /);
     // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
     expect(app).toMatch(/const spoken = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
     expect(app).toMatch(/const says = spoken && <AskBar on=\{spoken\} ais=\{withHermes \? null : ais\}/);
     expect(app).toMatch(/<StageTalk page=\{copy \?\? page\} waiting=\{ofMine && <Waiting /);
     expect(more).not.toMatch(/Make a spin-off/);
     expect(more.match(/<AskRow /g)).toHaveLength(2);
-  });
-  it('is found by the maker it was shown to in Mine, which carries a mark until it is seen; and is not theirs to share', () => {
-    const header = readFileSync(new URL('../web/src/Header.tsx', import.meta.url), 'utf8'), covers = readFileSync(new URL('../web/src/MineCovers.tsx', import.meta.url), 'utf8');
-    expect(header).toMatch(/data-fresh=\{fresh \? '' : undefined\} onClick=\{\(\) => onTab\('mine'\)\}/);
-    expect(app).toMatch(/received=\{receivedAll\}/); expect(covers).toMatch(/unseen: received\.some\(\(p\) => p\.sent\?\.fresh\)/);
-    expect(app.match(/onShare=\{page\.journal \|\| lent \? undefined/g)).toHaveLength(3);
   });
 });

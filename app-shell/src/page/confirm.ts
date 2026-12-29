@@ -1,17 +1,20 @@
 import { landNext, rowOf, type PageEnv, type Row } from './bundle.js';
 import { askCheck, grant, OWN_MS, sendLook } from './checks.js';
 import { latest } from './versions.js';
-import { changeOf, dropNext, enough, lookOf, shownOf, uponOf } from './next.js';
+import { reportedOf } from './meta.js';
+import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from './next.js';
 
 /*
- * A change an app sends to a page someone else can reach waits for its owner's word (CONTEXT.md Show everyone): they alone are shown
- * it, and everyone else has the page as it was, until they keep it, in tiffin or on its card in a chat (src/connector/foot.ts). No
- * tool offered to an app's model says that word for them.
+ * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
+ * a new work's way to the Lounge is, src/page/byitself.ts): the person is not asked to approve every fix. It waits for
+ * their yes (Everyone, CONTEXT.md) only where the person asked to look at this change first, or where the change
+ * brings something of somebody's own — what its agent said in `personal`, and what tiffin reads in it that the work did
+ * not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *
- * It stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it has both:
- * its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it, once:
- * `page_checks.yours` is taken down in one statement by whoever lands it. A change made upon one that waits is held too,
- * whoever sends it, or what was not kept would go out with it; undone, the page's owner is back at the one before.
+ * Held, it stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it
+ * has both: its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it,
+ * once: `page_checks.yours` is taken down in one statement by whoever lands it. A change made upon one that waits is
+ * held too, whoever sends it, or what was not kept would go out with it; undone, the page's owner is back at the one before.
  */
 type Env = Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv;
 /** The changes kept under the last one, for its owner to step back to. */
@@ -22,26 +25,37 @@ const reached = async (db: D1Database, p: Row & { link_gen: number }): Promise<b
   || Boolean(await db.prepare('SELECT 1 FROM pages WHERE copy_of = ?1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM asks WHERE made_id = ?1 AND shown_at IS NOT NULL AND put_at IS NULL').bind(p.id).first());
 
 /**
- * Whether what an app sends waits for the owner's word. One its agent was woken for does not, from the app that was woken
- * (src/page/maintainer.ts): its owner let that page be kept up while they are away. What answers an ask of theirs always does.
+ * Whether what an app sends waits for the owner's word. Only where the page is one others can reach, and only where the
+ * change brings something of somebody's own or the person asked to look at it first (`hold`, decided by the caller,
+ * src/page/bundle.ts). Everything else lands by itself once its check passes (2026-12-28).
  */
-export async function needsWord(env: Env, p: Row & { link_gen: number }, by: string, asked: boolean): Promise<boolean> {
+export async function needsWord(env: Env, p: Row & { link_gen: number }, by: string, hold: boolean): Promise<boolean> {
   if (!by.startsWith('app:') || !(await reached(env.DB, p))) return false;
-  return asked || !(await env.DB.prepare("SELECT 1 FROM page_maintainer_triggers WHERE page_id = ? AND state = 'delivered' AND delivered_to = ?").bind(p.id, by).first());
+  return hold;
 }
 
 /** A change that waits, as its owner is told of it: what it says, whose it is, and what it is seen against (a version, or the change under it). */
-export interface Kept { change: string; said?: string; app?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }
+export interface Kept { change: string; said?: string; app?: string; /** What its maker said made it, and at which level; when it came; and its front, where it has one of its own. */ model?: string; thinking?: string; at?: number; picture?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }
 interface Row0 { next: string | null; state: string; yours: number; back: string | null; at: number }
 const checkRow = (db: D1Database, page: string): Promise<Row0 | null> => db.prepare('SELECT next, state, yours, back, at FROM page_checks WHERE page_id = ?').bind(page).first<Row0>();
 const shown = (env: Env, p: Row, r: Row0 | null): Promise<string | null> => shownOf(env.R2, p.id, r?.next ? { name: r.next, state: r.state } : null, p.lounge_at !== null);
+
+interface Said { by: string; message: string | null; upon?: string[]; at?: number; cover?: string | null; coverGiven?: boolean; b?: { meta?: unknown; model?: unknown; thinking?: unknown } }
+/** The front of the change its owner is shown: the one it brought, else what its look shot. */
+export async function heldPicture(env: Env, p: Row): Promise<{ type: string; body: ArrayBuffer } | null> {
+  const name = await shown(env, p, await checkRow(env.DB, p.id)); if (!name) return null;
+  const [c, look] = await Promise.all([changeOf<Said>(env.R2, p.id, name), lookOf(env.R2, p.id, name)]);
+  if (c?.coverGiven && c.cover) { const o = await nextFile(env.R2, p.id, name, 'assets/' + c.cover), type = o?.httpMetadata?.contentType; return o && type?.startsWith('image/') ? { type, body: await o.arrayBuffer() } : null; }
+  return look?.card ? { type: 'image/jpeg', body: Uint8Array.from(atob(look.card), (x) => x.charCodeAt(0)).buffer } : null;
+}
 
 /** The change of a page that its owner is shown and has not kept; null where there is none. */
 export async function waitsFor(env: Env, p: Row): Promise<Kept | null> {
   const r = await checkRow(env.DB, p.id), name = await shown(env, p, r);
   if (!name || (name === r!.next && !r!.yours)) return null;
-  const [c, look, now] = await Promise.all([changeOf<{ by: string; message: string | null; upon?: string[] }>(env.R2, p.id, name), lookOf(env.R2, p.id, name), latest(env.DB, p.id)]);
-  return c && { change: name, ...(c.message ? { said: c.message } : {}), ...(c.by.startsWith('app:') ? { app: c.by.slice(4) } : {}), before: c.upon?.[0] ?? now?.version ?? 1, ready: enough(look, p.lounge_at !== null) };
+  const [c, look, now] = await Promise.all([changeOf<Said>(env.R2, p.id, name), lookOf(env.R2, p.id, name), latest(env.DB, p.id)]);
+  const made = c && reportedOf(c.b?.meta, c.b?.model, c.b?.thinking);
+  return c && { change: name, ...(made?.model ? { model: made.model, ...(made.thinking ? { thinking: made.thinking } : {}) } : {}), at: c.at ?? r!.at, ...((c.coverGiven && c.cover) || look?.card ? { picture: `/api/pages/${p.id}/versions/0/picture?at=${name}` } : {}), ...(c.message ? { said: c.message } : {}), ...(c.by.startsWith('app:') ? { app: c.by.slice(4) } : {}), before: c.upon?.[0] ?? now?.version ?? 1, ready: enough(look, p.lounge_at !== null) };
 }
 
 /** The change its owner undid last is let go of: another came, or that one was undone too. */
@@ -63,8 +77,8 @@ const lookAgain = async (env: Env, page: string, o: { next?: string; yours?: boo
 };
 
 /** Its owner keeps it: it takes the page's place, now or, where its look is still to come, by itself once that is in (`kept` false). */
-async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Promise<{ kept: boolean } | null> {
-  const top = r.next === change, lounge = p.lounge_at !== null, look = await lookOf(env.R2, p.id, change), names = [r.next!, ...await uponOf(env.R2, p.id, r.next!)];
+async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Promise<{ kept: boolean; version?: number; before?: number } | null> {
+  const before = (await latest(env.DB, p.id))?.version ?? 1, top = r.next === change, lounge = p.lounge_at !== null, look = await lookOf(env.R2, p.id, change), names = [r.next!, ...await uponOf(env.R2, p.id, r.next!)];
   if (top && !r.yours) return null;
   if (!enough(look, lounge)) {
     // Its look goes on, and lands it once it passes; one a person at tiffin is to open waits for them.
@@ -85,7 +99,8 @@ async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Pro
   else await lookAgain(env, p.id);
   if (state === 'passed') await grant(env.DB, p.id, now);
   for (const name of new Set([...names, ...(r.back ? [r.back] : [])])) await dropNext(env.R2, p.id, name);
-  return { kept: true };
+  // The version it is now, and the one it was: whom it is for can be turned back again.
+  return { kept: true, version: (await latest(env.DB, p.id))?.version ?? before, before };
 }
 
 /** Puts a change where the last one was, or with none the page itself. */
@@ -109,7 +124,7 @@ async function bringBack(env: Env, p: Row, change: string, r: Row0, now: number)
 }
 
 /** What the page's owner says of a change that waits for them, by its name: so what they press is what they saw. */
-export async function change(env: Env, page: string, b: { change?: unknown; do?: unknown }, place: string, now = Date.now()): Promise<[{ ok: true; kept?: boolean } | { error: string }, number]> {
+export async function change(env: Env, page: string, b: { change?: unknown; do?: unknown }, place: string, now = Date.now()): Promise<[{ ok: true; kept?: boolean; version?: number; before?: number } | { error: string }, number]> {
   const name = typeof b.change === 'string' && /^[a-f0-9]{20}$/.test(b.change) ? b.change : '';
   if (b.do !== 'keep' && b.do !== 'undo' && b.do !== 'back') return [{ error: 'BAD_CHANGE' }, 400];
   // Read again once: its look may have come in as they pressed.

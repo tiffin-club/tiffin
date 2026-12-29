@@ -167,3 +167,6 @@ export const BRAND_KIT = {
 } as const;
 /** The brand kit in one line, for the whole find_capabilities answer (kind brand gives the whole contract). */
 export const BRAND_KIT_LINE = 'kind brand: a Brand Kit as typed JSON Schema (visual: palette, fonts, must_not_appear; assets with a GLB of 2 MB at most; voice preset; remix_policy: allow_spinoff, locked_elements, remixable_elements) with an anonymous example.';
+
+/** What the eyes lend the Brand Kit (read_brand_kit, preview_page's brand_kit): read where they are listed (capabilities.ts). */
+export const BRAND_READ = 'read_brand_kit({url}) reads a public page as it is drawn into design tokens and a draft Brand Kit to review with the person: palette by role up to 8, fonts up to 4, type scale, spacing, radius, shadows and a logo asset, measured from computed styles, never guessed. preview_page({... brand_kit}) measures the page against the kit it was given and names colours and fonts outside it as worst-first off_token rows (advice only; nothing is refused). A URL read into a kit may also cover the brand\'s live site where no kit was given.';

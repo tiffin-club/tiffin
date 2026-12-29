@@ -1,5 +1,5 @@
 /*
- * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
+ * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live; the
  * next two down are loaded and held (owner 12-23), and on a wide stage the one before too, so it is there, drawn, as the turn begins;
  * every other card stays a poster. A page drawn crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
  */
@@ -60,15 +60,31 @@ const readers = new Set<() => void>();
 /** The tongue works are asked for in (tongue.ts tongueNow), named in the address of every page from now on; none until it is told. */
 export const readIn = (to: string | null): void => { tongue = to; for (const f of readers) f(); };
 export const tongueAsked = (): string | null => tongue;
+/** Whether a frame of this address can be turned to that tongue, or to as it was written (none), where it stands: it was asked for in that tongue, and is no earlier version. */
+export const turnsWhereItStands = (src: string, to: string | null): boolean => {
+  const q = new URL(src).searchParams, hl = q.get('hl');
+  return Boolean(hl) && !q.has('was') && (to === null || to === hl);
+};
+/** Has a work's frame played in the tongue works are asked for in now, where it stands (src/play/tongue.client.js turn); false for one that is to be loaded anew for it. */
+export const turnIn = (f: { src: string; contentWindow: { postMessage(m: unknown, to: string): void } | null } | null | undefined): boolean => {
+  if (!f || !turnsWhereItStands(f.src, tongue)) return false;
+  f.contentWindow?.postMessage({ tiffin: 'tongue', off: tongue === null }, '*');
+  return true;
+};
 /** Hears each change of it (for useSyncExternalStore). */
 export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
+/** Where a browser may translate the app's page and not what is in its frames (bypage.ts): all but Firefox, which reads a work in its frame by itself, and an app on an iPhone's Home Screen, which has no such button. */
+export const pageTurns = (): boolean => {
+  const { document, navigator } = globalThis as { document?: object; navigator?: { userAgent?: string; standalone?: boolean } };
+  return Boolean(document) && !/Firefox\//.test(navigator?.userAgent ?? '') && navigator?.standalone !== true;
+};
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
- * (owner 12-21: Focus showed an iPhone the old page).
+ * (owner 12-21: Focus showed an iPhone the old page). Beside the tongue it says whether this browser has the work's lines told to it to translate (translator.ts).
  */
 export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`] : [])];
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`, ...('Translator' in globalThis || pageTurns() ? ['here=1'] : [])] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 
@@ -100,8 +116,35 @@ export const pressedNow = (): unknown => lastCard;
 export const takenNow = (): string | null => taken?.id ?? null;
 /** The frame Focus holds now. */
 export const takenFrame = (): unknown => taken?.frame ?? null;
-/** Hears each take and give back (for useSyncExternalStore). */
+let coming = false;
+/** A new version of the work on stage is on its way in over it (Pages.tsx freshen), or stands or has been left: it has the line to itself, and the cards behind it are asked for anew after it. */
+export function comes(on: boolean): void { if (coming === on) return; coming = on; for (const f of heard) f(); }
+export const isComing = (): boolean => coming;
+/** Hears each take and give back, and `comes` (for useSyncExternalStore). */
 export const onTake = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
+
+/**
+ * On the way out of a work it stands first, so the way out is the screen's alone however much the work draws (owner 12-28): from the
+ * press on Back until RESTS_MS after it is let go. The work that is left stands on; one come back to its card goes on.
+ */
+export const RESTS_MS = 480;
+let rests = false, wakes: ReturnType<typeof setTimeout> | undefined;
+const setRests = (on: boolean): void => { if (rests !== on) { rests = on; for (const f of heard) f(); } };
+export const restNow = (): boolean => rests;
+export const restWork = (): void => { clearTimeout(wakes); setRests(true); };
+export const wakeWork = (): void => { clearTimeout(wakes); wakes = setTimeout(() => setRests(false), RESTS_MS); };
+
+/** What the app lays right over the work on the screen (Stop, and who can see a work that just changed): the work is told to keep its own things off it. */
+interface Lays { getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } }
+const laid = new Set<Lays>();
+let laidOn = 0;
+export const layOver = (e: Lays | null): (() => void) => { if (!e) return () => undefined; laid.add(e); laidOn++; for (const f of heard) f(); return () => { laid.delete(e); laidOn++; for (const f of heard) f(); }; };
+export const laidNow = (): number => laidOn;
+/** Them, as they lie in this box. */
+export const laidIn = (r: { left: number; top: number; right: number; bottom: number }): { x: number; y: number; w: number; h: number; edge: 'top' | 'bottom' }[] => [...laid].flatMap((e) => {
+  const m = e.getBoundingClientRect(); if (!m.width || m.right <= r.left || m.left >= r.right || m.bottom <= r.top || m.top >= r.bottom) return [];
+  return [{ x: m.left - r.left, y: m.top - r.top, w: m.width, h: m.height, edge: m.top + m.bottom < r.top + r.bottom ? 'top' as const : 'bottom' as const }];
+});
 
 /**
  * Where the app asks tiffin for a page on its behalf. A page opened by its link is asked for with that link's key, so what

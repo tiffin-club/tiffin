@@ -65,7 +65,7 @@ describe('a game in the hands', () => {
     expect(play([down(1), ['pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0 }]])).toEqual([true, false]);
   });
   it('and then nothing of the app\'s takes a press or shows; the hands off it, they come back', () => {
-    expect(css).toMatch(/\.app\[data-game\]\[data-chrome='off'\]\[data-hands\] :is\(\.focus-exit, \.focus-more\)\[data-on\]:not\(:focus-visible\)[^{]*\{ opacity: 0; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-game\]\[data-chrome='off'\]\[data-hands\] :is\(\.focus-exit, \.focus-more, \.focus-sound\)\[data-on\]:not\(:focus-visible\)[^{]*\{ opacity: 0; pointer-events: none;/);
     expect(css).toMatch(/\.app\[data-game\]\[data-hands\] \.pages \.edge \{ pointer-events: none; \}/);
     expect(app).toMatch(/if \(!on\) lifted\.current = window\.setTimeout\(\(\) => setHands\(false\), HANDS_OFF\);/);
     expect(app).toMatch(/export const HANDS_OFF = 2000;/);
@@ -82,7 +82,7 @@ describe('the foot of a game is the game\'s', () => {
     expect(css).not.toMatch(/place-says/);
   });
   it('and the page is told no box at its foot', () => {
-    expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);/);
+    expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
   });
 });
 
@@ -92,7 +92,7 @@ describe('the marks read on what plays', () => {
   const ratio = (a: number[], b: number[]): number => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05); };
   const WHITE = [255, 255, 255];
   it('over a game, 3:1 at least on snow, on sand and at night', () => {
-    const ground = Number(/\.app\[data-game\] :is\(\.focus-exit, \.focus-more\) i \{[^}]*background: rgba\(22, 22, 24, ([.\d]+)\)/.exec(css)![1]);
+    const ground = Number(/\.app\[data-game\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{[^}]*background: rgba\(22, 22, 24, ([.\d]+)\)/.exec(css)![1]);
     for (const page of [WHITE, [196, 98, 63], [10, 10, 12]]) expect(ratio(WHITE, mix([22, 22, 24], page, ground))).toBeGreaterThanOrEqual(3);
   });
   it('at the foot of a dark page, faint as they are, 3:1 on its middle tones and on white', () => {

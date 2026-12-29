@@ -15,7 +15,7 @@ const LINK = 'https://app.tiffin.club/?p=pg_a';
 const soon = () => new Promise((r) => setTimeout(r));
 const disk = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 /** A phone whose screen locks are counted. `lock`: what the browser says to each ask. */
-function phone(lock: (() => Promise<void>) | null = async () => undefined, more: Record<string, unknown> = {}, kept: { who?: { id: string; v: string | null }; store?: ReturnType<typeof disk>; said?: Map<string, boolean> } = {}) {
+function phone(lock: (() => Promise<void>) | null = async () => undefined, more: Record<string, unknown> = {}, kept: { who?: { id: string; v: string | null; as?: { title: string; color: string } }; store?: ReturnType<typeof disk>; said?: Map<string, boolean> } = {}) {
   const seen = Object.assign(new EventTarget(), { hidden: false }), locks: (EventTarget & { on: boolean })[] = [], got: Record<string, unknown>[] = [], clock = { now: 0, calm: false };
   const { who, store, said } = { who: { id: 'pg_a', v: '1' as string | null }, store: disk(), said: new Map<string, boolean>(), ...kept }, shown: Shown[] = [];
   const request = async () => {
@@ -23,7 +23,7 @@ function phone(lock: (() => Promise<void>) | null = async () => undefined, more:
     const l = Object.assign(new EventTarget(), { on: true, release: async () => { if (l.on) { l.on = false; l.dispatchEvent(new Event('release')); } } });
     locks.push(l); return l;
   };
-  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more }, senses: more.senses, performance: { now: () => clock.now }, matchMedia: () => ({ matches: clock.calm }) } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => ({ link: LINK, who }), (s) => shown.push(s), answers(() => store, said));
+  const d = phoneRelay({ document: seen, navigator: { ...(lock ? { wakeLock: { request } } : {}), ...more }, senses: more.senses, performance: { now: () => clock.now }, matchMedia: () => ({ matches: clock.calm }), says: more.says } as unknown as Phone, (m) => got.push(m as Record<string, unknown>), () => ({ link: LINK, who }), (s) => shown.push(s), answers(() => store, said));
   return {
     d, got, locks, clock, who, shown: () => shown.at(-1), on: () => locks.filter((l) => l.on).length,
     sight: (yes: boolean) => { seen.hidden = !yes; seen.dispatchEvent(new Event('visibilitychange')); }, hide: () => { seen.hidden = true; },
@@ -218,10 +218,10 @@ describe('the buzz in the hand', () => {
 });
 
 /** A phone that knows where it is. `move` is its next fix, `fail` its error. */
-function walk(kept: Parameters<typeof phone>[2] = {}) {
+function walk(kept: Parameters<typeof phone>[2] = {}, nav: object = {}, says?: () => string) {
   type W = { yes: (p: object) => void; no: (e: { code: number }) => void; how: { enableHighAccuracy: boolean } };
   const on = new Map<number, W>(), all: W[] = []; let ids = 0;
-  const p = phone(undefined, { geolocation: { watchPosition: (yes: W['yes'], no: W['no'], how: W['how']) => { const w = { yes, no, how }; on.set(++ids, w); all.push(w); return ids; }, clearWatch: (id: number) => { on.delete(id); } } }, kept);
+  const p = phone(undefined, { geolocation: { watchPosition: (yes: W['yes'], no: W['no'], how: W['how']) => { const w = { yes, no, how }; on.set(++ids, w); all.push(w); return ids; }, clearWatch: (id: number) => { on.delete(id); } }, ...nav, says }, kept);
   const fix = (latitude: number, longitude: number) => ({ timestamp: 7, coords: { latitude, longitude, accuracy: 6, altitude: 30, altitudeAccuracy: 2, heading: 90, speed: 1 } });
   return { ...p, on, all, move: (a: number, b: number, w = [...on.values()].at(-1)!) => w.yes(fix(a, b)), fail: (code: number) => [...on.values()].at(-1)!.no({ code }), ask: (of = 'near', yes = true, doc = 'a') => p.d.heard({ doc, of, on: yes }) };
 }
@@ -263,13 +263,30 @@ describe('where the person is', () => {
   });
   it('is taken back by a tap, on this device too', async () => {
     const store = disk(), p = walk({ store }); p.d.play('pg_a'); p.ask(); p.d.answer('near', true); await soon(); p.d.stop('near'); expect([p.on.size, p.got.at(-1)]).toEqual([0, { tiffin: 'device', of: 'near', off: true }]);
-    p.ask(); expect([p.shown(), p.on.size]).toEqual([{ ask: null, on: [] }, 0]);
+    p.ask(); expect([p.shown(), p.on.size]).toEqual([{ ask: null, on: [], no: ['near'] }, 0]);
+    // Struck through over the work, its mark lets it be asked again.
+    p.d.again('near'); expect(p.shown()!.ask).toBe('near'); p.d.answer('near', true); expect(p.shown()).toEqual({ ask: null, on: [] }); p.ask(); expect(p.on.size).toBe(1);
+    p.d.stop('near');
     const after = walk({ store }); after.d.play('pg_a'); after.ask(); expect(after.shown()!.ask).toBe('near');
   });
   it('goes on through a fix that did not come, and ends where the phone says no or has none', async () => {
     const p = walk(); p.d.play('pg_a'); p.ask(); p.d.answer('near', true); await soon(); p.fail(2); expect([p.on.size, p.got.at(-1)]).toEqual([1, { tiffin: 'device', of: 'near', error: 2 }]);
-    p.fail(1); expect([p.on.size, p.shown(), p.got.at(-1)]).toEqual([0, { ask: null, on: [] }, { tiffin: 'device', of: 'near', off: true }]);
+    p.fail(1); expect([p.on.size, p.shown(), p.got.at(-1)]).toEqual([0, { ask: null, on: [], no: ['near'] }, { tiffin: 'device', of: 'near', off: true }]);
     const none = phone(); none.d.play('pg_a'); none.d.heard({ doc: 'a', of: 'near', on: true }); none.d.answer('near', true); await soon(); expect(none.got.at(-1)).toEqual({ tiffin: 'device', of: 'near', off: true });
+  });
+  it('closed on neither answer is a no to that ask alone: the next press is asked, and what asks by itself is not', () => {
+    const tap = { isActive: true }, p = walk({}, { userActivation: tap }); p.d.play('pg_a'); p.ask(); p.d.pass('near'); expect([p.got.at(-1), p.shown()]).toEqual([{ tiffin: 'device', of: 'near', off: true }, { ask: null, on: [], no: ['near'] }]);
+    p.ask(); expect(p.shown()!.ask).toBeNull(); p.clock.now = 2000; tap.isActive = false; p.ask(); expect(p.shown()!.ask).toBeNull(); tap.isActive = true; p.ask(); expect(p.shown()!.ask).toBe('near');
+  });
+  it('is told of where the phone keeps it from tiffin, at a press alone, whatever was let before', () => {
+    const tap = { isActive: false }, store = disk(), before = walk({ store }); before.d.play('pg_a'); before.ask(); before.d.answer('near', true);
+    const p = walk({ store }, { userActivation: tap }, () => 'denied'); p.d.play('pg_a'); p.ask(); expect([p.shown()!.ask, p.on.size]).toEqual([null, 0]);
+    tap.isActive = true; p.ask(); expect([p.shown()!.ask, p.on.size]).toEqual(['near', 0]);
+  });
+  it('stands in the list of what was let, by the work\'s name, and taken out of it there it is off at once', async () => {
+    const store = disk(), said = new Map<string, boolean>(), as = { title: 'Rain', color: '#123' }, p = walk({ store, said, who: { id: 'pg_a', v: '1', as } }); p.d.play('pg_a'); p.ask(); p.d.answer('near', true);
+    const may = answers(() => store, said, new Map()); expect(may.given()).toEqual([{ who: { id: 'pg_a', v: '1', as }, of: 'near' }]);
+    await soon(); may.say(may.given()[0]!.who, 'near', false); p.d.recheck(); expect([p.on.size, may.given(), p.got.at(-1)]).toEqual([0, [], { tiffin: 'device', of: 'near', off: true }]);
   });
   it('lives through a device that keeps nothing, or keeps something else', () => {
     for (const getItem of [() => { throw new Error('no'); }, () => '{"pg_a":5}', () => 'null', () => '[', () => '{"pg_a":{"v":"1","yes":"near"}}']) {

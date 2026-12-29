@@ -8,7 +8,8 @@ import type { Scope } from './oauth.js';
  */
 export interface MoreTools {
   /** Said once, as an app connects; '' for nothing. */ says: string;
-  tools: readonly { name: string }[];
+  /** Its tools. `brief`: one line on when to call it, for find_capabilities kind tools (the tool is off tools/list). */
+  tools: readonly { name: string; description?: string; brief?: string }[];
   /** The scopes each of its tools needs, any one of them. */ needs: Readonly<Record<string, Scope[]>>;
   /** The answer to one of its tools; null for a tool that is not its own. */ call(env: McpEnv, person: string, name: string, args: Record<string, unknown>, origin: string, get: Fetch): Promise<unknown | null>;
 }

@@ -11,12 +11,11 @@ describe('Hermes Agent’s picture', () => {
   it('is served by the worker (a file the worker does not list is a broken picture)', () => {
     expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/const MARKS = new Set\([^)]*'\/hermes\.png'/);
   });
-  it('is on the connect sheet and in the profile', () => {
-    const app = src('App.tsx'), pf = src('Profile.tsx');
+  it('is on the connect sheet', () => {
+    const app = src('App.tsx');
     expect(app).not.toContain('install.sh');
     expect(src('Command.tsx')).toContain('<HermesMark size={32} />');
     expect(src('Extras.tsx')).toContain('<HermesMark size={36} />');
-    expect(pf).toContain('icon={<HermesMark size={22} />}');
   });
   it('sits in the card of the line to run, round, with the copy tap in the card and no tile under the buttons', () => {
     const cur = src('Command.tsx'), css = src('styles.css');

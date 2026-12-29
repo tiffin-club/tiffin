@@ -43,8 +43,7 @@ try {
   if (first === now || second === now) throw new Error('the demo no longer holds what the earlier versions differ by');
   const seen = await browser.newPage({ viewport: { width: 390, height: 844 } }); await seen.setContent(now); await seen.waitForTimeout(1500); await seen.mouse.click(200, 300); await seen.waitForTimeout(150);
   const front = [{ name: 'front.jpg', base64: (await seen.screenshot({ type: 'jpeg', quality: 70 })).toString('base64') }]; await seen.close();
-  const said = await me.tool('publish_page', { subject: 'Weather by hand', title: 'How far is the storm', html: first, private: true, color: '#1b2430', assets: front, cover: 'front.jpg' });
-  const id = /id: (pg_[a-z0-9]+)/.exec(said.content[0].text)[1];
+  const said = await (await me.go('/api/pages', 'POST', { subject: 'Weather by hand', title: 'How far is the storm', html: first, color: '#1b2430', assets: front, cover: 'front.jpg' })).json(), id = said.id ?? said.page.id;
   await me.tool('update_page', { id, html: second, change_description: 'Rain drawn at the phone\'s own sharpness' });
   await me.tool('update_page', { id, html: now, change_description: 'The thunder keeps the second it was heard' });
 
@@ -58,19 +57,20 @@ try {
     await app.waitForTimeout(500);
     const more = app.locator('.rail [aria-label="More"]').first(), details = app.locator('.more-menu .row', { hasText: 'Details' });
     for (let i = 0; i < 6 && !(await details.count()); i++) {
-      if (await app.evaluate(() => document.querySelector('.app').getAttribute('data-chrome') === 'off')) await app.getByRole('button', { name: 'Show actions' }).click({ timeout: 3000 }).catch(() => undefined);
+      if (await app.evaluate(() => document.querySelector('.app').getAttribute('data-chrome') === 'off')) await app.locator('.focus-more').click({ timeout: 3000 }).catch(() => undefined);
       await more.click({ timeout: 3000 }).catch(() => undefined); await app.waitForTimeout(400);
     }
     if (process.env.SHOTS && !(await details.count())) await app.screenshot({ path: `${process.env.SHOTS}/no-menu-${name}.png` });
-    await details.click({ timeout: 5000 }); await app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click({ timeout: 8000 }); await app.locator(`.vers [data-at="${id}@2"]`).click({ timeout: 8000 }); await app.waitForTimeout(700);
+    await details.click({ timeout: 5000 }); await app.getByRole('button', { name: /^The line of this work, 3 steps/ }).click({ timeout: 8000 }); const near = app.locator('.tree[data-at="kin"] .root'); await app.locator('.tree').waitFor(); await app.waitForTimeout(500); if (await near.count()) await near.click(); await app.locator('.tree .ver[data-v="1"] .vp').click({ timeout: 8000 }); await app.waitForTimeout(900);
+    if (o.viewport.width > 700) { await app.locator('.beside-play').click(); await app.waitForTimeout(900); await app.locator('.focus-more').click(); await app.waitForTimeout(400); await more.click(); } else await app.locator('.view-more').click(); await app.waitForTimeout(400);
     if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/details-${name}.png` });
     if (!process.env.ONLY_SHOTS) {
       const copy = app.getByRole('button', { name: 'Copy this version for an agent' }), box = await copy.boundingBox();
       check(box.width >= 44 && box.height >= 44, `${name}: a whole tap copies the version on the stage`);
       await copy.click(); await app.waitForTimeout(400);
       check(await app.evaluate(() => navigator.clipboard.readText()) === `tiffin ${id}@2`, `${name}: one line, with no key in it`);
-      check(await app.locator('.vers').getByRole('button', { name: 'Copied' }).count() === 1, `${name}: its mark says it is copied`);
-      check(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.vers, .vers-says')].every((e) => e.scrollWidth <= e.clientWidth)), `${name}: nothing runs past a side`);
+      check(await app.locator('.more-menu').getByRole('button', { name: 'Copied' }).count() === 1, `${name}: its mark says it is copied`);
+      check(await app.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.more-menu')].every((e) => e.scrollWidth <= e.clientWidth)), `${name}: nothing runs past a side`);
       if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/details-${name}-copied.png` });
     }
     check(errors.length === 0, `${name}: nothing thrown ${errors.join('; ')}`);

@@ -3,10 +3,11 @@ import { listen } from './listen.js';
 import { turnsPage } from './posture.js';
 import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
-import { deviceInsets } from './stage.js';
+import { deviceInsets, lieNow } from './stage.js';
+import { laidEdges } from './gestures.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
-import { offersOf, onTake, playSrc, pressedNow, take, takenNow, versionOf, askPath } from './inplace.js';
+import { comes, laidIn, laidNow, offersOf, onTake, playSrc, pressedNow, restNow, take, takenNow, tongueAsked, turnIn, versionOf, askPath } from './inplace.js';
 import { edgeOf, keyStep, offsetOf, stepOf, sweeper, type Axis } from './swipe.js';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import type { PageInfo } from './api.js';
@@ -14,17 +15,18 @@ import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
-import { pageSound } from './sound/session.js';
+import { APP_FRAME, hear, unheard } from './sound/heard.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { Passing } from './Passing.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
 import { backAgain, leftFrom } from './left.js';
 import { liveLoop } from './live.js';
 import { phoneRelay, type Phone, type PhoneRelay, type Shown } from './phone.js';
-import type { Who } from './consent.js';
+import { phoneSays, watchPhone, type Who } from './consent.js';
 import { SENSES } from './senses.js';
 import { linkOf } from './stand.js';
 import { sensorRelay } from './sensors.js';
+import { askFrames } from './askframe.js';
 
 /** The device's own place, rounded to about a kilometre, once the person has asked for the weather where they are. */
 const HERE = 'tiffin.here';
@@ -44,7 +46,7 @@ export const keepsHolding = (now: number, moved: number): boolean => now - moved
 export const MOUNT_WAIT = 150;
 
 /** What a played page's bridge says (src/play/bridge.ts), and 'locate' from the weather page (src/weather/weather.ts). */
-export type Said = { tiffin: string; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string };
+export type Said = { tiffin: string; /** A work turned to another tongue where it stands asks to come in anew ('tongue'). */ anew?: unknown; /** The colour under the ⋯ (the bridge's 'foot'; the ✕'s is `c`). */ more?: unknown; /** The motion sensors a page listens for, and whether to ask the person (the bridge's 'sensors'). */ want?: unknown; ask?: unknown; /** What of the phone it wants held on, and for which document (the bridge's 'device'). */ of?: unknown; on?: unknown; doc?: unknown; title?: unknown; text?: unknown; files?: unknown; pattern?: unknown; /** A mouse that asks for nothing of the app's: held down, or over a game being played. */ quiet?: boolean; /** A release the bridge (or the app's watch) gives up on: it puts the drag back, never turns. */ cancel?: boolean; /** A touch on what the page claims (the bridge's 'touch'). */ claimed?: boolean; c?: string; t?: number; d?: number; dx?: number; dy?: number; v?: number; url?: string; key?: string; /** A key held with Ctrl or Cmd, for the line (the bridge's `across`). */ across?: boolean; n?: number; /** Where its words stand, and whether it says its own name (the bridge's `words`). */ at?: unknown; named?: boolean; /** A tap by a finger (the bridge's `tap`). */ touch?: boolean; op?: string; body?: unknown; /** The face a page that turns shows (the bridge's 'face'). */ back?: boolean; /** The page that sent its frame away (the bridge's 'left'). */ page?: string; /** The bridge's own name for this document (the bridge's 'bridge'), and the work's one-time ticket for an ask it proposed (the bridge's 'ask'). */ nonce?: unknown; ticket?: unknown };
 
 /** What a page may ask the app for (the bridge's tiffin.load / action / feedback), and how the app asks tiffin. */
 const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'POST', feedback: 'POST', command: 'POST' };
@@ -53,10 +55,10 @@ const ASKS: Readonly<Record<string, 'GET' | 'POST'>> = { load: 'GET', action: 'P
 export const ASK_WAIT = 3000;
 
 /** A page in Focus proposed words with tiffin.ask(): what it wants said, and which call to answer. The app shows them (PageAsk.tsx); one tap there posts or cancels. */
-export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; /** None for one that comes back after signing in: the page that asked went with it. */ to: Window | null }
+export interface PageAskRequest { id: string; n: number; body: unknown; key: string | null; /** None for one that comes back after signing in: the page that asked went with it. */ to: Window | null; /** The work's ticket for an ask it proposed (src/ask/ticket.ts), from the page it was served as. */ ticket?: string }
 
 /** Answers a page's ask without asking tiffin: OFF_STAGE (not on the stage), LEFT (taken off while it asked). The bridge then never waits out its 8 s. */
-export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT'): void {
+export function refuse(m: Said, to: Window, error: 'OFF_STAGE' | 'LEFT' | 'NO_GESTURE'): void {
   try { to.postMessage({ tiffin: 'answer', n: m.n, ok: false, body: { error } }, '*'); } catch { /* the frame is gone */ }
 }
 
@@ -81,14 +83,14 @@ const LET_GO_MS = 1000;
 const STILL_MS = 450;
 
 /** What the foot asks of the pages: a step on or back as a key takes it, or the page a dot names. */
-export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number | string) => void; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
+export type Turner = { key: (s: 1 | -1) => void; to: (i: number) => void; /** The page on stage has changed (its version): the new one comes in over it once it has drawn. */ fresh: (id: string, v: number, done?: () => void, was?: number | string) => void; /** The page on stage in the tongue works are asked for in now, where it stands; false for one that is to come in anew for it. */ tongue: () => boolean; /** The page on stage from its start again (the pause menu's Restart). */ again: () => void; /** The person's answer to what the page asks of the phone, and taking it back (phone.ts). */ phone: Pick<PhoneRelay, 'answer' | 'stop' | 'again' | 'recheck' | 'pass'>; /** The person's eye on the page (Camera.tsx); null, the page's own again. */ look: (eye: Eye | null) => void };
 
 /**
  * The pages of a tiffin, side by side (the Lounge: one under the next): a drag along the tab's axis turns the page and
  * settles on the nearest page (swipe.ts). The page on stage and its two neighbours are loaded; the others wait. Only the page on stage is heard, and it
  * is held while something covers it.
  */
-export function Pages({ axis, pages, at, onAt, covered, under = false, paused = false, looked = false, onLens, onFirst, flip, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onPhone, onIn, onOut, onTap, onAway, onHand, game = false, onUp, onMoved, onNamed, onRoom, onPageAsk, foot = '' }: { /** A page proposed words with tiffin.ask() (the bridge's 'ask', op 'ask'): the app shows them and the person's one tap sends them to their own AI. */ onPageAsk?: (r: PageAskRequest) => void; /** Whether the page on stage leaves the foot of the screen free, once it has told where its words and controls stand (its id), or no more (null): where it does not, the app's line waits behind the ⋯. */ onRoom?: (id: string | null) => void; /** A page no longer stands as it opened: it was scrolled, or a control of its own was pressed; or it was loaded anew, and does. */ onMoved?: (id: string, moved: boolean) => void; /** What the app draws at the foot, named: another, and where it stands is found anew. */ foot?: string; /** The page on stage is a game: its foot is its own, and the app's marks keep off its controls and are away while it is played. */ game?: boolean; /** A finger is down on it, or the last one lifted (the bridge's 'hand'). */ onHand?: (on: boolean) => void; /** A game on stage is being played (the bridge's 'away'): the app's marks go. */ onAway?: () => void; /** The page on stage says its own name, or not (the bridge's 'words'): the app does not say it again. */ onNamed?: (named: boolean) => void; /** The page on stage has drawn (its id). */ onUp?: (id: string) => void; /** A short tap on the page in Focus that the page has no use for: it is called back (setback.ts). */ onTap?: () => void; /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; /** Something the app drew lies over the page, which plays on: the phone is not the page's meanwhile. */ under?: boolean; /** Under the pause menu (Pause.tsx): the page stands whole, in Focus too. */ paused?: boolean; /** Paused, with the camera open and the work going on under it. */ looked?: boolean; /** How the page on stage can be looked at (Camera.tsx), or that it cannot. */ onLens?: (id: string, lens: Lens | null) => void; onFirst: () => void; flip: number; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string, /** At its foot: under the ✕ and the line, or under the ⋯. */ at?: 'foot' | 'more') => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** What the page in Focus asks of the phone, and what it has of it (phone.ts). */ onPhone?: (s: Shown) => void; /** A tap on the page out of Focus, or the second of a double tap (the bridge's 'enter'): go into Focus. */ onIn?: () => void; /** A pull down from the page's top edge in Focus (the bridge's 'down'): come out of it. */ onOut?: () => void }): JSX.Element {
+export function Pages({ axis, pages, at, onAt, covered, goes = false, under = false, paused = false, looked = false, onLens, onFirst, flip, turning = 'push', rail, stow, onTone, focus = false, onPlay, onFace, onSpin, onBeyond, hand, onPhone, onIn, onOut, onTap, onAway, onHand, game = false, onUp, onMoved, onNamed, onRoom, onPageAsk, foot = '', handed = false }: { /** Its touches are all the work's own: no edge of it turns to another. */ handed?: boolean; /** A page proposed words with tiffin.ask() (the bridge's 'ask', op 'ask'): the app shows them and the person's one tap sends them to their own AI. */ onPageAsk?: (r: PageAskRequest) => void; /** Whether the page on stage leaves the foot of the screen free, once it has told where its words and controls stand (its id), or no more (null): where it does not, the app's line waits behind the ⋯. */ onRoom?: (id: string | null) => void; /** A page no longer stands as it opened: it was scrolled, or a control of its own was pressed; or it was loaded anew, and does. */ onMoved?: (id: string, moved: boolean) => void; /** What the app draws at the foot, named: another, and where it stands is found anew. */ foot?: string; /** The page on stage is a game: its foot is its own, and the app's marks keep off its controls and are away while it is played. */ game?: boolean; /** A finger is down on it, or the last one lifted (the bridge's 'hand'). */ onHand?: (on: boolean) => void; /** A game on stage is being played (the bridge's 'away'): the app's marks go. */ onAway?: () => void; /** The page on stage says its own name, or not (the bridge's 'words'): the app does not say it again. */ onNamed?: (named: boolean) => void; /** The page on stage has drawn (its id). */ onUp?: (id: string) => void; /** A short tap on the page in Focus that the page has no use for: it is called back (setback.ts). */ onTap?: () => void; /** Which way the tab turns its pages (swipe.ts). */ axis: Axis; pages: PageInfo[]; at: number; onAt: (i: number) => void; covered: boolean; /** What covers it is a sheet of its own: the work goes on under it, and hears no press. */ goes?: boolean; /** Something the app drew lies over the page, which plays on: the phone is not the page's meanwhile. */ under?: boolean; /** Under the pause menu (Pause.tsx): the page stands whole, in Focus too. */ paused?: boolean; /** Paused, with the camera open and the work going on under it. */ looked?: boolean; /** How the page on stage can be looked at (Camera.tsx), or that it cannot. */ onLens?: (id: string, lens: Lens | null) => void; onFirst: () => void; flip: number; /** How the pages turn up and down, as the person chose (turning.ts); sideways tabs slide. */ turning?: Turning; /** A sweep along the screen of an up-and-down tab goes on (+1) or back (-1) along the line of tiffins and tabs; can says whether there is a place to go. */ rail?: Rail; /** Mine's page over its gallery (stow.ts): a sweep to the right folds it into its card, a sweep to the left goes along the rail; up turns to the next page. */ stow?: { drag: (m: Hand) => void; release: (m: Hand) => void }; /** The colour at the top of the page playing, as it says. */ onTone?: (c: string, /** At its foot: under the ✕ and the line, or under the ⋯. */ at?: 'foot' | 'more') => void; /** Focus (focus.ts): the page has the whole screen and every drag, key and tap on it is its own, none the app's. */ focus?: boolean; /** A page says it is played with the hands (the bridge's 'play'): its id. */ onPlay?: (id: string) => void; /** A page with a front and a back says which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** A turn over starts (true) and has come round (false). */ onSpin?: (on: boolean) => void; /** A turn past the first or last page (Mine, reach.ts crossTo): true where it went on to the tiffin beside; false gives a little and comes back. */ onBeyond?: (step: 1 | -1) => boolean; /** The way the foot turns these pages (Rail.tsx Info): the same turn a key plays. */ hand?: { current: Turner | null }; /** What the page in Focus asks of the phone, and what it has of it (phone.ts). */ onPhone?: (s: Shown) => void; /** A tap on the page out of Focus, or the second of a double tap (the bridge's 'enter'): go into Focus. */ onIn?: () => void; /** A pull down from the page's top edge in Focus (the bridge's 'down'): come out of it. */ onOut?: () => void }): JSX.Element {
   const frames = useRef<Record<string, HTMLIFrameElement | null>>({});
   // Live (live.ts): a page that moves with its API is asked for its values only while it is on stage and watched.
   const lives = useRef<ReturnType<typeof liveLoop> | null>(null);
@@ -204,6 +206,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   /** A turn was asked: the face the page says next is the one the person chose. */
   const chose = useRef(false);
   const coveredRef = useRef(covered); coveredRef.current = covered;
+  // Under a sheet of its own the work goes on, seen and heard; only the presses are the sheet's.
+  const rests = useSyncExternalStore(onTake, restNow), held = (covered && !goes) || rests, heldRef = useRef(held); heldRef.current = held;
   /** Under the pause menu: the page takes nothing, and `still` holds it whole (the bridge's `stand`), not the hold a sheet tells. */
   const pausedRef = useRef(paused); pausedRef.current = paused;
   const inRef = useRef(onIn); inRef.current = onIn;
@@ -214,6 +218,15 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   // The key of the link each page was opened by, for what the app asks tiffin on its behalf (askPath).
   const keys = useRef<Record<string, string | undefined>>({});
   keys.current = Object.fromEntries(pages.map((p) => [p.id, p.key]));
+  // The name the bridge of each page's document gave itself as it loaded (src/play/bridge.client.js): an ask is taken only
+  // with it, never one the page posted itself. Empty where the frame was made anew, until its bridge says it.
+  const bridgeAsk = useRef(new Map<string, string>());
+  // A page's frame ref is made once for its id (askframe.ts): an inline ref is called null then el on every render by React 19,
+  // which forgot the name the bridge gave itself (12-28: every tap refused NO_GESTURE).
+  const frameGone = useRef<(id: string) => void>(() => undefined);
+  frameGone.current = (id: string): void => { settleAsks(id, 'LEFT'); delete srcs.current[id]; };
+  const askFrame = useRef<((id: string) => (el: unknown) => void) | null>(null);
+  const frameOf = (askFrame.current ??= askFrames(frames, bridgeAsk, (id) => frameGone.current(id)));
   // Focus goes on with the page in place (inplace.ts, owner 12-21): opening on a Lounge card's page that has played, Focus takes
   // that same frame as it stands, instead of loading the page again from its start. It stays where it is in the Lounge, laid
   // over this stage (styles.css `[data-focus]`), is answered and told the stage as a frame of this stage is, and is given back,
@@ -240,6 +253,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const earlierOf = useRef<string | null>(null);
   const freshen = (id: string, v: number, done?: () => void, earlier?: number | string): void => {
     if (current?.id !== id) return;
+    comes(true);
     const on = swapRef.current?.id === id ? swapRef.current : null, n = turns.current[id] ?? 0, card = takenNow() === id ? frames.current[id] ?? null : null;
     const was = on ? on.was : card ? null : { n, src: srcOf(current) };
     turns.current[id] = n + 1;
@@ -248,6 +262,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     for (const set of [setDrew, setStood]) set((d) => new Map([...d].filter(([k]) => k !== id)));
     setSwap({ id, n: n + 1, was, card: on ? on.card : card, ...(done ? { done } : {}) });
   };
+  /** The frame turned to another tongue where it stands: it may ask, once, to come in anew (a canvas drawn but once). */
+  const turned = useRef<HTMLIFrameElement | null>(null);
   const holds = (id: string): boolean => takenId === id || (focus && id === current?.id && !frames.current[id] && Boolean(offeredFor(id)));
   /** How the taken frame stands this render: the pose its own frame here would have (a turn's slide, pose, fold), copied onto it. */
   const takenLook = useRef<CSSProperties | null>(null);
@@ -264,23 +280,25 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const waits = useRef(new WeakSet<HTMLIFrameElement>());
   const stoodIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el && frames.current[id] === el) setStood((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
   // The air a page asked for lasts while it is on stage; the next page starts from the tone's own.
-  useEffect(() => () => { setMood(null); pageSound(false); }, [current?.id]);
+  useEffect(() => () => setMood(null), [current?.id]);
+  // The page on stage is the one that is heard, covered or not: held, it stops by itself. As it is drawn each time: a new version is a new frame.
+  useEffect(() => { const el = current ? frames.current[current.id] : null; if (!el) return; hear(el); return () => unheard(el); });
   const win = (): Window | null => (current ? frames.current[current.id]?.contentWindow ?? null : null);
   const tell = (m: object, hand: Transferable[] = []): void => { win()?.postMessage(m, '*', hand); };
   const tellRef = useRef(tell); tellRef.current = tell;
   /** The phone's tilt and motion, for the page played in Focus while nothing is over it (sensors.ts). */
   const [sensors] = useState(() => sensorRelay(window, (m) => tellRef.current(m)));
-  useLayoutEffect(() => { sensors.hold(covered || paused); }, [covered, paused]);
+  useLayoutEffect(() => { sensors.hold(held || paused); }, [held, paused]);
   useLayoutEffect(() => { sensors.play(focus && current ? current.id : null); }, [focus, current?.id]);
   /** What of the phone that page may have: the screen kept awake, a buzz in the hand, what it shares or copies in a tap, and, once the person says yes, where they are, the camera and the microphone (phone.ts). */
   const linkRef = useRef(''); linkRef.current = current ? linkOf(location.origin, current) : '';
   // The version is the one its frame plays, which a list just read may already be past.
-  const whoRef = useRef((): Who => ({ id: '', v: null })); whoRef.current = () => ({ id: current?.id ?? '', v: current ? new URL(frames.current[current.id]?.src || location.href).searchParams.get('v') : null });
+  const whoRef = useRef((): Who => ({ id: '', v: null })); whoRef.current = () => ({ id: current?.id ?? '', v: current ? new URL(frames.current[current.id]?.src || location.href).searchParams.get('v') : null, ...(current ? { as: { title: current.title, color: current.color, cover: current.cover } } : {}) });
   const phoneRef = useRef(onPhone); phoneRef.current = onPhone;
-  const [phone] = useState(() => phoneRelay({ document, navigator, performance, localStorage, matchMedia: (q: string) => matchMedia(q), senses: SENSES } as unknown as Phone, (m, hand) => tellRef.current(m, hand as Transferable[]), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
-  useLayoutEffect(() => { phone.hold(covered || paused || under); }, [covered, paused, under]);
+  const [phone] = useState(() => phoneRelay({ document, navigator, performance, localStorage, matchMedia: (q: string) => matchMedia(q), senses: SENSES, says: phoneSays } as unknown as Phone, (m, hand) => tellRef.current(m, hand as Transferable[]), () => ({ link: linkRef.current, who: whoRef.current() }), (now) => phoneRef.current?.(now)));
+  useLayoutEffect(() => { phone.hold(held || paused || under); }, [held, paused, under]);
   useLayoutEffect(() => { phone.play(focus && current ? current.id : null); }, [focus, current?.id]);
-  useEffect(() => () => { sensors.play(null); phone.play(null); }, []);
+  useEffect(() => { watchPhone(); return () => { sensors.play(null); phone.play(null); }; }, []);
   // Front to back and back again, as one turn in depth (turn.ts); a page with no front and back has nothing to turn.
   // Every ask for a turn goes through the one queue (turn.ts `inTurn`); a page change drops what waits.
   const turnNow = useRef<() => Promise<void>>(async () => undefined);
@@ -322,7 +340,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     if (paper) { if (s === 1 && p) { setLeaf((l) => ({ ...l, [p.id]: .1 })); window.setTimeout(() => settleLeaf(p.id, 0), 160); } return; }
     stir(SETTLE_MS + 220); setSettle(true); setDrag(o); window.setTimeout(() => setDrag(0), 160);
   };
-  if (hand) hand.current = { key, fresh: freshen, again: () => { if (current) { letGo.current[current.id] = Date.now(); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
+  if (hand) hand.current = { key, fresh: freshen, tongue: () => { for (const [id, f] of Object.entries(frames.current)) if (id !== current?.id) turnIn(f); const f = current && frames.current[current.id]; turned.current = turnIn(f) && f ? f : null; return Boolean(turned.current); }, again: () => { if (current) { letGo.current[current.id] = Date.now(); bridgeAsk.current.delete(current.id); phone.anew(); tell({ tiffin: 'again' }); } }, phone, look: (eye) => tell(eye ? { tiffin: 'look', on: true, ...eye } : { tiffin: 'look', on: false }), to: (i) => { if (Math.abs(i - at) === 1) key(i > at ? 1 : -1); else if (i !== at) loadThen(i, () => go(i)); } };
   // Where the person is, for the weather, once they have said so on the weather page: kept on this device, roughly.
   const [here, setHere] = useState<string | null>(() => localStorage.getItem(HERE));
   const locate = (): void => navigator.geolocation?.getCurrentPosition((p) => {
@@ -351,11 +369,13 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
-    // In Focus the ✕ stands at the foot on the left (owner 12-20): it pushes in the foot only. What else is the app's stands beside the work, set back, and takes none of it.
+    // In Focus Pause and the hand stand at the foot: they push in the foot only; Back and More stand in the top corners, over the page. What else is the app's stands beside the work, set back, and takes none of it.
     if (focusRef.current && gameRef.current) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
-    else if (focusRef.current) add(app.querySelector('.focus-exit'), 'bottom', FOOT_AIR);
+    else if (focusRef.current) add(app.querySelector('.focus-pause'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
+    // What is laid right on the work (inplace.ts layOver): Stop, and who can see a work that just changed.
+    const its = stage.current?.getBoundingClientRect(); if (its) marks.push(...laidIn(its));
     return boxOf(marks, at.w, at.h, focusRef.current ? insets : { ...insets, top: 0 });
   };
   /** How far up ✕ and ⋯ stand over a game now, on this size of the screen. */
@@ -369,17 +389,23 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), frame = current ? frames.current[current.id] : null; if (!app || !frame) return;
     const o = flat(frame), words = wordsOf(at, o.x, o.y);
-    const foot = [...app.querySelectorAll<HTMLElement>('.focus-exit, .focus-more')], place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
-    // The line stands beside the ✕ and goes where it goes: one mark to the page's words.
-    const beside = [...app.querySelectorAll<HTMLElement>('.focus-say, .focus-ask')], line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
+    const pause = app.querySelector<HTMLElement>('.focus-pause'), hand = app.querySelector<HTMLElement>('.focus-hand'), say = app.querySelector<HTMLElement>('.focus-say'), place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
+    if (!pause) return;
+    // The line stands over Pause and the hand and goes where they go: one mark to the page's words.
+    const line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
     // The mark alone has room where the line would not: what was found of one is not said of the other.
     const its = `${current!.id} ${app.offsetWidth} ${tall} ${line ? 'line' : 'mark'}`;
-    const lineEnd = Math.max(0, ...beside.filter((e) => e !== line).map((e) => e.offsetLeft + e.offsetWidth), line && bar ? line.offsetLeft + bar.offsetLeft + bar.offsetWidth : 0);
-    const stand = (end: number): Rect[] => foot.map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.classList.contains('focus-exit') && end ? end - e.offsetLeft : e.offsetWidth, h: e.offsetHeight }));
+    const left = [pause, hand, line].filter((e): e is HTMLElement => Boolean(e));
+    const stand = (withLine: boolean): Rect[] => {
+      const of = [pause, hand, withLine ? bar : null].flatMap((e) => (e ? [{ x: e.offsetLeft + (e === bar ? line!.offsetLeft : 0), y: e.offsetTop + (e === bar ? line!.offsetTop : 0), w: e.offsetWidth, h: e.offsetHeight }] : []));
+      const x = Math.min(...of.map((m) => m.x)), y = Math.min(...of.map((m) => m.y));
+      const one = { x, y, w: Math.max(...of.map((m) => m.x + m.w)) - x, h: Math.max(...of.map((m) => m.y + m.h)) - y };
+      return say ? [one, { x: say.offsetLeft, y: say.offsetTop, w: say.offsetWidth, h: say.offsetHeight }] : [one];
+    };
     // Only where the page leaves the foot to it, or a last line that it can sit down under: never up among the page's words, nor on its buttons.
-    let up = footAt(stand(lineEnd), words, tall);
-    if (!app.hasAttribute('data-back')) { if (gameRef.current || !footFree(stand(lineEnd), words, tall)) footFull.current = its; onRoom?.(footFull.current === its ? null : current!.id); }
-    const room = footFull.current !== its; if (!room) up = footAt(stand(0), words, tall);
+    let up = footAt(stand(true), words, tall);
+    if (!app.hasAttribute('data-back')) { if (gameRef.current || !footFree(stand(true), words, tall)) footFull.current = its; onRoom?.(footFull.current === its ? null : current!.id); }
+    const room = footFull.current !== its; if (!room) up = footAt(stand(false), words, tall);
     if (place) {
       // With the work's one line first; where that would lie on the page's words, its name alone (styles.css); not even so, or with no room for the line, it waits until the work is set back.
       const at = (): Rect => ({ x: place.offsetLeft, y: place.offsetTop, w: place.offsetWidth, h: place.offsetHeight }), lifted = (): number => (up[0]! < 0 ? up[0]! : footUp(at(), words));
@@ -387,15 +413,17 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       place.removeAttribute('data-short'); if (!fits()) { place.setAttribute('data-short', ''); if (!fits()) place.setAttribute('data-short', 'none'); }
       place.style.setProperty('--foot-up', lifted() + 'px');
     }
-    // Over a game ✕ and ⋯ go up their own sides, clear of its sticks and buttons, and never into its top edge.
+    // Over a game the foot's marks go up their own sides, clear of its sticks and buttons, and never into its top edge.
     if (gameRef.current) {
-      const at = stand(0), was = sides.current?.of === its ? sides.current.up : [];
+      const at = stand(false), was = sides.current?.of === its ? sides.current.up : [];
       up = sidesUp(at, words, Math.min(...at.map((m) => m.y)) - TOP_KEPT, was); sides.current = { of: its, up };
     }
-    foot.forEach((e, i) => { for (const m of e.classList.contains('focus-exit') ? [e, ...beside] : [e]) m.style.setProperty('--foot-up', up[i] + 'px'); });
-    // The page says the colours under the ✕ and the ⋯ where they now stand (bridge.ts `foot`), and what is at its foot takes its ink from them.
-    const under = stand(0).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
-    if (under.length === 2 && !app.hasAttribute('data-back')) tell({ tiffin: 'foot', at: foot[0]!.classList.contains('focus-exit') ? under : under.reverse() });
+    for (const e of left) e.style.setProperty('--foot-up', up[0] + 'px');
+    say?.style.setProperty('--foot-up', up[1] + 'px');
+    // The page says the colours under the two sides of the foot where they now stand (bridge.ts `foot`), and each takes its ink from them.
+    const under = stand(false).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
+    if (under.length === 1) under.push([app.offsetWidth - under[0]![0]! - 2 * o.x, under[0]![1]!]);
+    if (!app.hasAttribute('data-back')) tell({ tiffin: 'foot', at: under });
     // What of the phone the page has is told in the top right corner, or under the page's own words there (PhoneAsk.tsx).
     const lit = app.querySelector<HTMLElement>('.phone-lit');
     if (lit) lit.style.setProperty('--lit-down', litDown({ x: lit.offsetLeft, y: lit.offsetTop, w: lit.offsetWidth + 44, h: lit.offsetHeight }, words) + 'px');
@@ -403,7 +431,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const [safe, setSafe] = useState<Safe | null>(null);
   const now = safe ? safeQuery(safe) : '';
   const reboxed = (): void => { const b = measure(); if (b) setSafe((o) => (o && safeQuery(o) === safeQuery(b) ? o : b)); };
-  useLayoutEffect(reboxed, [focus, size.w, size.h, at, pages.length, game]);
+  const laid = useSyncExternalStore(onTake, laidNow);
+  useLayoutEffect(reboxed, [focus, size.w, size.h, at, pages.length, game, laid]);
   // Marks that move after a turn of the cube or a fade are measured again once they stand.
   useEffect(() => { const t = window.setTimeout(reboxed, 260); return () => clearTimeout(t); }, [focus, at]);
   const focusRef = useRef(focus); focusRef.current = focus;
@@ -427,17 +456,17 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   const srcOf = (p: PageInfo): string => ((frames.current[p.id] && srcs.current[p.id]) || (srcs.current[p.id] = withAt(playSrc(p.id, p.key, now, versionOf(p)), p.id === 'weather' ? here : null)));
   // Read as it is told: what hears the pages' words was set before the box was measured.
   const box = useRef(safe); box.current = safe;
-  const tellSafe = (w: Window | null | undefined): void => { if (box.current) w?.postMessage({ tiffin: 'safe', ...box.current }, '*'); };
+  const tellSafe = (w: Window | null | undefined): void => { if (box.current) w?.postMessage({ tiffin: 'safe', ...laidEdges(box.current, lieNow(document.querySelector('.player-stage'))) }, '*'); };
   useEffect(() => { for (const f of Object.values(frames.current)) tellSafe(f?.contentWindow); }, [now]);
   // The page in place, taken as Focus opens on it: drawn already, on stage, inside Focus, playing unless covered.
   useLayoutEffect(() => {
     const id = current?.id;
     if (!focus || !id || takenNow() === id || frames.current[id]) return;
     const el = offeredFor(id); if (!el) return;
-    frames.current[id] = el; take(id, el); drewIn(id, el); if (el.hasAttribute('data-drawn')) stoodIn(id, el);
+    frames.current[id] = el; take(id, el); drewIn(id, el); bridgeAsk.current.delete(id); if (el.hasAttribute('data-drawn')) stoodIn(id, el);
     const w = el.contentWindow;
     // Let go before it is told it is inside: a page the card held resumes only while it is not inside (the bridge's hold).
-    tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'pause', on: coveredRef.current }, '*');
+    tellSafe(w); w?.postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); w?.postMessage({ tiffin: 'away', on: false }, '*'); w?.postMessage({ tiffin: 'pause', on: heldRef.current }, '*');
     w?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); onFirst();
   }, [focus, current?.id]);
   /**
@@ -449,7 +478,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const el = current ? frames.current[current.id] : undefined, on = document.activeElement;
     if (!focusRef.current || coveredRef.current || pausedRef.current || !el || on === el) return;
     // The line under the work keeps them once a card of it was pressed: they go along it.
-    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible, .vers *')) return;
+    if (!mine && on && on !== document.body && !on.closest('.cube') && on.matches(':focus-visible')) return;
     el.focus({ preventScroll: true });
   };
   const giveRef = useRef(giveKeys); giveRef.current = giveKeys;
@@ -460,7 +489,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
     const id = takenNow(); if (!id) return;
     const el = frames.current[id];
     // Out of Focus it is a card's page again, and hears so: held it stops, and its guard over the press that leads in is set anew.
-    if (el) { freeKeys(el); el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
+    if (el) { freeKeys(el); el.contentWindow?.postMessage({ tiffin: 'inside', on: false }, '*'); delete frames.current[id]; bridgeAsk.current.delete(id); for (const k of ['transform', 'transformOrigin', 'opacity', 'visibility', 'clipPath', 'zIndex'] as const) el.style[k] = ''; }
     takenLook.current = null; take(null);
   };
   useLayoutEffect(() => { const id = takenNow(); if (id && !(focus && (id === current?.id || id === pair))) giveBack(); }, [focus, current?.id, pair]);
@@ -470,6 +499,8 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   useEffect(() => { if (!up || !current) return; onUp?.(current.id); if (focus) frames.current[current.id]?.contentWindow?.postMessage({ tiffin: 'named', title: titleParts(current.written ?? current.title).name }, '*'); }, [up, current?.id, focus]);
   const came = Boolean(swap && drawn(stood, swap.id, frames.current[swap.id]));
   useEffect(() => { if (swap && swap.id !== current?.id) setSwap(null); }, [current?.id]);
+  useEffect(() => { if (!swap) comes(false); }, [swap]);
+  useEffect(() => () => comes(false), []);
   useLayoutEffect(() => () => { if (earlierOf.current) { delete srcs.current[earlierOf.current]; earlierOf.current = null; } }, [current?.id]);
   // As Focus begins, on each page it turns to, once it has drawn, and when what covered it is gone.
   useEffect(() => { giveKeys(); }, [focus, current?.id, up, covered, paused]);
@@ -552,7 +583,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
   }, [current?.id]);
   // Covered by the curtain or a sheet: the page holds; uncovered, it goes on. (After the
   // seek above: a page let go on before it is back at its start would be judged stuck and sent to its end.)
-  useEffect(() => { tell({ tiffin: 'pause', on: covered }); }, [covered, at]);
+  useEffect(() => { tell({ tiffin: 'pause', on: held }); }, [held, at]);
   useEffect(() => { tell({ tiffin: 'still', on: paused && !looked }); }, [paused, looked, at]);
   // The ground behind the page starts from the page's own colour; the bridge's tone refines it.
   useEffect(() => { if (current?.color) onTone?.(current.color); }, [current?.id]);
@@ -643,17 +674,27 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         const f = Object.hasOwn(frames.current, m.page) ? frames.current[m.page] : undefined;
         // The version before, taken out by the app as the new one came in, says it left too: nothing is put back for it.
         if (f && e.source !== f.contentWindow && Date.now() - (letGo.current[m.page] ?? 0) < LET_GO_MS) return;
-        if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) f.src = srcs.current[m.page]!;
+        if (f && srcs.current[m.page] && leftFrom(e.source, f, [...document.querySelectorAll('iframe')]) && backAgain(leftLog.current, m.page, Date.now())) { bridgeAsk.current.delete(m.page); f.src = srcs.current[m.page]!; }
         return;
       }
       if (!m || typeof m.tiffin !== 'string' || !e.source || !Object.values(frames.current).some((f) => f?.contentWindow === e.source)) return;
+      // The bridge of a page's document names itself as it loads (src/play/bridge.client.js): kept, the first name only, for
+      // the frame that sent it. An ask from the page's own script carries no such name and opens no sheet (below).
+      if (m.tiffin === 'bridge') {
+        const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        if (id && typeof m.nonce === 'string' && /^[0-9a-f]{32}$/.test(m.nonce) && !bridgeAsk.current.has(id)) bridgeAsk.current.set(id, m.nonce);
+        return;
+      }
       // A page of these that tells its time while it should hold (a neighbour, or the page on stage while covered) has not
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
-      if (m.tiffin === 'time' && (e.source !== win() || coveredRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
+      if (m.tiffin === 'time' && (e.source !== win() || heldRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'waiting') { const el = Object.values(frames.current).find((f) => f?.contentWindow === e.source); if (el) waits.current.add(el); return; }
       if (m.tiffin === 'settled') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
+      if (m.tiffin === 'tongue' && m.anew === true && current && turned.current && turned.current === frames.current[current.id] && e.source === win()) { turned.current = null; freshen(current.id, versionOf(current) ?? 0); return; }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
+        // One turned to how it was written as it was loading had not heard it.
+        if (id && tongueAsked() === null) turnIn(frames.current[id]);
         // Told it is in Focus as it draws, not only once loaded: a game still fetching heard its first presses as taps for the app's marks (12-23).
         if (id && focusRef.current && e.source === win()) { (e.source as Window).postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); tellSafe(e.source as Window); (e.source as Window).postMessage({ tiffin: 'stage', on: true, turns: axis }, '*'); }
         if (id) { drewIn(id, frames.current[id]); if (e.source === win()) onFirst(); if (waiting.current?.id === id) waiting.current.run(); }
@@ -703,7 +744,14 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);
         if (!id) return;
         // tiffin.ask() is not posted from the page's message: the app shows the exact words, and the person's one tap sends them.
-        if (m.op === 'ask' && e.source === win()) { pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window }); return; }
+        if (m.op === 'ask' && e.source === win()) {
+          // The bridge's own ask, and no other: a message the page posted itself carries no name, or another, and is refused.
+          if (typeof m.nonce !== 'string' || m.nonce !== bridgeAsk.current.get(id)) { refuse(m, e.source as Window, 'NO_GESTURE'); return; }
+          // The bridge carries the work's ticket in the body it proposed (src/play/bridge.client.js: body.ticket), and an ask
+          // posted with a ticket of its own at the top is read too (#1472 read only the top, so every UI send lost it).
+          const b = m.body && typeof m.body === 'object' ? m.body as { ticket?: unknown } : null, ticket = b?.ticket ?? m.ticket;
+          pageAskRef.current?.({ id, n: m.n, body: m.body, key: keys.current[id] ?? null, to: e.source as Window, ...(typeof ticket === 'string' ? { ticket } : {}) }); return;
+        }
         if (e.source === win()) void answer(id, m, e.source as Window, keys.current[id]);
         else if (id === pairRef.current) { const q = { m, to: e.source as Window, t: window.setTimeout(() => { asks.current.get(id)?.delete(q); refuse(m, q.to, 'OFF_STAGE'); }, ASK_WAIT) }; asks.current.set(id, (asks.current.get(id) ?? new Set()).add(q)); }
         else refuse(m, e.source as Window, 'OFF_STAGE');
@@ -736,7 +784,6 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       if (m.tiffin === 'down') { if (focusRef.current) outRef.current?.(); return; }
       if (m.tiffin === 'holding') { if (lost.current && keepsHolding(performance.now(), movedAt.current)) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
-      if (m.tiffin === 'audio') { if (e.source === win()) pageSound(true); return; }
       const w = innerWidth;
       if (focusRef.current && (m.tiffin === 'drag' || m.tiffin === 'release')) return;
       if (m.tiffin === 'tone' || m.tiffin === 'foot') { for (const [c, at] of m.tiffin === 'tone' ? [[m.c]] as const : [[m.c, 'foot'], [m.more, 'more']] as const) if (typeof c === 'string' && /^rgba?\([\d.,\s]+\)$/.test(c)) onTone?.(c, at); return; }
@@ -747,7 +794,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') { watch(m); gestureRef.current(m); }
       // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
-      else if (m.tiffin === 'key' && typeof m.key === 'string' && !pausedRef.current) { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true })); }
+      else if (m.tiffin === 'key' && typeof m.key === 'string' && (m.key === 'Escape' || !pausedRef.current)) { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true, bubbles: true, cancelable: true })); }
     };
     addEventListener('message', on);
     return () => removeEventListener('message', on);
@@ -795,10 +842,10 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
       if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
         {swap?.id === p.id && swap.was && <iframe key={swap.was.n} src={swap.was.src} title="" sandbox="allow-scripts allow-pointer-lock" tabIndex={-1} aria-hidden="true" style={{ ...look, pointerEvents: 'none' }} />}
-        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={(el) => { if (el) frames.current[p.id] = el; else { delete frames.current[p.id]; window.setTimeout(() => { if (!frames.current[p.id]) { settleAsks(p.id, 'LEFT'); delete srcs.current[p.id]; } }); } }} src={srcOf(p)} title={p.title}
+        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={frameOf(p.id)} src={srcOf(p)} title={p.title} name={APP_FRAME}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
-          onLoad={(e) => { movedRef.current?.(p.id, false); tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
+          onLoad={(e) => { if (p.id === current?.id) hear(e.currentTarget, true); movedRef.current?.(p.id, false); tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}
           style={look} />}
         {pose && played === 'cube' && <div className="dim" aria-hidden="true" style={{ transform: pose.transform, opacity: pose.dim, zIndex: layerOf(i - at) }} />}
         {f && lit && <>
@@ -810,7 +857,7 @@ export function Pages({ axis, pages, at, onAt, covered, under = false, paused = 
         </>}
       </Fragment>;
     })}
-    {(focus ? pages.length > 1 || Boolean(onBeyond) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
+    {(focus ? !handed && (pages.length > 1 || Boolean(onBeyond)) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     {current && <span key={`way-${current.id}`} className="still-on" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || up ? '' : undefined} aria-hidden="true"><Passing on={groundUnder(current)} /></span>}

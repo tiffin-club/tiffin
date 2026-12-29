@@ -19,14 +19,14 @@ export function playAsWritten(on: boolean): void {
   readIn(tongueNow());
 }
 
-interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true }
-/** The works of a list as they stand, each named as it is in what was just read. */
+interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true; cover?: string }
+/** The works of a list as they stand, each named and pictured as it is in what was just read. */
 export function renamed<P extends Named>(list: readonly P[], read: readonly Named[]): P[] {
   const now = new Map(read.map((p) => [p.id, p]));
   return list.map((p) => {
     const to = now.get(p.id); if (!to) return p;
-    const { written: _w, subtitle: _s, tongue: _t, ...rest } = p, { title, written, subtitle, tongue } = to;
-    return { ...rest, title, ...(written ? { written } : {}), ...(subtitle ? { subtitle } : {}), ...(tongue ? { tongue } : {}) } as P;
+    const { written: _w, subtitle: _s, tongue: _t, ...rest } = p, { title, written, subtitle, tongue, cover } = to;
+    return { ...rest, title, ...(written ? { written } : {}), ...(subtitle ? { subtitle } : {}), ...(tongue ? { tongue } : {}), ...(cover ? { cover } : {}) } as P;
   });
 }
 
@@ -39,6 +39,10 @@ export function wordsPath(src: string): string | null {
   return id && hl ? `/api/pages/${id}/words?hl=${encodeURIComponent(hl)}${k ? `&k=${encodeURIComponent(k)}` : ''}` : null;
 }
 
+const come = new Set<(id: string) => void>();
+/** Called with a work whose words have all come while it plays: it has a name in this device's tongue now, and an original to go back to. */
+export const onWords = (f: (id: string) => void): (() => void) => { come.add(f); return () => { come.delete(f); }; };
+
 async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
   let had = 0;
   for (const ms of ASKS_MS) {
@@ -49,7 +53,7 @@ async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
     if (!got) continue;
     const n = Object.keys(got.words).length;
     if (n > had) { had = n; frame.contentWindow?.postMessage({ tiffin: 'tongue', words: got.words }, '*'); }
-    if (!got.wait) return;
+    if (!got.wait) { if (n) come.forEach((f) => f(/pg_[a-z0-9]+/.exec(at)![0])); return; }
   }
 }
 
@@ -57,7 +61,9 @@ async function tell(frame: HTMLIFrameElement, at: string): Promise<void> {
 export function hearsWaiting(): void {
   const told = new WeakMap<HTMLIFrameElement, string>();
   addEventListener('message', (e: MessageEvent) => {
-    if ((e.data as { tiffin?: unknown } | null)?.tiffin !== 'tongue') return;
+    const said = e.data as { tiffin?: unknown; lines?: unknown; tap?: unknown; anew?: unknown } | null;
+    // One that tells its lines, or a tap, is heard by translator.ts; one that asks to be loaded anew, by what holds it.
+    if (said?.tiffin !== 'tongue' || said.lines || said.tap || said.anew) return;
     const frame = [...document.querySelectorAll('iframe')].find((f) => f.contentWindow === e.source), at = frame && wordsPath(frame.getAttribute('src') ?? '');
     if (frame && at && told.get(frame) !== at) { told.set(frame, at); void tell(frame, at).finally(() => told.delete(frame)); }
   });

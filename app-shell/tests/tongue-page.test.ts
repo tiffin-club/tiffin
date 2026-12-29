@@ -45,6 +45,12 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<h1>해녀의 한 숨</h1><p>12초 남음</p><p>30초 남음</p><p>모르는 말</p>', TEXT)).toBe("The haenyeo's breath\n\n12 seconds left\n\n30 seconds left\n\n모르는 말");
     expect(await played('<p>a</p>', 'document.documentElement.lang')).toBe('en');
   });
+  it('has a text of many lines line by line, however the page sets it, and each number in its own', async () => {
+    const say = 'const t="해녀의 한 숨\\n12초 남음";', pre = 'style="white-space:pre-line"';
+    for (const put of ['h.innerHTML=t.replace(/\\n/g,"<br>")', 'h.textContent=t']) expect(await played(`<h1 id="h" ${pre}></h1><script>${say}${put}</script>`, TEXT), put).toBe("The haenyeo's breath\n12 seconds left");
+    // A line with no words in this tongue stands beside one that has them, as it does in an element of its own.
+    expect(await played(`<h1 ${pre}>해녀의 한 숨\n모르는 말</h1>`, TEXT)).toBe("The haenyeo's breath\n모르는 말");
+  });
   it('has them before it is painted, and before its own script reads them', async () => {
     expect(await played('<h1 id="h">해녀의 한 숨</h1><script>window.at=document.getElementById("h").textContent;requestAnimationFrame(()=>{window.first=document.getElementById("h").textContent})</script>', '[window.at,window.first].join("|")')).toBe("The haenyeo's breath|The haenyeo's breath");
   });
@@ -67,6 +73,49 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect((await at('<p data-t style="font-size:20px">시점</p><p data-t style="font-size:20px;white-space:nowrap;margin-left:360px">흐름</p><div style="overflow-x:auto;width:200px"><p data-t style="font-size:20px;white-space:nowrap">흐름</p></div>')).map((r) => r[2])).toEqual([20, 20, 20]);
     // The screen turned, it has its own size again.
     expect((await at(TITLE, 'if(!window.w){window.w=1;setTimeout(()=>{document.querySelector("iframe").width=900},250)}'))[0]![2]).toBe(40);
+  });
+  it('is set smaller where its own box would cut it and the page\'s own would not', async () => {
+    const words = { '다시 시작': 'Start it again', 시점: 'Point of view', 흐름: 'A line that goes by and goes by and goes by and goes by' }, box = 'overflow:hidden;white-space:nowrap;font-size:16px;padding:0;border:0';
+    const at = (body: string): Promise<number[][]> => lines(words, body);
+    const [button] = await at(`<button data-t style="${box};width:84px;height:44px;position:absolute;left:40px;top:40px">다시 시작</button>`);
+    expect(button![0]).toBeGreaterThanOrEqual(39); expect(button![1]).toBeLessThanOrEqual(125); expect(button![2]).toBeLessThan(16); expect(button![2]).toBeGreaterThanOrEqual(9.6);
+    // A box around it that cuts, and one that has the room.
+    const [inner, roomy] = await at(`<div style="${box};width:70px;margin:40px"><span data-t>시점</span></div><div style="${box};width:200px;margin:40px"><span data-t>시점</span></div>`);
+    expect(inner![1]).toBeLessThanOrEqual(111); expect(inner![2]).toBeLessThan(16); expect(roomy![2]).toBe(16);
+    // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
+    expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
+  });
+  it('is set anew in one go, and only where it has come to stand otherwise, so it is never seen going back and forth', async () => {
+    const seen = async (then: string): Promise<number[]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><h1 style="font-size:40px;white-space:nowrap;margin:20px;width:max-content">검은 수확</h1>
+      <script>const h=document.querySelector('h1');window.seen=[];(function on(){const px=Math.round(parseFloat(getComputedStyle(h).fontSize)*10)/10;if(seen[seen.length-1]!==px)seen.push(px);requestAnimationFrame(on)})();setTimeout(()=>{${then}},500)</script>`,
+    'JSON.stringify(window.seen)', { words: { '검은 수확': 'The black harvest of sand' } }, { ms: 2200 }) as string);
+    const [first, small, ...more] = await seen('');
+    expect(first).toBe(40); expect(small).toBeLessThan(40); expect(more).toEqual([]);
+    // A hair wider: as it was. Wider: once more, straight to the size that fits.
+    expect(await seen("h.style.letterSpacing='.01px'")).toEqual([first, small]);
+    expect((await seen("h.style.letterSpacing='3px'")).slice(1).every((px) => px < 40)).toBe(true);
+  });
+  it('is set smaller, with its row, where it is a control\'s and runs into the one beside it', async () => {
+    const words = { 시점: 'Point of view', '흰 돌': 'White casing', 빈방: 'Empty space', '두 줄': 'Two' }, one = 'flex:0 0 72px;min-width:0;white-space:nowrap;font-size:16px;padding:0;border:0;display:flex;justify-content:center';
+    const row = (...t: string[]): string => `<div style="display:flex;margin:40px 20px">${t.map((x) => `<button data-t style="${one}">${x}</button>`).join('')}</div>`, at = (body: string): Promise<number[][]> => lines(words, body);
+    const [a, b, c] = await at(row('시점', '흰 돌', '빈방'));
+    expect(a![1]!).toBeLessThan(b![0]!); expect(b![1]!).toBeLessThan(c![0]!);
+    expect(a![2]).toBeLessThan(16); expect(a![2]).toBeGreaterThanOrEqual(9.6); expect([b![2], c![2]]).toEqual([a![2], a![2]]);
+    // Labels hung over the points of a line, each as wide as its words.
+    const hung = await at(`<div style="position:relative;margin:40px 20px">${['시점', '흰 돌', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${40 + i * 72}px;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div>`);
+    expect(hung[0]![1]!).toBeLessThan(hung[1]![0]!); expect(hung[1]![1]!).toBeLessThan(hung[2]![0]!);
+    // One that runs out into nothing, one that is no control's, and words the page itself has over each other, stand as they are.
+    expect((await at(`<p data-t style="width:40px;white-space:nowrap;font-size:16px;margin:40px 20px">시점</p>`))[0]![2]).toBe(16);
+    expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
+    expect((await at(row('두 줄', '두 줄').replace(/72px/g, '12px'))).map((r) => r[2])).toEqual([16, 16]);
+  });
+  it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
+    const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
+    const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;
+    // One that was made to fit the typeface before it, and one that fitted it as it was.
+    const at = async (px: number, ms: number): Promise<number[]> => (await lines(words, `<style>p{font-family:W,sans-serif;white-space:nowrap;margin:20px}</style><p data-t style="font-size:${px}px">다시 시작</p>${come}`, { ms }))[0]!;
+    expect((await at(70, 500))[2]).toBeLessThan(70); expect((await at(50, 500))[2]).toBe(50);
+    for (const px of [70, 50]) { const line = await at(px, 1600); expect(line[1]).toBeLessThanOrEqual(391); expect(line[2]).toBeLessThan(px); }
   });
   it('has the size the page gives it again once the page has laid itself out, stood still or gone smaller; only what is beside it goes with it', async () => {
     const words = { '검은 수확': 'The black harvest of sand', 시점: 'Point of view' }, at = (body: string, ms = 1500): Promise<number[][]> => lines(words, body, { ms });
@@ -157,6 +206,16 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
   });
   it('has no origin still', async () => {
     expect(await played('<p>점수</p>', '(()=>{try{return parent.document.title}catch(e){return e.name+"|"+self.origin}})()')).toBe('SecurityError|null');
+  });
+  it('breaks a line of Korean between its words, and inside one only where it has no room', async () => {
+    const ko = { to: 'ko', words: { 'Walk slowly by the sea': '바닷가를 천천히 걸어 봅니다', 'A very long word': '아주긴낱말하나가여기있습니다' } } as const;
+    const lines = `(()=>{const n=document.querySelector("p").firstChild,r=document.createRange(),out=[];let y=null;for(let i=0;i<n.data.length;i++){r.setStart(n,i);r.setEnd(n,i+1);const t=r.getClientRects()[0].top;if(y===null||t-y>8)out.push('');out[out.length-1]+=n.data[i];y=t}return out.map((s)=>s.trim())})()`;
+    expect(await played('<p style="width:112px;font:20px sans-serif">Walk slowly by the sea</p>', lines, ko)).toEqual(['바닷가를', '천천히 걸어', '봅니다']);
+    expect(await played('<p style="width:112px;font:20px sans-serif">A very long word</p>', 'document.querySelector("p").scrollWidth<=112', ko)).toBe(true);
+    // No line of Japanese begins with a long mark or a small letter.
+    expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '海のアート' } })).toEqual(['海の', 'アート']);
+    // How the page itself breaks a line stays.
+    expect(await played('<p style="word-break:break-all">Walk slowly by the sea</p>', 'getComputedStyle(document.querySelector("p")).wordBreak', ko)).toBe('break-all');
   });
   it('breaks a line of Japanese that its page kept to its spaces', async () => {
     expect(await played('<p style="width:100px;word-break:keep-all">해녀의 한 숨</p>', 'document.querySelector("p").scrollWidth<=100', { to: 'ja', words: { '해녀의 한 숨': '海女のひと息が海の底から戻ってくるまで' } })).toBe(true);

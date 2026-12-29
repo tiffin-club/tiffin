@@ -26,7 +26,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 /** Points of the works in sight, under the header, that something other than the work itself covers. */
 const covered = (app) => app.evaluate(() => {
-  const out = [], head = Math.max(...[...document.querySelectorAll('.header > *')].map((e) => e.getBoundingClientRect().bottom));
+  const out = [], head = Math.max(...[...document.querySelectorAll('.header > :not(.tabs)')].map((e) => e.getBoundingClientRect().bottom));
   let n = 0;
   for (const s of document.querySelectorAll('.slot')) {
     const r = s.getBoundingClientRect(), top = Math.max(r.top, head + 8), low = Math.min(r.bottom, innerHeight);
@@ -34,6 +34,8 @@ const covered = (app) => app.evaluate(() => {
       // A corner is round: the ground shows there.
       if (Math.min(x - r.left, r.right - x) < 16 && Math.min(y - r.top, r.bottom - y) < 16) continue;
       n++; const e = document.elementFromPoint(x, y);
+      // The two places lie over the works at the foot, by design.
+      if (e?.closest('.tabs')) continue;
       if (!s.contains(e)) out.push(`${e?.className || e?.tagName} at ${Math.round(x)},${Math.round(y)}`);
     }
   }
@@ -51,6 +53,7 @@ async function run(W, H, look) {
     if (m) { asked.push(m[1]); await sleep(SLOW_MS); return r.fulfill({ body: page(i), headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'", 'cache-control': 'no-store' } }).catch(() => undefined); }
     if (u.pathname === '/api/feed') return r.fulfill({ json: { pages: u.searchParams.get('tab') === 'mine' ? [] : IDS.map((id, k) => ({ id, title: `Work ${k + 1}`, tiffin: `Tiffin ${k + 1}`, tr: `tr_${k}`, made: 1e12 - k, changed: 1e12 - k, color: '#1d2a33', likes: 0, cover: `/play/${id}/assets/front.svg` })) } });
     if (u.pathname === '/api/connectors') return r.fulfill({ json: { apps: [] } });
+    if (u.pathname === '/api/me') return r.fulfill({ json: { person: null, google: true } });
     if (u.pathname.startsWith('/api/') || u.pathname.startsWith('/auth/')) return r.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
     const f = join(DIST, u.pathname === '/' ? 'index.html' : u.pathname);
     return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: TYPES[f.split('.').pop()] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
@@ -66,7 +69,8 @@ async function run(W, H, look) {
   });
   const LIVE = '.work[data-plays] .card-live[data-drawn]', live = (when) => app.waitForSelector(LIVE, { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the work in sight does not play`));
   const clear = async (when) => { const c = await covered(app); if (!c.n || c.out.length) fail(`${when}, over the works: ${c.out.join('; ') || 'no work in sight'}`); };
-  await app.goto(BASE + '/'); await live('opened');
+  // Signed out, and in the Lounge: `/` would show the sign-in first.
+  await app.goto(BASE + '/?at=lounge'); await live('opened');
   await sleep(500);
 
   await clear('at the top'); await shot('1-top');
@@ -87,6 +91,8 @@ async function run(W, H, look) {
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const tap = async (x, y, ms = 60) => { await touch('touchStart', x, y); await sleep(ms); await touch('touchEnd'); };
   const sweep = async (y0, y1, x = W / 2) => { await touch('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await touch('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(16); } await touch('touchEnd'); };
+  // A wide screen has a work upright in its middle, four fifths of the height wide; every other screen is all its.
+  const whole = () => (W >= 900 && H >= 600 && W >= H ? `${Math.round(W / 2 - H * .4)},0,${Math.round(H * .8)},${H}` : `0,0,${W},${H}`);
   const IN = '.reel .leaf[data-rel="0"] ', reel = () => app.evaluate((q) => { const c = document.querySelector(q + '.card'), r = c?.getBoundingClientRect(); return c && { id: c.dataset.page, box: [r.x, r.y, r.width, r.height].map(Math.round).join(), rail: Boolean(document.querySelector('.rail')), header: getComputedStyle(document.querySelector('.header')).visibility, focus: document.querySelector('.app').hasAttribute('data-focus'), grid: document.querySelectorAll('.work .card-live').length }; }, IN);
   const playsIn = (when) => app.waitForSelector(IN + '.card-live[data-drawn]', { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the reel's work does not play`));
 
@@ -96,9 +102,15 @@ async function run(W, H, look) {
   await app.evaluate((y) => { document.querySelector('.strip').scrollTop = y; }, mid.at); await sleep(600);
 
   // A tap opens the reel on that work, over the whole screen, with nothing of the app's over it but the way out.
-  await tap(mid.x, mid.y); await sleep(700); await playsIn('opened by a tap');
+  await tap(mid.x, mid.y); await sleep(900);
+  if (!(await app.locator('.view, .beside').count())) fail(`a tap on ${mid.id} does not open its own screen`);
+  if (await app.locator('.beside').count()) { // Lying down, the work plays beside its words: they meet at one line, and the words end above the buttons at the foot.
+    const b = await app.evaluate(() => { const r = (q) => document.querySelector(q)?.getBoundingClientRect(); return { work: r('.reel'), words: r('.beside-words'), acts: r('.beside-acts'), play: r('.beside-play') }; });
+    if (Math.abs(b.work.right + 8 - b.acts.left) > 1 || b.words.bottom > b.acts.top + 1 || Math.abs(b.play.top - b.acts.top) > 1) fail(`the work and its words do not stand side by side: ${JSON.stringify(b)}`);
+  }
+  await app.locator('.view-play, .beside-play').click(); await sleep(900); await playsIn('opened by Play');
   const opened = await reel();
-  if (!opened || opened.id !== mid.id || opened.box !== `0,0,${W},${H}` || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
+  if (!opened || opened.id !== mid.id || opened.box !== whole() || opened.rail || opened.focus || opened.header !== 'hidden' || opened.grid) fail(`a tap on ${mid.id} opened ${JSON.stringify(opened)}`);
   await shot('3-reel');
 
   // A swipe up is the next work, down the one before, and a rested finger that swipes only turns.
@@ -111,8 +123,8 @@ async function run(W, H, look) {
   if ((await reel())?.id !== second?.id) fail('the down key did not turn to the next work');
   await playsIn('back on the second');
 
-  // A quick tap brings the work's rail at the screen's edge, and its place, whose ways turn too and keep the rail; Escape puts them away alone.
-  await tap(W / 2, H * .4); await sleep(500); await shot('5-rail');
+  // The work's name, shown again by a quick tap, brings its rail at the screen's edge, and its place, whose ways turn too and keep the rail; Escape puts them away alone.
+  await tap(W / 2, H * .4); await sleep(200); await app.locator('.reel-name').click(); await sleep(500); await shot('5-rail');
   const rail = await app.evaluate(() => { const r = document.querySelector('.rail')?.getBoundingClientRect(), p = document.querySelector('.place')?.getBoundingClientRect(); return r && { in: r.top >= 0 && r.bottom <= innerHeight, edge: Math.round(innerWidth - r.right), place: Boolean(p), apart: !p || p.right <= r.left || p.bottom <= r.top || p.top >= r.bottom }; });
   if (!rail || !rail.in || rail.edge > 20 || !rail.place || !rail.apart) fail(`the reel's rail: ${JSON.stringify(rail)}`);
   // The work stands back for them, and none of them lies on it.
@@ -130,19 +142,22 @@ async function run(W, H, look) {
   const loads = asked.length, was = await app.evaluateHandle((q) => document.querySelector(q), IN + '.card-live');
   await tap(W / 2, H * .5, 950); await sleep(900);
   const full = await app.evaluate(([f]) => { const on = document.querySelector('.card-live[data-focus]'), r = on?.getBoundingClientRect(); return { same: on === f, box: r ? [r.x, r.y, r.width, r.height].map(Math.round).join() : 'none', top: document.elementFromPoint(innerWidth / 2, innerHeight / 3) === on }; }, [was]);
-  if (!full.same || !full.top || full.box !== `0,0,${W},${H}`) fail(`Focus did not go on with the reel's page over the screen: ${JSON.stringify(full)}`);
+  if (!full.same || !full.top || full.box !== whole()) fail(`Focus did not go on with the reel's page over the screen: ${JSON.stringify(full)}`);
   if (asked.slice(loads).includes(second?.id)) fail('Focus loaded the page again');
   await shot('6-focus');
   await app.evaluate(() => history.back()); await sleep(600);
   const out = await reel(), kept = await app.evaluate(([f]) => f.isConnected && !f.hasAttribute('data-focus'), [was]);
   if (!out || out.focus || out.id !== second?.id || !kept) fail(`out of Focus the reel stands on ${JSON.stringify(out)}${kept ? '' : ', with another frame'}`);
-  await app.locator('.focus-exit').click(); await sleep(900); await live('back in the grid');
+  // Entered from a work's screen, Back leads there first, on the work the reel stood on; its Back leads to the grid.
+  await app.locator('.focus-exit').click(); await sleep(900);
+  if (!(await app.locator('.view, .beside').count())) fail('out of a reel entered by Play, Back does not return to the work\'s screen');
+  await app.locator('.view-back, .beside-back').click(); await sleep(900); await live('back in the grid');
   const back = await plays(), there = await app.evaluate((id) => [...document.querySelectorAll('.work .card')].filter((c) => c.dataset.page === id).some((c) => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }), second?.id);
   if (await reel() || !there || await app.locator('.rail').count()) fail(`out of the reel the grid does not have ${second?.id} in sight`);
   await clear('back from the reel'); await shot('7-back');
 
   // Each way out is one step of the history, given back: the system's back leads out of the reel and leaves the app where it is.
-  const steps = await app.evaluate(() => document.querySelector('.work .card').click()); void steps; await sleep(500);
+  const steps = await app.evaluate(() => document.querySelector('.lead-play').click()); void steps; await sleep(500);
   if (!(await reel())) fail('a click did not open the reel');
   await app.evaluate(() => history.back()); await sleep(700);
   if (await reel()) fail('the system\'s back did not lead out of the reel');
@@ -154,21 +169,41 @@ async function run(W, H, look) {
   await app.keyboard.press('Home'); await sleep(1400);
   if ((await plays()).at !== 0) fail('Home did not lead to the first work');
 
-  // The dots by a name open that work's menu at the foot, with what the rail holds; nothing stands over a work.
+  // Index: every work by its picture, narrowed by what is typed; Back leads to the grid again.
+  await app.locator('.ix').click(); await sleep(500);
+  const all = await app.locator('.index-grid li').count();
+  if (!all) fail('Index shows no work');
+  await app.locator('.index-find input').fill('zzz-no-such-work'); if (await app.locator('.index-grid li').count()) fail('Find did not narrow the index');
+  await app.locator('.index-find input').fill('');
+  await app.locator('.index-pic').first().click(); await sleep(1200);
+  await app.locator('.view-back, .beside-back').click(); await sleep(700);
+  if (!(await app.locator('.index:not([data-hidden])').count())) fail('Back from a work opened in the index did not return to the index');
+  await app.locator('.index-back').click(); await sleep(500);
+  if (await app.locator('.index').count()) fail('Back did not close the index');
+
+  // On a phone the dots by a name open what that work is; nothing stands over a work.
+  if (!(await app.evaluate(() => matchMedia('(min-width: 700px) and (min-aspect-ratio: 1001/1000)').matches))) {
+    // What is opened over a work's screen and put away leaves what stands at its foot.
+    const foot = () => app.evaluate(() => [...document.querySelectorAll('.view-acts button, .focus-say')].map((b) => b.ariaLabel).join());
+    await app.locator('.work .card').first().click({ position: { x: 60, y: 100 } }); await app.locator('.view-acts [aria-label="Comments"]').waitFor({ timeout: 5000 }); await sleep(600); const had = await foot();
+    await app.locator('.view-more').click(); await app.locator('.about').waitFor(); await app.keyboard.press('Escape'); await app.locator('.about').waitFor({ state: 'detached' }); await sleep(500);
+    if (await foot() !== had) fail(`⋯ put away left ${await foot()} of ${had}`);
+    await app.locator('.view-back').click(); await app.locator('.view').waitFor({ state: 'detached' }); await sleep(500);
   const dots = app.locator('.work-more').nth(1), size = await dots.boundingBox();
   if (size.width < 44 || size.height < 44) fail(`the dots are ${size.width} by ${size.height}`);
   await dots.click(); await sleep(500); await shot('8-menu');
-  const rows = await app.evaluate(() => [...document.querySelectorAll('.more-menu .row')].map((r) => r.textContent.trim()));
-  if (await app.locator('.rail').count() || !rows.some((r) => /^Like/.test(r)) || !rows.includes('Share') || !rows.includes('Favorite')) fail(`the menu of the second work: ${rows.join(', ')}`);
+  const rows = await app.evaluate(() => [...document.querySelectorAll('.about-four button')].map((r) => r.ariaLabel));
+  if (await app.locator('.rail').count() || rows.join() !== 'Like,Save,Share,Report') fail(`what the second work offers: ${rows.join(', ')}`);
   await app.keyboard.press('Escape'); await sleep(400);
-  if (await app.locator('.more-menu').count()) fail('Escape did not close the menu');
-  // Signed out, its Like asks for one sign-in in the menu's place, and its Comments open; each is left by one Escape, to the grid.
-  for (const [row, up] of [[/^Like/, '.like-sign'], [/^Comments/, '.comments']]) {
-    await dots.click(); await sleep(400); await app.locator('.more-menu .row').filter({ hasText: row }).click(); await sleep(800);
-    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.more-menu:not(.like-sign)')) }), up);
+  if (await app.locator('.about').count()) fail('Escape did not close what the work is');
+  // Signed out, its Like asks for one sign-in at that work, and its Comments open; each is left by one Escape, to the grid.
+  for (const [row, up] of [['.about [aria-label="Like"]', '.reach'], ['.about-foot button:has-text("Comments")', '.comments']]) {
+    await dots.click(); await sleep(400); await app.locator(row).click(); await sleep(800);
+    const over = await app.evaluate((q) => ({ up: Boolean(document.querySelector(q)), menu: Boolean(document.querySelector('.about')) }), up);
     if (!over.up || over.menu) fail(`${row} in the menu led to ${JSON.stringify(over)}`);
     await app.keyboard.press('Escape'); await app.locator(up).waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail(`Escape did not close ${up}`));
     if (await reel() || !(await app.locator('.header .tabs').isVisible())) fail(`Escape over ${up} did not lead to the grid`);
+  }
   }
   await ctx.close();
 }

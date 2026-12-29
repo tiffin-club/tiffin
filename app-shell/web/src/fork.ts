@@ -62,7 +62,3 @@ export function liking(search: string): string | null {
   const q = new URLSearchParams(search), p = q.get('p');
   return q.get('like') === '1' && p && /^pg_[a-z0-9]{12,32}$/.test(p) ? p : null;
 }
-/** Google's start, going back to a page to like it. */
-export const googleLike = (id: string, key: string | null = null): string => '/auth/google/start?then=' + encodeURIComponent(likeBack(id, key));
-/** Google's start, going back to a page to make it theirs when one is asked for. */
-export const googleStart = (bring: string | null, key: string | null = null): string => '/auth/google/start' + (bring ? '?then=' + encodeURIComponent(bringBack(bring, key)) : '');

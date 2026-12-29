@@ -54,12 +54,6 @@ describe('how it looks and answers', () => {
     expect(holeAt(TEAR_MS, 900)).toBeGreaterThan(900);
     expect(read('membrane.ts')).toMatch(/s -= dir \* near \* \(10\.0 \+ 30\.0 \* uOpen\);/);
   });
-  it('over a page that plays, lays glass clear about the finger, never a grey sheet', () => {
-    const m = read('membrane.ts');
-    expect(css).toMatch(/\.membrane-glass \{ position: fixed; inset: 0; z-index: 59; pointer-events: none; \}/);
-    expect(m).toMatch(/if \(over\) veil\(tap\.x, tap\.y, r, /);
-    expect(m).toMatch(/if \(way\) page\?\.animate\(way,/);
-  });
   it('grows the page out of its card to the whole stage, and takes it back the same way: nothing in it is laid out anew', () => {
     const card = { x: 16, y: 300, w: 173, h: 260, s: .444, fx: 0, round: 16 }, [from, there] = growOf(card, 390);
     expect(from).toMatchObject({ translate: '16px 300px', scale: String(173 / 390) });

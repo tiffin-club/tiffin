@@ -22,7 +22,7 @@ const PAGES = {
 };
 /** The Lounge's card on screen and the page playing in it; the page in Focus, the card's own frame grown into it or Focus's own; all that Focus has loaded. */
 const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] ', LEAF = '.reel .leaf[data-rel="0"] ';
-const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]', LOADED = '.player-stage iframe, .card-live[data-focus]';
+const LIVE = `:is(${LEAF}.card-live:not(.card-hole), .card-live[data-lent="0"])`, FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]', LOADED = '.player-stage iframe, .card-live[data-focus]';
 const browser = await chromium.launch();
 /** How long a page has to be back at rest: a slide its 360 ms, paper as slow as its way is long, at most 900 (fold.ts settleMs). */
 const BACK = { push: 450, paper: 1000 };
@@ -69,11 +69,11 @@ try {
     if (rest0.length !== 3 || rest0.filter((c) => c.endsWith('plays')).join() !== 'heavy plays') bad('at rest on the Lounge these are loaded: ' + rest0.join(' | '));
     if ((await loaded()).length) bad('a page is loaded in Focus\'s place, out of Focus: ' + (await loaded()));
     // The reel, a tap away: the grid behind it lets its pages go, and only the reel's own run.
-    await touch('touchStart', 195, 422); await app.waitForTimeout(60); await touch('touchEnd');
-    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('a tap did not open the reel on the page playing'));
+    await app.locator('.lead-play').click();
+    await app.locator(LIVE + '[data-drawn]').waitFor({ timeout: 10000 }).catch(() => bad('Play did not open the reel on the page playing'));
     await app.locator('.reel .leaf:not([data-rel="0"]) .card-live').first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => bad('the next work is not loaded beside the one on screen'));
     await app.waitForTimeout(2500);
-    if (await app.locator('.work .card-live').count()) bad('pages of the grid stay loaded behind the reel');
+    if (await app.locator('.work .card-live:not([data-lent])').count()) bad('pages of the grid stay loaded behind the reel');
     const waiting = await (await app.locator('.reel .leaf:not([data-rel="0"]) .card-live').first().elementHandle()).contentFrame();
     const playing = await (await app.locator(LIVE).elementHandle()).contentFrame();
     const [ran, waited] = await Promise.all([runs(playing), runs(waiting)]);

@@ -14,20 +14,20 @@ const bridge = read('../src/play/bridge.client.js'), app = read('../web/src/App.
 const code = bridge.slice(bridge.indexOf('// The pause menu ('), bridge.indexOf('// Held, the page\'s CSS animations stand too'));
 
 function page() {
-  let t = 1000, n = 0;
+  let t = 1000, n = 0, each = 0;
   let frames: [number, (t: number) => void][] = [];
   const timers = new Map<number, () => void>(), on: Record<string, ((e: unknown) => void)[]> = {}, heard: string[] = [], attrs = new Set<string>();
-  const parent = {}, audio = { state: 'running', suspend() { this.state = 'suspended'; }, resume() { this.state = 'running'; return Promise.resolve(); } };
+  const parent = {}, audio = { state: 'running', addEventListener() {}, suspend() { this.state = 'suspended'; return Promise.resolve(); }, resume() { this.state = 'running'; return Promise.resolve(); } };
   const film = { paused: false, pause() { this.paused = true; }, play() { this.paused = false; return Promise.resolve(); } };
   const song = { paused: true, pause() { this.paused = true; }, play() { this.paused = false; return Promise.resolve(); } };
   const win: Record<string, unknown> = {
     parent, L: { paused: false }, inside: () => true, focused: true, Reflect, Proxy, Promise, Set, Map, Array, console,
-    performance: { now: () => t }, requestAnimationFrame: (f: (t: number) => void) => { frames.push([++n, f]); return n; }, cancelAnimationFrame: (i: number) => { frames = frames.filter((x) => x[0] !== i); },
+    performance: { now: () => (t += each) }, CustomEvent: function (type: string) { return { type }; }, dispatchEvent: () => true, requestAnimationFrame: (f: (t: number) => void) => { frames.push([++n, f]); return n; }, cancelAnimationFrame: (i: number) => { frames = frames.filter((x) => x[0] !== i); },
     setTimeout: (f: () => void) => { timers.set(++n, f); return n; }, setInterval: (f: () => void) => { timers.set(++n, f); return n; }, clearTimeout: (i: number) => { timers.delete(i); }, clearInterval: (i: number) => { timers.delete(i); },
     AudioContext: function () { return audio; }, HTMLMediaElement: { prototype: { play() { return Promise.resolve(); } } },
     KeyboardEvent: function (type: string, o: { key: string }) { return { type, ...o }; },
     addEventListener: (k: string, f: (e: unknown) => void) => { (on[k] ??= []).push(f); },
-    document: { documentElement: { setAttribute: (k: string) => attrs.add(k), removeAttribute: (k: string) => attrs.delete(k) }, querySelectorAll: () => [film, song], getAnimations: () => [], activeElement: { dispatchEvent: (e: { type: string; key: string }) => heard.push(`${e.type} ${e.key}`) } },
+    document: { addEventListener() {}, documentElement: { setAttribute: (k: string) => attrs.add(k), removeAttribute: (k: string) => attrs.delete(k) }, querySelectorAll: () => [film, song], getAnimations: () => [], activeElement: { dispatchEvent: (e: { type: string; key: string }) => heard.push(`${e.type} ${e.key}`) } },
   };
   win.window = win;
   runInNewContext(code, win);
@@ -36,6 +36,8 @@ function page() {
     win: win as { requestAnimationFrame: (f: (t: number) => void) => number; cancelAnimationFrame: (i: number) => void; performance: { now: () => number }; setTimeout: (f: () => void, ms: number) => number; setInterval: (f: () => void, ms: number) => number; clearTimeout: (i: number) => void; AudioContext: new () => unknown },
     film, song, audio, attrs, heard, fire,
     still: (yes: boolean) => fire('message', { source: parent, data: { tiffin: 'still', on: yes } }),
+    /** Each reading of the clock takes this long. */
+    tick: (ms: number) => { each = ms; },
     pass: (ms: number) => { t += ms; const q = frames; frames = []; for (const [, f] of q) f(t); },
     ring: () => { for (const f of [...timers.values()]) f(); },
   };
@@ -55,6 +57,15 @@ describe('the menu holds the work, in Focus too', () => {
     p.pass(16); p.pass(16);
     expect(seen).toEqual([1016, 1032, 1048, 1064]);
     expect(clock).toEqual(seen);
+  });
+  it('drawn once at another size as it stands, a page that works for some milliseconds a frame is done, and its clock goes on from there', () => {
+    const p = page(), took: number[] = []; let turns = 0;
+    const loop = (): void => { const from = p.win.performance.now(); turns = 0; while (p.win.performance.now() - from < 8 && ++turns < 1000); took.push(turns); p.win.requestAnimationFrame(loop); };
+    p.win.requestAnimationFrame(loop); p.still(true); p.pass(16); p.tick(1);
+    p.fire('resize', {}); p.pass(16);
+    expect(took).toEqual([7]);
+    p.tick(0); const stood = p.win.performance.now(); p.pass(5000); expect(p.win.performance.now()).toBe(stood);
+    p.still(false); p.pass(16); expect(p.win.performance.now()).toBeCloseTo(stood + 16, 5);
   });
   it('a frame it called off while held is not run', () => {
     const p = page(); let ran = 0;
@@ -95,22 +106,15 @@ describe('the menu holds the work, in Focus too', () => {
 });
 
 describe('the menu', () => {
-  const html = renderToStaticMarkup(createElement(Pause, { title: 'Steer the line', onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
-  it('is a game\'s: a word a row, the first one chosen', () => {
-    expect([...html.matchAll(/<button[^>]*>(?:<i[^>]*><\/i>)?([^<]*)/g)].map((m) => m[1])).toEqual(['Resume', 'Restart', 'Leave']);
+  const html = renderToStaticMarkup(createElement(Pause, { onResume: () => {}, onRestart: () => {}, onLeave: () => {} }));
+  it('is a game\'s: a button each, the first one chosen', () => {
+    expect([...html.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1])).toEqual(['Play', 'From the start', 'Back']);
     expect(html.match(/data-at/g)).toHaveLength(1);
     expect(html).toContain('role="dialog"');
   });
   it('arrows and Tab go round it', () => {
     expect(stepOf('ArrowDown', false, 0, 3)).toBe(1); expect(stepOf('ArrowUp', false, 0, 3)).toBe(2); expect(stepOf('ArrowDown', false, 2, 3)).toBe(0);
     expect(stepOf('Tab', false, 2, 3)).toBe(0); expect(stepOf('Tab', true, 0, 3)).toBe(2); expect(stepOf('a', false, 0, 3)).toBeNull();
-  });
-  it('Escape opens it, never leaves; back closes it; a finger has a button for it', () => {
-    expect(app).toMatch(/setColumn\(false\); else if \(foldNow\.current\) foldNow\.current\(\); else if \(backedNow\.current\) setAround\(null\); else if \(!e\.repeat\) pauseNow\.current\(\);/);
-    expect(app).toMatch(/sheet\.current = paused \|\| more /);
-    expect(read('../web/src/Pause.tsx')).toMatch(/backCloses\(\(\) => now\.current\.onResume\(\)\)/);
-    expect(app).toMatch(/className="focus-pause tap"[^>]*aria-label="Pause"/);
-    expect(css).toMatch(/\.focus-pause \{[^}]*width: 44px; height: 44px;/);
   });
   it('the page hears it, and a page loaded again in Focus is told where it stands', () => {
     expect(pages).toMatch(/tell\(\{ tiffin: 'still', on: paused && !looked \}\)/);

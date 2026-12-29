@@ -11,6 +11,12 @@ export const Bubble = ({ size = 26 }: { size?: number }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H11l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></svg>;
 export const ThumbUp = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 10v10H4V10zM7 10l4-7c1.4 0 2.3 1 2 2.4L12.5 9H19a2 2 0 0 1 2 2.3l-1.3 7A2 2 0 0 1 17.7 20H7" /></svg>;
 export const ThumbDown = ({ on }: { on?: boolean }): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M17 14V4h3v10zM17 14l-4 7c-1.4 0-2.3-1-2-2.4l.5-3.6H5a2 2 0 0 1-2-2.3l1.3-7A2 2 0 0 1 6.3 4H17" /></svg>;
+/* The Lounge's first card: the design's own play and three dots. */
+export const LeadPlay = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6c0-1 1-1.6 1.9-1.1l11 6.9c.8.5.8 1.7 0 2.2l-11 6.9C8 20 7 19.4 7 18.4z" fill="currentColor" /></svg>;
+/** A work's sound, on or off, as on the card in an AI app's chat (src/connector/view.ts). */
+export const Heard = ({ on, size = 22 }: { on: boolean; size?: number }): JSX.Element => <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d={`M4.5 9.5v5H8l4.5 3.8V5.7L8 9.5z${on ? 'M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.6l4.8 4.8M20.8 9.6L16 14.4'}`} /></svg>;
+export const Pen = ({ className }: { className?: string }): JSX.Element => <svg className={className} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M5 19l1-4L16 5l3 3L9 18z" /></svg>;
+export const LeadMore = (): JSX.Element => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" strokeWidth="1.7"><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></svg>;
 export const Dots = (): JSX.Element => <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>;
 export const Trash = (): JSX.Element => <I><path d="M5 7h14M10 4h4M7 7l1 13h8l1-13M10 11v6M14 11v6" /></I>;
 export const Send = (): JSX.Element => <I><path d="M12 19V5m0 0-6 6m6-6 6 6" /></I>;
@@ -31,6 +37,9 @@ export const Share = ({ size = 20 }: { size?: number }): JSX.Element =>
 /** A spin-off, and nothing else: a page, and a second taken from it with a plus; struck through where others may take none. */
 export const Fork = ({ size = 26, off }: { size?: number; off?: boolean }): JSX.Element =>
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...P}><path d="M15 4H7a2 2 0 0 0-2 2v10" /><rect x="9" y="8" width="10" height="12" rx="2" /><path d="M14 11.5v5M11.5 14h5" />{off && <path d="M3 3l18 18" />}</svg>;
+/** GitHub's own mark, on a link to a repository there. */
+export const GitHub = (): JSX.Element =>
+  <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>;
 export const More = (): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
 export const Person = (): JSX.Element =>
@@ -56,6 +65,8 @@ export const Info = (): JSX.Element => <I><rect x="4" y="4" width="16" height="1
 export const Down = (): JSX.Element => <I><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" /></I>;
 /** Plays the work this stands on. */
 export const PlayMark = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v12l9-6z" fill="currentColor" /></svg>;
+/** The work from its first moment again (Pause.tsx). */
+export const FromStart = (): JSX.Element => <I><path d="M5 12a7 7 0 1 0 2.3-5.2M5 4.5v4h4" /></I>;
 /** Two tongues' letters: a work as it was written (More.tsx). */
 export const Letters = (): JSX.Element => <I><path d="M4 6h9M8.5 4v2M11 6c-.8 3.6-3 6.3-6.5 8M6 9c1 2.2 2.8 3.9 5 5M12.5 20l4-9.5 4 9.5M14 17h5" /></I>;
 export const Check = (): JSX.Element => <I><path d="M5 12.5l4.5 4.5L19 7.5" /></I>;
@@ -84,10 +95,11 @@ export const Run = (): JSX.Element => <I size={18}><path d="M8 5.5v13l10.5-6.5z"
 export const Minus = (): JSX.Element => <I><path d="M5 12h14" /></I>;
 /** A picture's own frame: back to how the work showed itself. */
 export const Frame = (): JSX.Element => <I size={18}><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3M12 12h.01" /></I>;
-/** Roughly where: a pin somewhere in a part of town. */
-export const Area = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="10" strokeDasharray="3.6 3.38" /><path d="M12 17s-3.6-3.3-3.6-6.2a3.6 3.6 0 0 1 7.2 0c0 2.9-3.6 6.2-3.6 6.2z" fill="currentColor" stroke="none" /></I>;
-/** The very spot: a pin. */
-export const Spot = ({ size = 18 }: { size?: number }): JSX.Element => <I size={size}><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none" /></I>;
+/** Roughly where the person is: a ring of dots round them. */
+export const Around = ({ size = 22 }: { size?: number }): JSX.Element => <I size={size}><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3.2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></I>;
+/** The very spot: an arrow that points from it. */
+export const Here = ({ size = 22 }: { size?: number }): JSX.Element => <I size={size}><path d="M19.5 4.5l-6.2 15-2.6-6.2-6.2-2.6z" /></I>;
+export const TouchHand = (): JSX.Element => <I size={24}><path d="M9 11V5.5a1.75 1.75 0 0 1 3.5 0V11M12.5 10.5a1.7 1.7 0 0 1 3.4 0V12M15.9 11.5a1.65 1.65 0 0 1 3.3 0V15a6 6 0 0 1-6 6h-1.4c-2 0-3.3-.7-4.4-2l-3-3.7a1.65 1.65 0 0 1 2.5-2.15L9 15V8" /></I>;
 export const Halt = (): JSX.Element => <I size={18}><path d="M9 6v12M15 6v12" /></I>;
 export const Focus = ({ out = true }: { out?: boolean }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P}>{out ? <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /> : <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />}</svg>;
@@ -100,7 +112,7 @@ export const Pin = ({ on }: { on?: boolean }): JSX.Element => <svg width="16" he
 export const Followers = (): JSX.Element => <I size={14}><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5M15.5 6.5a3 3 0 0 1 0 5.6M17.5 14.8c1.5.6 2.5 2 3 4.2" /></I>;
 export const Eye = (): JSX.Element => <I size={14}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></I>;
 export const Hide = (): JSX.Element => <I><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a8.9 8.9 0 0 0 4.4-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2" /></I>;
-export const Flag = (): JSX.Element => <I><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
+export const Flag = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M5 21V4m0 0h11l-2 4 2 4H5" /></I>;
 /** A topic's mark: its shapes from marks.ts, in the same set. */
 export const TopicMark = ({ topic }: { topic: Topic }): JSX.Element =>
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} dangerouslySetInnerHTML={{ __html: TOPIC_MARKS[topic] }} />;
@@ -110,3 +122,27 @@ export const Chapters = (): JSX.Element => <I><rect x="4" y="7" width="12" heigh
 export const Ribbon = ({ on }: { on?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M6.5 3.5h11v17L12 16.5l-5.5 4z" /></svg>;
 /** A kind of screen a page is looked at on (ais.ts). */
 export const Screen = ({ kind }: { kind: keyof typeof SCREEN_PATHS }): JSX.Element => <I size={18}><path d={SCREEN_PATHS[kind]} /></I>;
+/** A work turned to lie across the screen. */
+export const Upright = (): JSX.Element => <I><rect x="7" y="4" width="10" height="16" rx="2.5" /></I>;
+export const Wide = (): JSX.Element => <I><rect x="4" y="7" width="16" height="10" rx="2.5" /></I>;
+/** Every work at once. */
+export const Grid = (): JSX.Element => <I><rect x="4.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="4.5" y="13.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="13.5" width="6" height="6" rx="1.5" /></I>;
+
+export const Lock = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
+/* The work screen on a wide screen (Beside.tsx). */
+export const Nodes = (): JSX.Element => <I><circle cx="6" cy="7" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.5 7h7M7.3 9.2l3.5 6.6M16.7 9.2l-3.5 6.6" /></I>;
+/** A way up or down the works, on a wide screen. */
+export const UpDown = ({ down }: { down?: boolean }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" {...P} strokeWidth={2}><path d={down ? 'M6 9.5l6 6 6-6' : 'M6 14.5l6-6 6 6'} /></svg>;
+/** Works that go on from one another. */
+export const Layers = (): JSX.Element => <I size={18}><path d="M12 4l8 4.3-8 4.3-8-4.3z" /><path d="M4.5 12.3L12 16.3l7.5-4M4.500 16L12 20l7.5-4" /></I>;
+export const Chev = (): JSX.Element => <I size={16}><path d="M6 9.5l6 6 6-6" /></I>;
+export const Many = (): JSX.Element => <I size={18}><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c.3-3.2 2.5-5 5.5-5s5.2 1.8 5.5 5M15.5 5.7a3 3 0 0 1 0 5.5M17.2 14.3c2 .7 3.1 2.3 3.3 4.7" /></I>;
+export const ByLink = (): JSX.Element => <I size={18}><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" /></I>;
+export const One = (): JSX.Element => <I size={18}><rect x="6" y="11" width="12" height="8.5" rx="2" /><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11" /></I>;
+export const Bin = (): JSX.Element => <I size={22}><path d="M5 7h14M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M7 7l.8 11.3a1.5 1.5 0 0 0 1.5 1.4h5.4a1.5 1.5 0 0 0 1.5-1.4L17 7" /></I>;
+export const Bookmark = ({ on }: { on?: boolean }): JSX.Element => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" {...P} fill={on ? 'currentColor' : 'none'}><path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-4.2L6 20V5.5a1 1 0 0 1 1-1z" /></svg>;
+/** All of a line on one screen, and closer to it again. */
+export const Whole = (): JSX.Element => <I size={24}><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></I>;
+export const Closer = (): JSX.Element => <I size={24}><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3.2" /><circle cx="12" cy="12" r="2" fill="currentColor" /></I>;
+export const Step = ({ back }: { back?: boolean }): JSX.Element => <I size={24}><path d={back ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} /></I>;
+export const Doc = (): JSX.Element => <I size={20}><path d="M7 3.5h6.5L18 8v11.500a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" /><path d="M13.500 3.500V8H18" /></I>;

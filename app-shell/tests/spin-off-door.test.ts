@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { cards, openPage, pageAction } from '../src/connector/card.js';
 import { publishPage, toLounge } from '../src/page/bundle.js';
 import { shareCopy } from '../src/page/copy.js';
-import { spinsAt } from '../src/page/door.js';
+import { setSpinsBy, spinsAt, spinsBy } from '../src/page/door.js';
 import { allowRemix, openTo } from '../src/page/remix.js';
 import { d1 } from './d1.js';
 import { fakeClock, html, world } from './look-world.js';
@@ -40,6 +40,18 @@ describe('spin-offs of a work in the Lounge', () => {
     expect(await post(w, id, 'lounge', { on: true })).toEqual({ ok: true, lounge: 'in', spins: false });
     await toLounge(w.db, id, false); await toLounge(w.db, id, true);
     expect(await other(w, id)).toBe(false);
+  });
+
+  it('are not opened by itself for a maker who said so of all their new works, and a work\'s own press still opens it', async () => {
+    const w = world({ phone: 1000, rest: 60_000 }), id = ((await w.put()).out[0] as { id: string }).id;
+    const maker = (w.raw.prepare('SELECT made_by AS by FROM pages WHERE id = ?').get(id) as { by: string }).by;
+    await setSpinsBy(w.db, maker, false);
+    expect(await spinsBy(w.db, maker)).toBe(false);
+    expect(await post(w, id, 'lounge', { on: true })).toEqual({ ok: true, lounge: 'waits', spins: false });
+    await w.rest();
+    expect([w.page(id).lounge_at !== null, row(w, id), await other(w, id)]).toEqual([true, { ok: 0, said: 0 }, false]);
+    await post(w, id, 'remixable', { on: true });
+    expect(await other(w, id)).toBe(true);
   });
 
   it('open as the check lets it in, by itself', async () => {

@@ -9,9 +9,8 @@ import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, BASE = `http://localhost:${PORT}`;
-/** In Focus the rail and the page's place stand around the page once it is set back, by the ⋯; a press on it gives it the screen again. */
-const reveal = async (p) => { if (!(await p.locator('.app[data-back]').count())) await p.locator('.focus-more').click({ timeout: 6000 }); await p.waitForTimeout(500); };
-const whole = async (p) => { if (await p.locator('.back-to').count()) await p.locator('.back-to').click(); await p.waitForTimeout(500); };
+/** What the work in Focus is, by its ⋯, and from its name there everything else that may be done with it. */
+const rest = async (p, row) => { await p.locator('.focus-more').click({ timeout: 6000 }); const name = p.locator('.about h1 button'); await name.or(p.locator('.more-menu')).first().waitFor({ timeout: 6000 }); if (await name.count()) await name.click(); await p.locator('.more-menu').getByRole('button', { name: row, exact: true }).click({ timeout: 6000 }); await p.waitForTimeout(500); };
 // The page runtime keeps pages in local D1/R2 and needs a signed-in person: the staging test sign-in (STAGING_PASS).
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' });
 const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `APP_ORIGIN:${BASE}`], { cwd: new URL('..', import.meta.url).pathname, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
@@ -58,12 +57,12 @@ try {
   };
   await app.locator('.face[data-face="lounge"][data-on] .work:first-child [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on the newest page not yet read'));
   await app.locator('.work:not(:first-child) .card').first().waitFor({ state: 'attached' });
-  // M1 (D6, owner 12-21): the card on screen plays its page in place, muted and untouchable; the press stays the card's.
+  // M1 (D6, owner 12-21): the card on screen plays its page in place, untouchable; the press stays the card's.
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
   if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
-  // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
-  if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
+  // The same frame goes on into the whole screen (#907) and may sound there, and starts silent under its name (src/play/sound.ts; what is heard: lounge-sound.e2e.mjs).
+  if ((await live.first().getAttribute('name')) !== 'tiffin-app') fail('the page in place does not start silent');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge scrolls up and down, and has no end (magazine.ts). A wheel or a swipe across moves nothing there, and never turns the cube to Mine.
   {
@@ -80,10 +79,10 @@ try {
   // A tap opens the reel on the work (Reel.tsx), over the whole screen, with no rail; there the shield (shield.ts): a 120 ms tap gives under
   // the finger and brings up the work's rail, and a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
-  const CARD = '.work:first-child [data-page="first"]', FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
+  const FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
   const reel = async (pg) => {
-    await press(pg, CARD, 60);
-    await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('a tap on a card did not open the reel on it'));
+    await press(pg, '.lead-play', 60);
+    await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('Play did not open the reel on the work'));
     await pg.waitForTimeout(600);
     const at = await pg.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return { whole: ['x', 'y', 'width', 'height'].every((k) => Math.abs(r[k] - a[k]) < 1), rail: Boolean(document.querySelector('.rail')), focus: document.querySelector('.app').hasAttribute('data-focus') }; }, FIRST);
     if (!at.whole || at.rail || at.focus) fail('the reel opened as ' + JSON.stringify(at));
@@ -102,7 +101,8 @@ try {
     await app.waitForTimeout(20); await app.mouse.up();
     if (!gave) fail('a quick tap showed no give within 100 ms');
   }
-  // The quick tap brings up the work's see-through rail (owner 2026-12-20), not a list; Escape puts it away.
+  // The work's name brings up its see-through rail (owner 2026-12-20), not a list; Escape puts it away.
+  await app.locator('.reel-name').click();
   await app.locator('.rail').getByRole('button', { name: 'Open' }).waitFor({ timeout: 2000 }).catch(() => fail('a quick tap did not bring up the work\'s rail'));
   if (await app.locator('.more-menu').count()) fail('a quick tap opened a list');
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
@@ -167,19 +167,17 @@ try {
   if (!(await inside.evaluate(() => location.pathname)).endsWith('/play/first')) fail('the page frame navigated');
   console.log('popup:', popup.url() || '(opening)');
 
-  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, on the rail beside it (owner 2026-12-20), turns it: on the back it comes to the
+  // 3b. A tap on the page in Focus is the page's and turns nothing. Turn over, under its ⋯, turns it: on the back it comes to the
   //     front and plays again; on the front it turns to the back.
   const turned = () => inside.evaluate(() => document.body.classList.contains('turned'));
-  const over = async () => { await reveal(app); await app.locator('.rail').getByRole('button', { name: 'Turn over' }).click(); await whole(app); };
-  // In Focus the rail and ✕ are away until a short tap on the page brings them, and go again 3 s later (owner 12-21).
-  await app.waitForFunction(() => document.querySelector('.app').getAttribute('data-chrome') === 'off', null, { timeout: 5000 }).catch(() => fail('the rail stayed over the page in Focus'));
+  // In the work's hands only the hand button stands: out of them for ⋯, and in again.
+  const over = async () => { await app.locator('.focus-hand').click(); await app.locator('.app:not([data-focus])').waitFor({ timeout: 4000 }); await rest(app, 'Turn over'); await app.waitForTimeout(500); await app.locator('.focus-hand').click(); await app.locator('.app[data-focus]').waitFor({ timeout: 4000 }); await app.waitForTimeout(500); };
   await frame.locator('.face.back h2').tap();
   await app.waitForTimeout(500);
   if (!(await turned())) fail('a tap on the page turned it');
-  if (!(await app.locator('.app[data-back]').count())) fail('a tap on the page\'s ground did not set it back');
+  if (await app.locator('.app[data-back]').count()) fail('a tap on the page set it back');
   await over();
   if (await turned()) fail('Turn over on the back did not bring the front');
-  if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('Turn over led out of Focus');
   const t0 = seen.filter((m) => !m.away && m.tiffin === 'time').length;
   await app.waitForTimeout(800);
   if (seen.filter((m) => !m.away && m.tiffin === 'time').length <= t0 + 3) fail('the front came back held, not playing');
@@ -189,13 +187,14 @@ try {
   await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
-  // 3c. In Focus one sideways turn goes to the next work, by paper unless chosen otherwise (owner 2026-12-20): only a sweep from the screen's edge
-  //     turns it; Ctrl with → and ← do the same (Previous and Next left ⋯, owner 2026-12-20).
+  // 3c. In the work's hands the edges of the screen are the work's too, and a sweep from one turns nothing; Ctrl with → and ← go to the
+  //     next work and back.
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
-  if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');
+  if (await app.locator(ON + '.edge').count()) fail('an edge of the screen is kept from the work in its own hands');
   const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
-  await sweep(386, 120);
-  await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
+  const stood = app.url(); await sweep(386, 120); await app.waitForTimeout(700); if (app.url() !== stood) fail('a sweep from the right edge took the work out of the hands');
+  await app.keyboard.press('Control+ArrowRight');
+  await named('ridge').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
   // A mouse that only passes over an edge, nothing pressed, moves nothing (owner 12-23: the work before lay over the game being played and stayed).
@@ -212,20 +211,18 @@ try {
   await app.waitForTimeout(500);
   await app.keyboard.press('Control+ArrowLeft');
   await named('ridge').catch(() => fail('Ctrl+← did not go back: ' + app.url()));
-  // ⋯ on the rail opens the short menu: Favorite and Details, none of the rail's own. A tap on the page brings the rail first.
-  await reveal(app);
-  await app.locator('.rail').getByRole('button', { name: 'More' }).click();
-  if (await app.locator('.more-menu').getByRole('button', { name: /^(Previous|Next|Copy link|Like)$/ }).count()) fail('⋯ still holds what the rail holds');
+  // ⋯ opens what the work is.
+  await app.locator('.focus-hand').click(); await app.waitForTimeout(500);
+  await app.locator('.focus-more').click();
+  await app.locator('.about, .more-menu').first().waitFor({ timeout: 4000 }).catch(() => fail('⋯ did not open what the work is'));
   await app.keyboard.press('Escape');
   await app.waitForTimeout(500);
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/3c-next.png` });
 
-  // 4. ✕ leads back to the reel, and from there to the grid, and the address is the home's.
-  await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).click();
-  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('✕ did not lead out of Focus'));
-  if (!(await app.locator('.reel').count())) fail('✕ in Focus led past the reel');
-  await app.getByRole('button', { name: 'Close' }).click();
+  // 4. The hand leads back to the reel, ✕ from there to the grid, and the address is the home's.
+  await app.waitForFunction(() => !document.querySelector('.app').hasAttribute('data-focus') && !document.querySelector('.player-stage iframe, .card-live[data-focus]'), null, { timeout: 3000 }).catch(() => fail('the hand did not lead out of Focus'));
+  if (!(await app.locator('.reel').count())) fail('the hand led past the reel');
+  await app.locator('.focus-exit').click();
   await app.locator('.reel').waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('✕ in the reel did not lead back to the grid'));
   await app.waitForTimeout(300);
   if (new URL(app.url()).searchParams.get('p') !== null) fail('the strip kept a page in its address: ' + app.url());
@@ -276,8 +273,7 @@ try {
   const kyoto = await app.evaluate(async () => (await fetch('/api/pages', { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify({ title: 'Kyoto, slowly', subject: 'Kyoto', html: '<!doctype html><html><body><h1>Kyoto</h1></body></html>' }) })).json().catch(() => null));
   if (!kyoto?.id) fail('second tiffin: ' + JSON.stringify(kyoto));
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
-  await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).click();
+  await app.locator('.focus-exit').click();
   // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
   await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
   await toFace(app, 'Mine', 'profile');
@@ -286,38 +282,31 @@ try {
   await cover.waitFor({ timeout: 4000 }).catch(() => fail('the published page\'s tiffin is not a cover in Mine'));
   // It holds two, so a tap lays them out in Mine's place; a chapter plays, and ✕ comes back to them. One chapter left
   // unseen, it is on Continue (the first was looked at above): the picture would play, the name lays out.
-  const all2 = cover.locator('.cover-all');
+  const all2 = cover.locator('.pile-hand');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();
   const laid = app.locator('.mgrid-page > .cover');
   await laid.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('the tiffin did not lay its chapters out'));
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
   await laid.filter({ hasText: 'Banff, next week' }).click();
-  await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
-  await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).first().click();
+  await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
+  await app.locator('.view-back, .beside-back').first().click();
   await laid.filter({ hasText: 'Banff, next week' }).and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
   await laid.first().click();
-  await app.locator('.player-stage').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
-  await reveal(app);
-  await app.getByRole('button', { name: 'Chapters', exact: true }).click();
+  await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
+  await app.locator('.view-play').click(); await app.waitForTimeout(500);
+  await rest(app, 'Chapters');
   const all = app.locator('.chapters .mgrid-page .cover');
   await all.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not lay the tiffin out'));
   if ((await all.first().locator('.cover-name').textContent()) !== 'Banff, this week') fail('the tiffin\'s chapters do not hold the published page');
   if ((await app.locator('.chapters [aria-current] .cover-name').first().textContent()) !== 'Banff, this week') fail('the chapter on stage is not marked');
   await app.keyboard.press('Escape');
   await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
-  // Where it stands and the ways on (Place.tsx): next goes to its second chapter and back; before its first, the tiffin on the
-  // shelf beside (Today) is named on the way before it is taken, and the turn straight back is to the very chapter left.
-  const place = app.locator('.place'), on = place.locator('b');
-  const stands = (t) => on.filter({ hasText: t }).waitFor({ timeout: 5000 }).catch(async () => fail(`${t} is not on stage: ` + (await place.textContent())));
-  await stands('Banff, this week'); await reveal(app);
-  await place.getByRole('button', { name: 'Next: Banff, next week' }).click(); await stands('Banff, next week');
-  await reveal(app); await place.getByRole('button', { name: 'Previous: Banff, this week' }).click(); await stands('Banff, this week');
-  await reveal(app); await place.getByRole('button', { name: 'Previous tiffin: Kyoto' }).click(); await stands('Kyoto, slowly');
-  await reveal(app); await place.getByRole('button', { name: 'Next tiffin: Banff trip' }).click(); await stands('Banff, this week');
-  await reveal(app);
-  await app.getByRole('button', { name: 'Close' }).first().click();
+  // Up and down go along the chapters it was opened from: to the second, and back.
+  const leaf = (id) => app.locator(`.reel .leaf[data-rel="0"] [data-page="${id}"]`).waitFor({ timeout: 5000 });
+  await app.keyboard.press('ArrowDown'); await leaf(next.id).catch(() => fail('↓ did not go to the next chapter')); await app.waitForTimeout(700);
+  await app.keyboard.press('ArrowUp'); await leaf(made.id).catch(() => fail('↑ did not go back to the chapter')); await app.waitForTimeout(500);
+  await app.locator('.focus-exit').click();
 
   // 5. The home-screen app on an iPhone drawn under the status bar (as in Campsite, IMG_1834/1873): iOS reports an 874 pt
   //    screen as 812 and cuts position:fixed there. The shell is laid out at the screen's height, the strip reaches the
@@ -333,7 +322,7 @@ try {
     addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.vp-probe{height:62px!important}.status-strip{height:82px!important}'; document.head.append(s); });
   }, SCREEN);
   await ph.goto(BASE + '/');
-  await ph.locator(CARD).waitFor(); await ph.waitForTimeout(400);
+  await ph.locator(".work:first-child .card").waitFor(); await ph.waitForTimeout(400);
   const shell = await ph.evaluate(() => ({ mode: document.documentElement.dataset.shell, pos: [document.documentElement, document.body, document.querySelector('.app')].map((e) => getComputedStyle(e).position), h: document.querySelector('.app').getBoundingClientRect().height }));
   if (shell.mode !== 'screen' || shell.pos.includes('fixed')) fail('the home-screen shell is still fixed: ' + JSON.stringify(shell));
   if (Math.abs(shell.h - SCREEN) > 1) fail(`the shell is not the screen's height (${shell.h})`);
@@ -344,7 +333,7 @@ try {
   // The band ends where the page begins (its last 8 px are for Safari to find, and masked), and is the app's own ground in
   // the Lounge and in Focus, over a page that says it is #36414F: the same for the browser's bar.
   const b0 = await band();
-  if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg !== 'rgb(15, 15, 16)' || b0.theme !== b0.bg) fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
+  if (b0.h !== 62 || b0.w !== 402 || b0.bg !== b0.page || b0.bg !== 'rgb(17, 17, 18)' || b0.theme !== b0.bg) fail('on the strip the band is not the app\'s ground: ' + JSON.stringify(b0));
   await reel(ph); await fills(ph, 'on the home screen, in the reel,'); await press(ph, FIRST, 1000);
   await ph.frameLocator(FOCUSED('Low tide, first light')).locator('h1').waitFor(); await ph.waitForTimeout(600);
   await fills(ph, 'on the home screen, in Focus,');
@@ -352,12 +341,15 @@ try {
   const pageTone = await ph.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone').trim());
   if (JSON.stringify(b1) !== JSON.stringify(b0)) fail('in Focus the band is not the app\'s ground: ' + JSON.stringify(b1));
   if (!/^(#36414f|rgb\(54, 65, 79\))$/i.test(pageTone)) fail('the ground behind the page is not its colour: ' + pageTone);
-  await reveal(ph); for (let i = 0; i < 2; i++) { await ph.getByRole('button', { name: 'Close' }).click(); await ph.waitForTimeout(500); }
+  for (const out of ['.focus-hand', '.focus-exit']) { await ph.locator(out).click(); await ph.waitForTimeout(500); }
   await ph.getByRole('button', { name: 'Connect your agents' }).click(); await ph.waitForTimeout(600);
   const b2 = await band();
-  if (b2.bg !== 'rgb(25, 25, 27)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
+  if (b2.bg !== 'rgb(28, 28, 30)') fail('under an open curtain the band is not the curtain colour: ' + JSON.stringify(b2));
   if (process.env.SHOTS) await ph.screenshot({ path: `${process.env.SHOTS}/5-home-screen.png` });
   console.log('e2e ok', JSON.stringify(probe));
+} catch (e) {
+  if (process.env.SHOTS) for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.SHOTS}/failed-${i}.png` }).catch(() => undefined);
+  throw e;
 } finally {
   await browser.close();
   // npx starts wrangler, which starts workerd: end the whole group, or the run never exits.

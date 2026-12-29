@@ -64,12 +64,6 @@ describe('the foot of Focus says it', () => {
     expect(place({ tiffin: 'Paper' })).toMatch(/<em>Paper<\/em>/);
     expect(place({ maker: { name: 'Kiwon', picture: '' } })).not.toMatch(/place-say/);
   });
-  it('is counted from when the work is there to be seen, and waits for a tap the first time a link brings someone', () => {
-    const app = read('src/App.tsx');
-    expect(app).toMatch(/up !== page\?\.id \? CHROME_WAIT : CHROME_FOR/);
-    expect(app).toMatch(/if \(focus && !came\.current\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
-    expect(app).toMatch(/\{focus && page && !closed && !\(backed && lineUp && lineOn\.length > 0\) && <Place page=\{[^\n]*?toldOf\(page\)\}/);
-  });
 });
 
 const details = (d: object): ReactElement => createElement(DetailsView, { d } as never) as unknown as ReactElement;

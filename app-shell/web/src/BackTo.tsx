@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type JSX } from 'react';
-import { backIn } from './setback.js';
+import { backIn, under as under0 } from './setback.js';
 import { deviceInsets } from './stage.js';
 
 /** How far along it a finger goes to turn to the next work. */
@@ -29,7 +29,9 @@ export function useSetBack(on: boolean, under: string, beside: string | null, no
       const at = scene.getBoundingClientRect(), tops = [...document.querySelectorAll<HTMLElement>(under)].filter((e) => e.offsetHeight > 0).map((e) => topOf(e) - at.top);
       const rail = beside ? document.querySelector<HTMLElement>(beside) : null, w = stage.offsetWidth, h = stage.offsetHeight;
       if (!w || !h) return;
-      const b = backIn({ w, h, top: inset, foot: Math.min(h, ...tops), side: rail ? rail.offsetLeft : w });
+      // Back stands in the top corner: the work set back begins under it.
+      const head = [...document.querySelectorAll<HTMLElement>('.focus-exit')].filter((e) => e.offsetHeight > 0).map((e) => topOf(e) - at.top + e.offsetHeight + 8);
+      const foot = Math.min(h, ...tops), side = rail ? rail.offsetLeft : w, b = under0(backIn({ w, h, top: inset, foot, side }), Math.max(0, ...head), { w, h, foot, side });
       stage.style.setProperty('--back', `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) scale(${b.s.toFixed(4)})`);
       stage.style.setProperty('--back-s', b.s.toFixed(4));
     };

@@ -27,7 +27,7 @@ export function Linkup({ google = false }: { google?: boolean } = {}): JSX.Eleme
     <div className="pf-seg" role="tablist" aria-label="Connect an agent">{TABS.map(([id, name]) =>
       <button key={id} className="tap" type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}</div>
     <div role="tabpanel" aria-label={TABS.find(([id]) => id === tab)![1]}>
-      {tab === 'chat' ? <PasteAgent onPaired={() => setCame((n) => n + 1)}><Connect /></PasteAgent>
+      {tab === 'chat' ? <PasteAgent onPaired={() => setCame((n) => n + 1)}><Connect bare /></PasteAgent>
         : settings(url).map(([name, json]) => <section key={name} className="setting" aria-label={name}><h3>{name}</h3><Command text={json} mark={<></>} /></section>)}
     </div>
     <Connections came={came} google={google} />

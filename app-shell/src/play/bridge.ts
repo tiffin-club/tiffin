@@ -1,4 +1,5 @@
 import { BRIDGE_CLIENT } from './bridge.gen.js';
+import { GLASS_CLIENT } from './glass.gen.js';
 import { LENS_CLIENT } from './lens.gen.js';
 import { STORE_CLIENT } from './store.gen.js';
 
@@ -44,10 +45,14 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      and 'tiffindata' {data, set, at}.
  *   'credential'       someone typed into a field for a password, a one-time code or a card. The bridge let none of it in and the
  *                      page heard none of it (bridge.client.js, Credentials; tests/bridge-credential.test.ts); said once, never what was typed.
+ *   'bridge', nonce    the bridge of this document as it loads (and once more as the page comes on stage): a random name made
+ *                      in its closure before any line of the page runs. An ask is taken from the bridge alone: one whose nonce is
+ *                      not this frame's (a message the page posted itself) is refused NO_GESTURE and opens no sheet (web/src/Pages.tsx).
  *   'ask', op:'ask'    the page called tiffin.ask(words, {label}): a tap in the page proposes 1 to 300 characters for the person to
  *                      send to their own connected AI. The page only proposes: the app shows the exact words on a sheet
  *                      (web/src/PageAsk.tsx, web/src/pageask.ts), and one tap (Send) posts /api/pages/{id}/asks as the viewer, marked as
  *                      the page's own proposal (src/ask/proposed.ts);
+ *                      with the work's ticket for it, put in the page as it was served (src/ask/ticket.ts), where it proposes.
  *                      nothing is posted by the page's own message. One prompt at a time, a cooldown, a dedupe of the same words and a
  *                      per-minute ceiling; an ask belongs to the viewer (`person_id`) and reaches only the viewer's own connected apps,
  *                      never the page maker's. Answered {tiffin:'answer', n, ok, body:{ask} | {error}}, and before it {held:true} as the sheet
@@ -91,15 +96,16 @@ import { STORE_CLIENT } from './store.gen.js';
  * The lens (src/play/lens.client.js) is a script of its own after the bridge: it says {tiffin:'lens', kind, lo, hi, least, most, w, h} as Focus
  * and the menu begin, and takes {tiffin:'look', on, yaw, pitch, near, x, y} from the camera (web/src/Camera.tsx).
  * A page given a translation carries a script of its own for it (src/play/tongue.ts): it says {tiffin:'tongue'} while its words are not all
- * made, and the app answers {tiffin:'tongue', words} as they come (web/src/tongue.ts).
+ * made, and the app answers {tiffin:'tongue', words} as they come (web/src/tongue.ts). Where the app has the browser translate, the script says
+ * {tiffin:'tongue', lines, lang}, what it shows, and {tiffin:'tongue', tap:true}, that it was tapped (web/src/translator.ts).
  * {tiffin:'under', on} (the player's curtain is down over the page, web/src/Player.tsx): a still press on the page is not the page's; it is
  * said back as {tiffin:'under'}, and closes the curtain.
- * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on}, {tiffin:'safe', top, right, bottom, left} (the CSS
+ * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on, sings} (sings: only what it draws stands, its sound and its timers go on), {tiffin:'sound', on} and {tiffin:'touch'} (src/play/sound.ts), {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on, game}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
 // The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
-const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script>`;
+const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script><script>${GLASS_CLIENT}</script>`;
 
 /** Puts scripts inside <head> (or right after <html>/doctype), never before the doctype, so standards mode holds. */
 export function atHead(html: string, tags: string): string {
@@ -110,9 +116,9 @@ export function atHead(html: string, tags: string): string {
   return tags + html;
 }
 
-/** The store and the bridge, as every page tiffin plays gets them. */
-export function withBridge(html: string): string {
-  return atHead(html, STORE + BRIDGE);
+/** The store and the bridge, as every page tiffin plays gets them. `ticket`: the work's ticket for an ask it proposes (src/ask/ticket.ts), read by the bridge before any line of the page runs. */
+export function withBridge(html: string, ticket: string | null = null): string {
+  return atHead(html, STORE + (ticket ? `<script>window.__tiffinAskTicket=${JSON.stringify(ticket)}</script>` : '') + BRIDGE);
 }
 
 /** The store alone: what a page keeps where its sandbox denies it, and nothing of the app. */

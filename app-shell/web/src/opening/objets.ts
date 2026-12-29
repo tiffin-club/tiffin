@@ -229,8 +229,8 @@ export const OBJETS = {
       [
         [0.161, 0.004],
         [0.165, 0.034],
-        ...arc(0, mid, R, -Math.acos(0.172 / R), 0, 44, low).slice(1),
-        ...arc(0, mid, R, 0, Math.acos(0.186 / R), 44, high).slice(1),
+        ...arc(0, mid, R, -Math.acos(0.172 / R), 0, 26, low).slice(1),
+        ...arc(0, mid, R, 0, Math.acos(0.186 / R), 26, high).slice(1),
         [0.189, 0.972],
         [0.199, 1.018],
       ] as V2[]
@@ -253,7 +253,7 @@ export const OBJETS = {
             [0.215, 0.9],
           ]).slice(1),
         ],
-        144,
+        112,
       ),
     );
     return made({
@@ -270,7 +270,7 @@ export const OBJETS = {
   lamp(S: Studio): Made {
     const r = 0.385,
       y = 0.985,
-      B = arc(0, y - r, r, PI / 2, 0.08, 48),
+      B = arc(0, y - r, r, PI / 2, 0.08, 28),
       rim = B[B.length - 1]!,
       shade = S.mesh(
         lathe(
@@ -280,12 +280,12 @@ export const OBJETS = {
               [rim[0] + 0.001, rim[1] - 0.012],
               [rim[0] - 0.012, rim[1] - 0.012],
             ]),
-            ...arc(0, y - r, r - 0.02, 0.08, PI / 2, 30),
+            ...arc(0, y - r, r - 0.02, 0.08, PI / 2, 14),
           ],
           112,
         ),
       ),
-      hem = S.mesh(lathe([...arc(rim[0], rim[1] - 0.012, 0.011, -PI, PI, 16)], 112)),
+      hem = S.mesh(lathe([...arc(rim[0], rim[1] - 0.012, 0.011, -PI, PI, 8)], 96)),
       knob = S.mesh(lathe([...arc(0, y + 0.035, 0.028, PI / 2, -PI / 3, 16), [0.012, y + 0.008], [0.03, y - 0.002]], 40));
     const stem = S.mesh(
         lathe(
@@ -370,12 +370,12 @@ export const OBJETS = {
   sphere(S: Studio): Made {
     const Y = 0.74,
       R = 0.4,
-      mer = S.mesh(lathe(ring(R + 0.035, 0.03, 0.022), 144)),
-      hor = S.mesh(lathe([...ring(R + 0.115, 0.014, 0.075, 0.004)], 144)),
-      eq = S.mesh(lathe(ring(R, 0.045, 0.009, 0.003), 128)),
-      ecl = S.mesh(lathe(ring(R - 0.012, 0.085, 0.009, 0.003), 128)),
-      tro = S.mesh(lathe(ring(R * 0.917, 0.016, 0.009, 0.003), 112)),
-      col = S.mesh(lathe(ring(R - 0.004, 0.016, 0.009, 0.003), 128)),
+      mer = S.mesh(lathe(ring(R + 0.035, 0.03, 0.022), 96)),
+      hor = S.mesh(lathe([...ring(R + 0.115, 0.014, 0.075, 0.004)], 96)),
+      eq = S.mesh(lathe(ring(R, 0.045, 0.009, 0.003), 96)),
+      ecl = S.mesh(lathe(ring(R - 0.012, 0.085, 0.009, 0.003), 96)),
+      tro = S.mesh(lathe(ring(R * 0.917, 0.016, 0.009, 0.003), 96)),
+      col = S.mesh(lathe(ring(R - 0.004, 0.016, 0.009, 0.003), 96)),
       rod = S.mesh(
         lathe(
           path([
@@ -387,7 +387,7 @@ export const OBJETS = {
           16,
         ),
       ),
-      ball = S.mesh(lathe(arc(0, 0, 1, PI / 2, -PI / 2, 40), 64));
+      ball = S.mesh(lathe(arc(0, 0, 1, PI / 2, -PI / 2, 24), 48));
     const stem = S.mesh(
         lathe(
           path([
@@ -421,17 +421,17 @@ export const OBJETS = {
       ),
       post = S.mesh(
         tube(
-          Array.from({ length: 33 }, (_, i): V2 => {
-            const u = i / 32,
+          Array.from({ length: 21 }, (_, i): V2 => {
+            const u = i / 20,
               w = 1 - u,
               B = (a: number, b: number, c: number, d: number): number => w * w * w * a + 3 * w * w * u * b + 3 * w * u * u * c + u * u * u * d;
             return [B(0.315, 0.6, 0.335, 0.515), B(0.07, 0.22, 0.52, 0.735)];
           }),
           (u) => 0.0165 + 0.008 * Math.exp(-u * 9) - 0.003 * u,
-          16,
+          12,
         ),
       ),
-      arm = S.mesh(lathe(ring(R + 0.062, 0.022, 0.02), 128));
+      arm = S.mesh(lathe(ring(R + 0.062, 0.022, 0.02), 96));
     return made({
       foot: 0.29,
       h: 1.18,
@@ -527,6 +527,7 @@ export const OBJETS = {
     return made({
       foot: 0.27,
       h: 1.03,
+      size: 0.9,
       face: 0.12,
       line: () => flat(arc(0, 0, r1, PI / 2 + W / 2, PI / 2 - W / 2, 60), Y),
       looks: [
@@ -635,6 +636,7 @@ export const OBJETS = {
     };
     return made({
       foot: 0.075,
+      size: 0.92,
       h: 1.2,
       face: 0.15,
       lean: 0.2,

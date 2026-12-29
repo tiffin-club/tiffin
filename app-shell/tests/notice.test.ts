@@ -47,11 +47,11 @@ describe('what an AI noticed', () => {
   it('is gone once the page is another: a new version, new data; and stays where a change it was seen on is kept', async () => {
     const { w, id } = await up(); await mark(w, id); await patchData(w.env, 'g_1', id, { n: 2 }, 'person'); expect(await on(w, id)).toEqual([]);
     await mark(w, id, 'Bigger numbers'); expect(await on(w, id)).toEqual(['Bigger numbers']);
-    // A change that waits is what its maker sees; let go of, the page is again the one the mark was left on.
-    await send(w, id, 'Two'); await w.rest(); expect(await on(w, id)).toEqual([]);
+    // A change that waits (hold true) is what its maker sees; let go of, the page is again the one the mark was left on.
+    await send(w, id, 'Two', { hold: true }); await w.rest(); expect(await on(w, id)).toEqual([]);
     const change = (await read(w, id)).held!.change, says = (body: object): Promise<unknown> => w.timed(() => w.web(`/api/pages/${id}/change`, { method: 'POST', body: JSON.stringify(body) }, 'maker'));
     await says({ change, do: 'undo' }); expect(await on(w, id)).toEqual(['Bigger numbers']);
-    await send(w, id, 'Three'); await w.rest(); await mark(w, id, 'Warmer'); expect(await on(w, id)).toEqual(['Warmer']);
+    await send(w, id, 'Three', { hold: true }); await w.rest(); await mark(w, id, 'Warmer'); expect(await on(w, id)).toEqual(['Warmer']);
     await says({ change: (await read(w, id)).held!.change, do: 'keep' }); expect([(await read(w, id)).held, await on(w, id)]).toEqual([undefined, ['Warmer']]);
   });
   it('is not left on a version that is not the page now', async () => {

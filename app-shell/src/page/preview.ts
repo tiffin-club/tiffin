@@ -5,19 +5,26 @@ import { purpose } from '../make/purpose.js';
 import { GEOMETRY, type Defect } from '../make/geometry.js';
 import { ERRS, FRAMES, LOOK_BASE, PHONE_DPR, PHONE_UA, SHOT, SPREAD, TOUCHABLE, VIEWPORTS, VOIDS, WIDE, WIDE_NAME, forLook, heard, machineFaults, type Look, type Spread } from '../make/critic.js';
 import { devicesOf, type DeviceKind, type Devices } from '../make/devices.js';
-import { keepable, verdictOf } from '../make/verdict.js';
+import { keepable, stopsOf, verdictOf } from '../make/verdict.js';
 import { polishOf } from '../make/polish.js';
 import { qualityOf, type Quality, type Sent } from '../make/reads.js';
 import { CANVAS_CUT, CANVAS_WORDS, DEAD_LINKS, strings } from '../make/evidence.js';
+import { APART, apartOf, type Apart } from '../tongue/apart.js';
 import { htmlFaults } from '../track/character.js';
 import { threeFaults } from '../make/gate.js';
 import type { MeterEnv } from '../make/meter.js';
 import { boxBody, RAW_MAX } from '../make/box.js';
 import { fontsFromSource } from '../play/googlefonts.js';
 import { audioAdvice } from '../make/audio.js';
+import { genreOf } from '../make/genre.js';
 import { slopFix, slopOf, pacingOf, type Slop, type Pacing } from '../make/slop.js';
 import { directorRows, type Worst } from '../make/director.js';
+import type { Delta, LoopGuard } from './delta.js';
 import { looksADay, spendLook } from '../make/held.js';
+import { brandKitErrors, type BrandKit } from '../connector/brand.js';
+import { brandDrift, type BrandDriftReport } from '../make/branddrift.js';
+import { DESIGN_JS } from '../make/designread.js';
+import { longer, type Smaller, type Wider } from '../tongue/longer.js';
 import type { Fetch } from '../store/read.js';
 
 /*
@@ -65,9 +72,12 @@ export interface Stopped {
   skipped: string[];
 }
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
-export interface Preview { frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
+/** The screen with words as wide as another tongue's (src/tongue/longer.ts): what they cut that the page's own did not, and the picture where something was. */
+export interface Abroad { cut: { where: string; measured: string; css: string }[]; shot: string | null }
+export interface Preview { /** How the page holds its words in another tongue; null where that was not seen. */ abroad: Abroad | null; /** What a viewer's own browser would not read whole (src/tongue/apart.ts). */ apart: Apart[]; frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
+  /** One frame's own work, the 95th percentile in ms, as the no-GPU browser measured it; null where none was timed. */ frameMs: number | null;
   /** Where and how its time ran out, where it did (cut). */ stopped?: Stopped;
-  /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality; /** The long-scroll essay of prose alone publishing refuses (src/make/slop.ts); null where it is not one. */ slop: Slop | null; /** What the page as sent breaks of the Viral Pacing & Retention Rules (src/make/slop.ts pacingOf): advice only. */ pacing: Pacing; /** The picky art director's rows, worst first, five at most (src/make/director.ts). */ worst: Worst[] }
+  /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality; /** What stops it from being kept whoever sends it, the essay left aside (featured.ts); null where nothing does. */ stops: string | null; /** The long-scroll essay of prose alone publishing refuses (src/make/slop.ts); null where it is not one. */ slop: Slop | null; /** What the page as sent breaks of the Viral Pacing & Retention Rules (src/make/slop.ts pacingOf): advice only. */ pacing: Pacing; /** How the page stands against the Brand Kit it was given (src/make/branddrift.ts); absent where no brand_kit was sent. */ brand?: BrandDriftReport; /** The picky art director's rows, worst first, five at most (src/make/director.ts). */ worst: Worst[]; /** How this preview stands against the last one of the same work (src/page/delta.ts), where that one was kept. */ delta?: Delta; /** The worst-first rows that repeated unchanged from the last preview of this work, and one line of what to do (src/page/delta.ts loopOf). */ loop?: LoopGuard }
 export type PreviewError = { error: string; faults?: { code: string; at: string; says: string }[]; stopped?: Stopped };
 
 /** What the agent asked to see, read strictly; null for anything it cannot be. Left out: 1.5 s and 6 s, and one drag. */
@@ -101,8 +111,12 @@ const SHOOT = { shot: { qualities: [62, 45, 30], maxChars: 220_000, css: true } 
 
 /** Waits for the typefaces the page asked for, and never long: a page is seen without one that does not come. */
 const FONTS = `Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,4000)})]).then(function(){return document.fonts.size})`;
-/** The one load, its steps each by name. */
-export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { names: string[]; load: Record<string, unknown> } {
+/** The steps after the look itself: a page whose time runs out in them has been seen whole. */
+const AFTER_THE_LOOK = ['ownwords', 'longer', 'longerwords', 'longershot', 'back', 'backwords'];
+/** A look whose time ran out in a step after the look itself (or in the Brand Kit's style read, or in what a browser reads apart) is a whole look, without what this step would have told. */
+const WHOLE_CUT = new Set([...AFTER_THE_LOOK, 'apart', 'brand']);
+/** The one load, its steps each by name. `wider` sets words as wide as another tongue's on the page, last, since nothing is itself after it; `brand` reads its computed styles for a Brand Kit (src/make/branddrift.ts). */
+export function previewLoad(ask: { at: number[]; touch: Path[] | null }, wider?: Pick<Wider, 'set' | 'back'> | null, brand = false): { names: string[]; load: Record<string, unknown> } {
   const names: string[] = [], steps: Record<string, unknown>[] = [];
   const add = (name: string, step: Record<string, unknown>): void => { names.push(name); steps.push(step); };
   add('fonts', { eval: FONTS });
@@ -114,6 +128,11 @@ export function previewLoad(ask: { at: number[]; touch: Path[] | null }): { name
     add(`touchshot${i}`, SHOOT); add(`touchwords${i}`, { eval: WORDS });
   });
   add('frames', { eval: FRAMES }); add('after', { eval: ERRS });
+  // Told and never held against a page, so after all that is: a page whose time runs out in it has been seen whole.
+  add('apart', { eval: APART });
+  // The Brand Kit's drift sensor reads the page's own computed styles once, after everything the look did to it.
+  if (brand) add('brand', { eval: DESIGN_JS });
+  if (wider) [{ eval: GEOMETRY('front') }, { eval: wider.set }, { eval: GEOMETRY('front') }, SHOOT, { eval: wider.back }, { eval: GEOMETRY('front') }].forEach((step, i) => add(AFTER_THE_LOOK[i]!, step));
   return { names, load: { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, compare: true, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps } };
 }
 
@@ -141,7 +160,7 @@ export function stepSaid(name: string, ask: { at: number[]; touch: Path[] | null
     if (m[1] === 'touchshot') return 'the picture after the finger';
     if (m[1] === 'touchwords') return 'the words after the finger';
   }
-  return ({ fonts: 'waiting for its typefaces', cut: 'words cut by the screen edge', dead: 'links that cannot be tapped', geometry: 'measuring its layout', voids: 'empty boxes', errs: 'its errors', frames: 'how long its frames take', after: 'its errors at the end' } as Record<string, string>)[name] ?? name;
+  return ({ fonts: 'waiting for its typefaces', cut: 'words cut by the screen edge', dead: 'links that cannot be tapped', apart: 'words a browser reads apart', geometry: 'measuring its layout', voids: 'empty boxes', errs: 'its errors', frames: 'how long its frames take', after: 'its errors at the end' } as Record<string, string>)[name] ?? name;
 }
 
 /** What the box said of a look its time ran out on (o.cut), as the agent reads it; null where the look did not run out of time. */
@@ -178,8 +197,26 @@ export function stoppedLines(s: Stopped): string[] {
 /** What the agent can still do after a look that ran out of time (PREVIEW_TIMEOUT): publish is not blocked, and fewer steps may be seen. */
 export const TIMEOUT_NEXT = 'The page is recorded as previewed, so publish_page is not blocked by this timeout. To see it here, call preview_page again with fewer steps: at: [1] takes one picture instead of two, touch: [] leaves out the finger.';
 
+/** A look whose time ran out in the steps after it is a whole look, without what they would have told. */
+const seenWhole = (o: Out | undefined, names: readonly string[]): Out | undefined => (o?.cut === true && WHOLE_CUT.has(names[o.cutAt ?? -1] ?? '') ? { ...o, cut: false } : o);
+
+/** What words in another tongue cut on the page that its own did not, before them or after: a page that has moved on since crosses its own words. */
+const ON_WORDS = ['TEXT_CLIPPED', 'TEXT_OVERLAP', 'OFF_SCREEN', 'H_OVERFLOW'];
+function abroadOf(out: (n: string) => unknown): Abroad | null {
+  const words = (n: string): Defect[] | null => { const d = out(n); return Array.isArray(d) ? (d as Partial<Defect>[]).filter((x): x is Defect => ON_WORDS.includes(x?.kind ?? '')) : null; };
+  const own = words('ownwords'), then = words('longerwords'), after = words('backwords'), shot = out('longershot');
+  const small = out('longer');
+  if (!own || !then || !after || !Array.isArray(small) || out('back') !== true) return null;
+  // The same place, whatever words stand in it.
+  const at = (d: Defect): string => `${d.kind} ${String(d.selector).replace(/ ".*$/, '')}`, had = new Set([...own, ...after].map(at));
+  const line = (where: unknown, measured: unknown, css: unknown): Abroad['cut'][number] => ({ where: String(where).slice(0, 80), measured: String(measured ?? '').slice(0, 80), css: String(css ?? '').slice(0, 200) });
+  // One that had to be set smaller to fit did not fit either, at the size its maker gave it.
+  const cut = [...then.filter((d) => !had.has(at(d))).map((d) => line(d.selector, d.px, d.css)), ...(small as Partial<Smaller>[]).map((x) => line(x?.where, x?.measured, x?.css))].slice(0, 6);
+  return { cut, shot: cut.length && typeof shot === 'string' && shot ? shot : null };
+}
+
 /** What the box answered, as the agent is told it. Null where it took no picture. */
-export function previewOf(html: string, files: readonly Sent[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = [], data: unknown = null): Preview | null {
+export function previewOf(html: string, files: readonly Sent[], ask: { at: number[]; touch: Path[] | null }, names: readonly string[], o: Out | undefined, others: readonly (Out | undefined)[] = [], data: unknown = null, brandKit: Pick<BrandKit, 'brand_kit_id' | 'brand_name' | 'visual'> | null = null): Preview | null {
   if (!o?.ok || !Array.isArray(o.outputs)) return null;
   const out = (n: string): unknown => o.outputs![names.indexOf(n)] ?? null;
   const shots = names.filter((n) => /shot\d+$/.test(n)), frames: Frame[] = [];
@@ -212,14 +249,18 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const moving = { ...look, still: false }, gates = verdictOf({ html, look: moving }), kept = keepable(gates, look);
   const once = polishOf(html, files, look).map((p) => p.says);
   // What no screen shows of a 3D page (a view sized once, three from a CDN) is said too, after what the screens found (make/gate.ts).
-  const audio = audioAdvice(html, files);
+  const audio = genreOf(html, files) === 'editorial' ? audioAdvice(html, files) : null;
   const found = [...new Set([...gates.says, ...machineFaults(moving), ...threeFaults(html).map((f) => f.says), ...(audio ? [audio] : [])])];
   const wall = defects.find((d) => d.kind === 'TEXT_WALL'), quality = qualityOf(html, files, data, { frames: frames.map((f) => ({ words: f.words, moved: f.moved, touch: f.touch !== undefined })), wall: wall ? wall.px.replace(/ on one screen$/, '') : null, measured, evidence: { cut: strings(out('cut')), dead: strings(out('dead')) } });
   // A long scroll of prose with no scene and nothing that moves is sent back like anything that never plays (src/make/slop.ts).
   const slop = slopOf(html, files), pacing = pacingOf(html, files), advice = slop ? [...new Set([slopFix(slop), ...found])] : found;
+  const stops = kept ? null : stopsOf(gates, look)[0] ?? 'it does not play';
   const refused = kept && !slop ? null : advice[0] ?? 'it does not play', devices = devicesBeside(moving, measured, others);
-  const worst = directorRows({ slop, refused, devices, quality, advice, pacing: pacing.issues }), stopped = stoppedOf(ask, names, o, others);
-  return { frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, quality, cut: o.cut === true, ...(stopped ? { stopped } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
+  // A page given a Brand Kit is measured against its palette and fonts from the same styles the look already read.
+  const brand = brandKit ? brandDrift(brandKit, out('brand')) : null;
+  const worst = directorRows({ slop, refused, devices, quality, advice, pacing: pacing.issues, drift: brand?.rows ?? [] }), stopped = stoppedOf(ask, names, o, others);
+  const js = files.filter((f) => /\.m?js$/i.test(f.name)).map((f) => (f.bytes ? new TextDecoder().decode(f.bytes) : ''));
+  return { abroad: abroadOf(out), apart: apartOf(out('apart'), html, js), frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, frameMs: look.frameMs, quality, stops, cut: o.cut === true, ...(stopped ? { stopped } : {}), ...(brand ? { brand: brand.report } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
 }
 
 /** One thing: what stops the page, then what the phone shows broken, then what would send it back once, then what its quality lacks. */
@@ -245,6 +286,13 @@ function devicesBeside(look: Look, measured: boolean, [tablet, web]: readonly (O
 export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket }, person: string, b: Record<string, unknown>, get: Fetch = fetch): Promise<Preview | PreviewError> {
   const ask = askOf(b);
   if (!ask) return { error: 'BAD_PREVIEW' };
+  // A Brand Kit sent with the page is judged against the same contract publish_page takes (src/connector/brand.ts): a bad one plays nothing.
+  let brandKit: BrandKit | null = null;
+  if (b.brand_kit !== undefined) {
+    const bad = brandKitErrors(b.brand_kit);
+    if (bad.length) return { error: 'BAD_BRAND_KIT', faults: bad.map((says) => ({ code: 'BRAND_KIT', at: 'brand_kit', says })) };
+    brandKit = b.brand_kit as BrandKit;
+  }
   const opened = await openSent(env, person, b, get);
   if ('error' in opened) return opened;
   // What a page's text alone sends back is said before a file is fetched or the box is woken, as publishing does.
@@ -258,12 +306,14 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   if (late.length) return { error: 'PREVIEW_REFUSED', faults: late };
   const files = brought.assets;
   // Its own typefaces, not a stand-in's: what is seen here is what its maker lays the page out by (12-26).
-  const page = forLook(withInitialData(await fontsFromSource(opened.html, opened.secure.html), b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS);
+  const texts = files.filter((f) => /\.(?:m?js|json)$/i.test(f.name)).map((f) => ({ name: f.name, text: new TextDecoder().decode(f.bytes) }));
+  const wider = longer({ html: opened.html, data: b.data ?? null, files: texts });
+  const own = forLook(withInitialData(await fontsFromSource(opened.html, opened.secure.html), b.data ?? null)).replace(`<base href="${LOOK_BASE}">`, (m) => m + BEGIN + CANVAS_WORDS), page = wider?.page(own) ?? own;
   if (page.length + files.reduce((n, f) => n + f.bytes.length, 0) > RAW_MAX) return { error: 'PREVIEW_TOO_BIG' };
   const box = 'preview-' + person.replace(/[^\w-]/g, '').slice(0, 70);
   if (!env.CSIDE) return { error: 'PREVIEW_DOWN' };
   if (!(await spendLook(env.DB, person, looksADay(env)))) return { error: 'LOOK_LIMIT' };
-  const { names, load } = previewLoad(ask), t0 = Date.now();
+  const { names, load } = previewLoad(ask, wider, brandKit !== null), t0 = Date.now();
   const send = (loads: Record<string, unknown>[], ms: number): Promise<Response> => {
     const sent = boxBody({ page, loads }, files);
     return env.CSIDE!.fetch('https://cside/load', { method: 'POST', headers: { 'content-type': sent.type, 'x-box': box }, body: sent.body, signal: AbortSignal.timeout(ms) });
@@ -274,7 +324,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
     // page ran out of its time on all of them. The tablet and the web follow the phone while the call has time left.
     const r = await send([load], WAIT_MS);
     if (r.ok) {
-      const o = (((await r.json()) as { outs?: Out[] }).outs ?? [])[0];
+      const o = seenWhole((((await r.json()) as { outs?: Out[] }).outs ?? [])[0], names);
       let others: Out[] = [];
       // A look whose time ran out in the box used it all: the tablet and the web stay unchecked, never guessed.
       if (o?.ok && o.cut !== true) {
@@ -282,7 +332,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
         if (left >= DEVICE_LEFT_MS) others = await send(deviceLoads().map((l) => ({ ...l, maxMs: Math.min(PREVIEW_MS, left - 1500) })), left - 1000)
           .then(async (d) => (d.ok ? ((await d.json()) as { outs?: Out[] }).outs ?? [] : [])).catch(() => []);
       }
-      const seen = previewOf(opened.html, files, ask, names, o, others, b.data ?? null);
+      const seen = previewOf(opened.html, files, ask, names, o, others, b.data ?? null, brandKit);
       console.log(JSON.stringify({ level: 'info', event: 'page.preview', ms: Date.now() - t0, frames: seen?.frames.length ?? 0, cut: seen?.cut ?? null, refused: Boolean(seen?.refused) }));
       if (seen) return seen;
       if (o?.cut === true) {

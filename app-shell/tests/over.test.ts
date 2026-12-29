@@ -56,11 +56,6 @@ describe('over a work that plays', () => {
 
 describe('on the stage', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
-  it('the mark and the line take each other\'s place, and the ⋯ tells of what is not said', () => {
-    expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
-    expect(app).toMatch(/onClick=\{\(\) => talkOver\(true\)\}><i><Voice size=\{18\} \/><\/i><\/button> : <Door to=\{aiNow\} ais=\{ais \?\? \[\]\} busy=\{turn\?\.is === 'taken'\} onPress=\{\(\) => askOver\(\)\} onHold=\{hears \? /);
-    expect(app).toMatch(/const lineSeen = atFoot === 'line' && !game && roomy === page\?\.id;/); expect(app).toMatch(/data-news=\{\(turn && dotOf\(turn, lineSeen, sawThing\)\) \|\|/);
-  });
   it('the room at the foot is found for what stands there: the line\'s is not the mark\'s', () => {
     expect(pages).toMatch(/its = `\$\{current!\.id\} \$\{app\.offsetWidth\} \$\{tall\} \$\{line \? 'line' : 'mark'\}`/);
   });

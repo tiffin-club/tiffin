@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { arrived } from './arrived.js';
 import { AGENT_LINKS, markFor, type AgentLink } from './agents.js';
 
@@ -28,7 +28,8 @@ export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(markFo
 export const CONNECTED = 'tiffin:connected';
 
 /** `still`: the marks in a row at rest, one tap each, where something else turns (opening/Room.tsx). */
-export function Connect({ still = false }: { still?: boolean } = {}): JSX.Element {
+export function Connect({ still = false, bare = false, row, onApp }: { still?: boolean; /** Beside the line to paste (PasteAgent), no address stands: the marks copy it. */ bare?: boolean;
+  /** In the settings: each app on its own colour, and under the dial one row, `row` until an app is lifted, which then stands there itself. */ row?: ReactNode; /** One of theirs is opened. */ onApp?: () => void } = {}): JSX.Element {
   const url = location.origin + '/mcp';
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef(0);
@@ -39,11 +40,12 @@ export function Connect({ still = false }: { still?: boolean } = {}): JSX.Elemen
     void navigator.clipboard.writeText(text).then(() => say(id, done), () => say(id === 'url' ? 'url-no' : id, 'Not copied'));
   };
   // Which apps this person connected, read again whenever they come back from an app.
-  const [apps, setApps] = useState<{ name: string; live: boolean }[]>([]);
+  const [apps, setApps] = useState<{ name: string; live: boolean; at?: number }[]>([]);
+  const [lifted, setLifted] = useState<number | null>(null);
   // An app that is live now and was not at the last reading has just been connected: the talk is told, so the agent speaks first (App.tsx).
   const live = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const read = (): void => { if (document.visibilityState === 'visible') void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>).then((c) => {
+    const read = (): void => { if (document.visibilityState === 'visible') void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean; at?: number }[] }>).then((c) => {
       const { now, fresh } = arrived(live.current, c.apps);
       if (fresh) window.dispatchEvent(new Event(CONNECTED));
       live.current = now;
@@ -55,16 +57,28 @@ export function Connect({ still = false }: { still?: boolean } = {}): JSX.Elemen
   }, []);
   const stateOf = (a: Agent): 'on' | 'stale' | 'off' => { const mine = apps.filter((x) => a.seen.test(x.name)); return mine.some((x) => x.live) ? 'on' : mine.length ? 'stale' : 'off'; };
   const Row = still ? Still : Dial;
+  const go = (i: number): void => {
+    const a = AGENTS[i]!, on = stateOf(a) === 'on';
+    if (on && onApp) { onApp(); return; }
+    if (!on && a.copy) copy(a.id, url, `Copied · paste it in ${a.name}`);
+    window.open(on ? a.chat : a.add(url), '_blank', 'noopener');
+  };
+  if (row !== undefined) {
+    const a = lifted === null ? null : AGENTS[lifted]!, last = a ? Math.max(0, ...apps.filter((x) => x.live && a.seen.test(x.name)).map((x) => x.at ?? 0)) : 0;
+    return <div className="mcp" data-row="" aria-label="Connect an AI app">
+      <Dial count={AGENTS.length} step={84} first={AGENTS.findIndex((x) => stateOf(x) === 'on')} onLift={setLifted} label={(i) => `${AGENTS[i]!.name}${stateOf(AGENTS[i]!) === 'on' ? ', connected' : ''}`} go={go}
+        item={(i) => { const x = AGENTS[i]!, at = stateOf(x); return { id: x.id, on: at === 'on', stale: at === 'stale', hit: false, face: <i className="by-ai" data-ai={at === 'off' ? undefined : x.id === 'chatgpt' ? 'gpt' : x.id}>{x.face}</i> }; }} />
+      {!a ? row : stateOf(a) === 'on'
+        ? <button className="tap mcp-at" type="button" onClick={onApp}><span>{a.name}{last > 0 && <small>Last here {new Date(last).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small>}</span><svg {...I} width={18} height={18}><path d="M9 5l7 7-7 7" /></svg></button>
+        : <div className="mcp-at"><span>{a.name}<small role="status">{said?.id === a.id ? said.text : `What you say, your files and the work go to ${a.name}`}</small></span><button className="tap mcp-in" type="button" onClick={() => go(lifted!)}>Connect<svg {...I}><path d="M7 17L17 7M9 7h8v8" /></svg></button></div>}
+    </div>;
+  }
   return <div className="mcp" aria-label="Connect an AI app">
     <Row count={AGENTS.length}
       label={(i) => { const a = AGENTS[i]!; return stateOf(a) === 'on' ? `${a.name} is connected. Open a new chat` : a.copy ? `Copy the address and open ${a.name}` : `Connect ${a.name}`; }}
       item={(i) => { const a = AGENTS[i]!; return { id: a.id, on: stateOf(a) === 'on', stale: stateOf(a) === 'stale', hit: said?.id === a.id, face: <span className="mcp-app" data-id={a.id}>{a.face}</span> }; }}
-      go={(i) => {
-        const a = AGENTS[i]!, on = stateOf(a) === 'on';
-        if (!on && a.copy) copy(a.id, url, `Copied · paste it in ${a.name}`);
-        window.open(on ? a.chat : a.add(url), '_blank', 'noopener');
-      }} />
-    {!still && <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
+      go={go} />
+    {!still && !bare && <button className="tap mcp-url" type="button" aria-label={`Copy ${url}`} onClick={() => copy('url', url, 'Copied')}>
       <McpLogo size={14} /><code>{url.replace(/^https?:\/\//, '')}</code>{said?.id === 'url' ? DONE : COPY}</button>}
     <div className="mcp-said" role="status">{said && said.id !== 'url' ? said.text : ''}</div>
   </div>;
@@ -75,15 +89,16 @@ export function Connect({ still = false }: { still?: boolean } = {}): JSX.Elemen
  * by itself, slowly; a finger spins it with the momentum it was let go with. The first tap brings an app to the middle
  * and lifts it; a tap on the lifted app opens it. Left alone, it settles back and turns again. Reduced motion: still.
  */
-const STEP = 76;
+const WIDTH = 76;
 type DialItem = { id: string; on: boolean; stale?: boolean; hit: boolean; face: JSX.Element };
 type Marks = { count: number; item: (i: number) => DialItem; label: (i: number) => string; go: (i: number) => void };
 const Still = ({ count, item, label, go }: Marks): JSX.Element => <div className="mcp-still">{Array.from({ length: count }, (_, i) => { const it = item(i); return <button key={it.id} className="tap mcp-icon" type="button" aria-label={label(i)} data-on={it.on} data-stale={it.stale || undefined} data-hit={it.hit} onClick={() => go(i)}>{it.face}</button>; })}</div>;
-function Dial({ count, item, label, go }: Marks): JSX.Element {
+function Dial({ count, item, label, go, step: STEP = WIDTH, first, onLift }: Marks & { step?: number; /** The one that starts in the middle, once it is known. */ first?: number; onLift?: (i: number | null) => void }): JSX.Element {
   const ring = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const swept = useRef(0), pos = useRef(0), vel = useRef(0), target = useRef<number | null>(null), drag = useRef<{ x: number; t: number; moved: number } | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
   const armedRef = useRef<number | null>(null); armedRef.current = armed;
+  useEffect(() => { onLift?.(armed); }, [armed]);
   const idle = useRef(0), near = useRef(false);
   const W = count * STEP;
   useEffect(() => {
@@ -121,6 +136,8 @@ function Dial({ count, item, label, go }: Marks): JSX.Element {
     if (armed === i) { setArmed(null); go(i); return; }
     setArmed(i); centre(k); rest();
   };
+  const begun = useRef(false);
+  useEffect(() => { if (first === undefined || first < 0 || begun.current) return; begun.current = true; if (armedRef.current !== null || drag.current || pos.current > STEP) return; centre(first + count); if (target.current !== null) { pos.current = target.current; target.current = null; } }, [first]);
   useEffect(() => () => clearTimeout(idle.current), []);
   return <div className="mcp-row" ref={ring} data-armed={armed !== null || undefined}
     onPointerEnter={(e) => { if (e.pointerType === 'mouse') near.current = true; }} onPointerLeave={() => { near.current = false; }}

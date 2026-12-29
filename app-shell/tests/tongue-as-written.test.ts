@@ -3,12 +3,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { feed } from '../src/page/feed.js';
-import { onRead, playSrc, readIn, tongueAsked } from '../web/src/inplace.js';
+import { comes, isComing, onRead, onTake, playSrc, readIn, tongueAsked, turnsWhereItStands } from '../web/src/inplace.js';
 import { linkedOf } from '../web/src/reach.js';
 import { world } from './tongue-world.js';
 
 const { More } = (await import(/* @vite-ignore */ new URL('../web/src/More.tsx', import.meta.url).href)) as { More: (p: Record<string, unknown>) => null };
-interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true }
+interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true; cover?: string }
 const { asWritten, playAsWritten, renamed, tongueNow } = (await import(/* @vite-ignore */ new URL('../web/src/tongue.ts', import.meta.url).href)) as { asWritten: () => boolean; playAsWritten: (on: boolean) => void; renamed: (list: Named[], read: Named[]) => Named[]; tongueNow: () => string | null };
 const { api, feed: listed } = (await import(/* @vite-ignore */ new URL('../web/src/api.ts', import.meta.url).href)) as { api: { lone: (id: string, key: string) => Promise<unknown> }; feed: (tab: string) => Promise<unknown> };
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
@@ -40,24 +40,29 @@ describe('works as they were written', () => {
     expect(playSrc('pg_a')).toBe('/play/pg_a');
     expect(read('main.tsx')).toMatch(/readIn\(tongueNow\(\)\);/);
   });
-  it('are told to the cards on screen, each a new frame, but for the one Focus holds until it is given back', () => {
-    let n = 0; const off = onRead(() => { n++; });
-    playAsWritten(true); off(); playAsWritten(false);
-    expect([n, tongueAsked()]).toEqual([1, 'ja']);
-    const card = read('InPlace.tsx');
-    expect(card).toMatch(/if \(!mine\) hl\.current = asked;/);
-    expect(card).toMatch(/<iframe key=\{version\} [^>]*src=\{playSrc\([^)]*versionOf\(p\), undefined, hl\.current\)\}/);
-    expect(read('Preview.tsx')).toMatch(/<iframe key=\{src\} /);
+  it('come in on stage first: the cards behind are asked for anew once it stands, or has been left', () => {
+    const at: boolean[] = [], off = onTake(() => at.push(isComing()));
+    comes(true); comes(true); comes(false); off();
+    expect(at).toEqual([true, false]);
+    const pages = read('Pages.tsx');
+    expect(pages).toMatch(/if \(current\?\.id !== id\) return;\n\s+comes\(true\);/);
+    expect(pages).toMatch(/useEffect\(\(\) => \{ if \(!swap\) comes\(false\); \}, \[swap\]\);\n\s+useEffect\(\(\) => \(\) => comes\(false\), \[\]\);/);
+  });
+  it('turn on stage where they stand, and are loaded anew only where they were not asked for in this tongue, or are an earlier version', () => {
+    const at = (src: string, hl: string | null): boolean => turnsWhereItStands('https://app.test' + src, hl);
+    expect([at('/play/pg_a?hl=ja&here=1', null), at('/play/pg_a?v=3&hl=ja', 'ja')]).toEqual([true, true]);
+    expect([at('/play/pg_a?v=3', 'ja'), at('/play/pg_a?hl=ko', 'ja'), at('/play/pg_a?v=3&was=2&hl=ja', null)]).toEqual([false, false, false]);
+    expect(read('App.tsx')).toMatch(/if \(!turner\.current\?\.tongue\(\)\) turner\.current\?\.fresh\(p\.id, versionOf\(p\) \?\? 0\);\n\s+nameBy\(namesNow\(\)\); nameAnew\(p\);/);
   });
   it('keep their place in every list, with their own names', () => {
-    const p = { id: 'a', title: '海女のひと息', written: '해녀의 한 숨', subtitle: '一日', tongue: true as const, likes: 3 };
-    expect(renamed([p, { id: 'b', title: 'Low tide' }], [{ id: 'a', title: '해녀의 한 숨', subtitle: '하루' }])).toEqual([{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', likes: 3 }, { id: 'b', title: 'Low tide' }]);
+    const p = { id: 'a', title: '海女のひと息', written: '해녀의 한 숨', subtitle: '一日', tongue: true as const, cover: '/front.jpg?hl=ja', likes: 3 };
+    expect(renamed([p, { id: 'b', title: 'Low tide' }], [{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', cover: '/front.jpg' }])).toEqual([{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', cover: '/front.jpg', likes: 3 }, { id: 'b', title: 'Low tide' }]);
   });
 });
 
 describe('a work that has words in the tongue of who asks', () => {
   it('says so where the app lists it, though its name stands as it is, and by its link', async () => {
-    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID);
+    const w = world(), ID = 'pg_aaaaaaaaaaaa'; w.page(ID, { lounge: true, title: 'LISTEN' }); await w.make(ID, 'en'); await w.make(ID, 'ko');
     const of = async (q: string) => ((await (await feed(new Request('https://staging.tiffin.club/api/feed?tab=lounge' + q), w.env as never))!.json()) as { pages: { tongue?: true }[] }).pages.map((p) => p.tongue);
     expect([await of('&hl=en'), await of('&hl=ko'), await of('')]).toEqual([[true], [undefined], [undefined]]);
     expect(linkedOf(ID, { look: { title: 'LISTEN', tiffin: 't', color: '#000', tongue: true } })!.page).toMatchObject({ tongue: true });
@@ -68,7 +73,15 @@ describe('a work that has words in the tongue of who asks', () => {
     expect(menu({ on: false, onTap: noop })).toMatch(/aria-pressed="false"><span class="row-mark">.*?<\/span>Original language<\/button>/);
     expect(menu({ on: true, onTap: noop })).toMatch(/aria-pressed="true"><span class="row-mark">.*?<\/span>Original language<span class="row-tail">/);
   });
+  it('has the row as soon as its words have come, on the work that plays', () => {
+    expect(read('App.tsx')).toMatch(/useEffect\(\(\) => onWords\(\(id\) => nameAnew\(page\?\.id === id \? page : undefined\)\), \[page\?\.id\]\);/);
+  });
+  it('turns the work under its own name, which stays open and is pressed there again; the menu is put away', () => {
+    const app = read('App.tsx'), row = (of: string): string => new RegExp(`<${of} [\\s\\S]*?written=\\{[^\\n]*?onTap: \\(\\) => (.*?) \\} : undefined\\}`).exec(app)![1]!;
+    expect([row('About'), row('More')]).toEqual(['turnTongue(page)', '{ setMore(false); turnTongue(page); }']);
+    expect(/const turnTongue = [\s\S]*?\n  \};/.exec(app)![0]).not.toMatch(/setMore/);
+  });
   it('keeps the row while it is on, so that it can be taken back from any work', () => {
-    expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue\) \? /);
+    expect(read('App.tsx')).toMatch(/written=\{!onGrid && on !== 'mine' && \(asWritten\(\) \|\| page\.tongue \|\| turnedHere\(page\.id\)\) \? /);
   });
 });

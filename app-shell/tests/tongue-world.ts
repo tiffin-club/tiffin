@@ -9,7 +9,7 @@ type Call = { into: string; words: string[]; eg: string[]; again?: true; known?:
 /** Works in a database and a store, a box that plays them and an engine that translates by putting the tongue before a string. */
 export function world(over: Partial<WordsEnv> = {}) {
   const { db, raw } = d1(), kept = new Map<string, string>(), calls: Call[] = [], heard: string[] = [], sent: WordsMsg[] = [];
-  const engine = { down: false, says: (s: string, into: string): string | null => put(into, s) }, box: { said: string[] | null } = { said: ['해녀의 한 숨', '깊이 12 m'] };
+  const engine = { down: false, usage: undefined as { input_tokens: number; output_tokens: number } | undefined, says: (s: string, into: string): string | null => put(into, s) }, box: { said: string[] | null } = { said: ['해녀의 한 숨', '깊이 12 m'] };
   raw.prepare("INSERT INTO people (id, email, created_at) VALUES ('p1', 'p1@example.com', 0)").run();
   raw.prepare("INSERT INTO tracks (id, person_id, key, subject, cadence, made_at, asked_at) VALUES ('tr_1', 'p1', 'k', 's', 'weekly', 0, 0)").run();
   const R2 = {
@@ -19,12 +19,12 @@ export function world(over: Partial<WordsEnv> = {}) {
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, size: kept.get(key)!.length })) }),
   } as unknown as R2Bucket;
   const CSIDE = { fetch: async (_u: string, init: RequestInit) => { heard.push(new Headers(init.headers).get('x-box')!); return box.said ? Response.json({ outs: [{ ok: true, outputs: [box.said] }] }) : new Response('', { status: 504 }); } } as unknown as Fetcher;
-  const env: WordsEnv = { DB: db, R2, CSIDE, ANTHROPIC_API_KEY: 'k', WORDS: { send: async (m: WordsMsg) => { sent.push(m); } } as unknown as Queue<WordsMsg>, ...over };
+  const env: WordsEnv = { DB: db, R2, CSIDE, TRANSLATES: 'on', ANTHROPIC_API_KEY: 'k', WORDS: { send: async (m: WordsMsg) => { sent.push(m); } } as unknown as Queue<WordsMsg>, ...over };
   const get = (async (_u: string, init: RequestInit) => {
     if (engine.down) return new Response('busy', { status: 529 });
     const { into, words, again, known } = JSON.parse((JSON.parse(String(init.body)) as { messages: { content: string }[] }).messages[0]!.content) as Omit<Call, 'words' | 'eg'> & { words: { i: number; s: string; eg?: string }[] };
     calls.push({ into, words: words.map((w) => w.s), eg: words.flatMap((w) => w.eg ?? []), ...(again && { again }), ...(known && { known }) });
-    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ out: words.map(({ i, s }) => ({ i, t: engine.says(s, into) })).filter((x) => x.t !== null) }) }] });
+    return Response.json({ stop_reason: 'end_turn', usage: engine.usage, content: [{ type: 'text', text: JSON.stringify({ out: words.map(({ i, s }) => ({ i, t: engine.says(s, into) })).filter((x) => x.t !== null) }) }] });
   }) as unknown as typeof fetch;
   const page = (id: string, o: { lounge?: boolean; link?: number; html?: string; title?: string } = {}) => {
     raw.prepare('INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, lounge_at, link_gen) VALUES (?, ?, ?, ?, ?, 1, 1, ?, ?)').run(id, 'tr_1', 'p1', o.title ?? '해녀의 한 숨', '#000', o.lounge ? 5 : null, o.link ?? 1);

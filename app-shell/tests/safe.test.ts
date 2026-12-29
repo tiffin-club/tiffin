@@ -37,7 +37,7 @@ describe('the box the app tells a page', () => {
   // Owner 12-25: a game in Focus kept an empty strip at its right for a rail that was away. The rail comes over the page and goes, so it takes no width.
   it('measures what the app draws in the mode it is in: all its marks, in focus the button back alone, never the rail', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-exit'\), 'bottom', FOOT_AIR\);\n/);
+    expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);\n/);
     expect(pages).not.toMatch(/calmRef/);
     expect(pages).toMatch(/return boxOf\(marks, at\.w, at\.h, focusRef\.current \? insets : \{ \.\.\.insets, top: 0 \}\);/);
   });

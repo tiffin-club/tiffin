@@ -43,23 +43,36 @@ export function speechOf(texts: readonly string[], declared: string | null = nul
   return { main: most === n.ko ? 'ko' : 'ja', latin };
 }
 
+/** The tongue a work is taken to be in by its name and its one line, before any of it is read; and by what its html says, where those are in Latin letters. */
+export function namedIn(names: readonly string[], declared: string | null = null): Tongue {
+  const { main } = speechOf(names);
+  return main === 'en' && declared ? tongueOf(declared) ?? main : main;
+}
+/** The first tongue a browser asks for that is kept here (Accept-Language), as the app takes the device's own (web/src/tongue.ts tongueHere). */
+export const tongueWanted = (accept: string | null): Tongue | null => (accept ?? '').split(',').map((t) => tongueOf(t.split(';')[0]!.trim())).find((t) => t !== null) ?? null;
+
 /**
  * Whether a string is to be put into `to`. Where that is the work's own tongue, the labels its maker set in Latin letters, or
  * in Chinese characters beside Korean or Japanese, stand as they are, and only what is in another tongue is put into it.
  */
-export function needs(key: string, to: Tongue, { main, latin }: Speech): boolean {
-  const kana = has(key, KANA), hangul = has(key, HANGUL), han = has(key, HAN), latinOnly = !kana && !hangul && !han && !/[^\P{L}\p{Script=Latin}]/u.test(key);
+export function needs(key: string, to: Tongue, speech: Speech): boolean {
+  const { main, latin } = speech, latinOnly = isLatin(key);
   // One letter is a key, a note or a grade.
   if (latinOnly && count(key, LATIN) < 2) return false;
-  const chinese = main.startsWith('zh') || main === 'ja' ? main : count(key, HANT) > count(key, HANS) ? 'zh-Hant' : 'zh-Hans';
-  const from = kana ? 'ja' : hangul ? 'ko' : han ? chinese : latinOnly ? latin : null;
+  const from = tongueIn(key, speech);
   if (from === to) return false;
   if (to === main) return !latinOnly && (from === 'ko' || from === 'ja' || from === null || main === latin);
   return true;
 }
+const isLatin = (key: string): boolean => ![KANA, HANGUL, HAN].some((r) => has(key, r)) && !/[^\P{L}\p{Script=Latin}]/u.test(key);
+/** The tongue a string of a work is in, by its letters; null where they are of none that is kept. */
+export function tongueIn(key: string, { main, latin }: Speech): Tongue | null {
+  const chinese = main.startsWith('zh') || main === 'ja' ? main : count(key, HANT) > count(key, HANS) ? 'zh-Hant' : 'zh-Hans';
+  return has(key, KANA) ? 'ja' : has(key, HANGUL) ? 'ko' : has(key, HAN) ? chinese : isLatin(key) ? latin : null;
+}
 
 /**
  * How translation plays on tiffin, as one platform fact for what agents are told (/mcp/skill, /llms.txt, get_model_guide):
- * what tiffin does to the page, never a rule for how its code is written (src/play/tongue.client.js, CONTEXT.md Translation).
+ * what opens it in its viewer's tongue and what stays, never a rule for how a page's code is written (CONTEXT.md Translation).
  */
-export const TRANSLATION_FACT = 'in the Lounge and on a share link a work is shown in its viewer\'s language (ko, en, ja, zh-Hans, zh-Hant, es, fr, de): tiffin replaces its DOM text nodes, its labels and the text a 2D canvas draws; text in pictures, and what is under [translate="no"] or .notranslate, stays as written';
+export const TRANSLATION_FACT = 'a work opens in its viewer\'s language, in every browser, where translations holds its lines in it (publish_page, update_page); in any other, a viewer\'s own browser may translate its DOM text; text in pictures, and what is under [translate="no"] or .notranslate, stays as written';

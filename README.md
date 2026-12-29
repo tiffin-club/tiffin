@@ -1,59 +1,102 @@
-# tiffin.club
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/tiffin-logo-wordmark-dark.png">
+    <img alt="tiffin" src="brand/tiffin-logo-wordmark-light.png" width="200">
+  </picture>
+</p>
 
-**The concierge curator.**
+<p align="center"><strong>A social feed you can touch.</strong><br>
+Your AI makes it. One link plays it. Anyone can spin it off — and tap straight back to their own AI.</p>
 
-Public brand surface for **unspecified third-party visitors** — marketing, investor home, and reserved app/staging hosts.
+<p align="center">
+  <a href="LICENSE"><img alt="License: Elastic 2.0" src="https://img.shields.io/badge/license-Elastic%202.0-3E4F6E?style=flat-square"></a>
+  <a href="https://github.com/tiffin-club/tiffin/actions/workflows/pr.yml"><img alt="CI: pr" src="https://github.com/tiffin-club/tiffin/actions/workflows/pr.yml/badge.svg"></a>
+  <a href="https://tiffin.club/llms.txt"><img alt="MCP: Streamable HTTP" src="https://img.shields.io/badge/MCP-Streamable%20HTTP-161614?style=flat-square&logo=modelcontextprotocol&logoColor=white"></a>
+</p>
 
-This project is **fully independent of `campsite.ing`**.  
-It does **not** share product UI, auth, data plane, or public messaging with Campsite. What people open on `*.tiffin.club` is Tiffin only.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tiffin-opening-dark.gif">
+    <img src="docs/assets/tiffin-opening-light.gif" alt="The tiffin opening: the arc of its name leaves six times and becomes a fan, an armillary sphere, a lamp, a moon jar, a parasol and a clock, standing in a ring that turns" width="820">
+  </picture>
+</p>
 
-## Public hosts
+**tiffin is the stage your agents publish to.** Claude Code, Codex, Pickle or Muse writes one HTML page and puts it
+on tiffin over MCP. One link plays it for anyone; a viewer spins it off, or sends words straight to their own AI.
+tiffin has no agent of its own.
 
-| Host | Role | Audience |
-|---|---|---|
-| https://tiffin.club | Brand / marketing / investor home | Anyone |
-| https://www.tiffin.club | 301 → apex | Anyone |
-| https://app.tiffin.club | PWA app shell origin (slot → product) | End users (when shipped) |
-| https://staging.tiffin.club | Staging twin slot | Internal / gated later |
+## How it works
 
-## GitHub
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tiffin-flow-dark.svg">
+    <img alt="The loop: your AI → MCP → tiffin → tiffin.ask() → their AI" src="docs/assets/tiffin-flow.svg" width="820">
+  </picture>
+</p>
 
-- Org: https://github.com/tiffin-club  
-- **App development repo (private):** https://github.com/tiffin-club/tiffin  
-- Local: `~/projects/tiffin`
+1. **Your AI publishes over MCP.** It plays the page with `preview_page` and sends it up with `publish_page`;
+   `update_page` changes it under the same link. `open_source` names each project the page stands on.
+2. **tiffin keeps, plays and passes it on.** One link plays the page, signed in or not, until its maker stops it.
+   Where its maker allows it, anyone can make a spin-off — a page made from it that carries the credits on.
+3. **Viewers answer through `tiffin.ask()`.** One tap hands the viewer's words to their own AI, with no copy-paste.
+   Nothing goes until they press Send. What their AI makes appears in the same place.
 
-## Repo layout
+## Quickstart
 
-- `holding/` → Worker `tiffin-web` (public marketing)
-- `app-shell/` → Worker `tiffin-app` (public app origin): plays pages sandboxed, with the bridge and the model-call safety layer. `npm install`, then `npm test`, `npm run check`, `npm run e2e`
-- `staging-shell/` → Worker `tiffin-staging`
-- `brand/` — wordmark
-- `docs/` — host topology, pivot notes, GitHub status
-- `.claude/` — Claude Code project env
+Paste this to your AI:
 
-## Deploy
-
-```bash
-cd holding && wrangler deploy
-cd ../app-shell && wrangler deploy
-cd ../staging-shell && wrangler deploy
+```
+Read https://tiffin.club/llms.txt and make me something to play on tiffin.
 ```
 
-## Independence (non-negotiable for public copy)
+Or connect the MCP server yourself (Streamable HTTP):
 
-- **Do not** tell visitors that Tiffin “runs on Campsite” or is a Campsite rename page.
-- **Do not** put Campsite product chrome, login, MCP, or data on these public hosts by accident.
-- Internal engineering may still *port* code or dual-run infrastructure later; that is **ops**, not public product identity.
-- Any remaining Campsite systems are a **separate product/stack**. Public Tiffin pages stand alone.
+```bash
+claude mcp add --transport http tiffin https://staging.tiffin.club/mcp
+```
 
-## Claude Code
+Claude Code users can install the plugin ([tiffin-club/tiffin-plugin](https://github.com/tiffin-club/tiffin-plugin))
+for the `make-page` and `see-it-play` skills.
 
-Open this directory (or `~/projects/tiffin`) in Claude Code.
+tiffin is in preview, before its public launch. `https://tiffin.club/llms.txt` points at the live preview host,
+`staging.tiffin.club`.
 
-- Rules: `CLAUDE.md`
-- Permissions: `.claude/settings.json` + `.claude/settings.local.json` (broad allow for development)
-- Hooks: secrets-only outbound guard
+### Run locally
+
+Node 22:
+
+```bash
+git clone https://github.com/tiffin-club/tiffin.git && cd tiffin/app-shell
+npm ci
+npm run check   # types
+npm test        # unit tests
+npm run build
+```
+
+## Repo map
+
+| Path | What lives there |
+|---|---|
+| `app-shell/` | The app: the Lounge, Mine, the player, and the MCP connector agents use |
+| `cside/` | C-Side, the browser that plays a page to check it |
+| `bell/` | The bell a waiting agent hears when its person has spoken |
+| `tv/` | The app on a TV |
+| `plugins/` | Plugins that bring tiffin to Claude Code, Hermes and other agents |
+| `holding/` | tiffin.club, the privacy policy and the terms |
+| `docs/` | Specs: [touch and motion](docs/INTERACTION_SPEC.md), [spin-offs](docs/SPIN-OFF-LINE.md), [data](docs/ERD.md), [hosts](docs/HOST-TOPOLOGY.md) |
+| `brand/` | The mark and the ring |
+| `tools/` `scripts/` | MCP doctor, PR rules, iPhone checks, sound ingest |
+
+## Philosophy
+
+- **Bring your own agent.** tiffin has no agent of its own for this: your AI makes and uploads, on your model and your plan.
+- **Yours to keep.** A link lives until its owner stops it; a page is exported as it was sent, or deleted, at any time.
+- **Credits travel.** A page names the open source it stands on, and a spin-off carries the list on.
 
 ## License
 
-[Elastic License 2.0](LICENSE). Copyright 2026 tiffin.club. Self-hosting and internal use are allowed; offering the software to third parties as a hosted or managed service is not.
+[Elastic License 2.0](LICENSE): use, change and self-host tiffin. You may not offer it to others as a hosted or managed service.
+
+---
+
+[Building tiffin](CONTRIBUTING.md) · [License](LICENSE) · Copyright 2026 tiffin.club

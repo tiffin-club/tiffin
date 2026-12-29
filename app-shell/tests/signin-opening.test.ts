@@ -64,7 +64,6 @@ describe('the sign-in screen', () => {
     expect(app).toMatch(/<div className="app" inert=\{Boolean\(signing && way \|\| joining\)\}/);
     expect(app).toMatch(/quiet=\{focus [^}]*\|\| signing !== null\}/);
     expect(app).toMatch(/const greets = Boolean\(me && !me\.person\) && .* && !unknown && !signing && /);
-    expect(app).toMatch(/sheet: more \|\| said \|\| sheetOf \|\| signing !== null \}\);\n  useEffect/);
   });
   it('is left by its button, Escape or the system\'s back', () => {
     expect(page).toContain('aria-label="Close"');
@@ -94,12 +93,12 @@ describe('the sign-in screen', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
   it('gives back its frames, its listeners and its graphics when it goes', () => {
-    expect(ringed).toMatch(/cancelAnimationFrame\(raf\); look\.disconnect\(\); fits\.disconnect\(\);.*s\?\.end\(\)/);
+    expect(ringed).toMatch(/cancelAnimationFrame\(raf\); tone\.disconnect\(\); fits\.disconnect\(\);.*s\?\.end\(\)/);
   });
-  it('has targets of 44 px and more, and takes only the sweeps along the ring', () => {
+  it('has targets of 44 px and more, and a finger stirs its water every way: only the pinch that brings the page near is the browser\'s', () => {
     expect(css).toMatch(/\.signin-end button \{ width: 44px; height: 44px;/);
     expect(css).toMatch(/\.signin-go \{[^}]*height: 56px;/);
-    expect(css).toMatch(/\.signin > canvas \{[^}]*touch-action: pan-y;/);
+    expect(css).toMatch(/\.signin > canvas \{[^}]*touch-action: pinch-zoom;/);
   });
   it('keeps clear of the sides a phone keeps for itself (iPhone Duo, a phone turned), the name and its line still in the middle', () => {
     expect(css).toMatch(/\.signin-copy \{ --side: max\(24px, calc\(env\(safe-area-inset-left\) \+ 8px\), calc\(env\(safe-area-inset-right\) \+ 8px\)\);[^}]*left: var\(--side\); right: var\(--side\);/);

@@ -165,8 +165,8 @@ describe('a person\'s datasets', () => {
     const id = idOf(await page(w, 'one', 'Tides', ['tides']));
     await w.one('update_page', { id, change_description: 'New words', html: floorPage('<p>again</p>') });
     expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
-    await w.one('update_page', { id, change_description: 'Reads nothing now', html: floorPage('<p>alone</p>'), datasets: [] });
-    // The person still has it as it was: they have not kept the change.
+    await w.one('update_page', { id, change_description: 'Reads nothing now', html: floorPage('<p>alone</p>'), datasets: [], hold: true });
+    // Held for the person's word: they still have it as it was until they keep it.
     expect(await w.sets(id, 'p1')).toEqual({ tides: {} });
     await pressKeep(w.env, id);
     expect(await w.sets(id, 'p1')).toBeUndefined();

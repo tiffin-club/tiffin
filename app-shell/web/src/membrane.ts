@@ -195,7 +195,8 @@ function veil(x: number, y: number, clear: number, feather: number, soft: number
   const blur = `blur(${soft.toFixed(2)}px)`, hole = `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, transparent ${clear.toFixed(1)}px, #000 ${(clear + feather).toFixed(1)}px)`;
   sheet.style.setProperty('-webkit-backdrop-filter', blur); sheet.style.setProperty('backdrop-filter', blur);
   sheet.style.setProperty('-webkit-mask-image', hole); sheet.style.setProperty('mask-image', hole);
-  if (!sheet.isConnected) document.body.append(sheet);
+  // Under the hand button, which lights up as the press gets there (styles.css .held).
+  if (!sheet.isConnected) (document.querySelector('.scene') ?? document.body).append(sheet);
 }
 /** How soft the veil makes what it covers, at the most, in pixels; how far out from the finger it is clear while it strains, and how gently that ends. */
 const SOFT = 7, CLEAR = 40, FEATHER = 260;

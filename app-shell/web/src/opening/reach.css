@@ -1,0 +1,26 @@
+/* Signing in at a work (Reach.tsx), on the sign-in's floor (signin.css). The card is the one a work is sent as; its width is the ring's to say (ring.ts), and everything in it goes by it. */
+.reach-stand { --w: 208px; --u: calc(var(--w) / 208); position: absolute; left: 0; top: 0; width: var(--w); /* Where it stands is set, never gone to: with less motion the app's own rule would make a transition of it. */ transition: none; }
+.reach-card { position: relative; box-sizing: border-box; padding: calc(8 * var(--u)) calc(8 * var(--u)) calc(9 * var(--u)); border-radius: calc(22 * var(--u)); background: #fff; color: #161614; box-shadow: 0 0 0 1px rgb(22 22 20 / .06); will-change: transform; }
+.reach-card > i { display: block; aspect-ratio: 4 / 5; border-radius: calc(14 * var(--u)); background: var(--tint, #232325) center top / cover no-repeat; }
+.reach-card > div { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(12 * var(--u)); height: calc(43 * var(--u)); padding: 0 calc(6 * var(--u)); }
+.reach-card span { display: grid; min-width: 0; padding-bottom: calc(1 * var(--u)); }
+.reach-card :is(b, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.reach-card b { font-size: calc(14 * var(--u)); line-height: calc(18 * var(--u)); font-weight: 500; }
+.reach-card small { font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); color: #6c6c66; }
+.reach-card svg { flex: none; width: calc(33.2 * var(--u)); height: calc(14 * var(--u)); margin-bottom: calc(4 * var(--u)); }
+.reach .signin-copy { gap: 24px; }
+.reach h1 { max-width: none; font-size: 32px; line-height: 36px; }
+@media (max-width: 359px) { .reach h1 { font-size: 28px; line-height: 32px; } }
+/* Where Back stands on the work's own screen. */
+.reach-back { position: absolute; left: max(16px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 4px); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; box-shadow: inset 0 0 0 .75px color-mix(in srgb, currentColor 24%, transparent); cursor: pointer; touch-action: manipulation; transition: transform 160ms cubic-bezier(.22, 1, .36, 1), background-color 160ms cubic-bezier(.22, 1, .36, 1); }
+.reach-back:active { transform: scale(.94); }
+.reach-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+@media (hover: hover) { .reach-back:hover { background: color-mix(in srgb, currentColor 14%, transparent); } }
+/* Going back to the work: the ring and the words go first, the floor under the card with it. */
+.reach { transition: background-color 240ms cubic-bezier(.22, 1, .36, 1); }
+.reach > :not(.reach-stand) { transition: opacity 160ms cubic-bezier(.22, 1, .36, 1); }
+.reach[data-leaving] { background: transparent; pointer-events: none; }
+.reach[data-leaving] > :not(.reach-stand) { opacity: 0; }
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) { .reach h1 { max-width: none; font-size: clamp(32px, 3.4vw, 48px); line-height: 1.08; } }
+/* Lying down there is no height for the words under the card: they stand beside it. */
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) { .reach .signin-copy { left: 50%; right: max(24px, env(safe-area-inset-right)); bottom: 50%; transform: translateY(50%); gap: 20px; } .reach h1 { font-size: 32px; line-height: 36px; } }

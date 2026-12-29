@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { clipOf, mirrorOf, rampOf, REACH, settleMs } from './fold.js';
 import { leafPose, letGo, restOf, stayOn } from './leaf.js';
 import { SLOP } from './shield.js';
+import { seen, type Lie } from './gestures.js';
 import { playedTurning, wheeler, type Turning, type Way } from './turning.js';
 import { beyondOf } from './beyond.js';
 import { stagedOf } from './inplace.js';
@@ -35,7 +36,8 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 /** The paper settles, gathering and losing speed (as fold.ts asks). */
 const ease = (t: number): number => t * t * (3 - 2 * t);
 
-export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0, play = 0, axisOnly = false, covered = false }: {
+export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0, play = 0, axisOnly = false, covered = false, lie = 0 }: {
+  /** The work lies on its side (gestures.ts): it turns as whoever holds it so sees up and down. */ lie?: Lie;
   /** Something lies over it (Focus, a sheet, the curtain): no key, wheel or finger still down from before turns it. */
   covered?: boolean;
   leaves: Leaf[]; turn: Turning; way: Way;
@@ -79,11 +81,11 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
   // new beside the stage is loaded only at rest, so nothing heavy starts under the finger.
   const beside = useRef(new Set<string>()), left = useRef(new Set<string>());
   if (s === 0) { beside.current = new Set([-1, 0, 1, 2].map((r) => ids[at + r]).filter((x): x is string => x !== undefined)); left.current = new Set(); }
-  const put = (v: number): void => { sRef.current = v; setS(v); };
+  const put = (v: number): void => { sRef.current = v; setS(v); }, tall = (): number => ((way === 'across') !== (lie !== 0) ? size.w : size.h);
   /** Lays the work `to` away on stage at once, and carries the turn from where it stands onto it. */
   const settle = (to: number, v = 0): void => {
     cancelAnimationFrame(frame.current);
-    const ext = way === 'across' ? size.w : size.h, far = played === 'push' ? FAR : 1;
+    const ext = tall(), far = played === 'push' ? FAR : 1;
     if (to) {
       const was = ids[atRef.current]; if (was) left.current.add(was);
       const next = clamp(atRef.current + to, 0, n - 1); atRef.current = next; setAt(next);
@@ -115,11 +117,12 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
   const down = (e: Press<HTMLDivElement>): void => {
     if (!e.isPrimary || e.button !== 0) return;
     cancelAnimationFrame(frame.current);
-    hand.current = { x: e.clientX, y: e.clientY, s0: sRef.current, lock: null, last: way === 'across' ? e.clientX : e.clientY, t: e.timeStamp, v: 0, id: e.pointerId };
+    const [x, y] = seen([e.clientX, e.clientY], lie);
+    hand.current = { x, y, s0: sRef.current, lock: null, last: way === 'across' ? x : y, t: e.timeStamp, v: 0, id: e.pointerId };
   };
   const move = (e: Press<HTMLDivElement>): void => {
     const q = hand.current; if (!q || e.pointerId !== q.id) return;
-    const dx = e.clientX - q.x, dy = e.clientY - q.y, along = way === 'across' ? dx : dy, cross = way === 'across' ? dy : dx;
+    const [x, y] = seen([e.clientX, e.clientY], lie), dx = x - q.x, dy = y - q.y, along = way === 'across' ? dx : dy, cross = way === 'across' ? dy : dx;
     if (q.lock === null) {
       // At the slop exactly it is still the card's press (shield.ts pressOf): taken here, the press would never hear it moved, and break through mid-drag.
       if (Math.hypot(dx, dy) <= SLOP) return;
@@ -129,9 +132,9 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
       onMove?.();
     }
     if (!q.lock) return;
-    const pos = way === 'across' ? e.clientX : e.clientY, dt = Math.max(1, e.timeStamp - q.t);
+    const pos = way === 'across' ? x : y, dt = Math.max(1, e.timeStamp - q.t);
     q.v = q.v * .3 + ((pos - q.last) / dt) * .7; q.last = pos; q.t = e.timeStamp;
-    const ext = way === 'across' ? size.w : size.h, reach = played === 'paper' ? ext * REACH : ext;
+    const ext = tall(), reach = played === 'paper' ? ext * REACH : ext;
     let p = clamp(q.s0 - along / reach, -1, 1);
     if ((p > 0 && atRef.current >= n - 1) || (p < 0 && atRef.current <= 0)) p *= GIVE;
     put(p);
@@ -182,7 +185,7 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
   // The work two on stands unseen with its neighbours, its page loading ahead; only a push turned on again draws it.
   for (const rel of s < -1 ? [-2, -1, 0, 1, 2] : [-1, 0, 1, 2]) {
     const leaf = leaves[at + rel]; if (!leaf) continue;
-    const pose = rel === 2 && !(played === 'push' && s > 1) ? null : leafPose(played, rel, s, way, w, h);
+    const pose = rel === 2 && !(played === 'push' && s > 1) ? null : lie ? leafPose(played, rel * -lie, s * -lie, 'across', w, h) : leafPose(played, rel, s, way, w, h);
     // A neighbour not in the turn is kept, unseen, so its picture is there the moment the turn begins.
     const staged = rel === 0 || beside.current.has(leaf.id) && !left.current.has(leaf.id) ? stagedOf(parent, rel, way) : parent + (left.current.has(leaf.id) ? 1 : 2);
     if (!pose) { shown.push(<div key={leaf.id} className="leaf" data-rel={rel} aria-hidden="true" inert style={{ zIndex: 0, visibility: 'hidden' }}><Staged.Provider value={staged}>{leaf.node}</Staged.Provider></div>); continue; }
@@ -205,7 +208,7 @@ export function Leaves({ leaves, turn, way, onMove, onAt, hand: asks, start = 0,
     }
   }
   // tabIndex 0 (P1-4): the Lounge is reached by Tab, and shows where the keys go.
-  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-at={at} tabIndex={0}
+  return <div className="leaves" ref={box} data-turn={played} data-way={way} data-turning={s ? '' : undefined} data-at={at} tabIndex={0}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onWheel={onWheel} onKeyDown={key}>
     {shown}
     {/* A mouse has no swipe (INTERACTION_SPEC: every gesture has a button). A press on one is not the start of a drag. */}

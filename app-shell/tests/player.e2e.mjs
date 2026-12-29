@@ -47,15 +47,16 @@ try {
   if (!((await page()).y > 40)) fail(`the page under the curtain did not scroll: ${JSON.stringify([await page(), await stage.boundingBox(), await p.evaluate(() => { const e = document.elementFromPoint(200, 700); return e?.outerHTML.slice(0, 160); })])}`);
   if (!(await p.locator('body[data-player-open]').count())) fail('a scroll of the page closed the curtain');
   await slide([200, 500], [200, 800]); await p.waitForTimeout(900);
-  // Every frame of the way up: how far the curtain's foot is, and where the app under it begins.
+  // Every frame of the way up: how far the app under the cloth still is from the top, and how wide what plays is.
   const button = async () => { const o = await stage.boundingBox(), b = (await page()).b; return [o.x + b.x + b.width / 2, o.y + b.y + b.height / 2]; };
   const [bx, by] = await button();
-  await p.evaluate(() => { window.__way = []; const look = () => { const c = document.querySelector('.pcurtain'), s = document.querySelector('.scene'); if (c && c.dataset.mini === 'false') { window.__way.push([c.getBoundingClientRect().bottom, s.getBoundingClientRect().top]); requestAnimationFrame(look); } }; look(); });
+  await p.evaluate(() => { window.__way = []; const t0 = performance.now(), look = () => { const c = document.querySelector('.pcurtain'), a = document.querySelector('.app'); if (c && performance.now() - t0 < 1500) { window.__way.push([a.getBoundingClientRect().top, c.getBoundingClientRect().width]); requestAnimationFrame(look); } }; look(); });
   await tap(bx, by); await p.waitForTimeout(90); await shot('2-closing');
   await is('a press on the page did not close the curtain into the small window', (a) => a?.mini);
-  const way = await p.evaluate(() => window.__way), tall = way[0][0], between = way.filter(([b]) => b > 4 && b < tall - 4);
-  if (between.length < 3) fail(`the curtain did not close by going up: ${JSON.stringify(way.slice(-12))}`);
-  if (between.some(([b, s]) => Math.abs(b - s) > 6)) fail(`the app came away from the curtain on the way up: ${JSON.stringify(between)}`);
+  await p.waitForTimeout(700);
+  const way = await p.evaluate(() => window.__way), tall = way[0][0], between = way.filter(([y, w]) => y > 4 && y < tall - 4 && w > 180 && w < 386);
+  if (between.length < 3) fail(`the app did not rise as what plays drew together: ${JSON.stringify(way.slice(-12))}`);
+  if (way.some(([y, w], n) => n && (y > way[n - 1][0] + 1 || w > way[n - 1][1] + 1))) fail(`it went back on its way: ${JSON.stringify(way)}`);
   if ((await page()).presses) fail('the press that closed the curtain pressed the page\'s button too');
   await p.waitForTimeout(500); await shot('3-small');
   await tap(...await button()); await p.waitForTimeout(300);
@@ -77,6 +78,14 @@ try {
   // 3. A tap grows it, a pull up on the foot and Escape close it, two taps turn it wide, and the ✕ alone ends it.
   a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(500);
   a = await at(); await slide([195, a.bottom + 14], [195, a.bottom - 90]); a = await is('a pull up did not close it', (w) => w?.mini); await p.waitForTimeout(500);
+  // Pulled further down it has the whole screen; from there a pull either way brings it back to the curtain.
+  const whole = () => p.evaluate(() => document.body.hasAttribute('data-player-full'));
+  await p.evaluate(() => { const e = document.documentElement; e.requestFullscreen = e.webkitRequestFullscreen = null; });
+  a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(700); a = await at();
+  await touch('touchStart', 195, a.bottom + 14); for (let i = 1; i <= 8; i++) { await touch('touchMove', 195, a.bottom + 14 + i * 14); await p.waitForTimeout(16); } await p.waitForTimeout(200); await shot('6-pulled'); await touch('touchEnd'); await p.waitForTimeout(700);
+  if (!(await whole())) fail('a pull down did not give it the whole screen'); await shot('7-whole'); if (!(await at()).same) fail('the clip was loaded again on its way to the whole screen');
+  await slide([195, 30], [100, 30]); await p.waitForTimeout(700); if (await whole()) fail('a pull did not leave the whole screen'); a = await is('it is not back on the curtain', (w) => w && !w.mini);
+  await slide([195, a.bottom + 14], [195, a.bottom - 90]); await is('a pull up did not close it', (w) => w?.mini); await p.waitForTimeout(500);
   a = await at(); await tap(a.left + 60, a.bottom - 20); await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.keyboard.press('Escape'); await is('Escape did not close it', (w) => w?.mini); await p.waitForTimeout(500);
   a = await at(); await tap(a.left + 60, a.bottom - 20); await tap(a.left + 60, a.bottom - 20); a = await is('two taps did not turn it wide', (w) => w?.mini && w.right - w.left > 360); await p.waitForTimeout(500);
   if (!(await at()).same) fail('the clip was loaded again');

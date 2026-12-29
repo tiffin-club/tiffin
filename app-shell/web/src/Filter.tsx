@@ -1,0 +1,99 @@
+import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Cover, PageInfo } from './api.js';
+import { faceOf } from './badge.js';
+import { Ai } from './Beside.js';
+import { grow, type Growing, spotOf, trayOf } from './grows.js';
+import { backCloses } from './opener.js';
+import { askedFor, type By, CLEAR, type Fact as Known, factsOf, fits, type Group, KINDS, modelsIn, monthOf, nameOfWay, NAMES, ordered, type Sifted, toggled, works } from './sift.js';
+
+type Fact = Known<Cover>;
+const Sign = ({ d }: { d: ReactNode }): JSX.Element => <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const SIGN: Record<string, ReactNode> = {
+  loved: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.500 15.400 12 20 12 20z" />,
+  played: <><path d="M2.500 12S6 6 12 6s9.500 6 9.500 6S18 18 12 18s-9.500-6-9.500-6z" /><circle cx="12" cy="12" r="2.600" /></>,
+  spun: <><circle cx="6" cy="7" r="2.500" /><circle cx="18" cy="7" r="2.500" /><circle cx="12" cy="18" r="2.500" /><path d="M8.500 7h7M7.300 9.200l3.500 6.600M16.700 9.200l-3.500 6.600" /></>,
+  look: <><circle cx="12" cy="12" r="8" /><path d="M8.500 12.300l2.400 2.400 4.600-5" /></>,
+  talk: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
+  all: <><circle cx="12" cy="12" r="7.500" /><path d="M4.500 12h15M12 4.500c2.400 2.200 3.400 4.700 3.400 7.500s-1 5.300-3.400 7.500c-2.400-2.200-3.400-4.700-3.400-7.500s1-5.300 3.400-7.500z" /></>,
+  link: <path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1" />,
+  me: <><rect x="6" y="11" width="12" height="8.500" rx="2" /><path d="M8.500 11V8.500a3.500 3.500 0 0 1 7 0V11" /></>,
+  sound: <path d="M4 10v4M8 7v10M12 4.500v15M16 8v8M20 10.500v3" />,
+  touch: <><circle cx="12" cy="12" r="2.400" fill="currentColor" /><circle cx="12" cy="12" r="7.500" /></>,
+  film: <><rect x="4" y="5" width="16" height="14" rx="2.500" /><path d="M8.500 5v14M15.500 5v14M4 12h4.500M15.500 12H20" /></>,
+  solid: <><path d="M12 3.500l7.500 4.200v8.600L12 20.500l-7.500-4.200V7.700z" /><path d="M4.500 7.700L12 12l7.500-4.300M12 12v8.500" /></>,
+  camera: <><path d="M4 8.500a2 2 0 0 1 2-2h2l1.500-2h5l1.500 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.700" r="3.300" /></>,
+};
+const ASKS = [['by', 'Order'], ['made', 'AI'], ['see', 'Status'], ['has', 'Kind'], ['size', 'Size']] as const;
+type Way = (typeof ASKS)[number][0];
+const face = (c: Cover): CSSProperties => faceOf(c, '').look;
+
+/** What Mine is narrowed to, how large its small pictures stand, and the tray that asks. */
+export interface Sift { f: Sifted; set: (f: Sifted) => void; size: 0 | 1 | 2; setSize: (s: 0 | 1 | 2) => void; facts: Fact[]; found: Fact[] | null }
+export function useSift(covers: readonly Cover[], own: readonly PageInfo[]): Sift {
+  const [f, set] = useState<Sifted>(CLEAR), [size, setSize] = useState<0 | 1 | 2>(1), facts = useMemo(() => factsOf(covers, own), [covers, own]);
+  const found = useMemo(() => (askedFor(f).length ? ordered(facts.filter((x) => fits(x, f)), f.by) : null), [facts, f]);
+  return { f, set, size, setSize, facts, found };
+}
+
+/** The button at the foot (beside the bar on a wide screen) and the tray it opens: the works stay in sight and answer at once. */
+export function Filter({ sift: { f, set, size, setSize, facts, found }, away: gone = false }: { sift: Sift; /** A work stands over Mine: Escape and back are its own. */ away?: boolean }): JSX.Element | null {
+  const [on, setOn] = useState(false), [way, setWay] = useState<Way>('by'), tiles = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), dealt = useRef(way), asked = found !== null;
+  // The button's own glass draws out into the tray, and back into the button as it is put away.
+  const glass = useRef<Growing | null>(null), stood = useRef(on);
+  useLayoutEffect(() => {
+    const b = button.current, t = box.current; if (stood.current === on || !b || !t) return; stood.current = on;
+    glass.current?.drop(); t.removeAttribute('data-comes'); b.removeAttribute('data-grows');
+    const host = b.offsetParent, tray = { ...trayOf(t), round: 28 }, g = on ? grow(b, tray, { ms: 320, look: t, host, name: 'finds', ease: 'cubic-bezier(.2, .8, .2, 1)' }) : grow(t, spotOf(b), { ms: 240, look: t, host, name: 'finds', ease: 'cubic-bezier(.4, 0, .2, 1)', from: tray }); if (!g) return;
+    glass.current = g; (on ? t : b).setAttribute(on ? 'data-comes' : 'data-grows', '');
+    void g.done.then((yes) => { if (!yes) return; t.removeAttribute('data-comes'); b.removeAttribute('data-grows'); g.drop(on ? 80 : 0); if (glass.current === g) glass.current = null; });
+  }, [on]);
+  // Escape and back put away the tray first, then what it found.
+  useEffect(() => (on ? backCloses(() => setOn(false)) : undefined), [on]);
+  useEffect(() => (asked ? backCloses(() => set(CLEAR)) : undefined), [asked]);
+  useEffect(() => {
+    if (gone || (!on && !asked)) return;
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); if (on) { setOn(false); button.current?.focus(); } else set(CLEAR); } };
+    const away = (e: PointerEvent): void => { if (on && !box.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setOn(false); };
+    addEventListener('keydown', key, true); addEventListener('pointerdown', away, true);
+    return () => { removeEventListener('keydown', key, true); removeEventListener('pointerdown', away, true); };
+  }, [on, asked, gone]);
+  // Another way to ask: its pictures are dealt out one after the other.
+  useEffect(() => {
+    if (dealt.current === way) return; dealt.current = way;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) [...(tiles.current?.children ?? [])].forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: 16 * i, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+  }, [way]);
+  if (facts.length < 2) return null;
+  const left = facts.filter((x) => fits(x, f)), first = ordered(left, f.by), set1 = (g: Group, v: string): void => set(toggled(f, g, v));
+  const order = (v: By): JSX.Element => { const top = ordered(left, v)[0], n = v === 'new' || !top ? 0 : top[v];
+    return <button key={v} className="tl tap" type="button" aria-pressed={f.by === v} onClick={() => set({ ...f, by: v })}><span className="tl-im">{top && <i style={face(top.c)} />}</span><b>{NAMES[v]}</b><em>{v !== 'new' && top && <>{SIGN[v] && <Sign d={SIGN[v]} />}{n.toLocaleString('en')}</>}</em></button>; };
+  const pick = (g: Group, v: string): JSX.Element => { const l = ordered(facts.filter((x) => x[g].includes(v) && fits(x, f, g)), f.by), is = f[g].includes(v);
+    return <button key={v} className="tl tap" type="button" aria-pressed={is} aria-label={`${nameOfWay(v)}, ${l.length}`} disabled={!l.length && !is} onClick={() => set1(g, v)}><span className="tl-im">{l[0] && <i style={face(l[0].c)} />}<u>{g === 'made' ? <Ai app={v.split(/[\s-]/)[0]!} /> : <Sign d={SIGN[v]} />}</u></span><b>{nameOfWay(v)}</b><em>{l.length.toLocaleString('en')}</em></button>; };
+  const has: Record<Way, boolean> = { by: f.by !== 'new', made: f.made.length > 0, see: f.need.length + f.see.length > 0, has: f.has.length > 0, size: false };
+  return <>
+    <div className="finder" role="dialog" aria-label="Filter" data-on={on ? '' : undefined} inert={!on} ref={box}>
+      <div className="tn"><b role="status">{works(left.length)}</b>{asked && <button className="clr tap" type="button" onClick={() => set(CLEAR)}>Clear</button>}</div>
+      <div className="ts" ref={tiles}>
+        {way === 'by' && (['new', 'loved', 'played', 'spun', 'long'] as const).map(order)}
+        {way === 'made' && modelsIn(facts).map((v) => pick('made', v))}
+        {way === 'see' && <>{pick('need', 'look')}{pick('need', 'talk')}{pick('see', 'all')}{pick('see', 'link')}{pick('see', 'me')}</>}
+        {way === 'has' && KINDS.map((v) => pick('has', v))}
+        {way === 'size' && ([0, 1, 2] as const).map((v) => { const c = [4, 2, 1][v]!; return <button key={v} className="tl tap" type="button" aria-pressed={size === v} onClick={() => setSize(v)}><span className="tl-im gz" style={{ '--c': c } as CSSProperties}>{Array.from({ length: c * c }, (_, i) => first[i]).map((x, i) => <i key={x?.c.tr ?? i} style={x && face(x.c)} />)}</span><b>{['Small', 'Medium', 'Large'][v]}</b></button>; })}
+      </div>
+      <div className="tb" role="group" aria-label="Find by">{ASKS.map(([w, name]) => <button key={w} className="tap" type="button" aria-pressed={way === w} data-has={has[w] ? '' : undefined} onClick={() => setWay(w)}>{name}</button>)}</div>
+    </div>
+    <button className="filter-button tap" ref={button} type="button" aria-label="Filter" aria-expanded={on} data-asked={asked ? '' : undefined} onClick={() => setOn((v) => !v)}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{on ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M7 12h10M10 17h4" />}</svg>
+    </button>
+  </>;
+}
+
+/** What was asked for, in Mine's own place: the works by month, or in one row after another where they are ordered by a number. */
+export function Found({ sift: { f, set }, found, old }: { sift: Sift; found: Fact[]; old: (c: Cover) => JSX.Element }): JSX.Element {
+  const by = f.by, newest = Math.max(0, ...found.map((x) => x.c.latest)), months = new Map<string, Fact[]>();
+  if (by === 'new') for (const x of found) { const m = monthOf(x.c.latest, newest); months.set(m, [...(months.get(m) ?? []), x]); }
+  const cell = (x: Fact): JSX.Element => <div className="cl" key={x.c.tr} data-val={by === 'new' ? undefined : ''}>{old(x.c)}<span className="cn"><b>{x.c.subject}</b>{by !== 'new' && x[by] > 0 && <em>{SIGN[by] && <Sign d={SIGN[by]} />}{x[by].toLocaleString('en')}{by === 'long' && ` version${x.long > 1 ? 's' : ''}`}</em>}</span></div>;
+  return <section className="found" aria-label="Found">
+    <header className="hits"><div><h2>{askedFor(f).map(nameOfWay).join(', ')}</h2><p>{works(found.length)}</p></div><button className="clr tap" type="button" onClick={() => set(CLEAR)}>Clear</button></header>
+    {by === 'new' ? [...months].map(([m, l]) => <div className="prt" key={m}><h4>{m}</h4><div className="olds">{l.map(cell)}</div></div>) : <div className="prt"><div className="olds">{found.map(cell)}</div></div>}
+  </section>;
+}

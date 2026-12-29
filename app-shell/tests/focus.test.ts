@@ -20,11 +20,6 @@ describe('what a page in focus is told', () => {
   it('keeps clear of the device\'s own edges and the one button back, not of the rail or the foot', () => {
     expect(boxOf([{ x: 334, y: 59 + 4, w: 44, h: 44, corner: true }], 390, 844, { top: 59, right: 0, bottom: 34, left: 0 })).toEqual({ top: 107, right: 56, bottom: 34, left: 0 });
   });
-  it('is told by message, the address never changing', () => {
-    const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/useLayoutEffect\(reboxed, \[focus, size\.w, size\.h, at, pages\.length, game\]\)/);
-    expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\)/);
-  });
 });
 
 describe('the app lets go of the page in focus', () => {
@@ -37,9 +32,6 @@ describe('the app lets go of the page in focus', () => {
     expect(pages).toMatch(/const s = focusRef\.current \|\| m\.across \? 0 : keyStep/);
     expect(pages).toMatch(/covered \|\| focusRef\.current \|\| !turnsPage\(e\)/);
     expect(pages).not.toMatch(/autoNext|NEXT_AFTER/);
-  });
-  it('still hands up the page\'s Escape, which leads out', () => {
-    expect(pages).toMatch(/else dispatchEvent\(new KeyboardEvent\('keydown', \{ key: m\.key, ctrlKey: m\.across === true \}\)\)/);
   });
 });
 
@@ -69,34 +61,15 @@ describe('the bridge lets the page keep everything in focus', () => {
   });
 });
 
-describe('the way in and the way out', () => {
-  const app = read('../web/src/App.tsx'), css = read('../web/src/styles.css');
-  it('a slow press on the work in the reel is the way in, and a tap in the grid only opens the reel: the page comes on stage in Focus, never entering for the person', () => {
-    expect(app).toMatch(/onOpen: \(id, torn\) => setFocused\(\{ line: 'lounge', id, torn \}\)/);
-    expect(readFileSync(new URL('../web/src/Strip.tsx', import.meta.url), 'utf8')).toMatch(/onClick=\{\(e\) => open\(m\.key, e\.currentTarget\.parentElement!\)\}/);
-    // That a page is a game leads nobody in: it only puts a grip at the game's top edge in Focus (12-23).
-    expect(app).toMatch(/onPlay=\{\(id\) => setGames\(/);
-    expect(app.match(/onPlay=/g)).toHaveLength(1);
-  });
-  it('one button back, Escape and the system\'s back lead out, and so does the curtain or the profile laid over it; the reel under it is left the same three ways, one step later', () => {
-    expect(app).toMatch(/aria-label="Close" data-on=\{focus \|\| reeling \? '' : undefined\} tabIndex=\{focus \|\| reeling \? 0 : -1\} aria-hidden=\{!focus && !reeling\} onClick=\{\(\) => \(focus \? setFocused\(null\) : setReel\(null\)\)\}/);
-    expect(app).toMatch(/addEventListener\('keydown', esc, true\)/);
-    expect(app).toMatch(/backCloses\(\(\) => setFocused\(null\)\)/);
-    expect(app).toMatch(/if \(reeling\) return backCloses\(\(\) => setReel\(null\)\)/);
-    expect(app).toMatch(/if \(!reeling \|\| focus \|\| profile \|\| railUp \|\| sheet\.current\) return false; setReel\(null\); return true;/);
-    expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
-  });
-  it('puts the header away, so nothing of it can be touched, and brings ✕ and the rail', () => {
-    expect(css).toMatch(/\.app:is\(\[data-focus\], \[data-reel\]\) \.header \{ opacity: 0; visibility: hidden; pointer-events: none;/);
-    expect(css).toMatch(/\.focus-exit\[data-on\] \{ opacity: 1; visibility: visible; pointer-events: auto;/);
-    expect(app).toMatch(/\{focus && page && !closed && <Rail page=\{page\}/);
-  });
-});
-
 describe('every call that makes a page says how to declare one played with the hands', () => {
   it('is in the in-app playbook, the keeper\'s maker and Hermes\'s guide, once each, and in find_capabilities\' frame', () => {
     expect(PLAY).toContain('<meta name="tiffin-mode" content="play">');
     for (const text of [PLAYBOOK, MAKE, GUIDE]) expect(text.split(PLAY).length - 1).toBe(1);
     expect(FRAME.in_the_page.played).toBe(PLAY);
+  });
+  it('says what of the app\'s stands over a work, watched and in the hands, as the screens draw it (docs/INTERACTION_SPEC.md §0, 12-27)', () => {
+    expect(PLAY).toMatch(/only watched.*four corners/);
+    expect(PLAY).toMatch(/In their hands one small round mark.*way out.*foot.*left/);
+    expect(PLAY).not.toMatch(/never on its top|gone while a finger|two (?:small round )?marks/);
   });
 });

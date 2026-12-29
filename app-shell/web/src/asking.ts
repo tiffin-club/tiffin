@@ -11,12 +11,15 @@ import { modelName, runsOn } from './modelname.js';
 export type AskState = 'waiting' | 'taken' | 'done' | 'failed' | 'stopped';
 /** Another work, as it is shown beside the one that plays (src/ask/second.ts). */
 export interface Second { page: string; title: string; color: string; cover?: string }
-export interface Ask { id: string; page: string; as: string; /** The other work they put with it. */ with?: Second; words: string; /** The work proposed the words, and the person sent them (src/ask/proposed.ts). */ proposed?: true; at: number; state: AskState; /** What the AI that took it said it runs on (src/ask/asks.ts). */ model?: string; thinking?: string; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; made?: { page: string; version: number | null; before?: number | string; check?: 'yours' | 'waits' | 'no'; /** Its name, while it waits for their word and is the one they are shown. */ change?: string }; said?: string; ended?: number; seen?: true;
+/** A picture or a file given with words (src/ask/says.ts), and one thing said over an ask since its first words: the person's own, or by the app that has it. */
+export interface Given { n: number; name: string; image?: true; src: string }
+export interface Say { id: number; app?: string; said: string; at: number; files?: Given[] }
+export interface Ask { id: string; says?: Say[]; files?: Given[]; /** What the AI that has it asks back, and the answers to press, till it is answered. */ asking?: { said: string; answers: string[]; at: number }; page: string; as: string; /** The other work they put with it. */ with?: Second; words: string; /** The work proposed the words, and the person sent them (src/ask/proposed.ts). */ proposed?: true; /** The work's own name for the control the person pressed (tiffin.ask words, label). */ label?: string; at: number; state: AskState; /** What the AI that took it said it runs on (src/ask/asks.ts). */ model?: string; thinking?: string; /** The AI of theirs it was said to, by the name it connected with. */ for?: string; /** While it waits: the app of theirs that has it, and since when. */ told?: { app: string; at: number }; app?: string; taken?: number; heard?: number; /** What that app last said of how its work goes, while it has it (take_ask with working), and when. */ working?: { said: string; at: number }; made?: { page: string; version: number | null; before?: number | string; check?: 'yours' | 'waits' | 'no'; /** Its name, while it waits for their word and is the one they are shown. */ change?: string }; said?: string; ended?: number; seen?: true;
   /** Of theirs: the maker of the work it was made from, and what came back once it was shown to them. */ to?: { name: string; shown?: number; seen?: true; liked?: true };
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
 /** A change of their own page that they alone see until they keep it, whoever sent it (src/page/confirm.ts): its name, what it says, whose it is, and what it is seen against. */
-export interface Kept { change: string; said?: string; app?: string; before: number | string; ready: boolean }
+export interface Kept { change: string; said?: string; app?: string; model?: string; thinking?: string; at?: number; /** Its own front. */ picture?: string; before: number | string; ready: boolean }
 /** tiffin's look at a page, on each kind of screen (src/page/checks.ts lookOn): it plays there, something was found there, or it has not been looked at there. */
 export interface Look { is: 'waiting' | 'passed' | 'failed' | 'stuck'; on: Record<'phone' | 'tablet' | 'web', 'ok' | 'fix' | 'unchecked'> }
 /** What an AI of theirs noticed in a page of theirs (src/ask/notice.ts), in the words of what it would do. `at`: the point on the page, on the screen it was seen on, in px. */
@@ -33,10 +36,12 @@ export const inTurn = (on: AsksOn): Ask[] => { const at = (a: Ask): number => (a
 /** As the server has it (QUIET_MS): an app that has not called for this long is not said to be at it. */
 export const QUIET_MS = 10 * 60_000;
 export const isOpen = (a: Ask): boolean => a.state === 'waiting' || a.state === 'taken';
-export const isQuiet = (a: Ask, now = Date.now()): boolean => a.state === 'taken' && now - (a.heard ?? a.at) > QUIET_MS;
+export const isQuiet = (a: Ask, now = Date.now()): boolean => a.state === 'taken' && !a.asking && now - (a.heard ?? a.at) > QUIET_MS;
 
 /** An app that was sent one takes it by itself, in this long; after it, the ask is offered by hand again. */
 export const TOLD_MS = 3 * 60_000;
+/** What is said next goes with this ask: one is at it, or it was only just sent. One nobody took in that long is let be, and what is said is an ask of its own. */
+export const takesMore = (a: Ask, now = Date.now()): boolean => a.state === 'taken' || (a.state === 'waiting' && now - Math.max(a.at, a.told?.at ?? 0) < TOLD_MS);
 /** The asks to hand to an AI: what waits and was sent to none, or was not taken; and what one took and went quiet on. */
 export const toHand = (asks: readonly Ask[], now = Date.now()): Ask[] => asks.filter((a) => (a.state === 'waiting' && !(a.told && now - a.told.at < TOLD_MS)) || isQuiet(a, now));
 
@@ -63,7 +68,8 @@ export function lineOf(a: Ask, ais: readonly Hears[] | null = null, now = Date.n
   const app = a.app ? nameOf(a.app) : 'Your AI', to = a.told?.app ?? a.for ?? (ais?.length === 1 ? ais[0]!.name : undefined), is = standOf(a, ais, now);
   switch (a.state) {
     case 'waiting': return a.told ? `${is === 'asked' ? 'Sent to' : 'No answer from'} ${nameOf(a.told.app)}` : is === 'asked' ? `Sending to ${to ? nameOf(to) : 'your AI'}` : to ? `Not with ${nameOf(to)} yet` : ais && !ais.length ? 'No AI connected yet' : 'Not with an AI yet';
-    case 'taken': return isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : `${(a.model && modelName(a.model)) || app} is on it`;
+    // What the AI that took it last said of how its work goes (take_ask with working), where it said one; else that it is on it.
+    case 'taken': return a.asking ? a.asking.said : isQuiet(a, now) ? `No word from ${app} for ${ago(a.heard ?? a.at, now)}` : a.working?.said?.trim() || `${(a.model && modelName(a.model)) || app} is on it`;
     case 'done': return a.to?.liked ? `${a.to.name} likes it` : cameOf(a);
     case 'failed': return a.said ?? `${app} could not make it`;
     case 'stopped': return 'Stopped';
@@ -79,7 +85,7 @@ export const nowOf = (mine: readonly Ask[], news: ReadonlySet<string>): Ask | nu
 /** Who else is at the work now. */
 export const besideLine = (b: readonly Beside[]): string => (b.length > 1 ? `${b[0]!.name} and ${b.length - 1} more are at it` : b[0]!.maker ? `${b[0]!.name} is changing it` : `${b[0]!.name} is making a spin-off`);
 /** Who sees what came, where that is not everyone it plays for. */
-export const heldLine = (a: Ask): string => (a.made?.check === 'yours' ? 'Yours alone until you keep it' : a.made?.check === 'waits' ? 'Yours alone until its check passes' : a.made?.check === 'no' ? 'Yours alone: its check did not pass' : '');
+export const heldLine = (a: Ask): string => (a.made?.check === 'yours' ? 'Only you' : a.made?.check === 'waits' ? 'Only you until its check passes' : a.made?.check === 'no' ? 'Only you: its check did not pass' : '');
 
 /** Words where they are only named: one line, and not all of a long one. */
 export const short = (words: string, most = 80): string => { const all = [...words.replace(/\s+/g, ' ').trim()]; return all.length > most ? all.slice(0, most - 1).join('').trimEnd() + '…' : all.join(''); };

@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "skipLibCheck": true, "isolatedModules": true,
     "types": ["vite/client"], "noEmit": true
   },
-  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "tests/sound-engine.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/line-strip.test.ts", "tests/hearing.test.ts", "tests/onebody.test.ts", "tests/save-mark.test.ts", "tests/tongue-app.test.ts"]
+  "include": ["web/src/**/*.ts", "web/src/**/*.tsx", "tests/share-card.test.ts", "tests/sound-engine.test.ts", "tests/details-view.test.ts", "tests/lineway.test.ts", "tests/line-strip.test.ts", "tests/family.test.ts", "tests/talkplace.test.ts", "tests/hearing.test.ts", "tests/save-mark.test.ts", "tests/tongue-app.test.ts", "tests/pageask-send.test.ts", "tests/first-asks.test.ts", "tests/jelly.test.ts", "tests/sidework.test.ts", "tests/deck.test.ts", "tests/reach-ring.test.ts"]
 }

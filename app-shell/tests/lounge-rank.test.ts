@@ -20,10 +20,10 @@ const sig = (page: string, w: number, h = 21, at = NOW - H): Sigs[string] => ({ 
 
 describe('features, read once at upload', () => {
   it('reads kind, hue and motion from the page itself', () => {
-    expect(featOf('<canvas></canvas><script>requestAnimationFrame(d)</script>', '#0a110e')).toEqual({ kind: 'canvas', hue: 5, dark: true, motion: 2 });
+    expect(featOf('<canvas></canvas><script>requestAnimationFrame(d)</script>', '#0a110e')).toEqual({ kind: 'canvas', hue: 5, dark: true, motion: 2, has: [] });
     expect(featOf('<script type="module">import * as THREE from "three"</script>', '#070b16')).toMatchObject({ kind: 'scene', hue: 7 });
-    expect(featOf('<h1>Hi</h1><style>h1{transition: color 1s}</style>', '#f4f1ea')).toEqual({ kind: 'text', hue: 1, dark: false, motion: 1 });
-    expect(featOf('<svg></svg>', '#777777')).toEqual({ kind: 'svg', hue: -1, dark: false, motion: 0 });
+    expect(featOf('<h1>Hi</h1><style>h1{transition: color 1s}</style>', '#f4f1ea')).toEqual({ kind: 'text', hue: 1, dark: false, motion: 1, has: [] });
+    expect(featOf('<svg></svg>', '#777777')).toEqual({ kind: 'svg', hue: -1, dark: false, motion: 0, has: [] });
   });
   it('is kept with the page at upload and served with the Lounge, filled once for older pages', () => {
     const b = read('../src/page/bundle.ts');

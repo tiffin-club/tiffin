@@ -85,7 +85,7 @@ try {
   // The person's own page, said and changed in place.
   await viewer.play(mine); await viewer.mic.waitFor({ timeout: 8000 }); await viewer.shot('own-1-playing');
   check(await viewer.mic.evaluate((b) => { const r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }), 'the microphone is a whole tap, on the stage');
-  await viewer.mic.click(); await until(() => viewer.scribe.open && viewer.scribe.sound > 2, 'the sound going to Scribe');
+  await viewer.mic.click(); const voice = viewer.app.getByRole('dialog', { name: 'Speak to your work' }); await voice.waitFor(); await viewer.app.waitForTimeout(700); await voice.getByRole('button', { name: /Continue|Allow/ }).click(); await until(() => viewer.scribe.open && viewer.scribe.sound > 2, 'the sound going to Scribe');
   viewer.scribe.hear('partial_transcript', 'Make the sea'); await viewer.app.getByText('Make the sea', { exact: true }).waitFor(); await viewer.shot('own-2-hearing');
   viewer.scribe.hear('committed_transcript', 'Make the sea warmer, like evening');
   let [said] = await hermes.told();
@@ -103,7 +103,7 @@ try {
   await until(async () => (await viewer.stage())?.name === 'Paper boats at night', 'the app\'s change on the stage', 75_000);
   const keepIt = viewer.app.locator('.focus-ask .ask-keep'); await keepIt.waitFor({ timeout: 8000 }); await viewer.app.waitForTimeout(800); await viewer.shot('own-5-held');
   check(await viewer.app.evaluate(() => { const at = (q) => document.querySelector(q).getBoundingClientRect(), says = at('.focus-ask .ask-bar'), mic = at('.focus-say'), more = at('.focus-more'); return says.left >= mic.right - 1 && more.left >= says.right - 1 && more.right <= innerWidth; }), 'Keep, the microphone and the way to the rail stand side by side');
-  await viewer.app.locator('.focus-ask .ask-on').click(); const row = viewer.app.locator('.st-talk li', { hasText: 'Yours alone until you keep it' }); await row.waitFor(); await viewer.app.waitForTimeout(700); await viewer.shot('own-6-held-talk');
+  await viewer.app.locator('.focus-ask .ask-on').click(); const row = viewer.app.locator('.st-talk li', { hasText: 'Only you' }); await row.waitFor(); await viewer.app.waitForTimeout(700); await viewer.shot('own-6-held-talk');
   check(await row.getByRole('button').allTextContents().then((t) => t.join() === 'Before,Undo,Keep') && await viewer.app.getByRole('textbox', { name: /Ask Hermes/ }).isVisible(), 'over it the same three presses, and the line to Hermes');
   await row.getByRole('button', { name: 'Undo' }).click(); await viewer.app.getByRole('button', { name: 'Bring back' }).last().waitFor(); await until(async () => (await viewer.stage())?.name === 'Paper boats at dusk', 'the page as it was');
   await viewer.app.locator('.st-talk li', { hasText: 'Undone: Night, and one lamp' }).getByRole('button').click(); await until(async () => (await viewer.stage())?.name === 'Paper boats at night', 'brought back');
@@ -145,7 +145,7 @@ try {
   await viewer.app.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
   await viewer.play(mine); await viewer.mic.waitFor({ timeout: 8000 });
   await viewer.app.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
-  await viewer.mic.click(); await viewer.app.getByText('Microphone is off for tiffin').waitFor({ timeout: 5000 });
+  await viewer.mic.click(); await viewer.app.getByRole('dialog', { name: 'Microphone is off for tiffin' }).waitFor({ timeout: 5000 });
   check(await viewer.app.getByRole('textbox', { name: /Ask Hermes/ }).isVisible(), 'refused, it says so and the words can be typed');
   check(viewer.errors.length === 0 && maker.errors.length === 0, 'nothing threw ' + viewer.errors.join('; '));
 

@@ -20,3 +20,10 @@ export function backIn({ w, h, top, foot, side }: Room): Back {
   const s = Math.max(BACK_LEAST, Math.min(1, across, high >= BACK_AIR ? down : (foot - 2 * BACK_AIR) / h));
   return { s, x: BACK_AIR + Math.max(0, (side - 2 * BACK_AIR - w * s) / 2), y: Math.max(BACK_AIR, top * (1 - s)) };
 }
+
+/** The same, begun under what stands in the top corner (`head`, its foot): smaller where it has to be, and whole. */
+export function under(b: Back, head: number, { w, h, foot, side }: Omit<Room, 'top'>): Back {
+  if (b.y >= head) return b;
+  const s = Math.max(BACK_LEAST, Math.min(b.s, (foot - BACK_AIR - head) / h));
+  return { s, x: BACK_AIR + Math.max(0, (side - 2 * BACK_AIR - w * s) / 2), y: head };
+}

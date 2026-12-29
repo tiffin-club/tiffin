@@ -192,22 +192,34 @@
   // its frames, its clock (performance.now and the time a frame is given; Date stays the day's), its timers, what sounds and what
   // moves by CSS. It goes on from the very moment it stood at.
   var RAF = window.requestAnimationFrame.bind(window), CAF = window.cancelAnimationFrame.bind(window), drewOnce = false, gated = [], gid = 0;
-  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0;
-  performance.now = function() { return (still ? stillAt : NOW()) - lost; };
+  var NOW = performance.now.bind(performance), still = false, stillAt = 0, lost = 0, drawnFrom = 0;
+  // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
+  performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
     return still || (drewOnce && typeof L === "object" && L.paused && !inside());
   }
   function frame(f) {
     var id;
     if (gate()) gated.push([id = -(++gid), f]);
+    // Its last frames were long: a breath before the next, or on a phone's one thread nothing of the app's is heard between them (its Back, 12-28).
+    else if (cost > LONG) { id = -(++gid); breaths.set(id, 0); LATER(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); }, BREATH); }
     // One already on its way as the work was held waits with the others.
-    else id = RAF(function(t) { if (still) gated.push([id, f]); else f(t - lost); });
+    else id = RAF(function(t) { run(id, f, t); });
     return id;
+  }
+  var cost = 0, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
+  window.tiffinLater = LATER;
+  function run(id, f, t) {
+    if (still) return gated.push([id, f]);
+    var at = NOW();
+    f(t - lost);
+    cost = Math.max(cost * .9, NOW() - at);
   }
   window.requestAnimationFrame = frame;
   window.cancelAnimationFrame = function(id) {
     gated = gated.filter(function(g) { return g[0] !== id; });
     if (id > 0) CAF(id);
+    else if (breaths.has(id)) { CAF(breaths.get(id)); breaths.delete(id); }
   };
   function ungate() {
     var q = gated;
@@ -215,13 +227,14 @@
     for (var i = 0; i < q.length; i++) frame(q[i][1]);
   }
   // A timer that runs out while held is run as the work goes on; a beat (setInterval) is skipped.
-  var due = [];
+  // One leaving the screen for its card (sings) stands in what it draws alone: its timers are often what keeps its music going.
+  var due = [], sings = false;
   [["setTimeout", true], ["setInterval", false]].forEach(function(k) {
     var set = window[k[0]].bind(window);
     window[k[0]] = function(f, ms) {
       if (typeof f !== "function") return set(f, ms);
       var a = Array.prototype.slice.call(arguments, 2), id = set(function() {
-        if (!still) f.apply(window, a);
+        if (!still || sings) f.apply(window, a);
         else if (k[1]) due.push([id, f, a]);
       }, ms);
       return id;
@@ -235,12 +248,51 @@
     };
   });
   // What sounds: the page's audio contexts, and its films and songs, those it never put in the document too.
-  var contexts = [], players = new Set(), stood = [];
+  // Not the work looked at ({tiffin:'away', on}: InPlace.tsx), it makes no sound, whatever it asks for meanwhile: that is played as it is come back to.
+  var contexts = [], players = new Set(), stood = [], silent = false, hushed = new Set();
+  function hushCtx(c) { hushed.add(c); c.suspend().catch(function() {}); }
   ["AudioContext", "webkitAudioContext"].forEach(function(k) {
-    if (window[k]) window[k] = new Proxy(window[k], { construct: function(A, a, as) { var c = Reflect.construct(A, a, as); contexts.push(c); return c; } });
+    if (window[k]) window[k] = new Proxy(window[k], { construct: function(A, a, as) {
+      var c = Reflect.construct(A, a, as);
+      if (!c.suspend) return c;
+      var go = c.tiffinGo = c.resume;
+      c.resume = function() { if (!silent) return go.call(c); hushed.add(c); return Promise.resolve(); };
+      contexts.push(c);
+      c.addEventListener("statechange", function() { if (silent && c.state === "running") hushCtx(c); });
+      // One made now would have begun by itself.
+      if (silent) hushCtx(c);
+      return c;
+    } });
   });
   var PLAY = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function() { players.add(this); return PLAY.call(this); };
+  HTMLMediaElement.prototype.play = function() {
+    players.add(this);
+    if (silent) { hushed.add(this); return Promise.resolve(); }
+    return PLAY.call(this);
+  };
+  document.addEventListener("play", function(e) { if (silent && e.target.pause) { hushed.add(e.target); e.target.pause(); } }, true);
+  function silence(on) {
+    if (on === silent) return;
+    silent = on;
+    // Its sound goes first (sound.ts), and only then does what makes it stop.
+    var fade = window.tiffinFade ? window.tiffinFade(on) : 0;
+    if (on) {
+      if (fade) LATER(function() { if (silent) stopSound(); }, fade);
+      else stopSound();
+      return;
+    }
+    var go = hushed;
+    hushed = new Set();
+    go.forEach(function(s) { (s.suspend ? s.resume() : s.play()).catch(function() {}); });
+  }
+  function stopSound() {
+    document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
+    players.forEach(function(m) { if (!m.paused) { hushed.add(m); m.pause(); } });
+    contexts.forEach(function(c) { if (c.state === "running") hushCtx(c); });
+  }
+  // Why it is held: under the app's menu, or off the stage (the app's 'pause'), and there only once it stands: its loader is let finish.
+  var inMenu = false, offStage = false, unseen = false;
+  function tellHeld() { silence(inMenu || (offStage && !sings) || unseen); stand(inMenu || (offStage && stoodUp)); }
   // The keys down as it stopped: their lift is the menu's to hear, so the page is told it now, or it would run on by itself after.
   var down = new Map();
   addEventListener("keydown", function(e) { down.set(e.code, e); }, true);
@@ -253,9 +305,6 @@
       stillAt = NOW();
       still = true;
       document.documentElement.setAttribute("data-tf-still", "");
-      document.querySelectorAll("video,audio").forEach(function(m) { players.add(m); });
-      players.forEach(function(m) { if (!m.paused) { m.pause(); stood.push(function() { m.play().catch(function() {}); }); } });
-      contexts.forEach(function(c) { if (c.state === "running") { c.suspend(); stood.push(function() { c.resume().catch(function() {}); }); } });
       // What the page animates from its script; its CSS animations stand by data-tf-still.
       (document.getAnimations ? document.getAnimations() : []).forEach(function(a) {
         if (a.playState === "running" && !(window.CSSAnimation && a instanceof CSSAnimation)) { a.pause(); stood.push(function() { a.play(); }); }
@@ -274,11 +323,14 @@
   }
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data) return;
-    if (e.data.tiffin === "still") stand(e.data.on === true);
+    if (e.data.tiffin === "still") { inMenu = e.data.on === true; tellHeld(); }
+    else if (e.data.tiffin === "away") { unseen = e.data.on === true; tellHeld(); }
     // Out of Focus it is a card's page again, held or not as the card is.
-    else if (e.data.tiffin === "inside" && e.data.on !== true) stand(false);
+    else if (e.data.tiffin === "inside" && e.data.on !== true) { inMenu = false; tellHeld(); }
     // From its start again, in the frame it has.
     else if (e.data.tiffin === "again") location.reload();
+    // The person's finger or key in the app (sound.ts): a context that waits here, silent, may run from now on.
+    else if (e.data.tiffin === "touch" && silent) hushed.forEach(function(s) { if (s.tiffinGo && s.state === "suspended") s.tiffinGo.call(s).catch(function() {}); });
   });
   // The screen turned while it stands: a canvas made anew is empty, so one frame is drawn, a moment on.
   // The camera (src/play/lens.client.js) asks the same as it moves: 'tiffindraw'.
@@ -291,7 +343,8 @@
       var q = still ? gated : [];
       // A tenth of a millisecond on: next to nothing moves, and nothing divides by none.
       if (still) { gated = []; stillAt += 0.1; }
-      q.forEach(function(g) { g[1](stillAt - lost); });
+      drawnFrom = NOW();
+      try { q.forEach(function(g) { g[1](stillAt - lost); }); } finally { if (still) stillAt += NOW() - drawnFrom; drawnFrom = 0; }
       dispatchEvent(new CustomEvent("tiffindrew"));
     });
   }
@@ -443,7 +496,7 @@
       return LOADER.test(e.id + " " + (e.getAttribute("class") || "")) && !e.querySelector("button,a[href],input,select,textarea,[role=button]") && shownArea(e) > .5;
     });
   }
-  function standUp() { if (!stoodUp) { stoodUp = true; onWay.clear(); say({ tiffin: "settled" }); } }
+  function standUp() { if (!stoodUp) { stoodUp = true; onWay.clear(); say({ tiffin: "settled" }); tellHeld(); } }
   (function lookAgain() {
     if (stoodUp) return;
     var now = NOW(), gap = now - tickAt;
@@ -962,6 +1015,10 @@
     if (e.source !== parent || !e.data || e.data.tiffin !== "pause") return;
     var was = L.paused;
     L.paused = e.data.on === true;
+    // It goes on before its story is told so, and is held once its story has been (below).
+    offStage = L.paused;
+    sings = offStage && e.data.sings === true;
+    if (!offStage) tellHeld();
     if (L.paused !== !!was) calm(L.paused);
     if (!gate()) ungate();
     if (!L.paused && !was) return;
@@ -972,8 +1029,10 @@
     }
     var m = media();
     if (m) {
-      if (L.paused) m.pause();
-      else m.play().catch(function() {
+      // Its sound goes on over a screen that only moves, and goes out before it stops.
+      if (sings) return;
+      if (L.paused) LATER(function() { if (L.paused && !sings) m.pause(); }, window.tiffinFade ? window.tiffinFade(true) : 0);
+      else if (m.paused) m.play().catch(function() {
       });
       return;
     }
@@ -981,6 +1040,7 @@
     if (a) for (var i = 0; i < a.a.length; i++) if (L.paused) a.a[i].pause();
       else if (a.a[i].playState === "paused") a.a[i].play();
   });
+  addEventListener("message", function(e) { if (e.source === parent && e.data && e.data.tiffin === "pause" && offStage) tellHeld(); });
   // The app says the front on show is the one the person chose before a reload ({tiffin:'stay'}, #499): it stands as after a flip.
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data || e.data.tiffin !== "stay" || !front()) return;
@@ -1223,6 +1283,16 @@
   //                                    itself, never to the page's maker's agent. Asked in a tap (a gesture) while the person plays it.
   //   tiffin.command(op, body)      -> the journal's issue after a command (the journal's own page only)
   //   tiffin.listen(op, body)       -> the app plays, pauses, seeks or sets the rate of the journal's voice
+  // The work's one-time ticket for an ask it proposed, put in the page as it was served (src/ask/ticket.ts): the app sends it
+  // with the ask, so words only a served work proposed are marked as the work's. Taken off before any line of the page runs.
+  var TICKET = "";
+  try { TICKET = typeof window.__tiffinAskTicket === "string" ? window.__tiffinAskTicket : ""; window.__tiffinAskTicket = undefined; } catch (e) {}
+  // A name for this document's bridge, made here before any line of the page runs and kept in this closure: every ask the
+  // app takes carries it, so a message the page posts itself (no name, or another) is refused NO_GESTURE and opens no sheet.
+  var NONCE = "";
+  try { var NB = crypto.getRandomValues(new Uint8Array(16)); for (var ni = 0; ni < 16; ni++) NONCE += (NB[ni] < 16 ? "0" : "") + NB[ni].toString(16); } catch (e) { NONCE = ""; }
+  if (NONCE.length !== 32) { NONCE = ""; for (var nj = 0; nj < 4; nj++) NONCE += ("00000000" + Math.floor(Math.random() * 4294967296).toString(16)).slice(-8); }
+  say({ tiffin: "bridge", nonce: NONCE });
   var asked = {}, n = 0;
   function ask(op, body) {
     return new Promise(function(done, fail) {
@@ -1231,7 +1301,7 @@
         if (asked[k]) { delete asked[k]; fail(failed("TIMEOUT", "tiffin did not answer")); }
       }, 8e3);
       asked[k] = [done, fail, late];
-      say({ tiffin: "ask", n: k, op: op, body: body });
+      say(op === "ask" ? { tiffin: "ask", n: k, op: op, body: body, nonce: NONCE } : { tiffin: "ask", n: k, op: op, body: body });
     });
   }
   // Why an ask failed, as Error#code: OFF_STAGE (asked while not on the stage: ask again when 'tiffinstage' says it is),
@@ -1252,10 +1322,12 @@
     var text = words.replace(/\s+/g, " ").trim();
     if (!text || Array.from(text).length > ASK_MOST) return Promise.reject(failed("BAD_WORDS", "tiffin.ask(words) takes 1 to " + ASK_MOST + " characters"));
     if (!focused) return Promise.reject(failed("OFF_STAGE", "tiffin.ask() is asked while the person plays the page"));
-    var ua = navigator.userActivation, now = performance.now();
-    if (!(ua && ua.isActive === true) && now - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
+    // A trusted press by the person, just now: the browser's own "recently activated" outlasts the tap and is no proof of one.
+    if (performance.now() - gestureAt > 1500) return Promise.reject(failed("NO_GESTURE", "tiffin.ask() is asked in a tap by the person"));
     var o = opts && typeof opts === "object" ? opts : {}, label = typeof o.label === "string" ? o.label.replace(/\s+/g, " ").trim().slice(0, LABEL_MOST) : "";
-    return ask("ask", label ? { words: text, label: label } : { words: text });
+    var body = label ? { words: text, label: label } : { words: text };
+    if (TICKET) body.ticket = TICKET;
+    return ask("ask", body);
   }
   // Devices: what a frame with no origin is not given of the phone, the app turns on for the page played in Focus while nothing
   // covers it (web/src/phone.ts), and the page asks with the browser's own names. {tiffin:'device', doc, of, on} says what this
@@ -1541,6 +1613,8 @@
     if (e.source !== parent || !e.data || e.data.tiffin !== "stage") return;
     window.tiffinOnStage = e.data.on === true;
     dispatchEvent(new CustomEvent("tiffinstage", { detail: { on: window.tiffinOnStage } }));
+    // Its name once more as it comes on stage: a frame the app took from a card (web/src/inplace.ts) heard its first one before it was heard.
+    if (window.tiffinOnStage) say({ tiffin: "bridge", nonce: NONCE });
   });
   ADD.call(window, "message", function(e) {
     var d = e.data;
