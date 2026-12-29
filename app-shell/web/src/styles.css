@@ -3628,6 +3628,18 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .came-was, .came-tell[data-open] { animation: none; } .came-tell > i, .came-over, .came-was { transition: none; } }
 
 /* Sharing a work (ShareSheet.tsx): the card it goes as, and the ways. */
+/* What to press in the browser to put a work on the Home Screen (PinWay.tsx): over the work alone, whose buttons are away meanwhile. */
+.pin-way { position: fixed; inset: 0; z-index: 46; outline: none; }
+.pin-bar { position: absolute; left: 50%; bottom: var(--safe-bottom); transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 16px 8px 8px; border-radius: var(--r-hero); background: rgb(17 17 18 / .78); color: #f2f2ef; -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px rgb(255 255 255 / .24), 0 12px 32px -12px rgb(0 0 0 / .5); animation: fade 240ms var(--ease); }
+:root[data-look='light'] .pin-bar { background: rgb(246 246 244 / .78); color: #161614; }
+.pin-way:focus-visible .pin-bar { outline: 2px solid #fff; outline-offset: 2px; }
+.pin-icon { flex: none; width: 48px; height: 48px; border-radius: 11px; transform-origin: 0 0; }
+.pin-shapes, .pin-shapes > span { display: flex; align-items: center; gap: 4px; }
+.pin-shapes > span > svg { width: 16px; height: 16px; opacity: .5; }
+.pin-shapes i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-thumb); background: var(--fill); animation: pin-in 320ms calc(240ms + var(--n) * 60ms) var(--ease) backwards; }
+@keyframes pin-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .pin-bar, .pin-shapes i { animation: none; } }
+.app[data-pinning] :is(.focus-hand, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .reel-name, .phone-lit) { opacity: 0 !important; pointer-events: none !important; transition-duration: 320ms; }
 .share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
 .share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
 @keyframes share-up { from { transform: translateY(110%); } }
