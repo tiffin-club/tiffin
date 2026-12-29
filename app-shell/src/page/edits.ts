@@ -3,11 +3,13 @@ import { fileOf } from './paths.js';
 import { base64Of, kindOf, type Row } from './bundle.js';
 import { readable, sourceHtml, versionText } from './source.js';
 import { latest, versionOf } from './versions.js';
+import { plain } from '../safety/outside.js';
 
 /*
  * A small change sent as itself, not as the whole page again: words that stand once in the page's html or in one of its text
  * files, and what stands there instead. An app reads only the part it needs (`finds`), so a word changed costs what a word
- * costs. The change is put into the page as get_page_source reads it, and goes on from there as a whole page sent would.
+ * costs. The change is put into the page as get_page_source reads it, and goes on from there as a whole page sent would: as the
+ * page's next version, or as a page of its own made from it.
  */
 export const EDITS_MOST = 40, FINDS_MOST = 5;
 const NEAR = 400, SHOWN = 12;
@@ -24,9 +26,9 @@ const times = (whole: string, words: string): number => { let n = 0; for (let i 
 
 type Env = { DB: D1Database; R2: R2Bucket };
 /** The page with the edits in it: its html, and the files they changed. Or why not, in words for the app; then nothing is changed. */
-export async function edited(env: Env, row: Row, edits: Edit[], /** The version they were made upon, where that is not the page as it is now. */ from: number | null = null): Promise<{ html: string; assets: { name: string; base64: string }[] } | { refused: string }> {
-  const next = from === null ? (await nextOf(env.DB, row.id))?.name ?? null : null, then = from === null ? null : await versionOf(env.DB, row.id, from), now = then && await latest(env.DB, row.id);
-  const read = async (file?: string): Promise<string | null> => {
+export async function edited(env: Env, row: Row, edits: Edit[], /** The version they were made upon, where that is not the page as it is now. */ from: number | null = null, /** Somebody else's work, as its app reads it (source.ts studyOf): what plays, never a change that waits. */ theirs = false): Promise<{ html: string; assets: { name: string; base64: string }[] } | { refused: string }> {
+  const next = from === null && !theirs ? (await nextOf(env.DB, row.id))?.name ?? null : null, then = from === null ? null : await versionOf(env.DB, row.id, from), now = then && await latest(env.DB, row.id);
+  const as = (t: string | null): string | null => (theirs && t !== null ? plain(t) : t), read = async (file?: string): Promise<string | null> => as(await kept(file)), kept = async (file?: string): Promise<string | null> => {
     if (then && now) return versionText(env.R2, row.id, then, now, file);
     if (!file) return sourceHtml(env.R2, row.id, next);
     return (await (await nextFile(env.R2, row.id, next, `assets/${file}`))?.text()) ?? null;

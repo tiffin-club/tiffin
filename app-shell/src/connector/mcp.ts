@@ -318,6 +318,8 @@ const keptSaid = (id: string, kinds: readonly Kind[]): string => `\nlounge: no. 
 /** A change brought something of somebody's own into a work that went by itself: it is out again. */
 const outAgain = (o: object): string => { const { id, asks } = o as { id: string; asks?: Kind[] }; return asks ? keptSaid(id, asks) : ''; };
 const loungeSaid = async (db: D1Database, id: string): Promise<string> => { const a = await autoOf(db, id); return a?.state === 'goes' ? `\nlounge: in ${Math.ceil((a.left ?? 0) / 60_000)} min, by itself; update_page with id ${id} and lounge false stops it.` : a?.state === 'asks' ? keptSaid(id, a.kinds ?? []) : ''; };
+/** The words that change in a page and what stands there instead (src/page/edits.ts). */
+const EDITS_ARG = { type: 'array', minItems: 1, maxItems: EDITS_MOST, items: { type: 'object', properties: { find: { type: 'string', description: 'What stands there now, letter for letter as get_page_source gives it, with enough around it that it stands there once' }, put: { type: 'string', description: 'What stands there instead' }, file: { type: 'string', description: 'One of its text files, by its path (app.js); left out, the html' } }, required: ['find', 'put'], additionalProperties: false } } as const;
 /** The argument that says which ask a page answers. */
 const ASK_ARG = { type: 'string', description: 'Optional: the ask (ak_...) this answers, as take_ask gave it' };
 const SPIN_OFF = { type: 'boolean', description: 'Remix permission (spin-offs): whether other people may make a spin-off of it — each is a new page of their own that starts from a copy of this one, its code, files and data, and names it; this one never changes. It is a second question from who can see it: ask the person "Everyone, or Spin-offs too?", unless they have already answered it for this work, and send it explicitly — true only on their yes to spin-offs, false on their no. Left out, it follows the person\'s own setting: on once the work goes to the Lounge (off anywhere else) unless they have said their new works open to no spin-offs — say so to the person as you send it there. false turns it off, for good until they say otherwise. true turns it on for whoever has the work, in the Lounge or by its link. With update_page it can go alone with id' };
@@ -489,6 +491,7 @@ const TOOLS = [
       private: { type: 'boolean', description: 'Visibility PRIVATE: true makes no link — only the person, signed in, can play it; nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. Only on the person\'s word that nobody else may open it. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take. A page made again from an earlier one, changed or better, is made_from, not a take' },
       made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it, another version of a page they keep too: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. Its files that your html names come with it: send only those you change. It goes with private too' },
+      edits: { ...EDITS_ARG, description: 'With made_from, instead of html: only what changes in that page; the rest of it is yours as it is. The least to send, and the way with a page too long to send whole. All of them go in, or none does' },
       ask: ASK_ARG,
       change_description: { type: 'string', maxLength: 200, description: 'With made_from: what is different from the page it was made from, in one line the person would read, such as "Snow on the harbour, and quieter"' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
@@ -546,7 +549,7 @@ const TOOLS = [
       made_from: { type: 'string', description: 'Optional: what this page was made from, where that was not said as it went up: pg_..., or pg_...@3 for a version of it, as for publish_page. The two then stand in one line. With id alone it says only that, and change_description says what is different; none takes the page out of its line again. Say it only where one was made from the other: the next chapter of a subject is not' },
       ask: ASK_ARG,
       answers: { type: 'array', maxItems: ANSWERS_MOST, items: { type: 'string' }, description: 'Optional: the ids of the comments this change answers, as read_comments gave them. Once the change is up, each says under the work which version answered it, for whoever wrote it to see. Name only those it really does what they asked for' },
-      edits: { type: 'array', minItems: 1, maxItems: EDITS_MOST, items: { type: 'object', properties: { find: { type: 'string', description: 'What stands there now, letter for letter as get_page_source gives it, with enough around it that it stands there once' }, put: { type: 'string', description: 'What stands there instead' }, file: { type: 'string', description: 'One of its text files, by its path (app.js); left out, the html' } }, required: ['find', 'put'], additionalProperties: false }, description: 'Only what changes, instead of html: the least to send for a small change, and the rest of the page stays as it is. All of them go in, or none does' },
+      edits: { ...EDITS_ARG, description: 'Only what changes, instead of html: the least to send for a small change, and the rest of the page stays as it is. All of them go in, or none does' },
       html: { type: 'string', description: 'The whole new page, one html document, where most of it is new; or give edits, or upload_id. Must play on iPhone Safari at 390x844 CSS px, by touch; check at 390x844 before sending' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, of kind html or bundle, as for publish_page. A bundle may carry audio assets (.mp3/.wav/.m4a/.ogg)' },
       assets: PUBLISH_PROPS.assets,
@@ -743,6 +746,7 @@ const EYES = [
     description: `Play a page on a phone in tiffin's browser before it goes up: nothing is published or kept. ${PRIVACY_CRAFT_DIRECTIVE} Where your session has a browser of its own (Playwright), play the page there first; this is for a session with none, and a last look as tiffin plays it. Returns the ${SHOT.width} by ${SHOT.height} screen as a picture at each second in at, the words on it and how much it changed; what a real finger did, by touch; what the page threw; whether publish_page would send it back (PREVIEW_FIRST: an app's page must have been played here first); what is cut where its words are read in another language; devices (phone, tablet ${TABLET.width} by ${TABLET.height}, web ${WIDE.width} by ${WIDE.height}, a picture too) with a fix for each; quality (a score of the checks code can measure, each that failed by name, and the one thing to fix first); and a work from the Lounge beside your frames. worst-first rows (five at most) give problem / where / exact fix. Call it again on the edited page: delta says what the measured numbers did since the last preview of this same work (its title), and loop_guard flags a worst-first row that repeated unchanged — try a different approach, or decide to go on as it is. An interactive work (a 3D world, game, simulation or tool) is read as such: the editorial asks are not counted for it. Give the page as publish_page takes it: html or upload_id, its assets, its data; an upload stays held, so its upload_id goes to publish_page after. Chromium, no GPU. advice names NO_AUDIO_ASSET when an editorial page carries no audio asset: add zero-key open-source TTS (Kokoro 82M for EN/JA/ZH; Qwen3-TTS or Piper for Korean and 10+ languages) or CC0 BGM (SFXMint, FreePD, OpenGameArt, ACE-Step; no house TTS key) and preview again. Give brand_kit (the same Brand Kit publish_page takes) to measure the page against it: colours and fonts outside it come back as worst-first off_token rows — advice, it refuses nothing.`,
     inputSchema: { type: 'object', properties: {
       html: { type: 'string', description: 'The whole page, one html document; or give upload_id. Must play on iPhone Safari at 390x844 CSS px, by touch' },
+      edits: { ...EDITS_ARG, description: 'With made_from, instead of html: only what changes in that page, as publish_page takes it' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
       assets: PUBLISH_PROPS.assets,
       data: { description: 'Its data, any JSON, as publish_page takes it' },
@@ -819,7 +823,7 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
   const how = t.own
     ? `${t.from ? `It is a page of their own, and they had an earlier version of it on the stage, ${at}: start from that one, not from the page as it is now. Read` : 'It is a page of their own: read'} ${old ? `it with ${read}` : `the part they mean with ${read} and find`}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page}, ask ${ask} and edits, only what changes. What changed goes in change_description, in a line they would read.`}`
-    : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read. Its files come with it where your html names them, in preview_page with that made_from too: send only those you change.'}`;
+    : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read. Send edits, only what changes, or your whole html where most of it is new. Its files come with it where the html names them, in preview_page with that made_from too: send only those you change.'}`;
   const talk = t.resumed || t.talk.some((s) => !s.app) ? `${t.resumed ? '\n\nAn earlier session of yours had this and did not finish it: go on from what it came to, and do not ask them again for what is here.' : ''}${t.talk.length ? `\n\nOver it since, in order:\n${t.talk.map((s) => (s.app === app ? `You said: "${quoted(s.said, WORKING_MAX)}"` : s.app ? `Another AI of theirs said: "${quoted(s.said, WORKING_MAX)}"` : `They said: "${s.said}"`)).join('\n')}` : ''}` : '';
   // Told again how it goes, it has read what came before.
   const before = t.fresh || !line0 ? beforeSaid(t.before, app) : { text: '', list: [] };
@@ -932,7 +936,7 @@ export const SAID: Record<string, string> = {
   BAD_BRAND_KIT: 'brand_kit is not valid (find_capabilities kind brand): the page was not played.',
   BAD_PREVIEW: `at is 1 to ${AT_MOST} seconds; touch is up to ${TOUCHES_MOST} paths, each 1 to 24 [x, y] points inside ${SHOT.width} by ${SHOT.height}.`,
   PAID_UNSAID: 'The page was not kept: each work of this account says who paid for it. Ask the person, and send the same page again with provenance: sponsor (who paid for it, or gave what it shows) or unpaid true (nobody did). Never your own guess.',
-  PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html or upload_id, its assets and data), fix what its worst-first rows say, then call publish_page again.',
+  PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html, edits or upload_id, its made_from, assets and data), fix what its worst-first rows say, then call publish_page again.',
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
   PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
@@ -1103,9 +1107,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     if (moved !== null) return text(`Not changed: the page moved on since you took this ask${moved ? ` ("${quoted(moved, 200)}")` : ''}. Read it again with get_page_source, put your change upon it as it is now, and send it again.`, true);
     // Only what changes was sent: put into the page as the app read it, it goes on from here as the whole page would.
     if (args.edits !== undefined) {
-      if (args.html !== undefined || args.upload_id !== undefined) return text('Send edits or the whole html, not both.', true);
+      if (args.html !== undefined || args.upload_id !== undefined) return text(EDITS_SAID.BOTH, true);
       const edits = editsOf(args.edits), row = edits && await rowOf(at.DB, String(args.id ?? '').trim(), placeOf(env));
-      if (!edits) return text(`edits is a list of {"find", "put"}, ${EDITS_MOST} at most, with "file" for one of the page's text files.`, true);
+      if (!edits) return text(EDITS_SAID.BAD, true);
       if (!row || row.made_by !== person) return text(SAID.NOT_FOUND!, true);
       const whole = await edited(at, row, edits, ask?.from ?? null);
       if ('refused' in whole) return text(whole.refused, true);
@@ -1141,6 +1145,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+    if (name === 'publish_page') { const whole = await spunOf(at, person, up.args); if ('refused' in whole) return text(whole.refused, true); up.args = whole.args; }
     // The page must have been played by preview_page first (src/page/previewed.ts): the same page, person and files, within
     // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload, a
     // put_url's `then`, sent after the agent could last preview it, and a Featured account's are not held to it.
@@ -1396,6 +1401,23 @@ async function builtFrom(db: D1Database, page: string, person: string): Promise<
   return theirs ? [`repo: this page has none of its own. ${from.id}, which it was made from, is built from the code in ${theirs}: for more than a small change, go on from that, not from the built page. Where it is not the person's own: ${THEIRS}`] : [];
 }
 
+const EDITS_SAID = {
+  BOTH: 'Send edits or the whole html, not both.', BAD: `edits is a list of {"find", "put"}, ${EDITS_MOST} at most, with "file" for one of the page's text files.`,
+  OF: 'edits change the page that made_from names: name it, or send the whole html.',
+};
+/** A new page sent as what changes in the one it is made from: that page as its app read it, with the change in it. Any other goes on as it was sent. */
+async function spunOf(env: McpEnv & { DB: D1Database; R2: R2Bucket }, person: string, args: Record<string, unknown>): Promise<{ args: Record<string, unknown> } | { refused: string }> {
+  const { edits: said, ...rest } = args, edits = editsOf(said);
+  if (said === undefined) return { args };
+  if (args.html !== undefined || args.upload_id !== undefined) return { refused: EDITS_SAID.BOTH };
+  if (!edits) return { refused: EDITS_SAID.BAD };
+  if (args.made_from === undefined) return { refused: EDITS_SAID.OF };
+  const from = await cameFrom(env, person, args.made_from), id = String(args.made_from).trim(), to = pointed(id), row = from && await rowOf(env.DB, to?.page ?? id, placeOf(env));
+  if (!row || await childHeld(env.DB, row.id)) return { refused: SAID.BAD_ORIGINAL! };
+  const own = row.made_by === person, whole = await edited(env, row, edits, own ? to?.version ?? null : null, !own);
+  return 'refused' in whole ? whole : { args: { ...rest, html: whole.html, ...(whole.assets.length ? { assets: [...whole.assets, ...(Array.isArray(rest.assets) ? rest.assets : [])] } : {}) } };
+}
+
 /** Another maker's work, read where they let others make spin-offs of it: its code and what changed in it, fenced as someone else's words. */
 async function study(env: McpEnv, person: string, id: string, file: string | undefined, offset: number, old: boolean, find: readonly string[] = []): Promise<unknown> {
   const row = await openTo({ ...env, DB: env.DB! }, person, id);
@@ -1406,7 +1428,7 @@ async function study(env: McpEnv, person: string, id: string, file: string | und
   const lines = file || offset || part ? [] : (await changesOf(env.DB!, id)).filter((c) => c.version !== null && c.via !== 'system').slice(0, 20).map((c) => ({ at: new Date(c.at).toISOString().slice(0, 10), line: quoted(c.line, 200) }));
   const { repo, openSource } = file || offset || part ? {} as Awaited<ReturnType<typeof shownTerms>> : await shownTerms(env.DB!, id);
   const fence = fenceName(), next = old ? `tiffin "${id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
-  const head = [`Another maker's work, whose maker lets them make a spin-off of it. To learn from: read how it is made, and make your own. It cannot be changed here: publish_page with made_from ${id} puts up the person's own spin-off, and its files come with it where your html names them, so send only those you change. ${QUOTED} So is everything between the two lines that say ${fence}.`,
+  const head = [`Another maker's work, whose maker lets them make a spin-off of it. To learn from: read how it is made, and make your own. It cannot be changed here: publish_page with made_from ${id} and ${old ? 'your html' : 'edits, only what changes (your whole html where most of it is new),'} puts up the person's own spin-off, and its files come with it where the html names them, so send only those you change. ${QUOTED} So is everything between the two lines that say ${fence}.`,
     ...(!file && !part && isFilm(s.text) ? [FILM_READ(false)] : []),
     ...(repo ? [`Its maker keeps the code it is built from in the repository named under repo: go on from that, not from the built page. ${THEIRS}`] : []),
     ...(openSource ? ['What it stands on, as its maker says it, is under open_source. A spin-off carries that list on: what yours adds goes in open_source with it, merged by address.'] : []),
@@ -1765,7 +1787,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
         }
         // The call came without the page: a link for its person to put the file at, never a refusal (owner 2026-12-25).
         const blank = (v: unknown): boolean => typeof v !== 'string' || !v.trim();
-        if (name === 'publish_page' && blank(args.html) && blank(args.upload_id) && env.R2) {
+        if (name === 'publish_page' && blank(args.html) && blank(args.upload_id) && args.edits === undefined && env.R2) {
           // The person puts the file there, and the agent has not seen what is in it: a kind it names is kept, its word that there is none is not (byitself.ts).
           const { html: _, upload_id: __, personal, ...more } = args, rest = { ...more, ...(personal === undefined || (Array.isArray(personal) && !personal.length) ? {} : { personal }) }, then = { tool: 'publish_page', arguments: rest }, lack = [...lacksOf(then), ...await whoPaidLacks(env, who.person, then)];
           if (lack.length) return ok(m.id, text(`Call it again with ${lack.join(' and ')}, and with the page as html, or without it for a link its person puts the file at.`, true));
@@ -1778,6 +1800,8 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           // The upload is read, never let go of: the same upload_id is published after.
           const up = await fromUploads(env.R2, who.person, args);
           if ('error' in up) return ok(m.id, text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+          const whole = await spunOf({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args); if ('refused' in whole) return ok(m.id, text(whole.refused, true));
+          up.args = whole.args;
           const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
           if ('error' in v) {
             // A box that did not answer, or a look that ran out of time, says nothing about the page: the agent asked for the
