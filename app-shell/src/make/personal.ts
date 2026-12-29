@@ -15,7 +15,7 @@ export const KINDS = {
 } as const;
 export type Kind = keyof typeof KINDS;
 
-export interface Work { title?: string; html: string; data?: unknown; files: readonly { name: string; bytes?: Uint8Array }[]; /** Whose the pictures and sounds are, as its upload said. */ credit?: string | null }
+export interface Work { title?: string; html: string; data?: unknown; files: readonly { name: string; bytes?: Uint8Array }[]; /** Whose the pictures and sounds are, and what it was made after, as its upload said. */ credit?: string | null }
 
 /** A quoted string on one line, from where it opens; the gap before a `/` that opens a pattern and does not divide; that pattern. */
 const QUOTED = /"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'/y, OPENS = /(?:^|[(,=:[!&|?{};+\-*%~^<>]|\b(?:return|typeof|case|in|of|do|else|void|yield|await))\s*$/, PATTERN = /\/(?:[^/\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/y;
@@ -121,9 +121,26 @@ const LABEL = '(?:이름|성명|성함|참석자|참석|담당자|담당|신청�
 const GIVEN = 'James|John|Mike|Michael|David|Dave|Chris|Dan|Daniel|Matt|Mark|Paul|Kevin|Brian|Steve|Tom|Tim|Jeff|Ryan|Eric|Jake|Josh|Ben|Sam|Alex|Nick|Tyler|Adam|Luke|Noah|Liam|Ethan|Mason|Lucas|Leo|Max|Jack|Henry|Oliver|Owen|Theo|Mary|Jen|Jennifer|Jessica|Sarah|Emily|Emma|Olivia|Ava|Mia|Sophia|Sophie|Grace|Chloe|Lily|Zoe|Hannah|Anna|Kate|Katie|Laura|Lisa|Megan|Rachel|Amy|Nina|Maya|Priya|Ravi|Raj|Wei|Maria|Carlos|Diego|Sofia|Elena|Marcus|Dana|Tara|Becca|Claire|Ellie|Nora|Ruby|Owen|Callum|Imogen|Bethany|Wes|Noor|Josie|Amara|Lucia|Tilly|Rob|Irene|Desmond|Hana|Talia|Valerie|Ruth|Colm|Maureen|Declan|Aoife|Sinead|Kieran|Ingrid|Peter|Felix|Jamal|Shreya|Marisol|Bea|Tomasz|Andrew|Anthony|Joe|Joseph|Robert|Bob|Bill|William|Will|Richard|Rick|Charlie|Charles|George|Frank|Greg|Scott|Sean|Shawn|Justin|Brandon|Jordan|Aaron|Nathan|Zach|Kyle|Evan|Ian|Simon|Martin|Oscar|Hugo|Arthur|Harry|Freddie|Toby|Isaac|Caleb|Elijah|Logan|Aiden|Jayden|Omar|Ali|Ahmed|Hassan|Yusuf|Ibrahim|Arjun|Rohan|Sanjay|Anil|Vikram|Ken|Kenji|Hiro|Yuki|Haruto|Mei|Ling|Chen|Juan|Jose|Luis|Miguel|Pedro|Pablo|Mateo|Andre|Pierre|Louis|Hans|Lars|Sven|Olga|Ivan|Natasha|Anya|Katya|Linda|Susan|Sue|Karen|Nancy|Betty|Helen|Sandra|Donna|Carol|Diane|Julie|Joyce|Judy|Janet|Alice|Rose|Rosa|Eva|Eve|Ella|Isla|Freya|Poppy|Daisy|Evie|Molly|Lucy|Lauren|Rebecca|Samantha|Sam|Nicole|Michelle|Stephanie|Ashley|Amanda|Melissa|Heather|Tiffany|Vanessa|Natalie|Victoria|Vicky|Charlotte|Amelia|Harper|Evelyn|Abigail|Abby|Madison|Aria|Layla|Leila|Fatima|Aisha|Zara|Yasmin|Ines|Camila|Valentina|Gabriela|Lena|Greta|Astrid|Ingrid|Fiona|Moira|Sheila|Bridget|Tess|Beth|Liz|Elizabeth|Margaret|Maggie|Peggy|Patty|Pat|Penny|Wendy|Holly|Hazel|Iris|Ivy|Jade|Jin|Minji|Jisoo|Yuna|Hana|Sora|Kai';
 const GIVEN_KO = '민지|지은|서연|민준|지훈|현우|수진|지영|은지|유진|지민|하은|서준|도윤|예준|시우|주원|하준|지호|준서|건우|우진|선우|연우|서윤|지우|서현|민서|하윤|윤서|지유|채원|수아|지아|다은|예은|수빈|소율|예린|지안|소윤|민재|현준|준혁|승현|성민|동현|태현|영수|철수|영희|미영|정훈|상우|혜진|나연|다현|유나|태민|준호|은영|경희|미경|성호|재민';
 
+/** Somebody named after what stands before a person in a list or a form. */
+const LABELLED = new RegExp(`(?:^|\\n|[,(\\s])${LABEL}\\s*[:：]\\s*(?:${SURNAME}[가-힣]{1,3}(?![가-힣])|(?:${GIVEN})\\b|[A-Z][a-z]+ [A-Z][a-z]+)`, 'i');
+/** Painters whose works pages are made of: named, they are what a page is about, and nobody's own. The last name alone is read so too, but for those that many people have. */
+const PAINTERS = 'Paul Signac|Claude Monet|Paul Cézanne|Paul Cezanne|Georges Seurat|Camille Pissarro|Alfred Sisley|Édouard Manet|Edouard Manet|Edgar Degas|Berthe Morisot|Mary Cassatt|Pierre Bonnard|Paul Gauguin|Vincent van Gogh|Vincent Van Gogh|Auguste Renoir|Henri Matisse|Pablo Picasso|Georges Braque|Gustav Klimt|Egon Schiele|Edvard Munch|Wassily Kandinsky|Paul Klee|Piet Mondrian|Kazimir Malevich|Marc Chagall|Amedeo Modigliani|Joan Miró|Salvador Dalí|René Magritte|Frida Kahlo|Jackson Pollock|Mark Rothko|Andy Warhol|Alphonse Mucha|Katsushika Hokusai|Utagawa Hiroshige|Johannes Vermeer|Sandro Botticelli|Diego Velázquez|Francisco Goya|Albrecht Dürer|Pieter Bruegel|Hieronymus Bosch|Eugène Delacroix|Gustave Courbet|Leonardo da Vinci';
+const PAINTERS_WHOLE = 'Edward Hopper|William Turner|John Constable|Winslow Homer|John Singer Sargent|Caspar David Friedrich|Henri Rousseau|Georgia O[\'’]Keeffe';
+const PAINTER = new RegExp(`(?<!\\p{L})(?:${PAINTERS}|${PAINTERS_WHOLE}|${PAINTERS.split('|').map((n) => n.slice(n.indexOf(' ') + 1)).join('|')})(?!\\p{L})`, 'gu');
+/** A first name and a last one or more, in a credit; not the word that says what they did. */
+const CREDITED = /(?<!\p{L})(?!(?:After|By|From|Via|The|Thanks|Photos?|Photographs?|Pictures?|Paintings?|Drawings?|Music|Score|Words|Art|Played|Inspired|Based|Original)\b)\p{Lu}\p{L}+(?:[ -]\p{Lu}\p{L}+){1,3}/gu;
+/** Said of a credit that names what anybody can find: its licence, where it is kept, or what the work was made after. */
+const FOUND = /public domain|\bCC(?:0|[ -]BY)\b|licen[cs]e|\bvia\b|https?:|©|\b(?:museum|archive|library|commons)\b|\b(?:after|inspired by|based on)\b/i;
+/** Whose names a credit makes public. Three or more with nothing to find them by are a list of people, such as a class. */
+const publicIn = (credit: string): string[] => credit.split(/[.;\n]\s*/).flatMap((s) => { const names = s.match(CREDITED) ?? []; return names.length < 3 || FOUND.test(s) ? names : []; });
+/** Whether somebody's name is in it, the painters' and the credited aside. Where a list or a form names somebody credited, it names them as anybody. */
+const named = (t: string, credit: string | null | undefined): boolean => {
+  const of = t.replace(PAINTER, '·'), names = publicIn(credit ?? '');
+  return LABELLED.test(of) || RULES.name(names.length ? of.replace(new RegExp(`(?<!\\p{L})(?:${names.join('|')})(?!\\p{L})`, 'gu'), '·') : of);
+};
+
 const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string) => boolean> = {
   name: any(
-    new RegExp(`(?:^|\\n|[,(\\s])${LABEL}\\s*[:：]\\s*(?:${SURNAME}[가-힣]{1,3}(?![가-힣])|(?:${GIVEN})\\b|[A-Z][a-z]+ [A-Z][a-z]+)`, 'i'),
     new RegExp(`(?<![가-힣])${NOT_NAMED}[가-힣]{2,4}\\s?(?:님|씨)(?=[\\s,.!?의이가은는을를께에과와도]|$)`, 'm'),
     new RegExp(`(?<![가-힣\\d])(?:${SURNAME}[가-힣]{2}\\s?|${SURNAME}\\s?)${RANK}(?:님)?(?![가-힣]{2})`),
     new RegExp(`(?<![가-힣])(?:${GIVEN_KO})(?:이|아|야|랑|이랑|이가|이는|이의|한테|에게|이한테)?(?=[\\s,.!?:~♥]|$)`, 'm'),
@@ -202,7 +219,7 @@ export function personalIn(w: Work): Kind[] {
   if (contactKinds(t).length) seen.add('contact');
   // A point in its data is a number, and no word of it.
   if (placed(t) || (w.data != null && WALK.test(t) && SPOT.test(JSON.stringify(w.data)))) seen.add('address');
-  for (const [k, is] of Object.entries(RULES)) if (is(t)) seen.add(k as Kind);
+  for (const [k, is] of Object.entries(RULES)) if (k === 'name' ? named(t, w.credit) : is(t)) seen.add(k as Kind);
   // A picture made for its card and shown nowhere in the page is of the work, and none that is in it.
   const shown = (name: string): boolean => w.html.includes(name) || w.files.some((f) => /\.(?:m?js|css|json)$/i.test(f.name) && f.bytes && new TextDecoder().decode(f.bytes).includes(name));
   const media = w.files.filter((f) => MEDIA.test(f.name) && (!/^cover\.\w+$/i.test(f.name) || shown(f.name)));
