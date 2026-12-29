@@ -58,8 +58,8 @@ describe('the settings', () => {
 });
 
 describe('the house model and the default turn reach where they are read', () => {
-  it('the house rail takes the model of each tier from the env, falling back to the code', () => {
-    expect(read('src/model/rails/house.ts')).toMatch(/q\.tier === 'top' \? env\.HOUSE_MODEL_TOP \?\? MODEL : q\.tier === 'write' \? env\.HOUSE_MODEL_WRITE \?\? LATEST\.sonnet : env\.HOUSE_MODEL_DATA \?\? LATEST\.haiku/);
+  // The model each call is then made on: tests/house.test.ts.
+  it('every way into the app reads them', () => {
     expect(read('src/app.ts').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
   });
   it('the default turn shows where neither the account nor the device chose', () => {
