@@ -181,7 +181,8 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     // How far apart the first and the last place in sight are set, beside how far their letters were.
     const [a, b] = [0, there.length - 1].map((k) => [was[k][0] + by[k] * there[k].offsetWidth - parseFloat(getComputedStyle(there[k]).marginLeft), was[k][1], seats.get(there[k]).at(by[k])]);
     const apart = a[2] === b[2] ? 1 : Math.hypot(b[0] - a[0], b[1] - a[1]) / ((b[2] - a[2]) * parseFloat(getComputedStyle(there[0]).fontSize));
-    there.forEach((e, k) => { e.style.marginLeft = Math.abs(apart - 1) > 0.1 ? '' : seats.get(e).move(by[k]).toFixed(3) + 'em'; });
+    // Letters set a little apart stand so far from the line's middle that what comes in their places would come apart with them.
+    there.forEach((e, k) => { const own = seats.get(e); e.style.marginLeft = Math.abs(apart - 1) > 0.1 ? '' : (own.move(by[k]) - (own.at(by[k]) - own.mid) * (apart - 1)).toFixed(3) + 'em'; });
   }
   /**
    * Lines set one letter to an element, all of them in one place, each letter put where it goes by the page. They are told
@@ -230,7 +231,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
         left += rooms[k];
         run.set(c, true); write(c, written(c), says.replace(/ /g, NBSP)); alone.add(c); sides.unobserve(e);
         if (small < 1) e.style.setProperty('font-size-adjust', (small * high).toFixed(3));
-        seats.set(e, { line, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
+        seats.set(e, { line, mid: room / 200, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
         if (says) seated.observe(e);
       });
     }
