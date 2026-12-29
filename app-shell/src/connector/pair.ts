@@ -23,11 +23,11 @@ const json = (body: unknown, status = 200, more: Record<string, string> = {}): R
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', LONG = 12;
 const sum = (c: string): number => [...c].reduce((n, x, i) => n + LETTERS.indexOf(x) * (i + 1), 0) % 31;
 const drawn = (): string => { for (;;) { const b = crypto.getRandomValues(new Uint8Array(1))[0]!; if (b < 248) return LETTERS[b % 31]!; } };
-function newCode(): string {
+export function newCode(): string {
   const c = Array.from({ length: LONG - 1 }, drawn).join('');
   return c + [...LETTERS].find((x) => sum(c + x) === 0)!;
 }
-const shown = (c: string): string => c.match(/.{4}/g)!.join('-');
+export const shown = (c: string): string => c.match(/.{4}/g)!.join('-');
 /** The last twelve letters and digits, whatever stands between them, with no other run onto their front. */
 const WHOLE = /(?<![A-Z0-9])(?:[A-Z0-9][^A-Z0-9]*){12}$/;
 /** The code in what was sent, with or without the words it was pasted in; null where it is not whole. */
@@ -61,7 +61,7 @@ const WINDOW = 10 * 60_000, CALLER = 10, SPACE = 1000;
 /** The most rows a network adds of one reason in that time. */
 const KEPT = 50;
 /** The network a request comes from, as a hash: its address, or its /64 where that has eight parts. */
-async function callerOf(request: Request): Promise<string> {
+export async function callerOf(request: Request): Promise<string> {
   const ip = request.headers.get('cf-connecting-ip') ?? '', [a = '', b] = ip.split('::'), h = a.split(':'), t = b?.split(':') ?? [];
   return sha('pair ' + (ip.includes(':') ? [...h, ...Array<string>(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t].slice(0, 4).join(':') : ip));
 }

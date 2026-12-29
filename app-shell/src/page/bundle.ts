@@ -43,6 +43,7 @@ import { pinnedThree } from '../play/three.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
+import { madeHere } from '../carried/visit.js';
 import { withBridge } from '../play/bridge.js';
 import { askTicket } from '../ask/ticket.js';
 import { withCanvas } from '../play/canvas.js';
@@ -1556,6 +1557,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   const here = placeOf(env);
   const named = play?.[1] ?? up?.[1] ?? api?.[1];
   // A play reads this with the rest of what it asks (src/page/playing.ts).
+  /** Who a page plays for: whoever may see it, and the browser whose visit made it (src/carried/visit.ts). */
+  const sees = async (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): Promise<boolean> => await canSee(store, row, viewer, k) || madeHere(request, store.DB, row);
   const made = named && !play ? await env.DB.prepare('SELECT place FROM pages WHERE id = ?').bind(named).first<{ place: string }>() : null;
   if (made && made.place !== here) return json({ error: 'NOT_FOUND' }, 404);
 
@@ -1653,7 +1656,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // A paired TV (src/tv/frame.ts) plays its person's Mine by its own frame key: the set carries no cookie.
     const tvf = await tvFrameViewer(env, url.searchParams.get('tvk'));
     const viewerId = row.viewer ?? (row.held ? null : tvf?.userId ?? null);
-    if (!eye && !(await canSee(env, row, viewerId, k))) return GONE();
+    if (!eye && !(await sees(row, viewerId, k))) return GONE();
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
     if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
@@ -1747,7 +1750,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
     if (!row) return json({ error: 'NOT_FOUND' }, 404);
     // A link to a page that is not public says so (owner 12-18): the app tells the person, and never plays another page in its place.
-    if (!(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
+    if (!(await sees(row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_PUBLIC' }, 403);
     // Its maker, opening it by its address, is told which tiffin holds it, so the app opens it there (a page older than Mine brings).
     // Whoever it plays for (its owner, a shared link's key, the Lounge) is told how it stands on the stage (`look`, owner 12-13:
     // a copied link opened by someone else landed on another page). Whose it is, `own`, is told its maker alone.
@@ -1773,13 +1776,13 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   if (id && what === 'live' && method === 'GET') {
     const row = await rowOf(env.DB, id, here);
     const viewer = await personOf(request, env.DB);
-    if (!row || !(await canSee(env, row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
+    if (!row || !(await sees(row, viewer?.id ?? null, url.searchParams.get('k')))) return json({ error: 'NOT_FOUND' }, 404);
     return live({ ...env, DB: env.DB }, request, id, { get, owner: viewer?.id === row.made_by });
   }
   // The page's words in one tongue as far as they are made, for a page that plays and waits for them (web/src/tongue.ts).
   if (id && what === 'words' && method === 'GET') {
     const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]), k = url.searchParams.get('k');
-    if (!row || !(await canSee(env, row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
+    if (!row || !(await sees(row, viewer?.id ?? null, k))) return json({ error: 'NOT_FOUND' }, 404);
     return json(await wordsFor(env, row, viewer?.id ?? null, k, tongueOf(url.searchParams.get('hl') ?? '')) ?? { words: {}, wait: false });
   }
   // A view, a page's Details and its line are for whoever it plays for, signed in or not (src/page/views.ts, line.ts).
@@ -1788,10 +1791,10 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const k = url.searchParams.get('k');
     if (what !== 'view') {
       const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
-      return row && await canSee(env, row, viewer?.id ?? null, k) ? json(what === 'line' ? await lineOf(store, id, viewer?.id ?? null) : await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
+      return row && await sees(row, viewer?.id ?? null, k) ? json(what === 'line' ? await lineOf(store, id, viewer?.id ?? null) : await detailsOf(store, row, viewer?.id ?? null)) : json({ error: 'NOT_FOUND' }, 404);
     }
     const row = await playNow(env.DB, request, id);
-    if (!row || row.gone || row.held || row.place !== here || !(await canSee(env, row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
+    if (!row || row.gone || row.held || row.place !== here || !(await sees(row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
     // Its maker's own opening of it, told apart from a view (views.ts); of anyone else it is nothing.
     const own = url.searchParams.get('own');
     if (own) { if (row.viewer === row.made_by) await opened(env.DB, id, own === 'home'); return json({ ok: true }); }

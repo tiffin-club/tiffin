@@ -17,7 +17,7 @@ export async function two(port) {
   // E2E_HOST: a sandbox without /etc/hosts resolves no name; 127.0.0.1 reaches the local wrangler just the same.
   const BASE = `http://${process.env.E2E_HOST || 'localhost'}:${port}`, CWD = new URL('..', import.meta.url).pathname, STATE = mkdtempSync(tmpdir() + '/tiffin-ask-');
   execSync(`npx wrangler d1 migrations apply DB --local --persist-to ${STATE}`, { cwd: CWD, stdio: 'ignore' });
-  const dev = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'PAGES_PER_DAY:off', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
+  const dev = spawn('npx', ['wrangler', 'dev', '--port', String(port), '--inspector-port', String(port + 1000), '--ip', '127.0.0.1', '--persist-to', STATE, '--var', 'STAGING_PASS:e2e', '--var', 'VISITS:on', '--var', 'PAGES_PER_DAY:off', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: ['ignore', 'ignore', 'ignore'], detached: true });
   const sql = (q) => execSync(`npx wrangler d1 execute DB --local --persist-to ${STATE} --command "${q}"`, { cwd: CWD, stdio: 'ignore' });
   const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
   // PW_CHROME names a Chromium binary where the cached one does not match the installed Playwright (a sandbox, a CI image).
@@ -81,6 +81,6 @@ export async function two(port) {
   /** A work's own first screen, sent with it as its picture. */
   const front = async (html) => { const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); await p.setContent(html); const b = (await p.screenshot({ type: 'jpeg', quality: 80 })).toString('base64'); await p.close(); return { assets: [{ name: 'front.jpg', base64: b }], cover: 'front.jpg' }; };
   const put = async (p, title, html) => { const r = await p.j('/api/pages', 'POST', { title, subject: title, color: '#1F4B5A', html, ...await front(html) }); return r.id ?? r.page?.id; };
-  return { BASE, browser, sql, store, file, ana, ben, connect, put, front, done };
+  return { BASE, STATE, browser, sql, store, file, ana, ben, connect, put, front, done };
   } catch (e) { await done(); throw e; }
 }

@@ -116,6 +116,9 @@ jobs:
       # A link whose answer is cut or a 5xx never opens another page (web/src/arrive.ts).
       - name: A link with no answer keeps its page
         run: node tests/link.e2e.mjs
+      # Made first and signed in after: the line, the draft in one browser, and what is kept (src/carried/).
+      - name: A version made before the sign-in is kept
+        run: node tests/carried.e2e.mjs
       # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
       - name: The gates judge as they should
         if: env.TARGET == 'production'

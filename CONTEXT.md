@@ -512,6 +512,16 @@ what they said, what changed, and the page, which plays for that maker and may b
 it says to others. It is taken back or put away in one press too.
 _Avoid_: request, prompt, task, job, order, suggestion (that asks something of its maker)
 
+**Visit**:
+Somebody with no account who says to a work what they would change, before they sign in (src/carried/visit.ts). Their ask is a
+**line** they paste into any AI, connected or not: their words, an address where that AI reads the work and sends its version, and
+a code in it that is good for that one work alone (src/carried/carried.ts). It waits five minutes to be taken and is over in a day; a new one
+ends the one before. What comes is a draft: it plays in the browser they asked in and in no other, has no Link, is in no list
+and is told to nobody, its original's maker too; their AI may send it anew as they ask for more. Signed in there and **kept** by one press, all of it
+is theirs in one step: it has its Link, goes on as a new work of theirs does, and the line is over. Not kept in seven days from
+the last they said, it is erased whole. Somebody signed in pastes the same line, and what comes of it is theirs at once.
+_Avoid_: guest, trial, anonymous user, temporary account
+
 **Everyone**:
 The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
 tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it stands beside **Only you**,
