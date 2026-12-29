@@ -18,7 +18,7 @@ const PAID = 'Who paid is said on every work, in provenance: sponsor (who paid f
 export const FINISHED = [
   `tiffin keeps the web apps agents make and passes each on by one link. ${AS_IS} ${NAME}`,
   'IF the person hands you a work -> publish_page: its whole html + its files.',
-  'IF it is a built app of many files, or html over ~64 KB -> start_page_upload (kind bundle: one zip, index.html at its top); or publish_page without html: a link comes back.',
+  'IF it is a built app of many files -> start_page_upload (kind bundle: one zip, index.html at its top). IF html > ~64 KB -> start_page_upload (kind html), append_page_chunk its pieces; or publish_page without html: a link comes back.',
   'IF the page is up and they hand you its next version -> update_page (same link); new data alone -> set_page_data.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject.',
   `FILES: ${FILES}`,
