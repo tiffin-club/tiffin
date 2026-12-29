@@ -32,14 +32,6 @@ export const SURE_MS = 2400;
 /** What was written about a work and not sent, for as long as the app is open. */
 export const draftOf = (page: string): string => drafts.get(page)?.trim() ?? '';
 const drafts = new Map<string, string>(), brought = new Map<string, Second>(), given = new Map<string, Gift[]>();
-/** What was written goes along to the sign-in and is there again after it, in this tab (opening/reach.ts `connect`). */
-const TAKEN = 'tiffin.draft';
-export function takeDraft(page: string, store: Pick<Storage, 'setItem' | 'removeItem'> = sessionStorage): void {
-  try { const words = draftOf(page); if (words) store.setItem(TAKEN, JSON.stringify({ page, words })); else store.removeItem(TAKEN); } catch { /* A tab that keeps nothing: they write it again. */ }
-}
-export function draftBack(page: string, store: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage): void {
-  try { const d = JSON.parse(store.getItem(TAKEN) ?? 'null') as { page: string; words: string } | null; store.removeItem(TAKEN); if (d?.page === page && typeof d.words === 'string' && !draftOf(page)) drafts.set(page, d.words.slice(0, MOST)); } catch { /* Not ours. */ }
-}
 interface Gift { file: File; /** Its picture, where it is one. */ url?: string }
 const giftOf = (file: File): Gift => ({ file, ...(file.type.startsWith('image/') ? { url: URL.createObjectURL(file) } : {}) });
 

@@ -5,7 +5,7 @@ import { bringable, bringBack, likeBack } from '../fork.js';
  * one: then the screen of Reach.tsx stands over the work, says in one line what is on its other side, and signing in comes back
  * to the same work with that done. DOM-free.
  */
-export type Act = 'like' | 'save' | 'favorite' | 'comments' | 'details' | 'follow' | 'ask' | 'connect';
+export type Act = 'like' | 'save' | 'favorite' | 'comments' | 'details' | 'follow' | 'ask';
 
 export const LINE: Record<Act, string> = {
   like: 'Keep what you love',
@@ -15,7 +15,6 @@ export const LINE: Record<Act, string> = {
   details: 'See how it was made',
   follow: 'Follow what comes next',
   ask: 'Make it your own',
-  connect: 'Bring your agent',
 };
 
 /**
@@ -28,8 +27,8 @@ export const wayTo = (act: Act, id: string, key: string | null): string | null =
 export const startTo = (then: string | null): string => '/auth/google/start' + (then ? '?then=' + encodeURIComponent(then) : '');
 
 /** The others are kept in this tab as they go to sign in, and done once, on the work they were asked for. */
-export type Later = Extract<Act, 'favorite' | 'comments' | 'details' | 'follow' | 'connect'>;
-const LATER: readonly string[] = ['favorite', 'comments', 'details', 'follow', 'connect'] satisfies Later[];
+export type Later = Extract<Act, 'favorite' | 'comments' | 'details' | 'follow'>;
+const LATER: readonly string[] = ['favorite', 'comments', 'details', 'follow'] satisfies Later[];
 const HELD = 'tiffin.reach', HELD_MS = 60 * 60_000;
 
 export function hold(store: Pick<Storage, 'setItem' | 'removeItem'>, page: string, act: Act, now = Date.now()): void {

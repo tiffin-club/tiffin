@@ -12,7 +12,7 @@ describe('where signing in at a work comes back to', () => {
   it('is that work, by the link it was opened by, for each thing pressed; what was said to it is kept with its work', () => {
     expect(wayTo('like', ID, KEY)).toBe(`/?p=${ID}&like=1&k=${KEY}`);
     expect(wayTo('save', ID, KEY)).toBe(`/?p=${ID}&mine=1&k=${KEY}`);
-    for (const a of ['favorite', 'comments', 'details', 'follow', 'connect'] as const) expect([a, wayTo(a, ID, KEY), wayTo(a, ID, null)]).toEqual([a, `/?p=${ID}&k=${KEY}`, `/?p=${ID}`]);
+    for (const a of ['favorite', 'comments', 'details', 'follow'] as const) expect([a, wayTo(a, ID, KEY), wayTo(a, ID, null)]).toEqual([a, `/?p=${ID}&k=${KEY}`, `/?p=${ID}`]);
     expect(wayTo('ask', ID, KEY)).toBeNull();
     expect(startTo(null)).toBe('/auth/google/start');
     expect(startTo(`/?p=${ID}`)).toBe(`/auth/google/start?then=%2F%3Fp%3D${ID}`);
@@ -39,11 +39,6 @@ describe('what they came for', () => {
     hold(s, ID, 'follow', 0); hold(s, ID, 'like', 1); expect(held(s, ID, 2)).toBeNull();
     expect(app).toMatch(/const unsign = \(\): void => \{ setSigning\(null\); holdPageAsk\(sessionStorage, null\); heldAsk\(sessionStorage\); heldReach\(sessionStorage, null\); \};/);
   });
-  it('is to connect their AI, with what they were writing in the line again, where they pressed one signed out', () => {
-    const s = tab(); hold(s, ID, 'connect', 0); expect(held(s, ID, 1)).toBe('connect');
-    expect(app).toMatch(/if \(me && !me\.person\) \{ if \(askPage\) takeDraft\(askPage\.id\); if \(!reach\('connect', askPage \?\? undefined\)\) begin\('hello'\); return; \}/);
-    expect(app).toContain("else if (act === 'connect') { draftBack(page.id); setBringing(true); }");
-  });
   it('is nothing where the tab keeps nothing, or keeps something else', () => {
     const s = tab(); s.setItem('tiffin.reach', '{'); expect(held(s, ID)).toBeNull();
     s.setItem('tiffin.reach', JSON.stringify({ page: ID, act: 'delete', at: Date.now() })); expect(held(s, ID)).toBeNull();
@@ -60,7 +55,7 @@ describe('signing in at a work', () => {
     expect(app).toContain('if (!p || !me || me.person || !(me.google || me.test)) return false;');
   });
   it('is what each thing that needs an account leads to, with the sign-in of old where its code does not come', () => {
-    for (const a of ["kind === 'like' ? 'like' : 'favorite'", "'save'", "'ask'", "'comments'", "'follow'", "'connect'"]) expect(app).toContain(`if (!reach(${a}, `);
+    for (const a of ["kind === 'like' ? 'like' : 'favorite'", "'save'", "'ask'", "'comments'", "'follow'"]) expect(app).toContain(`if (!reach(${a}, `);
     expect(app).toContain("() => begin('hello'));\n    return true;");
   });
   it('says one short line and one way in, by the work\'s own card: no sentence', () => {
