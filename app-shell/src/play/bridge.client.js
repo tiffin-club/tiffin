@@ -196,7 +196,7 @@
   // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
   performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
-    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && (unseen || offStage) && drewOnce);
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen && drewOnce);
   }
   function frame(f) {
     var id;
