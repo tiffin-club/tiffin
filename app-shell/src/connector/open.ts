@@ -78,12 +78,13 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames, a web picture, words, touch, errors, devices, quality, advice; keeps nothing
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes
+- publish_page({made_from: "pg_...", edits|html, change_description}): your person's spin-off of a work whose maker lets them; its files come with it; preview_page takes both too
 - set_page_data({id, data}): new data, same link
 - start_page_upload({kind: html|asset|bundle, name, then}) -> upload_id + put_url (curl -T); append_page_chunk 40-50 KB pieces; publish_page({upload_id})
 - get_page_source({id, file, offset, find}): html, files, data; find = only the parts around those words; read before changing a page not made here
 - get_model_guide({model}): the guide for your model (kind guide)
 - brand: find_capabilities({kind:"brand"}) -> BRAND_KIT_SCHEMA + REMIX_POLICY_SCHEMA; publish_page({... brand_kit}) judges it
-- find_in_lounge({about, category}): works to study + their pictures; template-marked -> copy_template
+- find_in_lounge({about, category}): works to study + their pictures; template-marked -> publish_page({made_from, edits})
 - read_comments({id}) | comment_page({id, saw, better}): comments under a Lounge work
 - my_tiffins: existing tiffins (tr_...); publish_page({tiffin}) for the subject's tiffin
 - look_at_page({url}) | watch_video({url, at}) -> picture ids for assets ({name, capture:"cap_..."})
