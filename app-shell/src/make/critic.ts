@@ -420,11 +420,11 @@ export const coverOf = (...shots: unknown[]): string | null =>
  * With `late`, a page that played and was one colour both times is loaded once more and left LATE_MS to draw: a room of 3D
  * may take half a minute over its first frame without a GPU.
  */
-export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS, late = false): Promise<string | null> {
-  const o = await playFor(env, box, { html, files, steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT], maxMs: ms - WAKES_MS }, ms);
+export async function frontOf(env: CSideEnv, box: string, html: string, files: readonly LookFile[] = [], ms = CSIDE_MS, late = false, /** What goes over the page as it is played, before all that tiffin puts in it, as /play has it: its words in another tongue (src/tongue/front.ts). */ over?: (html: string) => string): Promise<string | null> {
+  const o = await playFor(env, box, { html, files, ...(over ? { over } : {}), steps: [{ eval: seek(1.5) }, SHOOT, { eval: seek(6) }, SHOOT], maxMs: ms - WAKES_MS }, ms);
   const front = o ? coverOf(o[1], o[3]) : null;
   if (front || !late || typeof o?.[3] !== 'string') return front;
-  const l = await playFor(env, box, { html, files, steps: [{ eval: `new Promise(function(r){setTimeout(r,${LATE_MS})})` }, SHOOT], maxMs: ms - WAKES_MS }, ms);
+  const l = await playFor(env, box, { html, files, ...(over ? { over } : {}), steps: [{ eval: `new Promise(function(r){setTimeout(r,${LATE_MS})})` }, SHOOT], maxMs: ms - WAKES_MS }, ms);
   return l ? coverOf(l[1]) : null;
 }
 
@@ -433,10 +433,10 @@ export async function frontOf(env: CSideEnv, box: string, html: string, files: r
  * page as the look plays it, or a blank page for work of tiffin's own. maxMs stops the steps there, the rest null. A box
  * that did not answer throws, saying why.
  */
-export async function playFor(env: CSideEnv, box: string, play: ({ html: string; files: readonly LookFile[] } | { blank: true }) & { steps: unknown[]; maxMs?: number }, ms: number): Promise<unknown[] | null> {
+export async function playFor(env: CSideEnv, box: string, play: ({ html: string; files: readonly LookFile[]; over?: (html: string) => string } | { blank: true }) & { steps: unknown[]; maxMs?: number }, ms: number): Promise<unknown[] | null> {
   if (!env.CSIDE) return null;
   try {
-    const sent = boxBody({ loads: [{ html: 'html' in play ? forLook(play.html) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }, 'html' in play ? play.files : []);
+    const sent = boxBody({ loads: [{ html: 'html' in play ? (play.over ?? String)(forLook(play.html)) : '<!doctype html>', net: 'work', ua: PHONE_UA, settleMs: 'html' in play ? 4000 : 200, viewport: { ...SHOT, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: play.steps, ...(play.maxMs ? { maxMs: play.maxMs } : {}) }] }, 'html' in play ? play.files : []);
     const r = await env.CSIDE.fetch('https://cside/load', {
       method: 'POST',
       headers: { 'content-type': sent.type, 'x-box': box.replace(/[^\w-]/g, '').slice(0, 80) },

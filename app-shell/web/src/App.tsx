@@ -840,7 +840,8 @@ export function App(): JSX.Element {
     if (!greets || localStorage.getItem(GREETED)) return;
     const t = window.setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER); return () => clearTimeout(t);
   }, [greets]);
-  useEffect(() => { document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
+  // While a link's work is still on its way, the tab says what the server wrote of it (src/page/share.ts).
+  useEffect(() => { if (closed || !wanted.current) document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
   /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */
   const toldOf = (p: PageInfo): PageInfo => { const q = p.subtitle && p.maker ? undefined : lounge.find((x) => x.id === p.id) ?? mine.find((x) => x.id === p.id); return q ? { ...p, subtitle: p.subtitle ?? q.subtitle, maker: p.maker ?? q.maker } : p; };
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */

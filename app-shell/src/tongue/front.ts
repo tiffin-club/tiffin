@@ -12,7 +12,7 @@ import type { Tongue } from './which.js';
  * them. Shot once: as its maker's agent sends the words (sent.ts), or as the first person opens the work in that tongue
  * (keep.ts wordsFor). Until it is there the picture is the one shot of the work as it was written.
  *
- * page_words.made says which there are (Made.front). It is said of the words as they were when the shot was begun: words that
+ * page_words.made says which there are (Made.shot). It is said of the words as they were when the shot was begun: words that
  * changed meanwhile, or a work that did, have a shot of their own.
  */
 /** The most shot in a day, for everyone together: a work is opened in any tongue by whoever has its link. */
@@ -26,8 +26,8 @@ export async function shootFront(env: WordsEnv & CSideEnv, id: string, to: Tongu
   const row = await db.prepare(`SELECT w.at, w.made, p.cover FROM page_words w JOIN pages p ON p.id = w.page_id
     WHERE w.page_id = ? AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND w.version = COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = w.page_id), 0)`).bind(id).first<{ at: number; made: string; cover: string | null }>();
   const has = row ? (JSON.parse(row.made) as Partial<Record<Tongue, Made>>)[to] : undefined;
-  if (!row || !has?.n || has.front !== undefined) return 'idle';
-  const say = (front: 0 | 1): Promise<unknown> => db.prepare('UPDATE page_words SET made = json_set(made, ?3, ?4) WHERE page_id = ?1 AND at = ?2').bind(id, row.at, `$."${to}".front`, front).run();
+  if (!row || !has?.n || has.shot !== undefined) return 'idle';
+  const say = (shot: 0 | 1): Promise<unknown> => db.prepare('UPDATE page_words SET made = json_set(made, ?3, ?4) WHERE page_id = ?1 AND at = ?2').bind(id, row.at, `$."${to}".shot`, shot).run();
   // A picture its maker chose is one for all.
   if (!shotByTiffin(row.cover)) { await say(0); return 'none'; }
   const [html, words] = await Promise.all([r2.get(`pages/${id}/index.html`).then((o) => o?.text()), r2.get(tongueAt(id, to)).then((o) => o?.json<Dictionary>() ?? null)]);
@@ -35,7 +35,7 @@ export async function shootFront(env: WordsEnv & CSideEnv, id: string, to: Tongu
   const spent = await db.prepare("INSERT INTO spend (key, day, n) VALUES ('fronts', ?1, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n").bind(day(now)).first<{ n: number }>();
   if ((spent?.n ?? 0) > FRONTS_A_DAY) return 'idle';
   let shot: string | null = null;
-  try { shot = await frontOf(env, 'covers', withTongue(inFocusBox(html), { to, words: saidIn(words), wait: false }), await filesOf(r2, id), COVER_MS); }
+  try { shot = await frontOf(env, 'covers', inFocusBox(html), await filesOf(r2, id), COVER_MS, false, (h) => withTongue(h, { to, words: saidIn(words), wait: false })); }
   // Only a page the box began and did not finish is the page's own doing; a box that is down is asked again.
   catch (e) { if (!/timeout/i.test((e as Error).message)) throw e; }
   if (!shot) { await say(0); return 'none'; }

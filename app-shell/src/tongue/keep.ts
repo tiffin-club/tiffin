@@ -45,8 +45,8 @@ export const frontAt = (page: string, to: Tongue): string => `${wordsAt(page)}${
 interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[]; nums: Record<string, string[]> }
 /** One tongue of a work: each string by its key, '' where it stands as it is. `own`: those of them its maker sent (sent.ts), which no engine puts anew. */
 export interface Dictionary { engine: string; words: Record<string, string>; own?: Record<string, string> }
-/** What the row says there is in a tongue: how many strings, and the work's own name and line. `front`: 1 where its first screen is kept in it (front.ts), 0 where there is none to keep; not said until it is known, and again once the words change. */
-export interface Made { n: number; title?: string; subtitle?: string; front?: 0 | 1 }
+/** What the row says there is in a tongue: how many strings, and the work's own name and line. `shot`: 1 where its first screen is kept in it (front.ts), 0 where there is none to keep; not said until it is known, and again once the words change. */
+export interface Made { n: number; title?: string; subtitle?: string; shot?: 0 | 1 }
 
 /** How long one go holds its page, the waits before a page is tried again, and how often one is played that no box could play. */
 export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6 * 3600_000, 24 * 3600_000] as const, PLAYS = 4;
@@ -238,7 +238,7 @@ export async function wordsFor(env: WordsEnv, page: { id: string; made_by: strin
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = whole || wait ? saidIn(kept) : {};
   // The first to open it in this tongue has its picture shot in it, for whoever comes next.
-  if (!wait && has?.n && has.front === undefined) { const asked = askFront(env, page.id, to, row!.at, now); if (env.WAIT) env.WAIT(asked); else await asked; }
+  if (!wait && has?.n && has.shot === undefined) { const asked = askFront(env, page.id, to, row!.at, now); if (env.WAIT) env.WAIT(asked); else await asked; }
   return wait || Object.keys(words).length ? { to, words, wait } : here ? { to, words: {}, wait: false, here: true } : null;
 }
 
@@ -273,7 +273,7 @@ const coverIn = (cover: string, to: Tongue): string => (cover.endsWith('/' + COV
 export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string; tongue?: true; cover?: string }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
   if (!to) return [...pages];
   const made = await madeIn(db, pages.filter((p) => !p.key).map((p) => p.id), to);
-  return pages.map((p) => { const n = made.get(p.id); return n ? { ...p, tongue: true as const, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}), ...(n.front && p.cover ? { cover: coverIn(p.cover, to) } : {}) } : p; });
+  return pages.map((p) => { const n = made.get(p.id); return n ? { ...p, tongue: true as const, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}), ...(n.shot && p.cover ? { cover: coverIn(p.cover, to) } : {}) } : p; });
 }
 
 /** Sends the queue's word, where there is a queue; whoever opens the page next asks again. */
