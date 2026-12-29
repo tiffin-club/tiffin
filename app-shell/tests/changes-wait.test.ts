@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { profile } from '../src/account/profile.js';
 import { asks } from '../src/ask/asks.js';
 import { changesWait } from '../src/page/confirm.js';
 import { linkKey } from '../src/page/link.js';
@@ -30,6 +31,14 @@ describe('a person whose changes wait for their yes', () => {
     expect(await changesWait(w.db, 'g_1')).toBe(false);
     waits(w, true);
     expect(await changesWait(w.db, 'g_1')).toBe(true);
+  });
+
+  it('turns it on and off in Settings, and is told so', async () => {
+    const { w } = await place();
+    const set = async (path: string, on: boolean, who = 'tok1tok1tok1tok1'): Promise<number> => (await profile(new Request(ORIGIN + path, { method: 'POST', headers: { cookie: `tf_sess=${who}`, 'x-tiffin': '1' }, body: JSON.stringify({ on }) }), w.env as never))!.status;
+    expect(await set('/api/changes-wait', true, 'nobodynobodynobody')).toBe(401);
+    expect([await set('/api/changes-wait', true), await changesWait(w.db, 'g_1')]).toEqual([200, true]);
+    expect([await set('/api/changes-wait', false), await changesWait(w.db, 'g_1')]).toEqual([200, false]);
   });
 
   it('sees each change alone, says yes, and has every version to go back to', async () => {
