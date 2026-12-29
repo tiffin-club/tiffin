@@ -86,7 +86,7 @@ jobs:
             (nohup node tools/iphone/speed-serve.mjs "built/$n" $port "$HOST" > "$RUNNER_TEMP/$n.log" 2>&1 &)
             args="$args $n=http://localhost:$port"; port=$((port+1))
           done
-          echo "ARGS=$args" >> "$GITHUB_ENV"; sleep 3
+          echo "ARGS=$args --device $ID" >> "$GITHUB_ENV"; sleep 3
       - name: Timed
         timeout-minutes: 25
         run: node tools/iphone/speed.mjs $ARGS --rounds ${{ needs.build.outputs.rounds }} --simulator --clock built/pace.js --out speed 2>&1 | tee speed.log; cat speed/speed.md >> "$GITHUB_STEP_SUMMARY"
@@ -96,5 +96,39 @@ jobs:
         if: always()
         with:
           name: speed
+          path: speed
+          retention-days: 14
+  # The iPhone's engine by itself, on a phone's screen: what is held against each other where the simulator does not answer.
+  webkit:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HOST: ${{ inputs.host || 'https://staging.tiffin.club' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: built
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install --with-deps webkit
+      - name: Timed
+        timeout-minutes: 18
+        run: |
+          port=4801; args="live=$HOST"; mkdir -p speed
+          for n in ${{ needs.build.outputs.names }}; do
+            (nohup node tools/iphone/speed-serve.mjs "built/$n" $port "$HOST" > "speed/$n.log" 2>&1 &)
+            args="$args $n=http://localhost:$port"; port=$((port+1))
+          done
+          sleep 2; node tools/iphone/speed.mjs $args --webkit --rounds ${{ needs.build.outputs.rounds }} --clock built/pace.js --out speed 2>&1 | tee speed/speed.log; cat speed/speed.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed-webkit
           path: speed
           retention-days: 14
