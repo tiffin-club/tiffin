@@ -23,6 +23,7 @@ import { asks } from './ask/asks.js';
 import { given } from './ask/says.js';
 import { feed } from './page/feed.js';
 import { membership } from './membership/membership.js';
+import { polar, type PolarEnv } from './membership/polar.js';
 import type { MembershipEnv } from './membership/tier.js';
 import { stewards, type StewardEnv } from './page/steward.js';
 import { saving } from './page/saved.js';
@@ -102,7 +103,7 @@ const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options'
 type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg | WordsMsg | FrontMsg;
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv, StewardEnv, MembershipEnv { /** 'on' where a request is carried with nobody signed in (src/carried/visit.ts). */ VISITS?: string; /** The host where an AI makes with nobody signed in (src/carried/open.ts). */ OPEN_HOST?: string; /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg | FrontMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv, StewardEnv, MembershipEnv, PolarEnv { /** 'on' where a request is carried with nobody signed in (src/carried/visit.ts). */ VISITS?: string; /** The host where an AI makes with nobody signed in (src/carried/open.ts). */ OPEN_HOST?: string; /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg | FrontMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -161,7 +162,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       return r;
     }
     const plays = url.pathname.startsWith('/play/');
-    const answered = (await carried(request, env)) ?? (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await pace(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await stewards(request, env)) ?? (await membership(request, env)) ?? (await youtube(request))
+    const answered = (await carried(request, env)) ?? (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await pace(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await stewards(request, env)) ?? (await membership(request, env)) ?? (await polar(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
       ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await given(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
@@ -185,6 +186,9 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       return tv.ok ? tv : new Response('Not found', { status: 404, headers: { ...PUBLIC, 'cache-control': 'no-store' } });
     }
     if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
+    // A place in the Lounge (/?at=, web/src/stand.ts) that names a work the Lounge does not have: that work's own address, which opens it or says why not.
+    const at = url.searchParams.has('p') ? null : url.searchParams.get('at');
+    if (at && env.DB && PAGE.test(at) && !(await workOf(env.DB, at, placeOf(env)))?.lounge_at) return Response.redirect(`${url.origin}/?p=${at}`, 302);
     // The page says the tongue of what plays in it, so that a viewer's browser translates it (src/tongue/shown.ts). What that takes is asked for first: nothing waits for it after another read.
     const to = env.DB ? tongueWanted(request.headers.get('accept-language')) : null, id = url.searchParams.get('p'), k = url.searchParams.get('k');
     let viewer: Promise<string | null> | null = null;

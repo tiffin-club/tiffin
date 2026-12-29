@@ -16,6 +16,11 @@ try {
   is('reading the brief takes nothing (a link preview)', (await v.go('/api/carried')).j.asks[0].state, 'out');
   const src = await w.ai(codeOf(a) + '/page.html'); is('the work, word for word', [src.s, src.t.length, src.t.includes('id="house"')], [200, src.t.length, true]);
   is('now it is taken', (await v.go('/api/carried')).j.asks[0].state, 'taken');
+  // The files it names, by the names it has them by: a picture as a picture, which runs nothing at this address, and nothing of the app's in the place of one that is not there.
+  const file = async (c, name) => { const r = await fetch(w.BASE + c + '/assets/' + name, { redirect: 'manual' }); return { s: r.status, type: r.headers.get('content-type'), csp: r.headers.get('content-security-policy'), sniff: r.headers.get('x-content-type-options'), n: (await r.arrayBuffer()).byteLength }; };
+  is('a file of the work, by the name the work has it by', await file(codeOf(a), 'front.jpg'), (f) => f.s === 200 && /^image\//.test(f.type) && f.n > 100 && /^sandbox/.test(f.csp) && f.sniff === 'nosniff');
+  is('one it has not', (await file(codeOf(a), 'none.png')).s, 404); is('and nothing beside them', [(await file(codeOf(a), '..%2Findex.html')).s, (await file(codeOf(a), '%2e%2e%2fsent.html')).s], [404, 404]); is('nor by a code never made', (await file('/c/2222-2222-222B', 'front.jpg')).s, (x) => x === 404 || x === 400);
+  is('it is told how to open one', brief.t, (x) => x.includes(`/assets/`) && /To look at one/.test(x));
   // 2. Refused, and sent again.
   is('the same work back is no version', shape(await w.ai(codeOf(a), 'POST', src.t)), [422, 'NOT_YET']);
   const leak = await w.ai(codeOf(a), 'POST', night(src.t).replace('</body>', '<script>const k="sk-' + 'ant-api03-' + 'A1b2C3d4'.repeat(12) + '"</script></body>')); is('the real gate refuses, and says why', [leak.s, leak.j?.error, (leak.j?.problems ?? '').length > 20], [422, 'NOT_YET', true]); console.log('     said:', (leak.j?.problems ?? leak.t).slice(0, 220).replace(/\n/g, ' '));

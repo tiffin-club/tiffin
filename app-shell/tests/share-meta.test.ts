@@ -62,4 +62,11 @@ describe('a shared link names its page to whoever it is sent to (a link sent to 
     expect(meta(html, 'og:title')).toBe('HBM &quot;supply&quot; &lt;tightens&gt;');
     expect(meta(html, 'og:url')).toBe(`${ORIGIN}/?p=pg_abcdefghijkl&amp;k=${k}`);
   });
+  it('a place in the Lounge that names a work the Lounge does not have is that work\'s own address (12-30: it opened on another work)', async () => {
+    const to = async (q: string, lounge = true): Promise<string | null> => (await open(q, lounge)).headers.get('location');
+    expect(await to('?at=pg_abcdefghijkl', false)).toBe(`${ORIGIN}/?p=pg_abcdefghijkl`);
+    expect(await to('?at=pg_zzzzzzzzzzzz')).toBe(`${ORIGIN}/?p=pg_zzzzzzzzzzzz`);
+    // The Lounge has it, or it names no work that is kept: the place as it was.
+    for (const q of ['?at=pg_abcdefghijkl', '?at=lounge', '?at=weather', '?p=pg_abcdefghijkl&at=pg_zzzzzzzzzzzz']) expect([q, (await open(q)).status]).toEqual([q, 200]);
+  });
 });

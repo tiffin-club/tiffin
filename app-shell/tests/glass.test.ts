@@ -42,7 +42,6 @@ describe("the first card as measured against the design", () => {
     expect(css).toContain('.work:first-child .work-line { letter-spacing: -.015em; }');
     expect(read('../web/src/icons.tsx')).toContain('export const LeadMore = (): JSX.Element => <svg width="20" height="20"');
   });
-  it('has no second Comments button over itself', () => { expect(read('../web/src/App.tsx')).toContain('(beside || about.id !== leadId)'); });
 });
 
 describe('the plain glass, where bending is given up', () => {

@@ -138,6 +138,7 @@ dead_letter_queue = "tiffin-words-dlq"
 # GOOGLE_CLIENT_SECRET, sign-in; GOOGLE_AGENT_CLIENT_ID and GOOGLE_AGENT_CLIENT_SECRET, Workspace (src/connector/workspace.ts);
 # ELEVENLABS_API_KEY, speech in the talk (src/hear/hear.ts); OPENAI_SIWC_CLIENT_ID (and _SECRET), a person's own ChatGPT plan;
 # GH_OAUTH_CLIENT_ID and GH_OAUTH_CLIENT_SECRET, who runs a library, asked of GitHub (src/page/steward.ts), without which nobody is asked;
+# POLAR_ACCESS_TOKEN, POLAR_WEBHOOK_SECRET and POLAR_PRODUCTS, who sells memberships, its sandbox alone (src/membership/polar.ts), without which nothing is sold;
 # VAULT_SECRET, the vault and the links of private pages (src/page/link.ts); TWIN_PEOPLE, who may sign in to a twin
 # (src/account/auth.ts twinLets). None is ever written here.
 [env.staging]

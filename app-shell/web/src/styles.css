@@ -189,10 +189,9 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .header .mark img { height: 20px; width: auto; display: block; }
 .header .end { justify-self: end; display: flex; gap: 4px; }
 .header .round { color: var(--t1); }
-/* What people say of the work on stage, before the agents and the person: from a tablet's width, where the pill leaves room. */
-.header .say-btn { width: auto; min-width: 44px; padding: 0 12px; display: none; grid-auto-flow: column; gap: 8px; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
-.header .say-btn[aria-expanded='true'] svg { fill: currentColor; }
-@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .header .say-btn { display: grid; } }
+/* Where tiffin itself is made, before the person: at a desk, where the pill leaves room (on a phone it is the last thing in the drawer). */
+.header .house { display: none; } .header .house:active { transform: scale(.96); }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .header .house { display: grid; width: 48px; } }
 .header .round:hover { background: none; }
 :root[data-light-page] .header .mark img { filter: invert(1); }
 .round { position: relative; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
@@ -3855,4 +3854,3 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .menu, .kind-back { width: 56px; height: 56px; } .header .mark { margin-left: 48px; } .header .kind-name { left: calc(var(--rim) + 72px); height: 56px; } }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer[data-on], .drawer-veil, .drawer-veil[data-on] { transition: opacity 120ms, visibility 0s; } .drawer { transform: none; opacity: 0; } .drawer[data-on] { opacity: 1; } .drawer[data-on] .drawer-kinds button { animation: none; } }
 /* A kind's name takes the room of the agents' button on a phone: New, in the drawer it opens, is the same. */
-@media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) { .header:has(> .kind-name) .end .round[aria-label='Connect your agents'] { display: none; } }

@@ -85,7 +85,7 @@ test('the release runs it on staging and on hermes, in WebKit, as a job of its o
 test('waits for the opening mark to lift, then wakes the app, before it presses the talk', () => {
   const src = readFileSync(new URL('./keyboard.mjs', import.meta.url), 'utf8');
   const lifted = src.indexOf("waitForSelector('#opening', { state: 'detached'"), press = src.indexOf('await pressTalk(page)');
-  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf(`page.click('[aria-label="Connect your agents"]'`);
+  const woke = src.indexOf("new PointerEvent('pointerdown'"), pressed = src.indexOf("page.click('.menu'");
   assert.ok(lifted > 0 && lifted < press && woke > 0 && woke < pressed);
 });
 
@@ -95,6 +95,7 @@ test('the talk is pressed again when the marks stepped back under the first pres
   const page = {
     evaluate: async () => { woken++; },
     waitForTimeout: async () => undefined,
+    $: async () => null,
     click: async () => { clicks++; if (clicks < 3) throw new Error('page.click: Timeout 5000ms exceeded.'); },
   };
   assert.equal(await pressTalk(page), 3);
