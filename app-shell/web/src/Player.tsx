@@ -109,9 +109,10 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
   const goFull = (): void => {
     if (at.current.full) return;
     at.current.full = true; setFull(true); flash(); way(stand(), 480);
-    const el = curtain.current as (HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
+    // The whole page has the screen, not the film alone: what is round the film stays there to be left by.
+    const el = document.documentElement as (HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }) | null;
     const ask = el?.requestFullscreen ?? el?.webkitRequestFullscreen;
-    if (!el || !ask) return;   // an iPhone: the curtain is turned sideways by CSS instead
+    if (!ask) return;   // an iPhone: the curtain is turned sideways by CSS instead
     void (async () => { try { await ask.call(el); await (screen.orientation as Lockable | undefined)?.lock?.('landscape'); } catch { /* refused: CSS turns it */ } })();
   };
   const leaveFull = (): void => {

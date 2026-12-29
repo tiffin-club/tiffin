@@ -24,7 +24,7 @@ const browser = await chromium.launch();
 const opened = async (now, gives = {}, size = { width: 1200, height: 860 }, of = view, result = { page: ID, title: 'Low tide' }) => {
   const ctx = await browser.newContext({ viewport: size, hasTouch: true, deviceScaleFactor: process.env.SHOTS ? 2 : 1 }), asked = [];
   await ctx.exposeFunction('tool', async ({ name, arguments: a }) => { asked.push({ name, ...a }); return now.answers(name, a); });
-  await ctx.route(HOME + '/**', (r) => { const u = r.request().url(); return u === PIC ? r.fulfill({ contentType: 'image/svg+xml', body: drawn(...DAY) }) : u.includes('/mcp/play/') ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: page('day', DAY, '', { foot: undefined }) }) : r.fulfill({ status: 404, body: '' }); });
+  await ctx.route(HOME + '/**', (r) => { const u = r.request().url(); return u === PIC ? r.fulfill({ contentType: 'image/svg+xml', body: drawn(...DAY) }) : u.includes('/mcp/play/') ? r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: page('day', DAY, '', { foot: undefined, ...(u.includes('000003') ? { html: scene('day', ...DAY).replace('<head>', '<head><meta name="tiffin-mode" content="play">') } : {}) }) }) : r.fulfill({ status: 404, body: '' }); });
   return { ...(await chat(ctx, of, { result: { structuredContent: result }, ...gives })), ctx, asked };
 };
 const is = (v) => v.frameLocator('#stage iframe >> nth=-1').locator('body').getAttribute('data-is'), said = (v) => v.locator('.said').textContent(), button = (v, name) => v.locator('#under').getByRole('button', { name, exact: true }), field = (v) => v.locator('.tell input'), ais = (v) => v.locator('.strip .ai'), names = (v) => ais(v).evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')));
@@ -144,14 +144,37 @@ try {
       await c.ctx.close();
     })(),
     (async () => {
-      // Someone else's work in the row, open to spin-offs: one press, and the words go to the chat. One that is not has nothing there.
-      const works = [{ page: ID, title: 'Low tide', maker: 'marina', template: true, url: `${HOME}/?p=${ID}` }, { page: 'pg_000000000002', title: 'High tide', maker: 'marina', template: false, url: `${HOME}/?p=pg_000000000002` }];
+      // Someone else's work in the row, open to spin-offs: the one word stands in the bar, off the work, and the words go to the chat. One that is not has nothing there.
+      const works = [{ page: ID, title: 'Low tide', maker: 'marina', template: true, url: `${HOME}/?p=${ID}` }, { page: 'pg_000000000002', title: 'High tide', maker: 'marina', template: false, url: `${HOME}/?p=pg_000000000002` }, { page: 'pg_000000000003', title: 'Slack tide', maker: 'marina', template: true, url: `${HOME}/?p=pg_000000000003` }];
       const c = await opened({ answers: () => { throw new Error('nothing of theirs to ask for'); } }, {}, { width: 390, height: 844 }, row, { works }), v = c.view;
-      await v.getByRole('button', { name: 'Play Low tide' }).tap(); await until('the one word', async () => (await v.locator('#foot').innerText()).trim() === 'Change it'); await fits(v, 'the word on someone else’s'); await shot(c, 'theirs');
-      await v.locator('#foot').getByRole('button', { name: 'Change it', exact: true }).tap(); await v.locator('#foot input').fill('Set it at night'); await v.locator('#foot input').press('ArrowRight'); same(await is(v), 'day', 'the arrows are the field’s');
+      await v.getByRole('button', { name: 'Play Low tide' }).tap(); const word = v.locator('#bar').getByRole('button', { name: 'Spin it off', exact: true });
+      await until('the one word', () => word.isVisible()); same([await word.innerText(), await v.locator('#foot').isVisible()], ['Spin-off', false], 'in the bar, and nothing on the work'); await fits(v, 'the word on someone else’s'); same(await v.locator('#bar .pick').isVisible(), true, 'and the pick stays beside it on a phone'); await shot(c, 'theirs');
+      await word.tap(); same(await v.locator('#foot input').getAttribute('placeholder'), 'Spin it off', 'the line says it');
+      await v.locator('#foot input').fill('Half'); await word.tap(); same([await v.locator('#foot input').count(), await v.locator('#foot input').inputValue()], [1, 'Half'], 'pressed again, the one line and what is written stay'); await v.locator('#foot input').fill('Set it at night'); await v.locator('#foot input').press('ArrowRight'); same(await is(v), 'day', 'the arrows are the field’s');
       await shot(c, 'theirs-line'); await v.locator('#foot input').press('Enter');
       await until('said', async () => (await c.said('ui/message')).length === 1); same((await c.said('ui/message'))[0].content[0].text, `Make me a spin-off of tiffin ${ID}@1, as a new private page: Set it at night`, 'as their own');
-      await v.locator('#row .play').nth(1).tap(); await until('the next', async () => (await v.locator('#bar .name').textContent()) === 'High tide' && (await v.locator('#stage iframe.on').count()) === 1); same(await v.locator('#foot').isVisible().catch(() => false), false, 'nothing there');
+      await v.locator('#row .play').nth(1).tap(); await until('the next', async () => (await v.locator('#bar .name').textContent()) === 'High tide' && (await v.locator('#stage iframe.on').count()) === 1); same([await v.locator('#foot').isVisible().catch(() => false), await word.isVisible()], [false, false], 'nothing there');
+      // One played with the hands has it too: held while the line is up, and it goes on as the line goes.
+      await v.locator('#row .play').nth(2).tap(); await until('a game', async () => (await v.locator('#bar .name').textContent()) === 'Slack tide' && await word.isVisible());
+      const held = () => v.frameLocator('#stage iframe').locator('html').evaluate((h) => h.hasAttribute('data-tf-still'));
+      await word.tap(); await until('held', held); await v.locator('#foot input').press('Escape'); await until('on it goes', async () => !(await held())); same(await v.locator('#foot').isVisible(), false, 'and nothing over it');
+      await c.ctx.close();
+    })(),
+    (async () => {
+      // Beside the chat nothing asked for lies on a work that plays. Paused, the word stands by it; the line comes up over its foot, and what they said is seen on the word until it is done.
+      let at = page('day', DAY, 'd.1'); const now = { answers(name, a) { if (name === 'open_page') return { structuredContent: a.have === at.stamp ? { same: at.stamp, foot: at.foot } : at, _meta: { 'tiffin/press': 'k' } }; if (a.ask) { at = { ...at, foot: foot({ is: 'waiting', text: 'Sent to ChatGPT', by: gpt, has: 'asked' }) }; return { structuredContent: { foot: at.foot } }; } return { structuredContent: { mine: {} } }; } };
+      const c = await opened(now, {}), v = c.view, word = v.getByRole('button', { name: 'Change something', exact: true });
+      await until('the page', async () => (await is(v)) === 'day'); await v.getByRole('button', { name: 'Play Low tide' }).click(); await until('beside the chat', async () => (await v.locator('html').getAttribute('data-mode')) === 'fullscreen');
+      same([await word.isVisible(), await v.locator('#under').isVisible()], [false, false], 'nothing asked for as it plays'); await shot(c, 'panel');
+      await v.getByRole('button', { name: 'Pause', exact: true }).click(); await until('the word', () => word.isVisible()); same(await word.innerText(), 'Change', 'one word'); await shot(c, 'panel-paused');
+      await word.click(); await until('the line', () => field(v).evaluate((i) => i === document.activeElement && i.offsetWidth > 0)); await fits(v, 'the line beside the chat'); await shot(c, 'panel-line');
+      await field(v).press('Escape'); same([await field(v).isVisible(), await v.locator('html').getAttribute('data-mode')], [false, 'fullscreen'], 'Escape puts the line away alone');
+      await word.click(); await ais(v).nth(1).click(); await field(v).fill('Make it night'); await field(v).press('Enter');
+      await until('said', async () => c.asked.some((a) => a.ask === 'Make it night' && a.to === 'ChatGPT')); await until('with it', () => v.locator('#say .three').isVisible()); await shot(c, 'panel-sent');
+      at = page('night', NIGHT, 'n.1', { version: undefined, foot: foot({ is: 'held', text: 'It is night', by: gpt, change: 'ab'.repeat(10), before: { at: 1, picture: PIC, by: claude } }) });
+      await until('the change, in its place', async () => (await is(v)) === 'night', 9000); await until('a word to give', () => v.locator('#say[data-word]').isVisible());
+      await v.locator('#say').click(); await until('who sees it', () => everyone(v).isVisible()); await fits(v, 'the change beside the chat'); await shot(c, 'panel-change');
+      await field(v).press('Escape'); await v.getByRole('button', { name: 'Play', exact: true }).click(); same(await v.locator('#say').isVisible(), false, 'gone as it plays');
       await c.ctx.close();
     })(),
   ]);

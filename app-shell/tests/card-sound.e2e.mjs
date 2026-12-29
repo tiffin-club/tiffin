@@ -44,7 +44,7 @@ const opened = async (view, now, gives = {}, size = { width: 1200, height: 860 }
   }
   const c = await chat(ctx, view, { result: { structuredContent: { page: PAGE, title: 'Low tide' } }, before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine.', ...gives });
   const v = c.view, frame = async () => (await v.locator('#stage iframe').last().elementHandle()).contentFrame();
-  return { ...c, ctx, v, button: v.getByRole('button', { name: 'Sound', exact: true }), heard: async () => (await frame()).evaluate(() => window.heard()), quiet: async (ms = 700) => { await c.page.waitForTimeout(ms); return !(await (await frame()).evaluate(() => window.heard())); },
+  return { ...c, ctx, v, frame, button: v.getByRole('button', { name: 'Sound', exact: true }), heard: async () => (await frame()).evaluate(() => window.heard()), quiet: async (ms = 700) => { await c.page.waitForTimeout(ms); return !(await (await frame()).evaluate(() => window.heard())); },
     shot: async (n) => { if (process.env.SHOTS) { await c.page.waitForTimeout(400); await c.page.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); } } };
 };
 const on = (c) => c.button.getAttribute('aria-pressed');
@@ -86,6 +86,16 @@ try {
       await play(two); await two.button.click(); await until('this one let go', async () => !(await c.button.isVisible())); check(await c.quiet() && await two.heard(), 'another card is listened to: this one is silent');
       await c.ctx.close();
     })(),
+    // Put away with the tab, or told by the app that it is done with: silent, in the message, beside the chat, and in the row.
+    ...[['card', card, {}], ['card in the message', card, { modes: ['inline'] }], ['row', row, { result: { structuredContent: { works: [{ page: PAGE, title: 'Low tide', maker: 'ana', color: '#2f6f86', url: `${HOME}/?p=${PAGE}` }] } } }]].map(async ([what, view, gives]) => {
+      const c = await opened(view, { page: page('Web Audio'), [PAGE]: page('Web Audio') }, gives), listen = async () => { await c.v.getByRole('button', { name: 'Play Low tide' }).click(); await c.button.click(); await until(what + ': heard', c.heard); };
+      await listen();
+      const away = (is) => c.v.locator('html').evaluate((_, is) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => is }); document.dispatchEvent(new Event('visibilitychange')); }, is);
+      await away(true); check(await c.quiet() && await on(c) === 'false', `${what}: with the tab away, it is silent`); await away(false); check(await c.quiet(400), `${what}: back, it waits for a press`);
+      await c.button.click(); await until(what + ': heard again', c.heard); const work = await c.frame();
+      await c.ask('ui/resource-teardown', {}); await c.page.waitForTimeout(500); check(work.isDetached() || !(await work.evaluate(() => window.heard())), `${what}: done with, it is silent`);
+      await c.ctx.close();
+    }),
     (async () => {
       const works = [1, 2].map((n) => ({ page: 'pg_00000000000' + n, title: ['Low tide', 'High tide'][n - 1], maker: 'ana', color: '#2f6f86', url: `${HOME}/?p=pg_00000000000${n}` }));
       const c = await opened(row, { pg_000000000001: page('audio'), pg_000000000002: page('Web Audio', 'High tide', '#d98f6a', '#6f3b2f') }, { result: { structuredContent: { works } } }, { width: 390, height: 844 });

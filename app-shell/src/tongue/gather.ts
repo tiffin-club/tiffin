@@ -39,14 +39,16 @@ export function spoken(s: string): boolean {
 }
 
 const cooked = (s: string): string => s.replace(/\\(?:u\{([0-9a-f]{1,6})\}|u([0-9a-f]{4})|x([0-9a-f]{2})|(\r?\n)|([\s\S]))/gi, (_, a?: string, b?: string, c?: string, line?: string, one?: string) =>
-  (a ?? b ?? c ? point(parseInt((a ?? b ?? c)!, 16)) : line ? '' : /[ntr]/.test(one!) ? ' ' : one!));
+  (a ?? b ?? c ? point(parseInt((a ?? b ?? c)!, 16)) : line ? '' : one === 'n' ? '\n' : /[tr]/.test(one!) ? ' ' : one!));
+/** The lines of a string that breaks into more: a page sets each apart (a <br>, an element, a line of a canvas). */
+const eachLine = (s: string): string[] => (/\S[^\S\n]*\n\s*\S/.test(s) ? s.split('\n').map((l) => l.trim()).filter((l) => /\p{L}/u.test(l)) : [s]);
 /** The words in a script. Where a template takes a value, a number is what most often goes there. */
 export function wordsInScript(js: string): string[] {
-  return strings(js, '0').said.sort((a, b) => a.at - b.at).flatMap(({ s }) => (/\p{L}/u.test(s) ? (/<[a-z][^>]*>/i.test(s) ? textsIn(cooked(s)) : [cooked(s)]) : [])).filter(spoken);
+  return strings(js, '0').said.sort((a, b) => a.at - b.at).flatMap(({ s }) => (/\p{L}/u.test(s) ? (/<[a-z][^>]*>/i.test(s) ? textsIn(cooked(s)).filter(spoken) : [cooked(s)].filter(spoken).flatMap(eachLine)) : []));
 }
 
 function wordsInData(v: unknown, out: string[] = []): string[] {
-  if (typeof v === 'string') { if (/<[a-z][^>]*>/i.test(v)) out.push(...textsIn(v).filter(spoken)); else if (spoken(v)) out.push(v); }
+  if (typeof v === 'string') { if (/<[a-z][^>]*>/i.test(v)) out.push(...textsIn(v).filter(spoken)); else if (spoken(v)) out.push(...eachLine(v)); }
   else if (v && typeof v === 'object') for (const x of Object.values(v)) wordsInData(x, out);
   return out;
 }

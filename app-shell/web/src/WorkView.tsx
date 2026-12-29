@@ -8,6 +8,7 @@ import { tintOf } from './initial.js';
 import { titleParts } from './titleparts.js';
 import type { PageInfo } from './api.js';
 import { Paid } from './Paid.js';
+import { Sound } from './Sound.js';
 import { Did, Over, Tell, Was, type Came } from './Came.js';
 
 const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(who.name) }}>{who.name.slice(0, 1)}</i>);
@@ -23,6 +24,7 @@ export function WorkView({ page, said, liked, onLike, talk, onBack, onMore, onPl
     <div className="view-head"><h1>{name}</h1>{(page.maker || page.paid) && <span className="view-by">{page.maker && <button type="button" onClick={onMaker}><Face who={page.maker} />{page.maker.name}</button>}<Paid by={page.paid} /></span>}</div>
     <button className="view-more tap" type="button" aria-label="More" onClick={onMore}><More /></button>
     <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <Sound className="view-sound" />
     {came?.picture && <><Over picture={came.picture} on={was} className="view-over" /><Was key={came.of} picture={came.picture} className="view-was" on={was} onOn={onWas} /></>}
     {came ? <Did came={came} /> : said && <p className="view-said">{said}</p>}
     {came ? <Tell key={came.of} came={came} className="view-tell" /> : onRestore ? <button className="view-again tap" type="button" onClick={onRestore}>Go back to this one</button> : <div className="view-acts">

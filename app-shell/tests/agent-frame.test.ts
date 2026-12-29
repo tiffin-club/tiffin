@@ -116,6 +116,8 @@ describe('find_capabilities, kind frame', () => {
     expect(FRAME.sizes.files).toEqual({ html_bytes: PAGE_HTML_MAX, one_file_bytes: PAGE_ASSET_MAX, all_bytes: PAGE_ALL_MAX, files: PAGE_FILES_MAX });
     expect(FRAME.in_the_page.form).toMatch(/is html.*no chart, block or template format/);
     expect(FRAME.in_the_page.data_changed).toMatch(/publish_page's data.*set_page_data.*same link/);
+    // When what the person did can be asked for, or an agent's first line rejects before the work is in their hands.
+    for (const n of ['tiffinOnStage', 'tiffinstage', 'OFF_STAGE']) for (const said of [FRAME.in_the_page.kept, BRIDGE_CLIENT]) expect(said).toContain(n);
     // Each name it gives is one the bridge really speaks (src/play/bridge.client.js).
     for (const n of ['tiffinTime', 'tiffinhold', 'tiffinresume', 'tiffinseek']) { expect(FRAME.in_the_page.clock).toContain(n); expect(BRIDGE_CLIENT).toContain(n); }
     // Facts, not a way to make it; and nothing of a tool that is not listed.

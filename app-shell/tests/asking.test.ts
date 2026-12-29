@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
+import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, takesMore, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
 
 /*
@@ -40,6 +40,11 @@ describe('an ask in one line', () => {
     expect(lineOf(told, [], T + 1000)).toBe('Sent to ChatGPT'); expect(lineOf(told, [], T + TOLD_MS)).toBe('No answer from ChatGPT');
     expect(toHand([told, ask({ id: 'b' }), ask({ id: 'c', state: 'taken', app: 'Claude', heard: T })], T + 1000).map((a) => a.id)).toEqual(['b']);
     expect(toHand([told], T + TOLD_MS)).toEqual([told]);
+  });
+  it('puts what is said next with the ask one is at, and not with one that nobody took', () => {
+    const at = (d: Partial<Ask>, late: number): boolean => takesMore(ask(d), T + late);
+    expect(at({ at: T }, 1000)).toBe(true); expect(at({ at: T }, TOLD_MS)).toBe(false); expect(at({ at: T - TOLD_MS, told: { app: 'ChatGPT', at: T } }, 1000)).toBe(true); expect(at({ at: T, told: { app: 'ChatGPT', at: T } }, TOLD_MS)).toBe(false);
+    expect(at({ at: T, state: 'taken', app: 'Claude' }, 10 * TOLD_MS)).toBe(true);
   });
   it('was sent to nobody where the one it was said to does not hear by itself, whoever else does', () => {
     const ais = [{ name: 'ChatGPT', hears: true }, { name: 'Aside' }];

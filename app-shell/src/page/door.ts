@@ -27,6 +27,10 @@ export async function spinsAt(db: D1Database, id: string): Promise<boolean | nul
   return r.remix_ok === 1 || (!r.shown && r.remix_asked_at === null && !r.shuts);
 }
 
+/** Whether the maker has answered for this work, yes or no: it is theirs to turn from then on, and nobody asks them again. */
+export const spinsAnswered = async (db: D1Database, id: string): Promise<boolean> =>
+  (await db.prepare(`SELECT 1 AS yes FROM pages WHERE id = ${ORIGINAL} AND remix_asked_at IS NOT NULL`).bind(id).first()) !== null;
+
 /** A person's own works that stand in the Lounge and were never opened, nor said a word of: those that were there before the Lounge opened a work by itself. */
 const BEFORE = `made_by = ?1 AND place = ?2 AND origin != 'share' AND remix_ok = 0 AND ${UNSAID} AND NOT (${OUT}) AND deleted_at IS NULL AND disabled_at IS NULL`;
 

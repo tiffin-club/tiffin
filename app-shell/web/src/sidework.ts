@@ -22,7 +22,7 @@ export function seatOf(W: number, H: number, /** A work of slides: it has more o
 const FROM = .727, TO = .935, STEPS = 8;
 export const meltOf = (ground: string, from = FROM, to = TO): string => `linear-gradient(90deg, ${Array.from({ length: STEPS + 1 }, (_, i) => { const t = i / STEPS; return `rgb(from ${ground} r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${+((from + (to - from) * t) * 100).toFixed(2)}%`; }).join(', ')})`;
 
-const lum = (c: readonly number[]): number => { const [r, g, b] = c.map((x) => (x / 255 <= .03928 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) as [number, number, number]; return .2126 * r + .7152 * g + .0722 * b; };
+export const lum = (c: readonly number[]): number => { const [r, g, b] = c.map((x) => (x / 255 <= .03928 ? x / 255 / 12.92 : ((x / 255 + .055) / 1.055) ** 2.4)) as [number, number, number]; return .2126 * r + .7152 * g + .0722 * b; };
 export interface Ground { c: string; ink: '#161614' | '#fff' }
 /** Moved only as far as words on it need, 7 to 1. */
 export function standsOn(rgb: readonly number[]): Ground {

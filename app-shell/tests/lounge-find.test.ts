@@ -141,7 +141,7 @@ describe('the picker in the message', () => {
       const row = { getBoundingClientRect: () => ({ height: 0 }), style: { setProperty: () => {} }, setAttribute: () => {}, append: () => {} };
       new Function('window', 'document', 'addEventListener', script)(
         { parent: { postMessage: (m: { method: string }) => sent.push(m.method) }, openai },
-        { getElementById: () => row, documentElement: row, createElement: () => ({ ...row }) },
+        { addEventListener: () => {}, getElementById: () => row, documentElement: row, createElement: () => ({ ...row }) },
         () => {},
       );
       expect(sent).toEqual(['ui/initialize']);

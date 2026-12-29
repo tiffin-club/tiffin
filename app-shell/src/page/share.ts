@@ -7,8 +7,9 @@
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
 import { DARK_NAME } from './shots.js';
+import { saying, type Told } from '../tongue/shown.js';
 
-const PAGE = /^pg_[a-z0-9]{12,32}$/;
+export const PAGE = /^pg_[a-z0-9]{12,32}$/;
 const FILE = /^[\w.-]+$/;
 const SHELL_TAGS = /[ \t]*<meta (?:property="og:[a-z_:]+"|name="twitter:[a-z]+") content="[^"]*">\n?/g;
 
@@ -23,13 +24,16 @@ export const passing = (on?: string): string => `<span class="passing"${on && in
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
-export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null): Promise<string | null> {
+export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** What it is to its viewer in their tongue, and the one it is in where their browser may translate it (src/tongue/shown.ts). */ tells: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Told | null> = async () => null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
   const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }>();
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
   // A private page's front is opened by the same key as its link (src/page/link.ts: its files follow the page).
-  const front = r.cover ? `${origin}/play/${id}/assets/${r.cover}${key && r.lounge_at === null ? `?k=${encodeURIComponent(key)}` : ''}` : '';
+  const told = await tells(r).catch(() => null), ours = r.cover === COVER_NAME, opens = key && r.lounge_at === null ? [`k=${encodeURIComponent(key)}`] : [];
+  // Its first screen in its viewer's tongue where there is one (src/tongue/front.ts), and as it was written.
+  const frontAt = (name: string, ...q: string[]): string => `${origin}/play/${id}/assets/${name}${q.length ? '?' + q.join('&') : ''}`;
+  const written = r.cover ? frontAt(r.cover, ...opens) : '', put = ours && told?.front ? [`hl=${told.front}`] : [], front = r.cover ? frontAt(r.cover, ...opens, ...put) : '';
   const tags: [string, string][] = [
     ['og:site_name', 'tiffin'], ['og:type', 'article'], ['og:title', r.title],
     ...(r.subtitle ? [['og:description', r.subtitle] as [string, string]] : []),
@@ -43,13 +47,15 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   // Owner 12-18 (VC Lounge A1): until the page has drawn, the screen holds its front, where the opening mark was (index.html).
   if (r.cover && FILE.test(r.cover)) {
     // tiffin's own shot is a phone's alone, and has a second one for a dark phone where the page follows it (dark.ts); a maker's picture is one.
-    const dark = r.cover === COVER_NAME ? front.replace(COVER_NAME, DARK_NAME) : null, phone = '(max-width: 719.98px) and (prefers-color-scheme:';
-    lines.push(dark ? `<link rel="preload" as="image" href="${front}" media="${phone} light)"><link rel="preload" as="image" href="${dark}" media="${phone} dark)">` : `<link rel="preload" as="image" href="${front}">`);
+    const dark = ours ? front.replace(COVER_NAME, DARK_NAME) : null, phone = '(max-width: 719.98px) and (prefers-color-scheme:';
+    lines.push(dark ? `<link rel="preload" as="image" href="${esc(front)}" media="${phone} light)"><link rel="preload" as="image" href="${esc(dark)}" media="${phone} dark)">` : `<link rel="preload" as="image" href="${front}">`);
     // On a wide screen, as in the app (styles.css): a picture the maker chose lies out of focus over all of it, tiffin's own shot of a phone's
     // screen is left out for its colour; with less motion the maker's picture stands at its own shape in the middle.
     const ground = r.color && /^#[0-9a-f]{3,8}$/i.test(r.color) ? r.color : '#000', on = "html[data-arrive='page'] #opening";
     lines.push(`<style>${on} { display: grid; background: ${ground} url("${front}") center / cover no-repeat; } ${on} img { display: none; } @media (max-width: 719.98px) { ${on} > .passing { display: none; } }`
       + (dark ? ` @media ${phone} dark) { ${on} { background-image: url("${dark}"); } } @media (min-width: 720px) { ${on} { background-image: none; } }`
+          // Who has every work played as it was written (public/look.js) sees that one.
+          + (put.length ? ` @media (max-width: 719.98px) { html[data-written][data-arrive='page'] #opening { background-image: url("${written}"); } } @media ${phone} dark) { html[data-written][data-arrive='page'] #opening { background-image: url("${written.replace(COVER_NAME, DARK_NAME)}"); } }` : '')
         : ` @media (min-width: 720px) { ${on} { background-size: contain; } } @media (min-width: 720px) and (prefers-reduced-motion: no-preference) { ${on} { background-size: 0 0; overflow: hidden; } ${on}::before { content: ''; position: absolute; inset: -96px; background: url("${front}") center / cover no-repeat; filter: blur(48px); }`
           + ` } @media (max-width: 719.98px) and (prefers-reduced-motion: no-preference) { @keyframes nearer { to { scale: 1.08; } } ${on} { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; } }`) + '</style>');
     html = html.replace('<div id="opening">', () => `<div id="opening" data-front>${passing(dark && ground.length === 7 ? ground : undefined)}`);
@@ -61,6 +67,6 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     html = html.replace('<div id="opening">', () => `<div id="opening" data-bare>${passing(ground)}`);
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
-  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(r.title)} · tiffin</title>`);
-  return html.replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(told?.title ?? r.title)} · tiffin</title>`);
+  return saying(html, told?.says ?? null).replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

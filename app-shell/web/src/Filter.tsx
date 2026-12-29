@@ -1,7 +1,8 @@
-import { type CSSProperties, type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Cover, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { Ai } from './Beside.js';
+import { grow, type Growing, spotOf, trayOf } from './grows.js';
 import { backCloses } from './opener.js';
 import { askedFor, type By, CLEAR, type Fact as Known, factsOf, fits, type Group, KINDS, modelsIn, monthOf, nameOfWay, NAMES, ordered, type Sifted, toggled, works } from './sift.js';
 
@@ -37,6 +38,15 @@ export function useSift(covers: readonly Cover[], own: readonly PageInfo[]): Sif
 /** The button at the foot (beside the bar on a wide screen) and the tray it opens: the works stay in sight and answer at once. */
 export function Filter({ sift: { f, set, size, setSize, facts, found }, away: gone = false }: { sift: Sift; /** A work stands over Mine: Escape and back are its own. */ away?: boolean }): JSX.Element | null {
   const [on, setOn] = useState(false), [way, setWay] = useState<Way>('by'), tiles = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), dealt = useRef(way), asked = found !== null;
+  // The button's own glass draws out into the tray, and back into the button as it is put away.
+  const glass = useRef<Growing | null>(null), stood = useRef(on);
+  useLayoutEffect(() => {
+    const b = button.current, t = box.current; if (stood.current === on || !b || !t) return; stood.current = on;
+    glass.current?.drop(); t.removeAttribute('data-comes'); b.removeAttribute('data-grows');
+    const host = b.offsetParent, tray = { ...trayOf(t), round: 28 }, g = on ? grow(b, tray, { ms: 320, look: t, host, name: 'finds', ease: 'cubic-bezier(.2, .8, .2, 1)' }) : grow(t, spotOf(b), { ms: 240, look: t, host, name: 'finds', ease: 'cubic-bezier(.4, 0, .2, 1)', from: tray }); if (!g) return;
+    glass.current = g; (on ? t : b).setAttribute(on ? 'data-comes' : 'data-grows', '');
+    void g.done.then((yes) => { if (!yes) return; t.removeAttribute('data-comes'); b.removeAttribute('data-grows'); g.drop(on ? 80 : 0); if (glass.current === g) glass.current = null; });
+  }, [on]);
   // Escape and back put away the tray first, then what it found.
   useEffect(() => (on ? backCloses(() => setOn(false)) : undefined), [on]);
   useEffect(() => (asked ? backCloses(() => set(CLEAR)) : undefined), [asked]);
