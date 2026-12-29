@@ -44,13 +44,12 @@ export const SILENT = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8
 export const FADE_MS = 110;
 
 export const SOUND_CLIENT = `(function(w){
-var app=w.name==="tiffin-app",chat=app||/^tiffin-(quiet|loud)$/.test(w.name||""),quiet=app||w.name==="tiffin-quiet",later=(w.tiffinLater||w.setTimeout).bind(w),said=false,used=false,el=null,armed=false,made=[],keys=["pointerdown","pointerup","touchend","click","keydown"];
-delete w.tiffinLater;
+var app=w.name==="tiffin-app",chat=app||/^tiffin-(quiet|loud)$/.test(w.name||""),quiet=app||w.name==="tiffin-quiet",said=false,used=false,el=null,armed=false,made=[],keys=["pointerdown","pointerup","touchend","click","keydown"];
 var soon=false;if(app)for(var j=0;j<keys.length;j++)w.addEventListener(keys[j],function(){if(!soon)return;soon=false;quiet=false;level();if(used)tell();try{w.parent.postMessage({tiffin:"touched"},"*");}catch(e){}},true);
 function clip(){if(!el){el=w.document.createElement("audio");el.setAttribute("x-webkit-airplay","deny");el.setAttribute("playsinline","");el.disableRemotePlayback=true;el.loop=true;el.preload="auto";el.src=${JSON.stringify(SILENT)};}return el;}
 function arm(on){if(armed===on)return;armed=on;for(var i=0;i<keys.length;i++)(on?w.addEventListener:w.removeEventListener).call(w,keys[i],go,true);}
 function off(){return w.document.hidden||(w.tiffinOnStage===false&&(!app||quiet));}
-function go(){if(!used||quiet||off())return;var p;try{p=clip().play();}catch(e){arm(true);return;}if(p&&p.then)p.then(function(){arm(false);wake();},function(){arm(true);});else arm(false);}
+function go(){if(!used||quiet||off())return;var p;try{p=clip().play();}catch(e){arm(true);return;}if(p&&p.then)p.then(function(){arm(false);if(app)wake();},function(){arm(true);});else arm(false);}
 function stop(){if(el)el.pause();}
 function tell(){try{if(w.navigator.audioSession)w.navigator.audioSession.type="playback";}catch(e){}try{w.parent.postMessage({tiffin:"audio"},"*");}catch(e){}}
 function heard(){if(!used){used=true;if(!quiet)tell();}go();}
@@ -69,7 +68,9 @@ for(var n=0;n<keys.length;n++)w.addEventListener(keys[n],function(){w.clearTimeo
 w.addEventListener("tiffinstage",function(e){if(e.detail&&e.detail.on){if(used&&!quiet){tell();go();}}else stop();});
 w.document.addEventListener("visibilitychange",function(){if(w.document.hidden)stop();else go();});
 var level=function(){};
+if(!chat)delete w.tiffinLater;
 if(chat){
+var later=(w.tiffinLater||w.setTimeout).bind(w);delete w.tiffinLater;
 var outs=[],all=[],rests=false,full=quiet?0:1,run=0;
 function shut(){return quiet||rests;}
 function sounds(){if(!said){said=true;try{w.parent.postMessage({tiffin:"sounds"},"*");}catch(e){}}}

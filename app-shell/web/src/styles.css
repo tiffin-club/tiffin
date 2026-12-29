@@ -988,7 +988,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   .curtain[data-state='peek'] .grip i, .grip .hint svg { animation: none; }
   .curtain, .app, .scene, .curtain-body, .pf-group, .face { transition: none; }
   .brolly .turn, .brolly i { animation: none; }
-  .focus-exit, .focus-more, .focus-say, .focus-ask, .app:is([data-focus], [data-reel], [data-view]) .header, .app[data-focus] .rail, .place { transition: none; }
+  .focus-exit, .focus-more, .focus-sound, .focus-say, .focus-ask, .app:is([data-focus], [data-reel], [data-view]) .header, .app[data-focus] .rail, .place { transition: none; }
   .brolly { animation: writing 1200ms var(--ease) infinite both; }
 }
 
