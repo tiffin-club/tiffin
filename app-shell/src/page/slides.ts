@@ -1,3 +1,4 @@
+import { NO_DRAFT } from '../carried/visit.js';
 import { held, hold } from '../account/held.js';
 import { boxBody } from '../make/box.js';
 import { forLook } from '../make/critic.js';
@@ -60,7 +61,7 @@ async function shoot(env: CoversEnv, id: string, s: Slides): Promise<{ shots: st
 /** Shoots the slides of the pages that say they have them and changed since: this one, or the latest few. */
 export async function slidesDue(env: CoversEnv, id: string | null = null, n = 4, now = Date.now()): Promise<{ shot: string[]; failed: string[]; down?: string }> {
   const out: { shot: string[]; failed: string[]; down?: string } = { shot: [], failed: [] }; if (!env.CSIDE || !env.DB || !env.R2) return out;
-  const db = env.DB, r2 = env.R2, rows = (await db.prepare(`SELECT p.id, p.updated_at, t.slides FROM page_terms t JOIN pages p ON p.id = t.page_id WHERE t.slides IS NOT NULL AND (t.slides_at IS NULL OR t.slides_at != p.updated_at) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL${id ? ' AND p.id = ?' : ''} ORDER BY p.updated_at DESC LIMIT 40`).bind(...(id ? [id] : [])).all<{ id: string; updated_at: number; slides: string }>()).results;
+  const db = env.DB, r2 = env.R2, rows = (await db.prepare(`SELECT p.id, p.updated_at, t.slides FROM page_terms t JOIN pages p ON p.id = t.page_id WHERE t.slides IS NOT NULL AND ${NO_DRAFT} AND (t.slides_at IS NULL OR t.slides_at != p.updated_at) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL${id ? ' AND p.id = ?' : ''} ORDER BY p.updated_at DESC LIMIT 40`).bind(...(id ? [id] : [])).all<{ id: string; updated_at: number; slides: string }>()).results;
   for (const row of rows) {
     if (out.shot.length + out.failed.length >= n) break;
     const s = slidesOf(row.slides), key = `slides:${row.id}:${row.updated_at}`; if (!s || await held(db, key, now)) continue;

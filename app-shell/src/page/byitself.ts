@@ -96,6 +96,13 @@ export async function begin(env: ByItselfEnv, id: string, auto: 'goes' | 'asks' 
   if (auto === 'goes') await env.LOOKS?.send({ go: id }, { delaySeconds: WAIT_MS / 1000 }).catch(() => undefined);
 }
 
+/** A work made before its maker had an account (src/carried/visit.ts), as it becomes theirs: read as it stands, and on its way as a new one of theirs. */
+export async function joins(env: ByItselfEnv, id: string, person: string, now = Date.now()): Promise<void> {
+  if (await onlyMe(env.DB!, person)) return;
+  const work = await workAt(env, id), kinds = work ? personalIn(work) : kindsOf(['own']);
+  await begin(env, id, kinds.length ? 'asks' : 'goes', kinds, now);
+}
+
 /** Stopped, taken out, or said to stay; before the page itself is taken out, so that one going at this moment sees it. */
 export const stops = (db: D1Database, id: string, now = Date.now()): D1PreparedStatement =>
   db.prepare("UPDATE lounge_auto SET state = 'stopped', due_at = NULL, held = NULL, at = ? WHERE page_id = ?").bind(now, id);
