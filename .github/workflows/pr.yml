@@ -114,8 +114,6 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/came-share.e2e.mjs
         if: ${{ !cancelled() }}
-      - run: node tests/visitor.e2e.mjs
-        if: ${{ !cancelled() }}
   # Screens of the app itself, beside the plays: together they outlast the time a job has.
   screens:
     runs-on: ubuntu-latest
@@ -137,4 +135,6 @@ jobs:
       - run: npm run build
       - run: node tests/bench.e2e.mjs
       - run: node tests/source.e2e.mjs && SWAP=1 node tests/source.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: node tests/visitor.e2e.mjs
         if: ${{ !cancelled() }}
