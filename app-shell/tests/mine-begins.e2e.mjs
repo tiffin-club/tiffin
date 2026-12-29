@@ -10,7 +10,7 @@ try {
   ids.forEach((id, i) => sql(`UPDATE pages SET lounge_at = ${now + i * 1000}, link_gen = 1, remix_ok = 1${id === snow ? `, remixed_from = '${house}', remixed_version = 1` : ''} WHERE id = '${id}'`));
   {
     const p = ben.app; await p.evaluate((id) => localStorage.setItem('tiffin.today.read', JSON.stringify({ [id]: Date.now() })), tide);
-    for (const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    for (const size of [{ width: 390, height: 844 }, { width: 1100, height: 800 }]) {
       const at = `${size.width}: `; await p.setViewportSize(size); await p.goto(t.BASE + '/'); await p.getByRole('button', { name: 'Mine', exact: true }).first().click();
       const make = p.locator('.beg-make'); await make.waitFor(); const few = p.locator('.beg-line button'); await until(async () => (await few.count()) === 2, at + 'the work and what was made from it');
       check((await p.locator('.beg-of').innerText()).includes('Paper house') && await p.locator('.pile-back').count() === 1, at + 'it begins with the work most was made from, that behind it');
@@ -20,6 +20,13 @@ try {
       await make.click(); await until(async () => (await ben.stage())?.id === snow, at + 'that work plays'); await p.getByRole('textbox', { name: /^Say what to change in House in snow/ }).waitFor();
       check(true, at + 'and takes what they would change');
     }
+  }
+  {
+    // Wide, it lies on the bench as one of theirs would, what was made from it under it, and Played in the shelf.
+    const p = ben.app, box = (s) => p.locator(s).first().boundingBox().then((b) => [b.x, b.y, b.width, b.height].map(Math.round).join()); await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(t.BASE + '/'); await p.getByRole('button', { name: 'Mine', exact: true }).first().click(); await p.locator('.beg-frame').waitFor(); await until(async () => await p.locator('.bench-row').count() === 1, 'what was made from it, under it'); await p.waitForTimeout(700);
+    check(await box('.beg-frame') === '40,96,806,504', `framed on the bench: ${await box('.beg-frame')}`); const played = (await box('.beg-row button')).split(',').map(Number); check(played[0] === 894 && played[2] === 158, `Played beside it, in columns of 158: ${played}`); await ben.shot('bench-none');
+    await p.locator('.bench-row').click(); check((await p.locator('.beg-of').innerText()).includes('House in snow'), 'one of them on the bench'); await p.locator('.bench-row').click(); check((await p.locator('.beg-of').innerText()).includes('Paper house'), 'pressed again, the first');
+    await p.locator('.beg-make').click(); await until(async () => (await ben.stage())?.id === house, 'Make yours: it plays'); await p.getByRole('textbox', { name: /^Say what to change in Paper house/ }).waitFor();
   }
   const p = ben.app; await p.setViewportSize({ width: 390, height: 844 }); await ben.j('/api/pages', 'POST', { title: 'My first tide', subject: 'My first tide', color: '#0b2a3c', html: work('My first tide', '#0b2a3c', '#fff') });
   await p.goto(t.BASE + '/'); await p.getByRole('button', { name: 'Mine', exact: true }).first().click(); await p.locator('.pile[data-hero] .pile-play', { hasText: 'Play' }).waitFor();

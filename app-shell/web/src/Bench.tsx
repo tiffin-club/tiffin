@@ -21,16 +21,16 @@ import { Where } from './Where.js';
  */
 
 /** Goes over from one picture into the next: the last one leaves once the new one covers it. */
-function Over({ of, ms, className, draw }: { of: string; ms: number; className: string; draw: (of: string) => ReactNode }): JSX.Element {
+export function Over({ of, ms, className, draw }: { of: string; ms: number; className: string; draw: (of: string) => ReactNode }): JSX.Element {
   const [all, setAll] = useState([of]);
   if (all.at(-1) !== of) setAll([all.at(-1)!, of]);
   return <div className={className} aria-hidden="true">{all.map((p, i) => <div key={p} className="over" style={i ? { animationDuration: `${ms}ms` } : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setAll((a) => a.slice(-1)); }}>{draw(p)}</div>)}</div>;
 }
 const isPicture = (p: string): boolean => /^(?:\/|https?:|data:|blob:)/.test(p);
 /** A picture taken upright, in a frame that lies: itself in the middle, and on both sides the same turned over, out of focus. */
-const framed = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat" style={{ background: p }} /> : <><Soft picture={p} n={8} className="bench-far" />
+export const framed = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat" style={{ background: p }} /> : <><Soft picture={p} n={8} className="bench-far" />
   <div className="bench-wide"><Soft picture={p} n={3} /><Soft picture={p} n={3} /><Soft picture={p} n={3} /></div><img src={p} alt="" draggable={false} onLoad={(e) => e.currentTarget.toggleAttribute('data-lies', e.currentTarget.naturalWidth > 1.2 * e.currentTarget.naturalHeight)} /></>);
-const lit = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat" style={{ background: p }} /> : <Soft picture={p} n={8} />);
+export const lit = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat" style={{ background: p }} /> : <Soft picture={p} n={8} />);
 
 interface Row { key: string; /** Which version or chapter it is. */ n: number | null; name: string; when: string; picture?: string; color: string; likes?: number; now?: boolean; go: () => void }
 interface Does2 { onPlay: (c: Cover) => void; onMore: (id: string) => void; onChange: ((c: Cover) => void) | undefined; onVersion: (c: Cover, n: LineNode) => void; onChapter: (c: Cover, id: string) => void; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined }

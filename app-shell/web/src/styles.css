@@ -3206,6 +3206,11 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mbench .mon h3 { font-weight: 500; font-size: var(--fs-11); line-height: 28px; margin-bottom: 12px; }
 .bench-foot { display: flex; justify-content: space-between; padding-top: 32px; }
 .bench-foot > button { position: static; }
+.beg-frame { display: block; width: 100%; padding: 0; }
+.bench .beg-of { margin-block: 4px 0; font-size: var(--fs-3); line-height: 28px; color: var(--t2); }
+.bench .beg-of .who { width: 28px; height: 28px; }
+.bench-shelf .beg-rows { padding-top: 16px; }
+.bench-shelf .beg-row { gap: 24px 16px; }
 @media (prefers-reduced-motion: reduce) { .over, .bench-in { animation: none; } }
 
 /* Back over the Index and a maker's page wears the work view's glass. */

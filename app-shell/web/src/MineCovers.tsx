@@ -2,7 +2,7 @@ import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Filter, Found, useSift } from './Filter.js';
 import type { Does, Stand } from './stands.js';
 import { Bench } from './Bench.js';
-import { BIG, benchOf } from './bench.js';
+import { BIG, benchOf, type BenchAt } from './bench.js';
 import { Piles, Small } from './Piles.js';
 import { SIDE } from './sidework.js';
 import type { Cover, LineNode, PageInfo, Pile } from './api.js';
@@ -72,7 +72,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** Who can open one of theirs, and what sets it to them alone or to everyone. */
   stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; /** The one whose switch is up: what is on its way needs no other word there. */ onSwitch: (id: string | null) => void;
   empty?: ReactNode;
-  /** In place of `empty`, where the Lounge has a work to begin from (Begins.tsx). */ begins?: ReactNode;
+  /** In place of `empty`, where the Lounge has a work to begin from (Begins.tsx); on a wide window it is given its place on the bench. */ begins?: (at: BenchAt | null) => ReactNode;
   /** What they played of others, beside a first work that stands alone. */ rows?: ReactNode;
   /** Puts a file of theirs in Mine; none signed out. */
   upload?: ReactNode;
@@ -172,7 +172,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** What stands around the one laid out: its group's others. */
   const kin = kinOf(all, cover?.tr);
   const plays = usePlaying(awake && !over && clear);
-  const big = useSyncExternalStore(onBig, () => matchMedia(BIG).matches), bench = big && !sift.found && !boards.length && covers.length > 0 && room.w > 0;
+  const big = useSyncExternalStore(onBig, () => matchMedia(BIG).matches), bench = big && !sift.found && !boards.length && (covers.length > 0 || Boolean(begins && !given.length)) && room.w > 0;
   // The mark, the face and what stands with them go up with the works; the bar stays, and the works show through its glass.
   useEffect(() => {
     const root = document.documentElement, away = (): void => { root.style.removeProperty('--mine-y'); root.removeAttribute('data-bench'); };
@@ -189,7 +189,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   return <div className="covers" ref={box}>
     {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
       {!sift.found && !bench && all1}{!sift.found && !bench && ask}
-      {!covers.length && !given.length ? begins : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
+      {!covers.length && !given.length ? begins?.(bench ? benchOf(room.w, room.all, !rows) : null) : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
         : bench ? <Bench rows={rows} at={(lone) => benchOf(room.w, room.all, lone)} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
         : <Piles rows={rows} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onVersion={onVersion} />}
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
