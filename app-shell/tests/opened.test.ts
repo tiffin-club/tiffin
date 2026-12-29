@@ -39,7 +39,8 @@ describe('the app opens on the first work, already coming to life', () => {
     expect(app).toMatch(/lounge\.find\(\(p\) => p\.id === held\.current\) \?\? arrivalOf\(/);
     expect(app).toMatch(/setLounge\(\(was\) => stand\(ordered \?\? was, false\)\)/);
     expect(app).toMatch(/\[opening, setOpening\] = useState\(lounge\.length > 0\);/); // a first visit has nothing kept: the mark, then the card's picture
-    expect(app).toMatch(/if \(lounge\.length\) lift\.current\.now\(\);/);
+    // The kept Lounge is drawn already: the mark leaves at once. Where the app opens on the objets (opening/open.ts), they stand until the first work's picture is there.
+    expect(app).toMatch(/if \(lounge\.length\) \{ const p = document\.documentElement\.dataset\.open === undefined \? null : [^;]*; if \(p\) lift\.current\.after\(pictured\(p\.cover && shotFor\(p\.cover\)\)\); else lift\.current\.now\(\); \}/);
   });
   it('lays a colour under the opening, never a picture', () => {
     const run = (search: string, kept: Record<string, string>) => {
@@ -67,7 +68,7 @@ describe('the app opens on the first work, already coming to life', () => {
     expect(src('src/App.tsx')).toMatch(/\[FRONT, first\?\.cover && shotFor\(first\.cover\)\]/);
   });
   it('the next work loads once the one on screen has drawn, and a picture stands in only for a page that does not draw', () => {
-    expect(src('src/InPlace.tsx')).toMatch(/const run = may && \(waits \? stood : begun\.current \|\| staged <= upTo\) \? may : null;/);
+    expect(src('src/InPlace.tsx')).toMatch(/const goes = may && \(waits \? stood : begun\.current \|\| staged <= upTo\) \? may : null;/);
     expect(src('src/InPlace.tsx')).toMatch(/\[upTo, setUpTo\] = useState\(0\)/);
     expect(src('src/styles.css')).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{ \.strip\[data-opening\][^}]*animation: card-late 360ms var\(--ease\) both; \} \}/);
   });

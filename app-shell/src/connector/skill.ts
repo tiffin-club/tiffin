@@ -78,7 +78,7 @@ curl -sS ${origin}/mcp -H 'authorization: Bearer <access_token>' -H 'content-typ
 - data: window.__INITIAL_DATA__; tiffin.live((data, said) => {}); set_page_data({id, data, personal})
 - translation: ${TRANSLATION_FACT}
 - clock: window.tiffinTime(t, d); window events tiffinhold | tiffinresume | tiffinseek (event.detail.t)
-- state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}; tiffin.supports(name) -> boolean
+- state: tiffin.action({key: value}) -> tiffin.load() = {data, mine}, once window.tiffinOnStage (window event tiffinstage, event.detail.on); before it both reject: Error#code OFF_STAGE; tiffin.supports(name) -> boolean
 - ask: tiffin.ask(words, {label}) in a tap -> {ask} | Error#code: the person sees your words and presses Send, to their own AI alone. In a chat's card: NOT_HERE, so offer a copy there
 - take_ask: with id -> {ask, page, title, words, label}; call it again at once with id and working "one short line" so they see you are on it, and again as it moves
 - ask words: 1 to 300 characters, as they would say it: "Make the next chapter from Angle B." | "Make the next chapter." | "Change this trip to May 3 to 6."; never a page id, making instructions or a long prompt

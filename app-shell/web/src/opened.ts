@@ -6,7 +6,8 @@ import type { Sigs } from './signals.js';
  * The app opens straight on the Lounge's first work, already coming to life (owner 2026-12-22: a still of the last visit's
  * card stood alone, then stopped under the header, then played, and was another work once that one was read). The Lounge as
  * it last came is kept on the device and stands at the first draw, so its first page loads at once; the feed's answer comes in under it
- * without changing the work on screen. Until the page draws, its colour stands there, never a picture of it. DOM-free.
+ * without changing the work on screen. Before it stand the objets of the sign-in, for as long as its first picture is on its way
+ * (opening/open.ts); where they do not, its colour, never a picture of it. DOM-free.
  */
 export const LOUNGE = 'tiffin.lounge';
 /** The colour the next opening stands on, read by public/look.js before the first paint. */

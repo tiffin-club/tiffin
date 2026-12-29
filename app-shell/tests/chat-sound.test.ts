@@ -19,7 +19,7 @@ class Ctx { state = 'running'; currentTime = 0; destination = new End(this); cre
 class Offline extends Ctx {}
 
 function frame(name: string | undefined) {
-  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
+  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; vol = 1; get volume(): number { return this.vol; } set volume(v: number) { this.vol = v; } get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
   const N = class extends Node_ {}, posts: { tiffin: string }[] = [], clips: Media[] = [];
   Object.defineProperties(N.prototype, { connect: { value: Node_.prototype.connect, writable: true }, disconnect: { value: Node_.prototype.disconnect, writable: true } });
   let added: ((l: { addedNodes: unknown[] }[]) => void) | null = null;
@@ -63,7 +63,8 @@ describe('a page in a chat starts silent, by the name its frame was given', () =
     expect([song.real, song.muted, film.real, film.muted]).toEqual([true, false, true, true]);
     f.sound(true); expect([song.real, film.real]).toEqual([false, true]);
     film.muted = false; expect([film.real, film.muted]).toEqual([false, false]);
-    f.sound(false); expect([song.real, film.real, film.muted]).toEqual([true, true, false]);
+    // It goes out over FADE_MS (src/play/sound.ts), and is muted then; the page's own volume is as the page has it all the while.
+    f.sound(false); await new Promise((r) => setTimeout(r, 200)); expect([song.real, film.real, film.muted, song.volume]).toEqual([true, true, false, 1]);
   });
 
   it('says it has something to be heard only when it has: a film that is muted by its page has not', () => {
@@ -85,30 +86,38 @@ describe('a page in a chat starts silent, by the name its frame was given', () =
     expect((o.to[0] as Gain).gain.value).toBe(1); expect(song.real).toBe(false);
   });
 
-  it('in the app, whose frame has no such name, it sounds from the start, and a card\'s word is nothing to it', () => {
+  it('in the app, whose frame has no such name, nothing of this is done', () => {
     for (const name of [undefined, '', 'play']) {
       const f = frame(name), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c), song = new f.Media();
       o.connect(c.destination); void song.play(); f.sound(false);
-      expect((o.to[0] as Gain).gain.value).toBe(1); expect(song.real).toBe(false); expect(f.posts).toEqual([{ tiffin: 'audio' }]);
+      expect(o.to).toEqual([c.destination]); expect(song.real).toBe(false); expect(f.posts).toEqual([{ tiffin: 'audio' }]);
     }
   });
 });
 
 /* Owner 12-28: "the dictation … the precision is really worse". The work's own sound went into the microphone with their voice (web/src/hearing.ts). */
 describe('while the person speaks over a work in the app', () => {
-  it('it is silent and plays on, and is heard again as they finish', () => {
-    const f = frame(undefined), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c), song = new f.Media(), film = new f.Media(); film.muted = true;
-    o.connect(c.destination); void song.play(); void film.play(); const g = o.to[0] as Gain, clip = f.clips[0]!;
-    f.sound(true, undefined, 'hush');
+  const faded = (): Promise<void> => new Promise((r) => setTimeout(r, 200));
+  it('it is silent and plays on, and is heard again as they finish', async () => {
+    const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c), song = new f.Media(), film = new f.Media(); film.muted = true;
+    o.connect(c.destination); void song.play(); void film.play(); f.sound(true); await faded(); const g = o.to[0] as Gain, clip = f.clips[0]!;
+    expect([g.gain.value, song.real, song.vol]).toEqual([1, false, 1]);
+    f.sound(true, undefined, 'hush'); await faded();
     expect([g.gain.value, song.real, song.muted, song.paused, c.state]).toEqual([0, true, false, false, 'running']);
     // What it starts meanwhile is silent too, and the session its sound holds is not let go.
     const next = new f.Media(), late = new (f.w.AudioContext as typeof Ctx)(), p = f.node(late); void next.play(); p.connect(late.destination);
     expect([next.real, (p.to[0] as Gain).gain.value, clip.paused]).toEqual([true, 0, false]);
-    f.sound(false, undefined, 'hush');
-    expect([g.gain.value, song.real, next.real, film.real, (p.to[0] as Gain).gain.value]).toEqual([1, false, false, true, 1]);
+    f.sound(false, undefined, 'hush'); await faded();
+    expect([g.gain.value, song.real, song.vol, next.real, film.real, (p.to[0] as Gain).gain.value]).toEqual([1, false, 1, false, true, 1]);
+  });
+  it('one that is not the one to be heard stays silent as they finish', () => {
+    const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination);
+    f.sound(true, undefined, 'hush'); f.sound(false, undefined, 'hush'); expect((o.to[0] as Gain).gain.value).toBe(0);
+    // Come on the stage while they speak, it is heard once they have finished.
+    f.sound(true, undefined, 'hush'); f.sound(true); expect((o.to[0] as Gain).gain.value).toBe(0); f.sound(false, undefined, 'hush'); expect((o.to[0] as Gain).gain.value).toBe(1);
   });
   it('what it was speaking waits and goes on; and only the app may say it', () => {
-    const f = frame(undefined), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination);
+    const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination); f.sound(true);
     f.w.speechSynthesis.speak({ volume: 1 }); f.sound(true, {}, 'hush'); expect([(o.to[0] as Gain).gain.value, f.speech.join()]).toEqual([1, '']);
     f.sound(true, undefined, 'hush'); f.sound(true, undefined, 'hush'); f.sound(false, undefined, 'hush'); expect(f.speech).toEqual(['pause', 'resume']); expect(f.spoken).toHaveLength(1);
   });

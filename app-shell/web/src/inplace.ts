@@ -1,5 +1,5 @@
 /*
- * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live, muted; the
+ * M1 (UI/UX review 12-21, Kiwon approved D6): the Lounge plays in place. The card on screen runs its page live; the
  * next two down are loaded and held (owner 12-23), and on a wide stage the one before too, so it is there, drawn, as the turn begins;
  * every other card stays a poster. A page drawn crossfades over its poster. Focus (a slow press through the shield) is unchanged: there the page is touched. DOM-free.
  */
@@ -73,13 +73,18 @@ export const turnIn = (f: { src: string; contentWindow: { postMessage(m: unknown
 };
 /** Hears each change of it (for useSyncExternalStore). */
 export const onRead = (f: () => void): (() => void) => { readers.add(f); return () => { readers.delete(f); }; };
+/** Where a browser may translate the app's page and not what is in its frames (bypage.ts): all but Firefox, which reads a work in its frame by itself, and an app on an iPhone's Home Screen, which has no such button. */
+export const pageTurns = (): boolean => {
+  const { document, navigator } = globalThis as { document?: object; navigator?: { userAgent?: string; standalone?: boolean } };
+  return Boolean(document) && !/Firefox\//.test(navigator?.userAgent ?? '') && navigator?.standalone !== true;
+};
 /**
  * The page's address in a card: the same play route Focus opens, so the browser keeps one copy. It names the page's
  * version, so a page changed under the same link is a new address and a phone never plays its copy of the old one
- * (owner 12-21: Focus showed an iPhone the old page). Beside the tongue it says whether this browser translates on the device (translator.ts).
+ * (owner 12-21: Focus showed an iPhone the old page). Beside the tongue it says whether this browser has the work's lines told to it to translate (translator.ts).
  */
 export const playSrc = (id: string, key?: string, safe?: string, v?: number, /** An earlier version of it, for its maker, or by its name a change that waits for them. */ was?: number | string, hl = tongue): string => {
-  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`, ...('Translator' in globalThis ? ['here=1'] : [])] : [])];
+  const q = [...(safe ? [`tfsafe=${safe}`] : []), ...(v ? [`v=${v}`] : []), ...(was ? [`was=${was}`] : []), ...(key ? [`k=${encodeURIComponent(key)}`] : []), ...(hl ? [`hl=${hl}`, ...('Translator' in globalThis || pageTurns() ? ['here=1'] : [])] : [])];
   return `/play/${id}${q.length ? '?' + q.join('&') : ''}`;
 };
 

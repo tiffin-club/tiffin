@@ -15,7 +15,8 @@ import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers
 import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
+import { frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
+import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/sent.js';
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
@@ -520,6 +521,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (reads && 'error' in reads) return [reads, 400];
   const terms = termsOf(b);
   if ('error' in terms) return [terms, 400];
+  // Its words in other tongues (src/tongue/sent.ts): read by the same checks as the page's own.
+  const sent = b.translations === undefined || b.translations === null || b.translations === '' ? undefined : sentOf(b.translations);
+  if (sent === null) return [{ error: 'BAD_TRANSLATIONS' }, 400];
+  const elsewhere = saidIn(sent);
   if (finished) {
     // What the work said before stays with who paid for it: a credit is not lost to the word its first update is asked for.
     const waits = prior?.change.terms.provenance, all = saidOver(waits !== undefined ? waits : was ? (await shownTerms(env.DB, was.id)).provenance : null, terms.provenance);
@@ -559,7 +564,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // S1 hygiene, in the html, before any file is fetched or a box is woken (src/make/hygiene.ts): a secret refuses.
   const clean = hygiene(html);
   // And its data: no secret, resident number or card number (src/make/private.ts).
-  const refused = [...clean.refuse, ...(newData ? privateFaults(b.data) : [])];
+  const refused = [...clean.refuse, ...(newData ? privateFaults(b.data) : []), ...privateFaults(sent ?? null)];
   if (refused.length) return [{ error: 'CHECK_FAILED', faults: refused }, 422];
 
   const brought = await bringAll(html, list, get);
@@ -580,7 +585,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // S3 static purpose (src/make/purpose.ts): a page built to take a sign-in or a card is refused before the look, unless
   // a person upheld its appeal; an appeal sent with it is kept for a person to read (src/page/appeal.ts).
   const scripts = assets.filter((a) => /\.m?js$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes));
-  const meant = purpose(html, scripts);
+  const meant = purpose(elsewhere ? `${html}\n${elsewhere}` : html, scripts);
   if (meant.length) {
     const said = await appealed(env, personId, meant[0]!, html + '\n' + scripts.join('\n'), b.appeal);
     if (said !== 'allowed') return [{ error: 'CHECK_FAILED', faults: said === 'sent' || said === 'waiting' ? meant.map((f) => ({ ...f, says: said === 'sent' ? 'appeal received: a person looks at this page before it can go up; send it again unchanged later to see the answer' : 'the appeal is still waiting for a person; send it again unchanged later to see the answer' })) : said === 'upheld' ? meant.map((f) => ({ ...f, says: f.says.replace(/; if this is wrong.*$/, '; a person read the appeal and kept this refusal, which is final') })) : meant }, 422];
@@ -602,6 +607,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const fresh = !was && !takeOf ? await sameUpload(env, personId, by, tiffin.id, title, html, data, assets, hidden) : null;
   if (fresh && 'again' in fresh) {
     if (fresh.tiffin !== tiffin.id) await env.DB.prepare('DELETE FROM tracks WHERE id = ? AND made_at >= ? AND NOT EXISTS (SELECT 1 FROM pages WHERE track_id = tracks.id)').bind(tiffin.id, began).run();
+    if (sent && fresh.again === 'up') await followed(env, fresh.id, sent);
     return [fresh, 200];
   }
   const drop = async (): Promise<void> => { if (fresh) await Promise.resolve().then(() => env.R2.delete(fresh.claim)).catch(() => undefined); };
@@ -670,7 +676,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
     const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
-      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
+      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
@@ -678,7 +684,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     // opt-out): it waits for the owner's word only where the person asked to look at it first (`hold`) or where it names
     // something of somebody's own the work did not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
     const reaches = by.startsWith('app:') && await needsWord(env, was, by, true);
-    const brings = reaches && b.hold !== true ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
+    const brings = reaches && b.hold !== true ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
     const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || (reaches && (b.hold === true || brings.length > 0));
     if (looks || yours) {
       const name = nextName(), pipe = by.startsWith('app:') && b.pipe ? b.pipe as KeepAsked : prior?.change.pipe;
@@ -734,11 +740,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await keepTerms(env.DB, id, terms, now);
   // Its history begins (P0-2): version 1, the page as it was put up.
   await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: typeof b.change_description === 'string' && b.change_description.trim() ? oneLine(b.change_description) : LINES.publish(title), dataSha });
+  if (sent) await followed(env, id, sent);
   await kept(env.DB, tiffin.id, by, now);
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine, or goes by itself (above).
   // One whose look is still to come goes there once it passes.
   // By itself, ten minutes from now, unless the agent or tiffin's own reading saw something of somebody's own (byitself.ts).
-  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
+  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
   const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env), keepsMine = mayGo && await onlyMe(env.DB, personId);
   const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), kept: saysKeep(b), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
   if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now, auto.held);
@@ -813,7 +820,7 @@ interface Change {
   title: string; subtitle: string | null; cover: string | null; color: string; by: string; message: string | null; coverGiven: boolean;
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
-  /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked;
+  /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked; /** Its words in other tongues, sent with it (src/tongue/sent.ts). */ translations?: Sent;
 }
 interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean; /** What that one found. */ over?: Found | null }
 const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -821,11 +828,12 @@ const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.
 /** Puts a change in the page's place. */
 async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was: Row & { link_gen: number }, c: Change, body: { html: string; sent: string; assets: readonly Asset[]; data: string | null }, j: Judged): ReturnType<typeof changed> {
   // Read before it takes the page's place: a work that went to the Lounge by itself is out before anyone could see it (byitself.ts).
-  const kinds = c.day ? [] : await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}`, html: body.html, data: body.data, files: body.assets, credit: creditOf(c.terms.provenance) }, saidOf(c.b.personal) ?? []);
+  const kinds = c.day ? [] : await reread(env, was.id, { title: `${c.title}\n${c.subtitle ?? ''}\n${saidIn(c.translations)}`, html: body.html, data: body.data, files: body.assets, credit: creditOf(c.terms.provenance) }, saidOf(c.b.personal) ?? []);
   if (c.remix !== undefined) await allowRemix(env.DB, was.made_by, was.id, c.remix);
   if (c.print) await keepPrint(env, was.id, c.print, Date.now(), c.likeOf ?? null);
   if (c.reads) await env.DB.prepare('UPDATE pages SET datasets = ? WHERE id = ?').bind(c.reads.length ? JSON.stringify(c.reads) : null, was.id).run();
   const out = await changed(env, was, { ...c, ...body, ...j });
+  await followed(env, was.id, c.translations);
   // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
   if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
@@ -906,6 +914,22 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   const k = await linkKey(env, id, was.link_gen);
   return { ...manifestOf({ ...was, title: u.title, subtitle: u.subtitle, cover: u.cover, color: u.color, updated_at: now }, env.APP_ORIGIN ?? ''), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}),
     version, changed: { html: true, files: u.assets.length, data: u.data !== null, title: u.title !== was.title } };
+}
+
+/** A page's words in other tongues sent by themselves (src/tongue/sent.ts), read by the checks a page's own words are: the page stays as it is. */
+export async function putTranslations(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, v: unknown): Promise<{ ok: true } | { error: string; faults?: Fault[]; brings?: string[] }> {
+  const sent = sentOf(v), row = await rowOf(env.DB, id, placeOf(env));
+  if (!sent) return { error: 'BAD_TRANSLATIONS' };
+  if (!row || row.made_by !== personId || row.origin === SHARED || row.origin === 'journal') return { error: 'NOT_FOUND' };
+  const words = saidIn(sent), at = key(id, 'assets/'), scripts = (await namesOf(env.R2, at)).filter((f) => /\.m?js$/i.test(f.path));
+  const [html, ...code] = await Promise.all([key(id, 'index.html'), ...scripts.map((f) => at + f.path)].map(async (k) => (await (await env.R2.get(k))?.text()) ?? ''));
+  // A page an appeal let through, or one with nothing of the kind before, is judged by what these words bring.
+  const faults = [...privateFaults(sent), ...(purpose(html!, code).length ? [] : purpose(`${html}\n${words}`, code))];
+  if (faults.length) return { error: 'CHECK_FAILED', faults };
+  const brings = await bringsOwn(env, id, { title: `${row.title}\n${row.subtitle ?? ''}\n${words}` });
+  if (brings.length) return { error: 'BRINGS_OWN', brings };
+  await follow(env, id, sent);
+  return { ok: true };
 }
 
 /** An agent's fix to a page it put up: the same page, id and link, checked at the same gate as a new one (P0-1). */
@@ -1007,6 +1031,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
     record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
     kept(env.DB, row.track_id, by, now),
   ]);
+  await followed(env, id);
   // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
   if (got.length || apart) await leave();
   return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
@@ -1155,6 +1180,7 @@ export async function patchData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Page
   let noticed: number | null = null;
   if (sha !== prev.data && !SCHEDULED.has(by)) noticed = (await record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'New data' }, now, moved ? change : undefined)).change;
   else if (moved) noticed = await noted(env.DB, id, { ...change, at: now, by });
+  if (sha !== prev.data && !SCHEDULED.has(by)) await followed(env, id);
   if (moved) await copyTakes(env, personId, id, json, { ...change, line: pipe ? change.line : LINES.data(keys), at: now, by });
   await kept(env.DB, row.track_id, by, now);
   const k = await linkKey(env, id, row.link_gen);
@@ -1195,6 +1221,7 @@ export async function restoreData(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     sha !== prev.data ? record(env.DB, id, { ...prev, data: sha, by, via: viaOf(by), message: note ?? 'Data brought back' }, now, change).then((r) => r.change) : noted(env.DB, id, { ...change, at: now, by }),
     kept(env.DB, row.track_id, by, now),
   ]);
+  await followed(env, id);
   return [answer(now, made), 200];
 }
 
@@ -1224,6 +1251,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.R2.delete(key(id, 'sent.html'));
   await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   await record(env.DB, id, { ...prev, html: sha, sent: null, files: { ...prev.files, ...files }, by: 'tiffin', via: 'system', message: 'Made better by tiffin' }, now, { via: 'system', line: LINES.system });
+  await followed(env, id);
   // What it is about stays as its upload said (tags.ts): only what the html is like is read again.
   const was = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = was?.cat ? { cat: was.cat, ...(was.tags ? { tags: was.tags } : {}), ...(was.aud ? { aud: was.aud } : {}) } : undefined;
@@ -1557,7 +1585,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       const one = fileOf(file) === DARK_NAME && !(await env.R2.head(key(id, 'assets/' + DARK_NAME))) ? COVER_NAME : fileOf(file);
       // A file of a change its maker is shown; what the change does not hold is the page's (src/page/next.ts).
       const own = apart && one ? nextAsset(id, apart[1]!, one) : null;
-      const at = own && await env.R2.head(own) ? own : key(id, 'assets/' + one), since = request.headers.get('if-range');
+      // tiffin's own shot of it in the tongue asked for (src/tongue/front.ts), where there is one.
+      const hl = one === COVER_NAME && !apart ? tongueOf(url.searchParams.get('hl') ?? '') : null, put = hl && frontAt(id, hl);
+      const at = own && await env.R2.head(own) ? own : put && await env.R2.head(put) ? put : key(id, 'assets/' + one), since = request.headers.get('if-range');
       let asked = request.headers.has('range');
       let o = type ? await env.R2.get(at, asked ? { range: request.headers } : {}) : null;
       // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.

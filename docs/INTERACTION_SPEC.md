@@ -28,7 +28,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 
 1. **Open tiffin.** Always the Lounge: the newest work they have not read first and largest under the header, the next row in
    sight below it, and the rest in rows with no end (two across on a phone, three on a tablet, five on a computer; `feed.ts`).
-   It scrolls, up and down. Where the scroll rests one work plays in its card, muted, and takes no touch (owner 12-21, `inplace.ts`); one of
+   It scrolls, up and down. Where the scroll rests one work plays in its card, heard (below), and takes no touch (owner 12-21, `inplace.ts`); one of
    each of the next two rows is loaded and held. With reduced motion each is its picture. Its name, its maker and `⋯` stand under a
    work and the header has a place of its own: nothing of the app's lies over a work. `⋯` opens its menu at the foot, with the rail's own actions
    first; no rail stands in the grid, and a finger that rests there does no more than a tap (owner 12-25).
@@ -45,16 +45,24 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
    Mine's place, with the others of its group around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
-3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still muted and
+3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work
    or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
+   It is one page all the way (owner 12-28, `lent.ts`): the card, the reel, the whole screen, the hands and the grid again show the same frame, never loaded again, so what it plays goes on.
+   Where works turn as paper, a cube or a fade, with reduced motion, and for a work of slides, the reel loads its own.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 **Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`
 top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
 pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
 name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
+leaves the whole screen, out of the hands too. Over a game it is away only while the game is in the hands.
+**What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser
+asks for (a scroll alone is none); from then on each work sounds as it comes, with nothing to press. It goes on without a break into its card, the whole screen, the hands and back. One left
+goes out over about 110 ms and is then stopped; a page's own `<audio>` or `<video>` stops at once on an iPhone, which lets no page set its volume. Under a sheet, in Mine and in the Index it is silent.
+One switch, `Sound`, turns all of it off and on and is kept on the device: at the right foot of a card that plays, and beside `⋯` in the whole screen, only where the work has something to be heard.
 
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
    `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
@@ -111,8 +119,8 @@ name, and by the keys. Over a game, Pause and the hand stand only while its mark
 
 | State | Who owns the finger | Chrome | In / out |
 | --- | --- | --- | --- |
-| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, muted and untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it in the grid (owner 12-19). | The default. |
-| **A · The reel** (12-25) | **The app.** One work fills the screen and plays, muted and untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; on a tap the work stands back, with the rail and its place around it. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
+| **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it in the grid (owner 12-19). | The default. |
+| **A · The reel** (12-25) | **The app.** One work fills the screen and plays, untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; on a tap the work stands back, with the rail and its place around it. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
 | **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. `✕` and `⋯` stay at the two sides of the foot, and the line between them where the page leaves it room; the rest stands around the work once that is set back. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club: the person's own page, 12-22, and a work open to spin-offs, 12-26) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Words may be spoken: the microphone is tapped, what is heard stands in the line as it is said, and a rest sends it; `✕` drops it, `↑` sends it at once. Over someone else's work the first words make a spin-off, which comes up as the next page once it is drawn, the work itself one page back. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, `/`, or the microphone beside `✕`, which comes down listening. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
@@ -198,6 +206,12 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
   height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags; the ease is
   `cubic-bezier(.32, .72, 0, 1)` over 500 ms or less.
+- **The app's opening** (`opening/open.ts`, `cuts.ts`, `land.ts`): on a device that knows the Lounge, and back from signing in, the
+  objets stand one after another on one spot, never three changes in a second, the eye going along sideways through every cut,
+  until the first work's picture is there; seen for .3 s at least, then the picture stands in the last one's place and opens into the
+  first card in .5 s. A press, a key or a wheel goes to the Lounge from then on and ends it. It only fades where that card is not
+  what is seen. Less motion: one stands still, then fades. A reload in the same window shows it only where the wait passes .4 s; a
+  machine that draws without its graphics, never.
 - **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
   goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the

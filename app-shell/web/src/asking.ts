@@ -40,6 +40,8 @@ export const isQuiet = (a: Ask, now = Date.now()): boolean => a.state === 'taken
 
 /** An app that was sent one takes it by itself, in this long; after it, the ask is offered by hand again. */
 export const TOLD_MS = 3 * 60_000;
+/** What is said next goes with this ask: one is at it, or it was only just sent. One nobody took in that long is let be, and what is said is an ask of its own. */
+export const takesMore = (a: Ask, now = Date.now()): boolean => a.state === 'taken' || (a.state === 'waiting' && now - Math.max(a.at, a.told?.at ?? 0) < TOLD_MS);
 /** The asks to hand to an AI: what waits and was sent to none, or was not taken; and what one took and went quiet on. */
 export const toHand = (asks: readonly Ask[], now = Date.now()): Ask[] => asks.filter((a) => (a.state === 'waiting' && !(a.told && now - a.told.at < TOLD_MS)) || isQuiet(a, now));
 

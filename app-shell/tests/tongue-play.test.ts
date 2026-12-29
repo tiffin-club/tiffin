@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SESS } from '../src/account/auth.js';
 import { pages } from '../src/page/bundle.js';
 import { linkKey } from '../src/page/link.js';
-import { wordsDue } from '../src/tongue/keep.js';
+import { isWords, wordsDue } from '../src/tongue/keep.js';
 import { world, put } from './tongue-world.js';
 
 /*
@@ -97,7 +97,7 @@ describe('a play in another tongue', () => {
     expect(await (await w.get('/api/pages/pg_bbbbbbbbbbbb/words?hl=ja')).json()).toEqual({ words: {}, wait: false });
     // Nothing is sent for, and what waits from before is let go of.
     w.raw.prepare("INSERT INTO page_words (page_id, version, engine, state, asked, next_at, at) VALUES ('pg_aaaaaaaaaaaa', 1, 'x', 'waiting', '[\"ja\"]', 1, 1)").run();
-    expect([await w.make('pg_aaaaaaaaaaaa', 'ja'), await wordsDue(w.env), w.sent, w.calls.length - asked]).toEqual(['idle', [], [], 0]);
+    expect([await w.make('pg_aaaaaaaaaaaa', 'ja'), await wordsDue(w.env), w.sent.filter(isWords), w.calls.length - asked]).toEqual(['idle', [], [], 0]);
   });
   it('is the page as it was sent where there is no key', async () => {
     const w = await open({ ANTHROPIC_API_KEY: undefined }); w.page('pg_aaaaaaaaaaaa', { lounge: true });

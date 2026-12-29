@@ -57,12 +57,12 @@ try {
   };
   await app.locator('.face[data-face="lounge"][data-on] .work:first-child [data-page="first"]').waitFor({ timeout: 8000 }).catch(() => fail('the Lounge does not open on the newest page not yet read'));
   await app.locator('.work:not(:first-child) .card').first().waitFor({ state: 'attached' });
-  // M1 (D6, owner 12-21): the card on screen plays its page in place, muted and untouchable; the press stays the card's.
+  // M1 (D6, owner 12-21): the card on screen plays its page in place, untouchable; the press stays the card's.
   const live = app.locator('.face[data-face="lounge"] .card-live');
   await live.first().waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the Lounge card on screen does not play in place'));
   if (await live.first().evaluate((f) => getComputedStyle(f).pointerEvents) !== 'none') fail('the page in place takes the card\'s touches');
-  // It may go fullscreen once it is grown into Focus (#907, the same frame goes on), never start sound by itself.
-  if (/autoplay/.test((await live.first().getAttribute('allow')) ?? '')) fail('the page in place may make sound');
+  // The same frame goes on into the whole screen (#907) and may sound there, and starts silent under its name (src/play/sound.ts; what is heard: lounge-sound.e2e.mjs).
+  if ((await live.first().getAttribute('name')) !== 'tiffin-app') fail('the page in place does not start silent');
   if (await app.locator('.player-stage iframe').count()) fail('a Focus page plays in the Lounge');
   // The Lounge scrolls up and down, and has no end (magazine.ts). A wheel or a swipe across moves nothing there, and never turns the cube to Mine.
   {
@@ -187,13 +187,14 @@ try {
   await over();
   if (!(await turned())) fail('Turn over on the front did not turn it to the back');
 
-  // 3c. In Focus one sideways turn goes to the next work, by paper unless chosen otherwise (owner 2026-12-20): only a sweep from the screen's edge
-  //     turns it; Ctrl with → and ← do the same (Previous and Next left ⋯, owner 2026-12-20).
+  // 3c. In the work's hands the edges of the screen are the work's too, and a sweep from one turns nothing; Ctrl with → and ← go to the
+  //     next work and back.
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
-  if ((await app.locator(ON + '.edge').count()) !== 2) fail('Focus has no edges to sweep from');
+  if (await app.locator(ON + '.edge').count()) fail('an edge of the screen is kept from the work in its own hands');
   const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
-  await sweep(386, 120);
-  await named('ridge').catch(() => fail('a sweep from the right edge did not go to the next work: ' + app.url()));
+  const stood = app.url(); await sweep(386, 120); await app.waitForTimeout(700); if (app.url() !== stood) fail('a sweep from the right edge took the work out of the hands');
+  await app.keyboard.press('Control+ArrowRight');
+  await named('ridge').catch(() => fail('Ctrl+→ did not go to the next work: ' + app.url()));
   await app.waitForTimeout(500);
   if (!(await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus')))) fail('the turn led out of Focus');
   // A mouse that only passes over an edge, nothing pressed, moves nothing (owner 12-23: the work before lay over the game being played and stayed).

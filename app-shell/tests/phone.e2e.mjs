@@ -15,7 +15,7 @@ const fail = (m) => { throw new Error(m); };
 const { bridgeModule } = await import('../scripts/build-bridge.mjs');
 const BRIDGE = JSON.parse(bridgeModule().match(/= (".*");\n$/)[1]);
 const SANDBOX = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors " + BASE;
-const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = '.reel .leaf[data-rel="0"] .card-live', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
+const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LIVE = ':is(.reel .leaf[data-rel="0"] .card-live:not(.card-hole), .card-live[data-lent="0"])', TAKEN = '.card-live[data-focus]', OWN = '.player-stage iframe[aria-hidden="false"]';
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 
 async function phone(sheet = 'sent') {
@@ -84,10 +84,12 @@ try {
     const has = await f.evaluate(() => window.__has);
     if (!has.wakeLock || !has.sensors || !has.share || !has.clipboard || !has.geolocation || !has.camera || !has.microphone || has.bluetooth) fail(`${way}: the page was told ${JSON.stringify(has)}`);
     await is(1, 'in Focus'); await shot(p.app, `${way}-1-kept-on`);
-    // 2. Under the pause menu there is none, and it comes back by itself.
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is(0, 'under the pause menu');
-    await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(400); await is(1, 'after the pause');
-    if (await f.evaluate(() => window.__lock.released)) fail(`${way}: the page's own lock did not outlive a pause`);
+    // 2. Under the pause menu there is none, and it comes back by itself. In the reel the work's hands have no menu: one press leaves them.
+    if (way === 'link') {
+      await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await is(0, 'under the pause menu');
+      await p.app.keyboard.press('Enter'); await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(400); await is(1, 'after the pause');
+      if (await f.evaluate(() => window.__lock.released)) fail(`${way}: the page's own lock did not outlive a pause`);
+    }
     // 3. The phone lets it go: the page hears so, and may ask again.
     await p.app.evaluate(() => window.__locks.at(-1).release()); await p.app.waitForTimeout(100);
     if (!(await f.evaluate(() => window.__lock.released))) fail(`${way}: the page was not told its lock was let go`);
@@ -98,8 +100,8 @@ try {
       await p.app.waitForTimeout(1800); await is(1, 'after a restart');
     }
     // 5. Left, none.
-    await p.app.keyboard.press('Escape'); await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click();
-    await p.app.locator('.pause').waitFor({ state: 'detached', timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
+    await p.app.keyboard.press('Escape'); if (way === 'link') { await p.app.locator('.pause').waitFor({ timeout: 2000 }); await p.app.locator('.pause-leave').click(); }
+    await p.app.locator('.app:not([data-focus])').waitFor({ timeout: 3000 }); await p.app.waitForTimeout(600); await is(0, 'after leaving');
     await p.ctx.close();
   }
   };

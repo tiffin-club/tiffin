@@ -27,7 +27,7 @@ export function Notice({ note, onDone }: { note: Note | null; onDone: () => void
     <span><b>{note.title}</b>{note.line && <span>{note.line}</span>}</span>
     <button className="notice-stop tap" type="button" aria-label="Stop: keep it in Mine" onClick={away(note.stop)}>Stop</button>
   </div>;
-  const drop = <button className="notice" data-who={note.who ? '' : undefined} type="button" role="status" data-leaving={leaving ? '' : undefined} onClick={away(note.onTap)}>
+  const drop = <button className="notice" translate="no" data-who={note.who ? '' : undefined} type="button" role="status" data-leaving={leaving ? '' : undefined} onClick={away(note.onTap)}>
     {note.who && (note.who.picture ? <img className="notice-who" src={note.who.picture} alt="" referrerPolicy="no-referrer" /> : <i className="notice-who" aria-hidden="true" style={{ background: tintOf(note.who.name) }}>{note.who.name.slice(0, 1).toUpperCase()}</i>)}
     {note.mark && <img className="notice-mark" src="/wordmark.png" alt="tiffin" width="55" height="24" />}
     {note.color && <i className="swatch" style={note.cover ? { background: `${note.color} center 30% / cover url("${note.cover}")` } : { background: note.color }} aria-hidden="true" />}

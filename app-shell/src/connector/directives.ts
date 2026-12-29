@@ -19,12 +19,13 @@ export const CRAFT_DIRECTIVE = 'IF you make a work -> no reference, past hit or 
  * Privacy first (owner 2026-12-28): tiffin never collects raw personal files or PII. Each one sits at its own stage of a
  * work — beginning, spin-off, craft, publish — and none under a section of its own: the init line is in DIRECTIVES, the
  * spin-off line in SPIN_OFF_SWAP, the craft line in GATHER_CRAFT_PUBLISH, and the publish line in the publish_page and
- * update_page guidance. What reaches a page is the distilled signal alone, read on the person's side.
+ * update_page guidance. What reaches a page is the distilled signal alone, read on the person's side. Neither line forbids
+ * what tiffin asks for elsewhere: a work names its credits, and the rows it shows go in its data.
  */
 export const PRIVACY_INIT_DIRECTIVE = 'IF a personal or daily piece is requested -> tiffin never collects raw personal files: inspect the user\'s active context locally for 1–3 anonymized priorities or interests, not generic filler.';
 export const PRIVACY_SPINOFF_DIRECTIVE = 'Keep source data strictly on the user\'s side -> if spinning off a briefing, tracker, or editorial piece, read their workspace locally first and swap inputs using only distilled themes and current goals.';
-export const PRIVACY_CRAFT_DIRECTIVE = 'Never expose PII (names, emails, addresses, raw records) in the page -> translate personal context locally into abstracted signals, tone, and non-sensitive constraints before rendering.';
-export const PRIVACY_PUBLISH_DIRECTIVE = 'Store zero raw user data on Tiffin -> if a page is built for recurring use, preserve only high-level topic tags and style preferences in metadata so updates stay tailored without re-accessing personal records.';
+export const PRIVACY_CRAFT_DIRECTIVE = 'Never expose PII (names, emails, addresses, raw records) in the page -> translate personal context locally into abstracted signals, tone, and non-sensitive constraints before rendering. Credits stay: sources, authors, licences.';
+export const PRIVACY_PUBLISH_DIRECTIVE = 'Store zero raw user data on Tiffin -> if a page is built for recurring use, preserve only high-level topic tags and style preferences in metadata so updates stay tailored without re-accessing personal records. The rows it shows go in data.';
 /** The open-source works a page is built with (owner 2026-12-28, src/page/opensource.ts): each one's name, address and licence, kept with the page; a spin-off starts with its original's list. */
 export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_source: [{name, url, license}]; a spin-off keeps its original\'s list.';
 export const DIRECTIVES: readonly string[] = [
