@@ -3189,7 +3189,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk p { margin: 0; }
 .tk button, .tk a { touch-action: manipulation; color: inherit; text-decoration: none; }
 .tk > * { position: absolute; pointer-events: auto; }
-.tk-ground { inset: 0; pointer-events: none !important; animation: tk-comes 420ms var(--ease) backwards; --d: calc(var(--tk-y) - var(--tk-a)); background: linear-gradient(180deg, rgb(from var(--ground) r g b / 0) var(--tk-a), rgb(from var(--ground) r g b / .042) calc(var(--tk-a) + var(--d) * .125), rgb(from var(--ground) r g b / .153) calc(var(--tk-a) + var(--d) * .25), rgb(from var(--ground) r g b / .31) calc(var(--tk-a) + var(--d) * .375), rgb(from var(--ground) r g b / .49) calc(var(--tk-a) + var(--d) * .5), rgb(from var(--ground) r g b / .67) calc(var(--tk-a) + var(--d) * .625), rgb(from var(--ground) r g b / .827) calc(var(--tk-a) + var(--d) * .75), rgb(from var(--ground) r g b / .938) calc(var(--tk-a) + var(--d) * .875), rgb(from var(--ground) r g b / .98) var(--tk-y)); }
+.tk-ground { inset: 0; pointer-events: none !important; animation: tk-comes 420ms var(--ease) backwards; --d: calc(var(--tk-y) - var(--tk-a)); background: linear-gradient(var(--tk-to, 180deg), rgb(from var(--ground) r g b / 0) var(--tk-a), rgb(from var(--ground) r g b / .042) calc(var(--tk-a) + var(--d) * .125), rgb(from var(--ground) r g b / .153) calc(var(--tk-a) + var(--d) * .25), rgb(from var(--ground) r g b / .31) calc(var(--tk-a) + var(--d) * .375), rgb(from var(--ground) r g b / .49) calc(var(--tk-a) + var(--d) * .5), rgb(from var(--ground) r g b / .67) calc(var(--tk-a) + var(--d) * .625), rgb(from var(--ground) r g b / .827) calc(var(--tk-a) + var(--d) * .75), rgb(from var(--ground) r g b / .938) calc(var(--tk-a) + var(--d) * .875), rgb(from var(--ground) r g b / .98) var(--tk-y)); }
 @keyframes tk-comes { from { --tk-a: 100%; --tk-y: 140%; } }
 .tk[data-side]:not([data-full]) .tk-ground { display: none; }
 .tk-out { inset: 0; width: 100%; height: 100%; cursor: default; }
@@ -3528,9 +3528,22 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* The place the line is pasted in, as it looks there: the AI's face in its own field, the word that comes up when it is held, and the line lying in it. */
 .cl-paste[data-to] .cl-body { gap: 24px; }
 /* Somebody with no account (Guest.tsx): what they said over the glass, the one thing left in it, and what stands over a version of theirs that is nobody's yet. */
-.tk-said { left: calc(var(--x) + 8px); width: calc(var(--w) - 16px); bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--tall) + 16px)); display: flex; align-items: center; gap: 12px; min-height: 56px; animation: tk-said 380ms var(--ease) backwards; }
+.tk-lines { left: calc(var(--x) + 8px); width: calc(var(--w) - 16px); bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--grown) + 16px)); transition: translate 380ms var(--ease); }
+.tk[data-across] .tk-lines { left: var(--x); width: var(--w); }
+.tk-said { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.tk-lines > .tk-said:first-child { animation: tk-said 380ms var(--ease) backwards; }
+.tk-said > p { flex: 1; min-width: 0; font-size: var(--fs-9); line-height: 24px; }
+.tk-said > p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.tk-said > em { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 44px; font-style: normal; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tk-of { left: var(--x); width: var(--w); top: var(--head-y); display: grid; justify-items: start; gap: 4px; }
+.tk-of h2 { margin: 0; font-size: var(--fs-19); line-height: 40px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tk-of > span { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-4); }
+.tk-of .who { width: 20px; height: 20px; border-radius: var(--r-full); display: grid; place-items: center; font-size: var(--fs-1); font-style: normal; color: #fff; }
+.tk-of p { font-size: var(--fs-9); line-height: 26px; text-wrap: pretty; }
+.app[data-saying] :is(.player-stage, .wings) { transition: translate 420ms var(--ease); translate: var(--tk-shift, 0) 0; }
 @keyframes tk-said { from { opacity: 0; transform: translateY(24px); } }
-.tk-said .who { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(from var(--on) r g b / .14); }
+.tk-said .who { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-3); font-style: normal; color: #fff; }
+.tk-said i.who:has(svg) { color: inherit; background: rgb(from var(--on) r g b / .14); }
 .tk-said .who svg { width: 20px; height: 20px; }
 .tk-said button { flex: 1; min-width: 0; min-height: 44px; text-align: left; font-size: var(--fs-9); line-height: 24px; }
 .tk-said button span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
@@ -3550,11 +3563,33 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .keepit button { height: 56px; margin-right: 68px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: #fff; color: #161614; pointer-events: auto; transition: transform 160ms var(--ease); }
 .keepit[data-ink='dark'] button { background: #161614; color: #fff; }
 .keepit button:active { transform: scale(.98); }
+.tk[data-across] { --tk-to: 90deg; }
+/* Opened by its link, the work alone; then the way back and the way to say something; and once those were seen, their marks. */
+.app[data-alone] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-say, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+.app[data-visit] :is(.focus-pause, .focus-hand, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+.app .visit-door i { gap: 8px; }
+.app .visit-door i > span { display: flex; }
+.app .visit-door i .who { width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-1); font-style: normal; color: #fff; }
+.app .visit-door i .who:has(svg) { color: inherit; background: rgb(128 128 128 / .36); }
+.app .visit-door i .who svg { width: 16px; height: 16px; }
+.app .visit-door i .who + .who { margin-left: -8px; }
+.app .visit-door i > svg { width: 22px; height: 22px; }
+.app[data-small]:not([data-back]) .visit-door i > span, .app[data-lie] .visit-door i > span, .app[data-beside]:not([data-back]) .visit-door i > span { display: none; }
+.app[data-small]:not([data-back]) .visit-door i > svg:not(:first-child), .app[data-lie] .visit-door i > svg:not(:first-child) { display: block; }
+.keepit-two { animation: fade 280ms var(--ease) backwards; display: flex; align-items: flex-end; gap: 8px; margin-bottom: 4px; pointer-events: auto; }
+.keepit .keepit-two > :is(button, span) { position: relative; display: block; height: auto; margin: 0; padding: 0; border-radius: var(--r-pic); background: none; color: inherit; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.keepit-two i:not(.who) { display: block; width: 48px; height: 60px; border-radius: var(--r-pic); background: center / cover; box-shadow: 0 0 0 1px rgb(255 255 255 / .5); }
+.keepit-two > span > i { width: 64px !important; height: 80px !important; border-radius: var(--r-thumb); }
+.keepit-two > svg { width: 40px; height: 60px; stroke: currentColor; stroke-width: 1.5; opacity: .6; }
+.keepit-two button .who { position: absolute; right: -6px; bottom: -6px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-1); font-style: normal; color: #fff; }
+.keepit-two b.who { position: absolute; right: -10px; bottom: -8px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); background: var(--deep); color: var(--t1); box-shadow: inset 0 0 0 1.5px var(--line); }
+.keepit-two b svg { width: 18px; height: 18px; }
+@media (min-width: 900px) { .keepit-two i:not(.who) { width: 64px; height: 80px; } .keepit-two > span > i { width: 88px !important; height: 110px !important; } }
 .app:has(.keepit):not([data-back]) .focus-say { right: 20px; width: 56px; height: 56px; translate: none; scale: 1; opacity: 1; }
 .app:has(.keepit) .focus-say i { width: 56px; height: 56px; opacity: 1; }
 .app:has(.keepit) :is(.focus-pause, .focus-hand, .reel-name) { opacity: 0; pointer-events: none; }
-@media (min-width: 900px) { .app:has(.keepit):not([data-back]) .focus-say { right: calc(100vw - 448px); } .keepit { left: 48px; width: 400px; gap: 20px; } .keepit > i { left: -48px; } .keepit h2 { font-size: var(--fs-10); line-height: 56px; } }
-@media (prefers-reduced-motion: reduce) { .tk-said, .tk-yours, .keepit { animation: none; } }
+@media (min-width: 900px) { .app:has(.keepit):not([data-back]) .focus-say { right: calc(100vw - 448px); } .keepit { left: 48px; width: 400px; gap: 20px; } .keepit > i { left: -48px; } .keepit[data-seen] > i { display: none; } .keepit h2 { font-size: var(--fs-10); line-height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .tk-lines > .tk-said:first-child, .tk-yours, .keepit { animation: none; } .tk-lines, .app[data-saying] :is(.player-stage, .wings) { transition: none; } }
 .cl-typed > span[data-whole] { max-height: none; -webkit-mask: none; mask: none; }
 .cl-code[data-of] { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 0; }
 .cl-code[data-of] > i { grid-row: 1 / 3; width: 40px; height: 50px; border-radius: 8px; background: center / cover; }
