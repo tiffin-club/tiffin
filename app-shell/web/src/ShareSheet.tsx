@@ -62,7 +62,8 @@ export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onC
     more: () => { void shareLink(navigator, { title: page.title, url: at }).then((d) => { if (d === 'failed') onFail(at); else if (d !== 'cancelled') went(d === 'copied' ? 'link' : 'more'); }); },
   };
   const story = sheets && (!made || navigator.canShare?.({ files: [made] }));
-  const ways: [Way, JSX.Element, string][] = [['link', <Chain />, 'Copy link'], ...(touch ? [...(onHome ? [['home', <Pin />, 'Home Screen']] : []), ['msg', <Say />, 'Messages'], ...(story ? [['story', <Story />, 'Story']] : []), ['save', <Down />, 'Save'], ...(sheets ? [['more', <Ellipsis />, 'More']] : [])] : [['mail', <Mail />, 'Email'], ['save', <Down />, 'Save picture']]) as [Way, JSX.Element, string][]];
+  const texts = [['msg', <Say />, 'Messages']], tale = story ? [['story', <Story />, 'Story']] : [];
+  const ways: [Way, JSX.Element, string][] = [['link', <Chain />, 'Copy link'], ...(touch ? [...(onHome ? [['home', <Pin />, 'Home Screen'], ...tale, ...texts] : [...texts, ...tale]), ['save', <Down />, 'Save'], ...(sheets ? [['more', <Ellipsis />, 'More']] : [])] : [['mail', <Mail />, 'Email'], ['save', <Down />, 'Save picture']]) as [Way, JSX.Element, string][]];
   return <><button className="share-veil" type="button" aria-label="Close" tabIndex={-1} onClick={onClose} />
     <div className="share" role="dialog" aria-modal="true" aria-label={`Share ${name}`} ref={sheet} tabIndex={-1}>
       <div className="share-card"><i style={{ background: `${page.color}${page.cover ? ` center / cover url("${page.cover}")` : ''}` }} /><div><span><b>{name}</b>{of.maker && <span>{of.maker.name}</span>}</span><img src="/wordmark.png" alt="tiffin" /></div></div>

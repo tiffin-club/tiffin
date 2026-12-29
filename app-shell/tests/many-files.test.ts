@@ -8,6 +8,7 @@ import { unzip } from '../src/page/unzip.js';
 import { zip } from '../src/page/export.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
+import { told } from './told.js';
 
 /*
  * A built web app with many files (owner, 12-21: 46 works from claude.ai hit a cap of 40 files; a Vite or three.js build
@@ -204,9 +205,7 @@ describe('a zip of a built folder', () => {
     expect(start.inputSchema.properties.kind!.enum).toContain('bundle');
     const pub = tools.find((t) => t.name === 'publish_page')!;
     expect(pub.description).toMatch(/zip/);
-    const src = (await import('node:fs')).readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    const { DIRECTIVES_TEXT } = await import('../src/connector/directives.js');
-    expect(src).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
-    expect(DIRECTIVES_TEXT).toMatch(/start_page_upload \(kind bundle: one zip\)/);
+    const { instructions } = await told();
+    expect(instructions).toMatch(/start_page_upload \(kind bundle: one zip\)/);
   });
 });

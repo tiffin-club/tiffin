@@ -5,9 +5,12 @@ import { flushSync } from 'react-dom';
 import { reelFrame } from './lent.js';
 import { Sound } from './Sound.js';
 import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
-import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
+import { cubeAngle, cubeTransform, faceTransform, slotOf, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
+import { playTurn } from './cubeplay.js';
+import { SPRINGS } from './motion.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
 import { pin, pinAsked, pins } from './homescreen.js';
+import { forgetKept } from './kept.js';
 import { standalone, usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
@@ -228,23 +231,22 @@ export function App(): JSX.Element {
    * The face the cube shows: 'lounge' the Lounge, 'mine' the Profile. The app always opens on the Lounge ("이 앱에 들어오면
    * 무조건 라운지 먼저"). Only the pill turns it (owner 2026-12-20: "위에 버튼 누를때만";
    * a sweep or an overscroll never does, since it kept turning by itself). Restored from before #723: at rest the cube lies
-   * flat, a new face brings the 3D back at the old angle, then the cube turns a quarter and lies flat again.
+   * flat, a new face brings the 3D back at the old angle and the cube turns a quarter from there, then lies flat again.
    */
   const [tab, setTab] = useState<Slot>('lounge');
   const [drawn, setDrawn] = useState<Slot>(tab);
   const [rest, setRest] = useState(true);
   const [turning, setTurning] = useState(false);
-  const CUBE_MS = 450;
-  useEffect(() => {
-    const next = afterTab({ tab, drawn, turning, leaning: false });
-    if (next !== 'turn') { setDrawn(tab); if (next === 'flat') setRest(true); return; }
-    setRest(false);
-    return startTurn(() => { setTurning(true); setDrawn(tab); }, { request: (f) => requestAnimationFrame(f), cancel: (id) => cancelAnimationFrame(id) });
-  }, [tab]);
-  useEffect(() => {
-    if (!turning) return;
-    const t = setTimeout(() => { setTurning(false); setRest(true); }, CUBE_MS + 40);
-    return () => clearTimeout(t);
+  const CUBE_MS = SPRINGS.cube.ms, cube = useRef<HTMLDivElement>(null), cubeGoes = useRef<Turn | null>(null), cubeAt = useRef<number>(cubeAngle(tab));
+  // Said while drawing, so the box and its faces change in one frame: the turn begins with the press.
+  if (slotOf(tab) !== slotOf(drawn)) { setDrawn(tab); setRest(false); setTurning(true); }
+  // Pressed again on the way, it goes on from the angle and the speed it has.
+  useLayoutEffect(() => {
+    const to = cubeAngle(drawn);
+    if (!turning) { cubeGoes.current = null; cubeAt.current = to; return; }
+    const off = !cube.current || matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : playTurn(cube.current, cubeGoes.current = cubeTo(to, cubeGoes.current, cubeAt.current, performance.now()));
+    const t = setTimeout(() => { setTurning(false); setRest(true); }, off ? CUBE_MS + 40 : 0);
+    return () => { clearTimeout(t); off?.(); };
   }, [turning, drawn]);
   // What was read in Focus, on this device (read.ts): the Profile's archive, and the Lounge's featured page is the first not yet read. It is taken when the feeds come in, so nothing moves while the person looks.
   const [read, setRead] = useState<Read>(() => readOf(localStorage.getItem(READ)));
@@ -260,9 +262,9 @@ export function App(): JSX.Element {
   /** Escape from the whole screen leads back to where it was opened from; a work a link opened has its menu there. */
   const outNow = useRef(false); outNow.current = focused?.view === 'full' || Boolean(focused?.direct);
   const outOfFocus = (): void => { restWork(); wakeWork(); setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null)); };
-  // From the press on Back the work stands, not from the change it brings.
+  // From the press on Back, or on the Lounge or Mine, the work stands, not from the change it brings: the turn is the screen's alone.
   useEffect(() => {
-    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
+    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back, .tabs button')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
     addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true);
   }, []);
   /** The work screen: the work in its frame, with what is said and counted around it. */
@@ -1726,7 +1728,7 @@ export function App(): JSX.Element {
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed' || aboutLounge} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
-        <div className="cube" inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
+        <div className="cube" ref={cube} data-turning={turning || undefined} inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
@@ -1866,7 +1868,7 @@ export function App(): JSX.Element {
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
-      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}

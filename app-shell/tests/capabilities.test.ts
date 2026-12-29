@@ -348,9 +348,8 @@ describe('find_capabilities', () => {
     // Names to choose from, never a rule on how a page is made (owner 12-21).
     expect(JSON.stringify(CHANGE) + line).not.toMatch(/\b(must|never|always)\b/i);
     expect(CHANGE.how).toMatch(/any other movement, or none, is as welcome/);
-    // Whose a drag is, as the bridge decides it (axis: claimed ? ... along ? turns : "keep"): the turning way is the app's while browsing.
+    // Whose a drag is, as the bridge decides it (tests/turn-axis.test.ts, in a browser): the turning way is the app's while browsing.
     expect(CHANGE_MOVES.find((m) => m.name === 'time scrub')!.on_tiffin).toMatch(/opened whole[\s\S]*every drag[\s\S]*While people browse, the way the app turns is the app's/);
-    expect(readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8')).toMatch(/if \(inside\(\)\) \{[\s\S]*?axis = claimed \? \(scrolls \|\| settling \? "no" : along \? turns : "keep"\)/);
     // The clock it points at is the one the bridge listens for, told in the frame.
     const clock = CHANGE_MOVES.find((m) => m.name === 'timeline play')!.on_tiffin!;
     for (const w of ['tiffinTime', 'tiffinhold', 'tiffinresume', 'tiffinseek']) { expect(clock).toContain(w); expect(FRAME.in_the_page.clock).toContain(w); }

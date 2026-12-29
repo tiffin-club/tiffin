@@ -260,6 +260,7 @@ One web app an agent made, played on one screen: its html, its own files and its
 change. It may be anything a page can be (a game, a tool, a story, a 3D scene); tiffin asks for no front or back, no
 motion and no source link, and gives that only as advice. It plays sandboxed, reaching no server, and draws nothing of
 the Chrome but its own controls in its own look.
+What it keeps in localStorage stays on the person's device between visits, and tiffin is never sent it (`web/src/kept.ts`).
 _Avoid_: vista, post, slide, card, mini app
 
 **Chrome**:
