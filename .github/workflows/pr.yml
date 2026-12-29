@@ -105,3 +105,5 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/hand-corner.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node tests/came-share.e2e.mjs
+        if: ${{ !cancelled() }}

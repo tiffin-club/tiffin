@@ -78,6 +78,7 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
    playing on, seen smaller and never laid out anew. What is the app's stands around it on tiffin's own ground, and nothing of it lies on the work or on another part:
    the rail at its right (Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps Favorite, Details, Hide, Move to Mine, Delete, or Report),
    the pause above it, the work's place under it (`Place.tsx`: its name, its tiffin, 16/40, and a button each way), and the line at the foot. There is no panel.
+   A work that has just changed is the same: what it was is in the line, and the picture of it over its corner and the switch beside it wait until the work has the screen again.
    **Its versions** (`LineStrip.tsx`, `docs/SPIN-OFF-LINE.md`) lie where its place stands, brought by the cards on the rail, its name or its Details: a press on one plays it there, a sweep along the work
    goes along them, and what is typed next is said over the one on the stage.
    A press on the work, or Escape, gives it the whole screen again; a sweep along it turns to the next work, as the two buttons do.
