@@ -1,4 +1,4 @@
-# Temporary: what the app hears, before and after, by recorded speech. Never merged.
+# Temporary: speaking over a work, in the whole app on its real worker. Never merged.
 name: ask-shots
 on:
   push:
@@ -6,31 +6,25 @@ on:
 permissions:
   contents: read
 jobs:
-  hear:
+  e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        is: [before, after]
-        lang: [ko_kr, en_us]
+        ref: [main, fix/hearing-over-a-work]
+        of: [speak, talk, hush, lounge-sound, card-sound]
     defaults:
       run:
         working-directory: app-shell
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.is == 'before' && 'main' || 'fix/hearing-over-a-work' }}" }
-      - uses: actions/checkout@v4
-        with: { path: h }
+        with: { ref: '${{ matrix.ref }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: app-shell/package-lock.json }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: cp -r ../h/app-shell/hear hear && npm ci
+      - run: npm ci
       - run: |
           npm i --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-          pip install -q numpy soundfile faster-whisper
-      - run: python hear/clips.py ${{ matrix.lang }} /tmp/clips
-      - run: node hear/run.mjs /tmp/clips
-      - run: python hear/score.py /tmp/clips ${{ matrix.is }}-${{ matrix.lang }}
+          npm run build
+      - run: node tests/${{ matrix.of }}.e2e.mjs
