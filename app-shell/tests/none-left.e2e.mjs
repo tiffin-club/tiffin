@@ -1,7 +1,7 @@
 // One agent at least (web/src/one-agent.ts), in a real browser on the real worker: a new account that leaves in the middle of connecting is
 // back at the same step, one whose agents are all gone is brought to connecting as they speak to a work, and what they said is kept.
 //   vite build && node tests/none-left.e2e.mjs        (SHOTS=<dir> to keep screenshots, SWAP=1 at a desk)
-import { check, two, until, work } from './two.mjs';
+import { check, two, work } from './two.mjs';
 
 const { BASE, sql, ana, connect, put, done } = await two(8871);
 try {
@@ -21,13 +21,15 @@ try {
   // Its keys run out.
   sql('DELETE FROM app_tokens');
   await ana.play(boats); check(await room.count() === 0, 'with none left, a work is there to watch all the same');
-  await ana.app.waitForTimeout(3000); await ana.open().catch(async (e) => { await ana.shot('4-fail'); console.log(await ana.app.evaluate(() => JSON.stringify({ app: document.querySelector('.app').cloneNode().outerHTML, rail: [...document.querySelectorAll('.rail')].map((r) => [r.cloneNode().outerHTML, r.offsetWidth, getComputedStyle(r).visibility]), more: document.querySelector('.focus-more')?.cloneNode().outerHTML }))); throw e; }); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
+  const speak = async (words) => { await ana.app.locator('.focus-more').click(); await ana.app.getByRole('button', { name: 'Change it', exact: true }).click(); await ana.line.fill(words); await ana.app.keyboard.press('Enter'); };
+  await speak('Make the sea warmer');
   await room.waitFor({ timeout: 10000 }); await ana.app.waitForTimeout(1500); check(await room.getByRole('button', { name: 'Back to the work' }).isVisible(), 'as they speak to it, they are brought to connecting'); await ana.shot('4-none-left');
   await pair.click(); await line.waitFor(); await ana.app.waitForTimeout(800); await ana.shot('4-line'); check(await over(), 'here too the line hangs over it'); await ana.app.keyboard.press('Escape'); await line.waitFor({ state: 'detached' }); check(await room.count() === 1, 'Escape puts the line away, and the screen stays');
   await ana.app.keyboard.press('Escape'); await room.waitFor({ state: 'detached' });
-  check((await ana.stage())?.id === boats && await ana.says() === 'No AI connected yet', 'one Escape, and the work is there with what they said: ' + await ana.says()); await ana.shot('5-kept');
-  await ana.app.getByRole('button', { name: 'Connect your AI' }).first().click(); await room.waitFor();
+  const kept = () => ana.app.evaluate(async (id) => JSON.stringify(await (await fetch(`/api/pages/${id}/asks`, { credentials: 'same-origin' })).json()).includes('Make the sea warmer'), boats);
+  check((await ana.stage())?.id === boats && await kept(), 'one Escape, and the work is there, what they said kept'); await ana.shot('5-kept');
+  await speak('And the boats slower'); await room.waitFor({ timeout: 10000 });
   connect(ana); await room.waitFor({ state: 'detached', timeout: 10000 });
-  await ana.back(); await until(async () => await ana.says() === 'Not with Claude yet', 'their words, and whose they are now'); check(true, 'connected, the work comes back by itself, and their words go on'); await ana.shot('6-on');
+  check((await ana.stage())?.id === boats && await kept(), 'connected, the work comes back by itself, and their words are still there'); await ana.shot('6-on');
   check(!ana.errors.length, 'nothing broke: ' + ana.errors.join(' | '));
 } finally { await done(); }
