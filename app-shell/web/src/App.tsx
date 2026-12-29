@@ -80,6 +80,7 @@ import { Wash, Wings } from './Light.js';
 import { WorkView } from './WorkView.js';
 import { Heart, Back, Close, Halt, TouchHand, More as Ellipsis, UpDown, Voice, Wide } from './icons.js';
 import { Door } from './Door.js';
+import { lastOf, stateOf } from './talkplace.js';
 import { Camera, type Lens } from './Camera.js';
 import { Pause } from './Pause.js';
 import { titleParts } from './titleparts.js';
@@ -1226,6 +1227,7 @@ export function App(): JSX.Element {
   /** They turned to the page as it was: not where theirs is what another's was made from, and they have yet to play that. */
   const atWas = Boolean(turn?.turns && askFlip?.was && !(turn.ask?.by && !turn.ask.seen));
   /** The four faces their AI has before anything is made: it is met in the talk, by the button itself. */
+  const last = spoken && lastOf(spoken.mine), stands = last ? { is: stateOf(last, ais), who: last.app ?? last.told?.app ?? last.for ?? aiNow ?? null } : null;
   const atWork = turn?.is === 'waiting' || turn?.is === 'taken' || turn?.is === 'failed';
   /** It has just changed: the switch and what it was stand for it (Came.tsx), not a line. */
   const cameHere = Boolean(ownPage && askPage && (unkept || upped?.page === askPage.id || (cameLast && !cameLast.by && cameLast.made!.page === askPage.id && !cameLast.made!.check && (newsOf.has(cameLast.id) || cameLast.id === here))));
@@ -1738,7 +1740,7 @@ export function App(): JSX.Element {
         reach={own && !beheld.journal ? levelOf(beheld) : undefined} onReach={reachOf(beheld)}
         written={on !== 'mine' && (asWritten() || beheld.tongue || turnedHere(beheld.id)) ? { on: asWritten(), onTap: () => turnTongue(beheld) } : undefined}
         comments={commentable ? { count: countOf(beheld), thread: () => <Comments docked bare page={beheld} me={asMe} onClose={() => undefined} onCount={(n) => countNow(beheld.id, n)} onNeedSignIn={() => begin('hello')} /> } : undefined}
-        talkTo={says && !withHermes ? { busy: turn?.is === 'taken', draft: goesOn || !askPage ? '' : draftOf(askPage.id), app: aiNow ?? ais?.[0]?.name ?? null, onSay: () => askOver(), onSpeak: hears ? () => askOver(null, undefined, true) : undefined } : undefined}
+        talkTo={says && !withHermes ? { stands, draft: goesOn || !askPage ? '' : draftOf(askPage.id), app: aiNow ?? ais?.[0]?.name ?? null, onSay: () => askOver(), onSpeak: hears ? () => askOver(null, undefined, true) : undefined } : undefined}
         came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} onVersion={olderOf} onRestore={bringVersion} onWork={(id) => void kinTo(id)} onWhole={() => lineUnder(beheld)} />}
       {framed && !side && beheld && <WorkView page={beheld} came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} said={saidOf} liked={has('like')} onLike={() => mark('like', !has('like'))} talk={talk} onBack={() => (said ? unsaid.current() : backFromSeat())} onMore={() => setMore(true)} onPlay={playFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined}
         onRestore={own && older ? () => bringVersion(older) : undefined} onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} />}
@@ -1778,7 +1780,7 @@ export function App(): JSX.Element {
         {(p.maker || nth) && <span>{p.maker && <>{p.maker.picture ? <img src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</i>}{p.maker.name}</>}{nth && <em>{nth.at + 1} / {nth.works.length}</em>}</span>}<Paid by={p.paid} /></button>; })()}
       {cameNow && focus && !framed && !closed && !paused && !saying && <>{cameNow.picture && <><Over picture={cameNow.picture} on={wasOn} className="focus-over" /><Was key={cameNow.of} picture={cameNow.picture} className="focus-was" on={wasOn} onOn={setWasOn} over={cameNow.of} /></>}<Tell key={`tell ${cameNow.of}`} came={cameNow} className="focus-tell" over /></>}
       {/* The way to say what to change: their own AIs, joined to the work (Door.tsx), or Hermes, as the curtain comes down (StageTalk.tsx). */}
-      {(withHermes ? mayTalk && seated && hears : spoken && atFoot === 'door') && !closed && (withHermes ? <button className="focus-say tap" type="button" aria-label="Say what to change" onClick={() => { setPausedOn(null); talkOver(true); }}><i><Voice size={18} /></i></button> : <Door to={aiNow} ais={ais ?? []} waits={Boolean(!saying && askPage && draftOf(askPage.id))} busy={turn?.is === 'taken'} calls={goesOn} onPress={() => { setPausedOn(null); askOver(); }} onHold={hears ? (y) => { feel('tick'); askOver(null, undefined, true, false, y); } : undefined} />)}
+      {(withHermes ? mayTalk && seated && hears : spoken && atFoot === 'door') && !closed && (withHermes ? <button className="focus-say tap" type="button" aria-label="Say what to change" onClick={() => { setPausedOn(null); talkOver(true); }}><i><Voice size={18} /></i></button> : <Door to={aiNow} ais={ais ?? []} waits={Boolean(!saying && askPage && draftOf(askPage.id))} stands={stands} calls={goesOn} onPress={() => { setPausedOn(null); askOver(); }} onHold={hears ? (y) => { feel('tick'); askOver(null, undefined, true, false, y); } : undefined} />)}
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯: over the work as it happens, and under it once it is set back. */}
       {says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">{says}</div>}
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}

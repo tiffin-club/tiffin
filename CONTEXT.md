@@ -475,8 +475,8 @@ or answers it, until the person says it to another, which they may while it wait
 quiet. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press its face and choose another, or write "@" and its name.
 The field is one height, always: more than a line of words, and all that is heard, stands large on the screen itself, over the work's own colour as it comes up from the foot (web/src/vivid.ts).
-A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said and what came
-of it are told over it as they happen, and go once they are read; a change that waits for their word stays until they have answered it or called the work back. After that, and on
+A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said is on
+the door as it goes: told, the face of the AI it is with breathes; on it, three dots stand beside the face, and where the door is small it breathes. The words are in the talk behind it. A change that waits for their word stays over the work until they have answered it or called the work back. After that, and on
 every later visit, a dot on the ⋯ tells of it.
 Written or **spoken** (web/src/hearing.ts): spoken, the words stand on the screen as they are heard and go once the person has gone quiet, and a press on them makes
 them theirs to write on. The door is **held** to speak, and the field where no keys are up: let go, and the words go; let go further up, and they are taken back. With the keys up a finger held in the words is the phone's own, to paste and select with. Another work can be **put with** the one that plays (src/ask/second.ts): one of their own, or one in the Lounge whose maker lets others make spin-offs of it.

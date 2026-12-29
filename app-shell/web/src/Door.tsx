@@ -3,7 +3,7 @@ import { markFor } from './agents.js';
 import type { Ai, Mate } from './ais.js';
 import { sayGrows, sayShrinks } from './grows.js';
 import { Pen } from './icons.js';
-import { talkAt } from './talkplace.js';
+import { standSays, talkAt, type TalkState } from './talkplace.js';
 import { nameOf } from './madeby.js';
 
 /*
@@ -36,10 +36,16 @@ export function useHeld(on: ((y: number) => void) | undefined, /** The button dr
 }
 
 
-export function Door({ to, ais, busy, calls, waits, onPress, onHold }: { /** The one the words go to. */ to: string | null; ais: readonly Ai[]; /** One of them is at it. */ busy: boolean; /** What they said is on its way, or waits for them. */ calls?: boolean; /** Words about this work are written and not sent. */ waits?: boolean; onPress: () => void; /** Held, at this height; none where this place cannot hear. */ onHold?: ((y: number) => void) | undefined }): JSX.Element {
-  const first = to ?? ais[0]?.name ?? '', next = ais.find((a) => a.name !== first && markFor(a.name))?.name, says = `Change it with ${first ? nameOf(first) : 'your AI'}`, held = useHeld(onHold, true), a = markFor(first), b = next && markFor(next);
-  return <button className="focus-say door tap" type="button" data-busy={busy ? '' : undefined} aria-label={says} title={says} onClick={onPress} {...held}>
-    <i>{a ? <Mark d={a} /> : <Pen />}{busy ? <Dots /> : a && !calls && (waits ? <Pen className="door-pen" /> : b && <Mark d={b} />)}</i></button>;
+/** How what they said last over the work stands, on a button to the talk: the AI it is with, which breathes from the moment it is told, and three dots once it is on it. */
+export interface Stands { is: TalkState; who: string | null }
+export const busyOf = (s: Stands | null | undefined): 'told' | 'on' | undefined => (s?.is === 'told' || s?.is === 'on' ? s.is : undefined);
+/** Said to who hears the button, while there is something to say. */
+export const andStands = (says: string, s: Stands | null | undefined): string => (s && s.is !== 'done' && s.is !== 'stop' ? `${says}. ${standSays(s.is, s.who && nameOf(s.who))}` : says);
+
+export function Door({ to, ais, stands, calls, waits, onPress, onHold }: { /** The one the words go to. */ to: string | null; ais: readonly Ai[]; stands: Stands | null; /** What they said is on its way, or waits for them. */ calls?: boolean; /** Words about this work are written and not sent. */ waits?: boolean; onPress: () => void; /** Held, at this height; none where this place cannot hear. */ onHold?: ((y: number) => void) | undefined }): JSX.Element {
+  const busy = busyOf(stands), first = (busy && stands!.who) || (to ?? ais[0]?.name ?? ''), next = ais.find((a) => a.name !== first && markFor(a.name))?.name, says = `Change it with ${first ? nameOf(first) : 'your AI'}`, held = useHeld(onHold, true), a = markFor(first), b = next && markFor(next);
+  return <button className="focus-say door tap" type="button" data-busy={busy} aria-label={andStands(says, stands)} title={says} onClick={onPress} {...held}>
+    <i>{a ? <Mark d={a} /> : <Pen />}{busy === 'on' ? <Dots /> : a && !busy && !calls && stands?.is !== 'fail' && (waits ? <Pen className="door-pen" /> : b && <Mark d={b} />)}</i></button>;
 }
 /** It has what was said, and is at it: nothing of what it does is known until it says so. */
 export const Dots = ({ late = false }: { /** Under what it has already said, a moment after. */ late?: boolean }): JSX.Element => <span className="dots" aria-hidden="true" data-late={late ? '' : undefined}><i /><i /><i /></span>;

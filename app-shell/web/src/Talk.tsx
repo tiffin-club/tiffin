@@ -16,7 +16,7 @@ import { useVoice } from './PhoneAsk.js';
 import { backCloses } from './opener.js';
 import { Seconds } from './Second.js';
 import type { Ground } from './sidework.js';
-import { lastHeard, stateOf, talkAt, turnsOf, type TalkMode, type Turn } from './talkplace.js';
+import { lastHeard, lastOf, standSays, stateOf, talkAt, turnsOf, type TalkMode, type Turn } from './talkplace.js';
 
 /*
  * The talk with an AI over the work it is about (talkplace.ts): the work stays where it is and gives way to its own colour, and on that
@@ -60,7 +60,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const [ground, setGround] = useState<Ground | null>(null); useEffect(() => { let is = true; void groundFrom(cover, color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [cover, color]);
 
   /** What was said over it, the last last; words on their way to the server stand as they will. */
-  const mine = on?.mine ?? [], last = [...mine].sort((a, b) => b.at - a.at)[0], [going, setGoing] = useState<Turn | null>(null), all = turnsOf(mine), live = going ? [...all, going] : all;
+  const mine = on?.mine ?? [], last = lastOf(mine), [going, setGoing] = useState<Turn | null>(null), all = turnsOf(mine), live = going ? [...all, going] : all;
   const [second, setSecond] = useState(() => brought.get(page) ?? null);
   /** While they write or speak to it, what it says waits. */
   const still = useRef(live), writes = over && mode !== 'room'; if (!writes) still.current = live;
@@ -179,7 +179,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   useLayoutEffect(nudge);
 
   const lost = !going && last && (state === 'none' || state === 'mute'), way = lost ? wayOf(last, ais) : null, rest = lost ? ais.filter((a) => a.name !== app) : [], answers = mode === 'room' && !going && state === 'ask' ? last!.asking!.answers : mode === 'room' && state === 'fail' ? ['Try again'] : [];
-  const status = { told: `Told ${who}`, on: `${who} is on it`, ask: `${who} asks`, done: `${who} changed it`, none: 'Not picked up yet', mute: `${who} went quiet`, fail: `${who} stopped`, stop: 'Stopped' }[state], said = turn?.its.at(-1)?.said;
+  const status = standSays(state, who), said = turn?.its.at(-1)?.said;
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
   const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), shownAis = called ? called.ais : mates ?? ais;
   const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;

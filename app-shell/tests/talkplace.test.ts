@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ask } from '../web/src/asking.js';
-import { lastHeard, stateOf, talkAt, turnsOf, type TalkMode } from '../web/src/talkplace.js';
+import { lastHeard, lastOf, standSays, stateOf, talkAt, turnsOf, type TalkMode } from '../web/src/talkplace.js';
 
 /* The talk with an AI over a work (web/src/talkplace.ts): where it stands, as it was drawn, on a phone (390x844, keys 336) and at a desk (1440x900). */
 const box = (W: number, H: number, mode: TalkMode, room = false, full = false, keys = 0): number[] => { const p = talkAt(W, H, { mode, room, full, keys }); return [p.x, H - (p.low ?? 24) - p.tall, p.w, p.tall]; };
@@ -36,6 +36,7 @@ describe('what was said', () => {
     expect(stateOf(ask({ at: NOW - 1000 }), hears, NOW)).toBe('told'); expect(stateOf(ask({ at: NOW - 1000 }), [{ name: 'Claude' }], NOW)).toBe('none'); expect(stateOf(ask({ at: old }), hears, NOW)).toBe('none');
     expect(stateOf(ask({ state: 'taken', app: 'Claude', at: old, heard: NOW - 1000 }), hears, NOW)).toBe('on'); expect(stateOf(ask({ state: 'taken', app: 'Claude', at: old, heard: old }), hears, NOW)).toBe('mute');
     expect(stateOf(ask({ state: 'taken', app: 'Claude', at: old, heard: old, asking: { said: 'Gold?', answers: ['Yes', 'No'], at: old } }), hears, NOW)).toBe('ask');
+    expect(lastOf([ask({ id: 'ak_1', at: 1 }), ask({ id: 'ak_3', at: 3 }), ask({ id: 'ak_2', at: 2 })])?.id).toBe('ak_3'); expect([standSays('on', 'Claude'), standSays('none', 'Claude')]).toEqual(['Claude is on it', 'Not picked up yet']);
     expect(lastHeard(old, NOW)).toBe('Last heard 1 hour ago'); expect(lastHeard(NOW - 6 * 60_000, NOW)).toBe('Last heard 6 minutes ago');
   });
 });
