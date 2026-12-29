@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shareLink } from '../web/src/share.js';
+import { shareLink, xPost } from '../web/src/share.js';
 
 /*
  * Share on a window that cannot share (audit 12-10, hermes.tiffin.club: the button did nothing). Only a closed share sheet
@@ -31,5 +31,13 @@ describe('sharing a page', () => {
   it('says so when neither works', async () => {
     expect(await shareLink({}, link)).toBe('failed');
     expect(await shareLink({ share: reject('NotAllowedError'), clipboard: { writeText: reject('NotAllowedError') } }, link)).toBe('failed');
+  });
+});
+
+describe('a work taken to X', () => {
+  it('is its name and its link, whole, whatever is in them', () => {
+    const url = 'https://tiffin.club/?p=pg_0123456789ab&k=a%2Bb', at = new URL(xPost('Tides & 밀물 #1 100%', url));
+    expect(at.origin + at.pathname).toBe('https://x.com/intent/tweet');
+    expect([...at.searchParams]).toEqual([['text', 'Tides & 밀물 #1 100%'], ['url', url]]);
   });
 });

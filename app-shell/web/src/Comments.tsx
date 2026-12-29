@@ -127,7 +127,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     <Face name={r.name} picture={r.picture} size={reply ? 24 : 32} />
     <div className="c-body">
       <div className="c-meta"><b>{r.name}</b>{r.maker && <span>Maker</span>}{r.answeredIn && <span className="c-in">In v{r.answeredIn}</span>}</div>
-      <p className="c-text">{r.text}</p>
+      <p className="c-text" dir="auto">{r.text}</p>
       <div className="c-actions">
         <button type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><Heart on={r.liked} size={17} />{r.likes > 0 && <span>{r.likes}</span>}</button>
         <button type="button" onClick={() => { setTo({ id: parent.id, name: r.name }); field.current?.focus(); }}>Reply</button>
@@ -149,7 +149,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     <form className="c-compose" onSubmit={(e) => { e.preventDefault(); void post(); }}>
       {me ? <Face name={me.name} picture={me.picture} size={28} /> : <span className="c-face" style={{ width: 28, height: 28 }}><Person /></span>}
       {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
-      <input ref={field} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} placeholder={to ? 'Reply' : 'Say something'} aria-label="Comment" value={draft} autoFocus={write}
+      <input ref={field} type="text" dir="auto" enterKeyHint="send" autoComplete="off" maxLength={500} placeholder={to ? 'Reply' : 'Say something'} aria-label="Comment" value={draft} autoFocus={write}
         readOnly={!me} onClick={() => { if (!me) onNeedSignIn(); }} onChange={(e) => setDraft(e.target.value)} />
       <button className="c-send" type="submit" aria-label="Send" data-empty={draft.trim() ? undefined : ''} aria-disabled={draft.trim() ? undefined : true}><Send /></button>
     </form>

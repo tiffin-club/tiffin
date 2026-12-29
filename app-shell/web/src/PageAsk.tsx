@@ -38,7 +38,7 @@ export function PageAsk({ words, label, status, ai, gone, others, sending, error
   return <><button className="tap pf-veil" type="button" aria-label="Cancel" disabled={sending} onClick={press(onCancel)} />
     <div className="pf-sheet page-ask" role="dialog" aria-modal="true" aria-label={`${ai ? `Send to ${nameOf(ai)}` : 'Send to your AI'}${label ? `: ${label}` : ''}`} data-gone={gone ? '' : undefined} ref={sheet} tabIndex={-1}>
       <i className="page-ask-to">{ai && <Face key={ai} app={ai} />}</i>
-      <p className="page-ask-words" data-long={[...words].length > 100 ? '' : undefined}>{words}</p>
+      <p className="page-ask-words" dir="auto" data-long={[...words].length > 100 ? '' : undefined}>{words}</p>
       {said && <p className="page-ask-said" role="alert">{said}</p>}
       {step ? <button className="tap pf-yes" type="button" onClick={press(step.go)}>{step.name}</button>
         : gone ? <div className="page-ask-others">{others.map((n) => <button key={n} className="tap" type="button" disabled={sending} onClick={press(() => onTo(n))}><Face app={n} /><span>{nameOf(n)}</span></button>)}</div>

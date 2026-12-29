@@ -162,3 +162,15 @@ describe('a work made from another by what changes in it', () => {
     expect(text(await w.ai('Ben', 'get_page_source', { id: c, find: ['Ana'] }))).toMatch(/publish_page with made_from pg_[a-z0-9]+ and edits/);
   });
 });
+
+describe('publish_page without what every page needs', () => {
+  it.each([
+    [{}, /needs title and subject \(or tiffin, by its id\) too\. Send the same page again with them\./],
+    [{ subject: 'Boats' }, /needs title too\. Send the same page again with it\./],
+    [{ title: 'Mine' }, /needs subject \(or tiffin, by its id\) too\. Send the same page again with it\./],
+  ])('says all of it at once, before it is asked to be previewed: %j', async (said, why) => {
+    const w = await world(), [, c] = await w.boat(), n = w.kept.size; w.eyes(true);
+    const r = await w.ai('Ben', 'publish_page', { html: floorPage('<p>Ben</p>'), made_from: c, ...said });
+    expect(r.isError).toBe(true); expect(text(r)).toMatch(why); expect(w.kept.size).toBe(n);
+  });
+});

@@ -56,7 +56,7 @@ describe('works as they were written', () => {
   });
   it('have their own front back, though the work itself is read again without one', () => {
     const p = { id: 'a', title: 'Sky taxi', written: '하늘택시', tongue: true as const, cover: '/front.jpg?hl=en' };
-    // One read by its link says no front (linkedOf); the list read with it does.
+    // One that says no front keeps what the list read with it does.
     expect(renamed([p], [{ id: 'a', title: '하늘택시', cover: '/front.jpg' }, { id: 'a', title: '하늘택시' }])).toEqual([{ id: 'a', title: '하늘택시', cover: '/front.jpg' }]);
     expect(renamed([p], [{ id: 'a', title: '하늘택시' }])).toEqual([{ id: 'a', title: '하늘택시', cover: '/front.jpg?hl=en' }]);
     // Its name turns at once, its front once the picture has come: the place it has behind the details never stands empty.

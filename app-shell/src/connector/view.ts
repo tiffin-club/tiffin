@@ -262,7 +262,7 @@ export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), face
   function pillDraw(f) {
     var text = kept ? 'Shown to everyone' : was ? 'Before' : f.text || (fresh ? page.said || 'Changed' : ''), ways = el('div', 'ways'), turns = f.before && (f.change || f.is === 'done' || fresh) && !kept, words = el('div', 'words'), said = el('span', '', text), l = f.look && !was && !kept && (f.change || f.is === 'done' || fresh || (!text && (owed(f.look) || glance))) ? f.look : null, lines = el('div', 'lines');
     pill.hidden = !text && !l; pill.replaceChildren(); if (pill.hidden) return;
-    said.setAttribute('role', 'status');
+    said.setAttribute('role', 'status'); said.dir = 'auto';
     var way = function (label, does) { var b = press('', label, label, does); ways.append(b); return b; }, turnTo = was ? 'After' : 'Before';
     if (turns && f.before.picture) {
       var i = el('span', 'pic'), img = el('img'), b = press('was', turnTo, i, function () { flip(); }); img.alt = ''; b.setAttribute('aria-pressed', String(Boolean(was)));
@@ -296,7 +296,7 @@ export const FOOT_OVER = `  var base = el('div'), pill = el('div', 'pill'), face
     if (!form) {
       form = el('div', 'saying'); field = el('input'); strip = el('div', 'strip'); whom = el('label'); veil = press('veil', '', '', sayOut); veil.tabIndex = -1; veil.setAttribute('aria-hidden', 'true');
       var row = el('div', 'type'), send = press('send', 'Send', mark('M12 19V5M6 11l6-6 6 6'), function () { speak(field.value); }); send.hidden = true;
-      field.type = 'text'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.value = drafts[page.id] || '';
+      field.type = 'text'; field.dir = 'auto'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.value = drafts[page.id] || '';
       field.oninput = function () { if (page) drafts[page.id] = field.value; send.hidden = !field.value.trim(); }; field.oninput();
       whom.append(field, send); row.append(press('close', 'Back to the work', mark('M6 6l12 12M18 6L6 18'), sayOut), whom); form.append(strip, row); base.append(veil, form); base.setAttribute('data-saying', '');
       // One played with the hands waits for them.

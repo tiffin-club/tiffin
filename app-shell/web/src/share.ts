@@ -13,6 +13,9 @@ export async function shareLink(nav: Sharer, link: { title: string; url: string 
   try { await nav.clipboard!.writeText(link.url); return 'copied'; } catch { return 'failed'; }
 }
 
+/** X's own composer (its web intent), with a work's name and its link in it; the X app takes the address where a phone has it. */
+export const xPost = (name: string, url: string): string => `https://x.com/intent/tweet?text=${encodeURIComponent(name)}&url=${encodeURIComponent(url)}`;
+
 /*
  * What a page may hand to the phone's share sheet or the clipboard, by the app (phone.ts). The page says it, and the app reads
  * it: words of a length, an https link, and pictures that are pictures by their own first bytes, never by the name or type the

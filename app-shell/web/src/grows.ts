@@ -40,7 +40,7 @@ interface Saying { button: Element; look: Look; g: Glass; /** Where it stands no
 let saying: Saying | null = null;
 /** Each frame, with the ms since it began, until it says it is done. */
 function frames(each: (ms: number) => boolean): () => void { const t = performance.now(); let on = 0; const f = (): void => { if (!each(performance.now() - t)) on = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(on); }
-const ends = (s: Saying): void => { s.stop(); s.g.gone(); s.button.removeAttribute('data-grows'); for (const e of document.querySelectorAll('[data-lent]')) e.removeAttribute('data-lent'); if (saying === s) saying = null; };
+const ends = (s: Saying): void => { s.stop(); s.g.gone(); s.button.removeAttribute('data-grows'); for (const e of document.querySelectorAll('[data-melts]')) e.removeAttribute('data-melts'); if (saying === s) saying = null; };
 const begins = (button: Element): Saying | null => {
   const host = document.querySelector('.app'), now = boxOf(button); if (saying) ends(saying); if (calm() || !host || !now[2]) return null;
   const s: Saying = { button, look: lookOf(glassOf(button)), g: glass(host), now, stop: () => undefined }; button.setAttribute('data-grows', ''); return (saying = s);
@@ -50,7 +50,7 @@ const besideIt = (button: Element, [x, y]: Box): Element | null => [...button.pa
 
 /** The press begins: its left end is pulled. What it gives back lets it go, where no field has taken it over by then. */
 export function sayPulls(button: Element): () => void {
-  const s = begins(button); if (!s) return () => undefined; const from = s.now, beside = besideIt(button, from), next = beside && boxOf(beside), mark = glassOf(button).matches('i') ? glassOf(button) : button.querySelector(':scope > i'); beside?.setAttribute('data-lent', '');
+  const s = begins(button); if (!s) return () => undefined; const from = s.now, beside = besideIt(button, from), next = beside && boxOf(beside), mark = glassOf(button).matches('i') ? glassOf(button) : button.querySelector(':scope > i'); beside?.setAttribute('data-melts', '');
   s.stop = frames((ms) => { const p = pullAt(ms, from); s.now = p.box; s.g.put([p, ...(next ? [{ box: next }] : [])], s.look, s.look, 0); if (mark) s.g.mark(mark, p.box, 1); return ms > DRAW.pressMs; });
   return () => { if (saying === s && !s.drawn) lets(s); };
 }
@@ -62,7 +62,7 @@ function lets(s: Saying): void {
 /** The field is there: the glass draws out into it, wherever the keys have it, and what is written in it comes once there is room. */
 export function sayDraws(field: HTMLElement): void {
   const seen = (e: Element): boolean => e.getBoundingClientRect().width > 0, s = saying ?? ((b): Saying | null => (b ? begins(b) : null))([...document.querySelectorAll('.focus-say, .beside-talk')].find(seen)); if (!s) return; s.drawn = true;
-  const from = s.now, look = lookOf(field), mark = s.button.querySelector(':scope > i'); s.stop(); for (const e of document.querySelectorAll('[data-lent]')) e.removeAttribute('data-lent');
+  const from = s.now, look = lookOf(field), mark = s.button.querySelector(':scope > i'); s.stop(); for (const e of document.querySelectorAll('[data-melts]')) e.removeAttribute('data-melts');
   field.setAttribute('data-draws', '');
   s.stop = frames((ms) => {
     if (ms > DRAW.ms || !field.isConnected) { field.removeAttribute('data-draws'); field.style.removeProperty('--drawn'); ends(s); return true; }

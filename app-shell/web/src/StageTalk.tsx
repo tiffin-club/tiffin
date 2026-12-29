@@ -160,8 +160,8 @@ export function StageTalk({ page, hermes, waiting, onSpin, behind = false, awake
     {list?.kept && <p className="st-how">{howOf(list.kept)}</p>}
     <ol className="st-talk" aria-live="polite" aria-busy={going !== null || undefined}>
       {beats.map((b) => <li key={b.key} data-is={b.is} data-now={b.is === 'change' && b.now ? '' : undefined} data-why={b.is === 'change' && b.why ? '' : undefined}>
-        {b.is === 'ask' ? <p>{b.text}</p>
-          : b.is === 'words' ? <>{b.text && <p>{b.text}</p>}{b.made && <button className="st-act tap" type="button" onClick={() => onOpen({ ...b.made!, likes: 0 })}>Open {b.made.title}</button>}</>
+        {b.is === 'ask' ? <p dir="auto">{b.text}</p>
+          : b.is === 'words' ? <>{b.text && <p dir="auto">{b.text}</p>}{b.made && <button className="st-act tap" type="button" onClick={() => onOpen({ ...b.made!, likes: 0 })}>Open {b.made.title}</button>}</>
             : <><p><b>{b.text}</b><span>{whoOf(b.by)} · {ago(b.at)}</span></p>
               {b.why && seated && !asked && last === b && <button className="st-act tap" type="button" onClick={() => void say('Why did this change?')}>Why</button>}
               {b.way && <button className="st-act tap" type="button" disabled={going !== null} aria-label={`${b.now ? 'Undo' : 'Bring back'}: ${b.text}`} onClick={() => back(b)}>{b.now ? 'Undo' : 'Bring back'}</button>}</>}
@@ -180,7 +180,7 @@ export function StageTalk({ page, hermes, waiting, onSpin, behind = false, awake
         </div>
         : <form className="st-ask" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
           <HermesMark size={24} />
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={onSpin ? 'Change it, as your spin-off' : 'Ask, or change this page'} aria-label={onSpin ? 'Ask Hermes for your own spin-off of this page, and what to change in it' : 'Ask Hermes about this page, or what to change in it'} enterKeyHint="send" autoComplete="off" />
+          <input dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={onSpin ? 'Change it, as your spin-off' : 'Ask, or change this page'} aria-label={onSpin ? 'Ask Hermes for your own spin-off of this page, and what to change in it' : 'Ask Hermes about this page, or what to change in it'} enterKeyHint="send" autoComplete="off" />
           {text.trim() ? <button className="tap" type="submit" aria-label="Send"><i><Up /></i></button> : hears && <button className="tap" type="button" aria-label="Speak" onClick={start}><Mic /></button>}
         </form>
       : <button className="st-ask tap" type="button" onClick={onConnect}><HermesMark size={24} /><span>Connect Hermes</span></button>)}
