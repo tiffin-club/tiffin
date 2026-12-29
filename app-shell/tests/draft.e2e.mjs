@@ -8,13 +8,13 @@ import { createRequire } from 'node:module';
 import { passes } from './passes.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 8993, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname, WORDS = 'Make the sea warmer';
+const PORT = 8993, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname, WORDS = 'Make the sea warmer', TESTS = randomBytes(24).toString('hex');
 execSync('npx wrangler d1 migrations apply DB --local', { cwd: CWD, stdio: 'ignore' });
-const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: 'ignore', detached: true });
+const dev = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'STAGING_PASS:e2e', '--var', 'GOOGLE_CLIENT_ID:e2e', '--var', 'GOOGLE_CLIENT_SECRET:e2e', '--var', `TEST_KEY:${TESTS}`, '--var', `VAULT_SECRET:${randomBytes(32).toString('base64')}`, '--var', `APP_ORIGIN:${BASE}`], { cwd: CWD, stdio: 'ignore', detached: true });
 const up = async () => { for (let i = 0; i < 120; i++) { try { if ((await fetch(BASE + '/manifest.webmanifest')).ok) return; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 500)); } throw new Error('wrangler dev did not start'); };
 const FIELD = 'textarea[aria-label^="Say what to change"]', bad = [], browser = await chromium.launch(), phone = { viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' };
 const click = async (p, q) => { await p.locator(q).first().waitFor({ state: 'attached', timeout: 8000 }); await p.locator(q).first().evaluate((e) => e.click()); };
-const post = (p, path, body) => p.evaluate(async ([path, body]) => (await fetch(path, { method: 'POST', headers: { 'x-tiffin': '1' }, body: JSON.stringify(body) })).json(), [path, body]);
+const post = (p, path, body) => p.evaluate(async ([path, body, key]) => (await fetch(path, { method: 'POST', headers: { 'x-tiffin': '1', 'x-test-key': key }, body: JSON.stringify(body) })).json(), [path, body, TESTS]);
 const line = async (p) => { if (!await p.locator(FIELD).count()) await click(p, '.focus-say'); await p.locator(FIELD).waitFor({ timeout: 8000 }); return p.locator(FIELD); };
 /** A picture given with the words, as a finger gives it. */
 const PICTURE = { name: 'shore.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') };
@@ -35,6 +35,9 @@ try {
     'loaded anew': async (p) => { await write(p); await p.reload(); await p.locator('.app[data-focus]').waitFor(); await p.waitForTimeout(800); return p; },
     'the tab closed': async (p) => { await write(p); const ctx = p.context(); await p.close(); return open(ctx); },
     'the sign-in left': async (p) => { await toSignIn(p); await p.waitForTimeout(700); await p.locator('.reach-back').click(); await p.locator('.reach').waitFor({ state: 'detached' }); return p; },
+    // As from Google's own Cancel: its page is not opened, only where it would send them back.
+    'Cancel at Google': async (p) => { await toSignIn(p); const at = await p.locator('.reach a[href*="/auth/google/start"]').getAttribute('href'), r = await p.context().request.get(BASE + at, { maxRedirects: 0 }), state = new URL(r.headers().location).searchParams.get('state');
+      await p.goto(`${BASE}/auth/google/callback?error=access_denied&state=${state}`); await p.waitForTimeout(2000); if (!await p.locator('.app[data-focus]').count()) throw new Error('back at the front, not at the work'); return p; },
     'the tab closed at the sign-in': async (p) => { await toSignIn(p); const ctx = p.context(); await p.close(); return open(ctx); },
   };
   await Promise.all([...Object.entries(WAYS).map(async ([how, go], n) => { try {
@@ -46,8 +49,8 @@ try {
     await ctx.close();
   } catch (e) { bad.push(`${how}: ${e.message.split('\n')[0]}`); } }), (async () => { try {
     const ctx = await browser.newContext(phone), p = await open(ctx), asks = () => p.evaluate(async (id) => (await (await fetch(`/api/pages/${id}/asks`)).json()).mine.map((a) => `${a.words} + ${(a.files ?? []).map((f) => f.name)}`), id);
-    await toSignIn(p); await post(p, '/auth/test', {}); await post(p, '/api/age', { year: 1990 }); await post(p, '/api/join', {});
-    await p.goto(BASE + '/'); await p.locator('.signin.room[aria-label="Bring your agent"]').waitFor({ timeout: 15000 }); await p.waitForTimeout(800);
+    await toSignIn(p); const to = new URL(await p.locator('.reach a[href*="/auth/google/start"]').getAttribute('href'), BASE).searchParams.get('then') ?? '/'; await post(p, '/auth/test?then=' + encodeURIComponent(to), {}); await post(p, '/api/age', { year: 1990 });
+    if ((await post(p, '/api/join', {})).then !== `/?p=${id}`) bad.push('signed in: not sent back to the work'); await p.goto(BASE + to); await p.locator('.signin.room[aria-label="Bring your agent"]').waitFor({ timeout: 15000 }); await p.waitForTimeout(800);
     if ((await asks()).join('|') !== `${WORDS} + ${PICTURE.name}`) bad.push('signed in: asked ' + JSON.stringify(await asks())); await shot(p, 'in');
     await p.reload(); await p.waitForTimeout(3000); if ((await asks()).length !== 1) bad.push('signed in, loaded anew: asked again');
     if (await p.evaluate((id) => (localStorage.getItem('tiffin.drafts') ?? '').includes(id), id)) bad.push('sent, and still a draft');
