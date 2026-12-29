@@ -60,6 +60,11 @@ jobs:
       - run: npm i --no-audit --no-fund --no-package-lock
         working-directory: cside/box
       - run: CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()") node scripts/browser-tests.mjs
+      # Nothing of the app's lies on a work, nor takes a touch of its (web/src/rowed.ts): here, where there is time for it.
+      - run: npm run build
+        if: ${{ !cancelled() }}
+      - run: ONLY=phone node tests/off-the-work.e2e.mjs
+        if: ${{ !cancelled() }}
   # The plays the release holds a deploy to (release.yml), before the merge. One that fails leaves the others to be read.
   plays:
     runs-on: ubuntu-latest

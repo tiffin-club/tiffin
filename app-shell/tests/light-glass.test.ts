@@ -69,8 +69,8 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(css).not.toMatch(/:is\(\.focus-exit, [^)]*\)(?::active)? i::after/);
   });
   it('its marks turn graphite on a light page: those at the top by the page’s light, those at the foot by the foot’s', () => {
-    expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{ color: #161614; \}/);
-    expect(css).toMatch(/:root\[data-light-foot\] :is\(\.focus-pause, \.focus-hand:not\(\[aria-pressed='true'\]\)\) i \{ color: #161614; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{ color: #161614; \}/); expect(css).toMatch(/:root\[data-light-page\] \.focus-hand:not\(\[aria-pressed='true'\]\) i \{ color: #161614; \}/);
+    expect(css).toMatch(/:root\[data-light-foot\] \.focus-pause i \{ color: #161614; \}/);
   });
 
   it('has what stands around the work set back on tiffin\'s own ground, in the ink of the app\'s look: no plate, no glass, and never by the page\'s light', () => {

@@ -65,7 +65,7 @@ describe('a game in the hands', () => {
     expect(play([down(1), ['pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0 }]])).toEqual([true, false]);
   });
   it('and then nothing of the app\'s takes a press or shows; the hands off it, they come back', () => {
-    expect(css).toMatch(/\.app\[data-game\]\[data-chrome='off'\]\[data-hands\] :is\(\.focus-exit, \.focus-more, \.focus-sound\)\[data-on\]:not\(:focus-visible\)[^{]*\{ opacity: 0; pointer-events: none;/);
+    expect(css).toMatch(/\.app\[data-game\]\[data-chrome='off'\]\[data-hands\]:not\(\[data-row\]\) :is\(\.focus-exit, \.focus-more, \.focus-sound\)\[data-on\]:not\(:focus-visible\)[^{]*\{ opacity: 0; pointer-events: none;/);
     expect(css).toMatch(/\.app\[data-game\]\[data-hands\] \.pages \.edge \{ pointer-events: none; \}/);
     expect(app).toMatch(/export const HANDS_OFF = 2000;/);
   });
@@ -77,7 +77,7 @@ describe('the foot of a game is the game\'s', () => {
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\);/);
   });
   it('and the page is told no box at its foot', () => {
-    expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
+    expect(pages).toMatch(/if \(focusRef\.current && \(row \|\| gameRef\.current\)\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
   });
 });
 

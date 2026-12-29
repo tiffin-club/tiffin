@@ -109,23 +109,23 @@ describe.skipIf(!chromium)('a tap on the page: the way into Focus out of it, the
       expect(r.got).not.toContain('up');
     } finally { await p.close(); }
   });
-  it('in Focus a pull down from the top edge asks the app out; one from lower down stays the page\'s', async () => {
+  it('in Focus a pull down is the page\'s own wherever it begins, its top edge too', async () => {
     const p = await open(PLAYED);
     try {
       await p.tell({ tiffin: 'inside', on: true });
       await drag(p.cdp, [195, 300], [195, 600]);
       expect((await p.seen()).got).not.toContain('down');
       await drag(p.cdp, [195, 20], [195, 320]);
-      expect((await p.seen()).got).toContain('down');
+      expect((await p.seen()).got).not.toContain('down');
     } finally { await p.close(); }
   });
 });
 
 describe('the app goes into Focus by a tap on the page or its button, and its way back stands at the top right', () => {
-  it('the bridge\'s enter and down are the app\'s way in and out, never a toggle', () => {
+  it('the bridge\'s enter is the way in, never a toggle; the way out is the app\'s own row, and nothing the page tells', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(pages).toMatch(/m\.tiffin === 'enter'/);
-    expect(pages).toMatch(/m\.tiffin === 'down'/);
+    expect(pages).not.toMatch(/m\.tiffin === 'down'/); expect(pages).toMatch(/<Edge side=\"top\"[^\n]*onDown=\{\(\) => \{ if \(!document\.body\.hasAttribute\('data-player-open'\)\) outRef\.current\?\.\(\); \}\}/);
     expect(pages).not.toMatch(/'grip'|'up'/);
   });
 });

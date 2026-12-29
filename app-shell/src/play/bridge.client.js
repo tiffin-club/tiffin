@@ -379,7 +379,7 @@
 
   // Drag: a clearly sideways drag (the page turn) or vertical drag (the next tiffin) that scrolled nothing, on an element
   // the work does not claim, is the app's. Sideways drags carry dx, vertical ones dy.
-  var sy, sx, sc, claimed, axis, dy, dx, pts, lx = 0, ly = 0, fromTop = false;
+  var sy, sx, sc, claimed, axis, dy, dx, pts;
   // Which way the app turns this page's tab ({tiffin:'stage', turns}): up and down unless it says sideways.
   var turns = "y";
   addEventListener("message", function(e) {
@@ -437,7 +437,7 @@
   // drag, key, wheel and tap, as for a work that has entered itself (window.tiffinInside, which the page sets and the app never overwrites).
   // `game`: the app knows it for a game (its category says so), whether or not the page does.
   var focused = false, game = false;
-  // How far down the page a pull out of Focus may begin, and how long after Focus begins a tap is still the way in (a double tap).
+  // How far down a game its top edge reaches (`atTop`), and how long after Focus begins a tap is still the way in (a double tap).
   var TOP = 48, SECOND = 450;
   function inside() {
     return focused || !!window.tiffinInside;
@@ -551,13 +551,10 @@
     axis = null;
     dy = 0;
     dx = 0;
-    lx = 0;
-    ly = 0;
     pts = [[e.timeStamp, sy]];
     sc = scrolls(e.target);
     claimed = owns(e.target);
     settling = glides(e.target, e.timeStamp);
-    fromTop = t.clientY < TOP;
     say({ tiffin: "touch", kit: !!window.tiffinKit, claimed: claimed });
   }, { passive: true, capture: true });
   addEventListener("touchmove", function(e) {
@@ -566,15 +563,11 @@
     // kept, or the browser takes the drag as a pan and cancels the page's pointer mid-stroke.
     if (inside()) {
       var f = e.touches[0], fy = y(f) - sy, fx = x(f) - sx;
-      lx = fx;
-      ly = fy;
       if (claimed && e.cancelable && !(Math.abs(fy) >= Math.abs(fx) ? canScroll(e.target, -fy) : canScrollX(e.target, -fx))) e.preventDefault();
       return;
     }
     if (e.defaultPrevented) claimed = true;
     var t = e.touches[0], ddx = x(t) - sx, ddy = y(t) - sy, now = e.timeStamp;
-    lx = ddx;
-    ly = ddy;
     if (axis == null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) {
       // A drag on what the page claims, where nothing in the page would scroll, is kept on the page ("keep"): no pan of the
       // app around it takes the finger away (a pan would cancel the page's own pointer events mid-stroke).
@@ -608,9 +601,6 @@
     sy = null;
     unlock();
     if (axis !== "y" && axis !== "x") {
-      // In Focus a pull down that begins at the page's top edge leads out (owner 12-19, as a sheet is pulled down); the page
-      // has had it all along, as every drag in Focus.
-      if (focused && fromTop && ly > innerHeight / 4 && ly > 1.5 * Math.abs(lx)) say({ tiffin: "down" });
       axis = null;
       return;
     }
@@ -631,8 +621,7 @@
     if (a === "x") say({ tiffin: "release", dx: 0, v: 0, cancel: true });
   }
   addEventListener("touchcancel", cancel, { passive: true, capture: true });
-  // In Focus no drag is the app's, and the browser taking a pull as a pan (a pointercancel) still ends in a touchend: a pull down
-  // from the top edge is heard to its end.
+  // In Focus no drag is the app's.
   addEventListener("pointercancel", function(e) {
     if (e.pointerType === "touch" && !inside()) cancel();
   }, { passive: true, capture: true });
@@ -692,8 +681,8 @@
   });
 
   // A game being played (it says so, `declare`) has the screen alone (owner 12-23: "작품설명때문에 게임에 몰입안됨"): a press or a key
-  // on it sends the app's marks away at once, and neither a tap nor a mouse brings them, but at its top edge, where a pull out
-  // of Focus begins too. The device's own inset lies over that edge, so it is counted from under it.
+  // on it sends the app's marks away at once, and neither a tap nor a mouse brings them, but at its top edge. The device's
+  // own inset lies over that edge, so it is counted from under it.
   function played() {
     var m = document.querySelector('meta[name="tiffin-mode"]');
     return focused && (game || (!!m && m.getAttribute("content") === "play"));

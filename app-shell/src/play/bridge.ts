@@ -32,7 +32,6 @@ import { STORE_CLIENT } from './store.gen.js';
  *                      is, no mark of the app's takes a press, and none shows but the grip (web/src/App.tsx, `hands`).
  *   'enter'            a tap on the page out of Focus: the way in. Out of Focus no press, tap or stroke reaches the page (its
  *                      own scrolling stays), and for a moment after Focus begins no press does (the second tap of a double tap).
- *   'down'             in Focus, a pull down that began at the page's top edge: the way out. The page has had it too.
  *   'key', key / 'wheel', dy / 'escape'
  *                      keys, wheel and Esc the page did not use.
  *   'time', t, d       where the page is in its own timeline, in seconds: a playing <video>/<audio>, a finite

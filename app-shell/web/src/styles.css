@@ -155,6 +155,11 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .pages .edge { position: absolute; z-index: 20; top: 0; bottom: 0; width: 16px; touch-action: none; }
 .pages .edge[data-side='left'] { left: 0; }
 .pages .edge[data-side='right'] { right: 0; }
+/* In Focus they are off the page: at both sides of it where it stands upright on a wide screen, and else the row over it. */
+.app[data-focus]:not([data-view]) .pages .edge[data-side='left'] { left: auto; right: 100%; width: 44px; }
+.app[data-focus]:not([data-view]) .pages .edge[data-side='right'] { right: auto; left: 100%; width: 44px; }
+.pages .edge[data-side='top'] { left: 0; right: 0; top: auto; bottom: 100%; width: auto; height: var(--row, 0px); }
+.app[data-row][data-focus] .pages .edge:not([data-side='top']) { display: none; }
 /* Focus's line as a cube (turning.ts sideOf): its faces turn in depth about their shared edge. */
 .pages[data-cube] { perspective: 1600px; }
 /* Out of Focus the page is a card that starts below the header (owner 12-19): nothing of the app lies over its top. In Focus it has
@@ -249,16 +254,18 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .held { position: absolute; z-index: 11; display: grid; place-items: center; touch-action: manipulation; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 260ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease), visibility 0s linear 260ms; }
 .held::after { content: ''; position: absolute; inset: 0; }
 .held, .focus-say { --glass-fill: rgb(34 34 36 / .42); --glass-filter: blur(8px) saturate(1.8); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
-:root[data-light-page] :is(.focus-exit, .focus-more, .focus-sound), :root[data-light-foot] :is(.focus-pause, .focus-hand), :root[data-light-more] .focus-say { --glass-fill: rgb(255 255 255 / .62); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
+:root[data-light-page] :is(.focus-exit, .focus-more, .focus-sound, .focus-hand), :root[data-light-foot] .focus-pause, :root[data-light-more] .focus-say { --glass-fill: rgb(255 255 255 / .62); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
 .held i { position: relative; width: 100%; height: 100%; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .held i svg { width: 22px; height: 22px; }
 .focus-exit.held i svg, .focus-pause i svg { width: 24px; height: 24px; }
 .focus-pause i svg { stroke-width: 2.4; }
 /* The way out stands where it is, whole, whatever the rest does: never drawn down, never faded, inside the device's own edges (owner 12-28). */
-.focus-exit { top: var(--head-y); left: max(var(--rim), env(safe-area-inset-left, 0px)); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
+.app { --in-x: max(var(--rim), env(safe-area-inset-left, 0px)); }
+.focus-exit { top: var(--head-y); left: var(--in-x); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 
 
 :root[data-light-page] :is(.focus-exit, .focus-more, .focus-sound) i { color: #161614; }
+:root[data-light-page] .focus-hand:not([aria-pressed='true']) i { color: #161614; }
 .held[data-on], .focus-hand { opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 /* In Focus the rail is away until the work is set back (App.tsx `around`), and a key does not reach it: the ⋯ does that by key too. ✕ never goes,
    only fades: over a game a tap brings nothing, and the way out was the system's back alone (owner 12-23: "이거 왜 나가는 게 안되냐? 뒤로 가야지
@@ -266,7 +273,8 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-chrome='off'] .rail, .app[data-focus]:not([data-back]) .rail { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 240ms var(--ease), visibility 0s linear 240ms; }
 /* The ⋯ just where the rail keeps its own (owner 12-23, 12-26): a press on it sets the work back, and the rail rises out of it. Gone once that is there. */
 .focus-more { top: var(--head-y); right: var(--rim); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
-.focus-hand { bottom: var(--foot); left: var(--rim); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+/* The hand stands beside it (owner 12-30). */
+.focus-hand { top: var(--head-y); left: calc(var(--in-x) + 48px * var(--q) + 12px); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .focus-hand[aria-pressed='true'] i { background: #fff; color: #161614; }
 /* The one switch for what works sound like (Sound.tsx): beside the ⋯, and at the right foot of a card that plays. */
 .sound:not(.held) { position: absolute; z-index: 3; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); touch-action: manipulation; }
@@ -309,11 +317,11 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .beside-talk .dots { margin-left: 12px !important; }
 /* Told, the face breathes by itself; on it, it is still beside the dots, and breathes where a small button has no room for them. */
 @keyframes at-work { 50% { opacity: .4; } }
-.app .door[data-busy='told'] i > svg, .beside-talk > [data-busy='told'] > .by-ai, .app:is([data-small]:not([data-back]), [data-lie], [data-beside]:not([data-back])) .door[data-busy] i > svg { animation: at-work 1.6s ease-in-out infinite; }
+.app .door[data-busy='told'] i > svg, .beside-talk > [data-busy='told'] > .by-ai, .app:is([data-row], [data-small]:not([data-back]), [data-lie], [data-beside]:not([data-back])) .door[data-busy] i > svg { animation: at-work 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i, .app[class] .door[data-busy] i > svg, .beside-talk > [data-busy] > .by-ai { animation: none !important; } }
 .focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .focus-say i svg { width: 26px; height: 26px; }
-:root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
+:root[data-light-foot] .focus-pause i { color: #161614; }
 :root[data-light-more] .focus-say i { color: #161614; }
 /* Under a press the glass fills with light and goes in as every button does (press.ts). */
 :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 190ms var(--press, var(--ease)); }
@@ -406,8 +414,8 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 
 /* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, beside the work once it is
    set back. */
-/* Beside the hand, which has the corner over every work. */
-.focus-pause { bottom: var(--foot); left: calc(var(--rim) + 16px + 56px * var(--q)); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+/* On a wide screen Pause has the corner of the foot, off the work. */
+.focus-pause { bottom: var(--foot); left: var(--rim); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
 
 
 /* The work set back, its rail has More; the pause stands where More did. */
@@ -457,7 +465,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .reel-name::before { content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; bottom: calc(-1 * var(--foot) - 72px); height: 320px; pointer-events: none; background: linear-gradient(rgb(var(--shade) / 0), rgb(var(--shade) / .04) 12%, rgb(var(--shade) / .15) 28%, rgb(var(--shade) / .35) 48%, rgb(var(--shade) / .55) 68%, rgb(var(--shade) / .68)); }
 /* A hand on the work: no words over it. */
 .app:not([data-back]):has(.focus-hand[aria-pressed='true']) .place { opacity: 0; pointer-events: none; transition: none; }
-@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-sound { right: 104px; width: 56px; height: 56px; } .focus-pause { left: 116px; width: 60px; height: 60px; } .focus-hand { width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-sound { right: 104px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 108px; width: 56px; height: 56px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
 @keyframes name-away { to { opacity: 0; visibility: hidden; } }
 /* On its side (useLie.ts): the frame as wide as the screen is high, a quarter turn; the buttons keep their corners and turn where they stand. */
 .app[data-lie] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { inset: auto; left: calc((var(--sw) - var(--sh)) / 2); top: calc((var(--sh) - var(--sw)) / 2); width: var(--sh); height: var(--sw); rotate: 90deg; }
@@ -537,7 +545,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
    game no frame. */
 .app[data-game] :is(.focus-exit, .focus-more, .focus-sound) i { background: rgba(22, 22, 24, .56); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
 .app[data-game] { --faint-mark: 1; }
-.app[data-game][data-chrome='off'][data-hands] :is(.focus-exit, .focus-more, .focus-sound)[data-on]:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.app[data-game][data-chrome='off'][data-hands]:not([data-row]) :is(.focus-exit, .focus-more, .focus-sound)[data-on]:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .app[data-game][data-chrome='off'] .focus-pause:not(:focus-visible) { opacity: 0; visibility: hidden; pointer-events: none; }
 /* Set back, Pause is at the top and the hand is gone: the line comes down to the foot, under the work's place. */
 .app[data-back] .focus-ask { bottom: var(--foot); }
@@ -595,7 +603,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @keyframes may-in { from { transform: scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .phone-lit, .may, .may-veil { animation: none; transition: none; } }
 :root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .reel-name, .focus-pause, .focus-sound, .focus-ask), .app:has(.pause[data-under]) .focus-hand { opacity: 0 !important; pointer-events: none !important; }
-/* More, the AI and the hand stand over the veil as they stood: Play and From the start stand after the hand, never where it was. */
+/* More, the AI and the hand stand over the veil as they stood: Play and From the start have the corner of the foot, never the hand's place. */
 .app:has(.pause:not([data-under])) :is(.focus-more, .focus-say, .focus-hand) { z-index: 21; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; scale: 1; translate: none; }
 /* What a work proposed with tiffin.ask() (PageAsk.tsx), on the sheet its other asks stand on: whom it goes to, the words whole, and one press. */
 .pf-sheet.page-ask { outline: none; gap: 16px; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: manipulation; }
@@ -633,11 +641,11 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .pause-play i svg { width: 28%; height: 28%; }
 .app:has(.pause) :is(.focus-more, .focus-say, .focus-hand) i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
 :root[data-look='light'] .app:has(.pause) :is(.focus-more, .focus-say, .focus-hand) i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
-.pause-play { left: calc(var(--rim) + 16px + 52px * var(--q)); bottom: calc(var(--foot) - 4px); width: calc(64px * var(--q)); height: calc(64px * var(--q)); }
-.pause-again { left: calc(var(--rim) + 32px + 112px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
-.pause-camera { left: calc(var(--rim) + 48px + 168px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+.pause-play { left: calc(var(--rim) - 4px + var(--after, 0px)); bottom: calc(var(--foot) - 4px); width: calc(64px * var(--q)); height: calc(64px * var(--q)); }
+.pause-again { left: calc(var(--rim) + 16px + 56px * var(--q) + var(--after, 0px)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+.pause-camera { left: calc(var(--rim) + 32px + 112px * var(--q) + var(--after, 0px)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
 .pause-leave { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
-@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .pause-play { left: calc(56px + 58px * var(--q)); bottom: calc(var(--foot) - 2px); } .pause-again { left: calc(72px + 120px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-camera { left: calc(88px + 180px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-leave { left: 40px; width: calc(56px * var(--q)); height: calc(56px * var(--q)); } }
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .pause-play { left: calc(40px - 2px * var(--q) + var(--after, 0px)); bottom: calc(var(--foot) - 2px); } .pause-again { left: calc(56px + 60px * var(--q) + var(--after, 0px)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-camera { left: calc(72px + 120px * var(--q) + var(--after, 0px)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-leave { left: 40px; width: calc(56px * var(--q)); height: calc(56px * var(--q)); } }
 .pause[data-under] { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 /* The camera (Camera.tsx): the picture whole and clear, a way back where Focus keeps ✕, and four keys at the foot. All of it goes while a hand is on the picture. */
 .camera { position: absolute; inset: 0; z-index: 21; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
@@ -680,7 +688,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-focus]:not([data-back]) .place :is(.place-way, .place-made), .app[data-focus]:not([data-back]) .place[data-named] b, .app[data-focus]:not([data-back]) .place[data-short] .place-say { display: none; }
 .app[data-focus]:not([data-back]) .place[data-short='none']:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
 /* A page's own words are never under them: they stand up as far as those need (safe.ts footUp). */
-.focus-pause, .focus-hand, .focus-say, .place { translate: 0 calc(-1 * var(--foot-up, 0px)); }
+.focus-pause, .focus-say, .place { translate: 0 calc(-1 * var(--foot-up, 0px)); }
 .app[data-back] :is(.focus-exit, .focus-pause, .focus-ask, .focus-say, .place, .phone-lit) { translate: none; }
 .app[data-chrome='off'] .place { opacity: 0; pointer-events: none; transition-duration: 240ms; }
 .app[data-chrome='off'] .place:has(:focus-visible) { opacity: 1; pointer-events: auto; }
@@ -3759,7 +3767,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk[data-across] { --tk-to: 90deg; }
 /* Opened by its link, the work alone; then the way back and the way to say something; and once those were seen, their marks. */
 .app[data-alone] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-say, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
-.app[data-visit][data-game][data-hands] .focus-say:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.app[data-visit][data-game][data-hands]:not([data-row]) .focus-say:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .app[data-visit] :is(.focus-pause, .focus-hand, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
 .app .visit-door i { gap: 8px; }
 .app .visit-door i > span { display: flex; }
@@ -4049,3 +4057,75 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .menu, .kind-back { width: 56px; height: 56px; } .header .mark { margin-left: 48px; } .header .kind-name { left: calc(var(--rim) + 72px); height: 56px; } }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer[data-on], .drawer-veil, .drawer-veil[data-on] { transition: opacity 120ms, visibility 0s; } .drawer { transform: none; opacity: 0; } .drawer[data-on] { opacity: 1; } .drawer[data-on] .drawer-kinds button { animation: none; } }
 /* A kind's name takes the room of the agents' button on a phone: New, in the drawer it opens, is the same. */
+/*
+ * The row (rowed.ts, docs/INTERACTION_SPEC.md §0.3; owner 12-30): over the whole screen the app's buttons stand in one thin row, of the app's own
+ * ground as all that is the app's (12-26), and the work is laid out under it. Nothing of the app lies on it, so none of them draws down or steps aside for its words. On a wide screen an upright
+ * work has them at its sides, and there is no row.
+ */
+.app[data-row] { --head-y: calc(var(--safe-top) + 4px); --step: calc(48px * var(--q) + 8px); --row: calc(var(--head-y) + var(--step)); }
+.app[data-row] :is(.reel, .player-stage) { top: var(--row); }
+.app[data-row] .work .card-live[data-focus] { top: calc(var(--row) - var(--y, 0px)); height: calc(var(--h) - var(--row)); }
+.app[data-row] .scene::before { content: ''; position: absolute; z-index: 10; inset: 0 0 auto; height: var(--row); pointer-events: none; background: var(--deep); animation: fade 190ms 190ms var(--ease) backwards; }
+.app[data-row] .focus-over { top: var(--row); }
+.app[data-row] .focus-over span { top: 16px; }
+/* Set back, the room it was laid out under is no part of it: it ends where the work does, round as it is. */
+.app[data-row][data-back]:not([data-lie]) .stage { clip-path: inset(var(--row) 0 0 round calc(var(--r-l) / var(--back-s, 1)) calc(var(--r-l) / var(--back-s, 1)) 0 0); }
+.app[data-row][data-back]:not([data-lie]) .back-to { top: var(--row); height: auto; border-radius: calc(var(--r-l) / var(--back-s, 1)); box-shadow: inset 0 0 0 calc(1px / var(--back-s, 1)) rgb(var(--ink) / .12); }
+.app[data-row] :is(.focus-pause, .focus-say) { translate: none; }
+:root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) { --glass-fill: rgb(255 255 255 / .1); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .18); }
+:root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say):not([aria-pressed='true']:is(.focus-hand)) i { color: #fff; }
+:root[data-look='light'] .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) { --glass-fill: rgb(255 255 255 / .72); --glass-edge: inset 0 0 0 .75px rgb(0 0 0 / .12); }
+:root[data-look='light'] .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say):not([aria-pressed='true']:is(.focus-hand)) i { color: #161614 !important; }
+:root[data-look='light'] .app[data-row]:not([data-view], [data-back]) .focus-hand[aria-pressed='true'] i { background: #161614; color: #fff !important; }
+.app[data-row]:not([data-back]) .focus-pause { top: var(--head-y); bottom: auto; left: calc(var(--in-x) + 96px * var(--q) + 24px); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
+.app[data-row]:not([data-back]):not(:has(.keepit)) .focus-say { top: var(--head-y); bottom: auto; right: calc(var(--rim) + 2 * var(--step)); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
+.app[data-row][data-visit]:not([data-back]):not(:has(.keepit)) .focus-say { width: calc(100px * var(--q)); }
+.app[data-row]:not([data-visit], [data-back]) .focus-say i > :not(:first-child) { display: none; }
+.app[data-row] .phone-lit { translate: none; right: calc(var(--rim) + 2 * var(--step)); }
+.app[data-row]:has(.focus-say) .phone-lit { right: calc(var(--rim) + 2 * var(--step) + 56px * var(--q)); }
+.app[data-row][data-visit]:has(.focus-say) .phone-lit { right: calc(var(--rim) + 2 * var(--step) + 108px * var(--q)); }
+.app[data-row][data-reel][data-focus] .phone-lit { right: var(--rim); }
+/* At its sides, drawn down: Turn between Sound and More, on neither. */
+@media (min-width: 900px) and (max-width: 1199px) { .app[data-small]:not([data-back]) .focus-turn { translate: 56px 0; } .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound { translate: 82px 0; } }
+/* Opened by its link the work is alone, and the row over it has the way back from the first: it is never an empty band. */
+.app[data-row][data-alone] .focus-exit { opacity: 1 !important; pointer-events: auto; }
+/* A game held: the row stays as it stands and takes no press. */
+.app[data-row][data-game][data-hands]:not([data-back]) :is(.held, .focus-say):not(:focus-visible) { pointer-events: none; }
+/* What passes by itself, or was asked for, has the foot: none of the buttons is there. */
+.app[data-row]:not([data-lie]) .reel-name { bottom: var(--foot); }
+.app[data-row]:not([data-lie]) .reel-name::before { bottom: calc(-1 * var(--foot)); }
+.app[data-row]:not([data-back]) .focus-ask { bottom: var(--foot); }
+.app[data-row][data-focus]:not([data-reel], [data-back], [data-alone]) .focus-say { opacity: 1; visibility: visible; pointer-events: auto; }
+@media (min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  .app[data-row]:not([data-back]):not(:has(.keepit)) .focus-say { right: calc(var(--rim) + 3 * var(--step)); }
+}
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) {
+  .app[data-row] { --step: 64px; }
+  .app[data-row]:not([data-back]) .focus-pause { left: 176px; width: 56px; height: 56px; }
+  .app[data-row]:not([data-back]):not(:has(.keepit)) .focus-say { height: 56px; width: 56px; right: 236px; }
+}
+/* On its side it stands at the end of the screen where the work begins. */
+.app[data-row][data-lie] { --row: calc(var(--la) + 56px); --lh: calc(var(--sh) - var(--row)); }
+.app[data-row][data-lie='-1'] { --row: calc(var(--lz) + 56px); }
+.app[data-row][data-lie='-1'] :is(.reel, .player-stage) { top: 0; bottom: var(--row); }
+.app[data-row][data-lie='-1'] .scene::before { inset: auto 0 0; }
+.app[data-row][data-lie] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { left: calc((var(--sw) - var(--lh)) / 2); top: calc((var(--lh) - var(--sw)) / 2); width: var(--lh); }
+.app[data-row][data-lie] .reel-name { --ls: calc(var(--row) + 20px); width: calc(var(--sh) - var(--row) - 40px); }
+.app[data-row][data-lie] { --n: 0; }
+.app[data-row][data-lie] .focus-hand { --n: 1; }
+.app[data-row][data-lie] .focus-pause { --n: 2; }
+.app[data-row][data-lie] .focus-say { --n: 3; }
+.app[data-row][data-lie] .focus-sound { --n: 4; }
+.app[data-row][data-lie] .focus-more { --n: 5; }
+.app[data-row][data-lie='1']:not([data-back]) :is(.focus-exit, .focus-hand, .focus-pause, .focus-say, .focus-sound, .focus-more) { inset: var(--la) calc(12px + 60px * var(--n)) auto auto; }
+.app[data-row][data-lie='-1']:not([data-back]) :is(.focus-exit, .focus-hand, .focus-pause, .focus-say, .focus-sound, .focus-more) { inset: auto auto var(--lz) calc(12px + 60px * var(--n)); }
+.app[data-row][data-lie='1'] .pause-play { inset: calc(var(--row) + 4px) auto auto 8px; }
+.app[data-row][data-lie='1'] .pause-again { inset: calc(var(--row) + 72px) auto auto 12px; }
+.app[data-row][data-lie='1'] .pause-camera { inset: calc(var(--row) + 132px) auto auto 12px; }
+.app[data-row][data-lie='-1'] .pause-play { inset: auto 8px calc(var(--row) + 4px) auto; }
+.app[data-row][data-lie='-1'] .pause-again { inset: auto 12px calc(var(--row) + 72px) auto; }
+.app[data-row][data-lie='-1'] .pause-camera { inset: auto 12px calc(var(--row) + 132px) auto; }
+/* Slides that lie wide keep their own room for the buttons, and the hand has the corner of the foot. */
+.app[data-beside] { --after: calc(16px + 56px * var(--q)); }
+.app[data-beside]:not([data-back], [data-lie]) .focus-hand { top: auto; bottom: var(--foot); left: var(--rim); }
+@media (prefers-reduced-motion: reduce) { .app[data-row] .scene::before { animation: none; } }

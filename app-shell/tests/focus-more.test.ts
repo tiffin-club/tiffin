@@ -18,9 +18,9 @@ describe('the ⋯ of Focus, for the rail', () => {
     expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(css).toMatch(/\.app\[data-back\] :is\(\.focus-more, \.focus-sound, \.focus-hand\) \{ opacity: 0; visibility: hidden; pointer-events: none; \}/);
   });
-  it('the marks at the foot rise when the page has words there, the line with Pause and the hand as one mark', () => {
+  it('the marks at the foot rise when the page has words there, the line with Pause as one mark', () => {
     const pages = read('../web/src/Pages.tsx');
-    expect(pages).toMatch(/say\?\.style\.setProperty\('--foot-up', up\[1\] \+ 'px'\)/);
-    expect(pages).toMatch(/for \(const e of left\) e\.style\.setProperty\('--foot-up', up\[0\] \+ 'px'\);/);
+    expect(pages).toMatch(/say\?\.style\.setProperty\('--foot-up', \(up\[1\] \?\? 0\) \+ 'px'\)/);
+    expect(pages).toMatch(/for \(const e of left\) e\.style\.setProperty\('--foot-up', \(up\[0\] \?\? 0\) \+ 'px'\);/);
   });
 });

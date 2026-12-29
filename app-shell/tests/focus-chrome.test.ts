@@ -95,7 +95,7 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
   it('and Back is never drawn down, moved or faded with the rest', () => {
     for (const rule of css.match(/[^{}]*data-small[^{}]*\{[^}]*\}/g)!) expect(rule.slice(0, rule.indexOf('{')).replace(/:not\([^)]*\)/g, '')).not.toContain('.focus-exit');
     expect(css).not.toMatch(/\.app\[data-reel\]\[data-focus\][^{}]*\.focus-exit[^{}]*\{ opacity: 0/);
-    expect(css).toMatch(/\.focus-exit \{ top: var\(--head-y\); left: max\(var\(--rim\), env\(safe-area-inset-left, 0px\)\);/);
+    expect(css).toMatch(/\.app \{ --in-x: max\(var\(--rim\), env\(safe-area-inset-left, 0px\)\); \}\n\.focus-exit \{ top: var\(--head-y\); left: var\(--in-x\);/);
   });
   it('lets no shade of the curtain fall on the work while it is folded away', () => {
     expect(css).toMatch(/\.curtain\[data-state='closed'\] \.curtain-body \{ box-shadow: none; \}/);

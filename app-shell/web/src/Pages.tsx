@@ -4,6 +4,7 @@ import { turnsPage } from './posture.js';
 import { BACK, FRONT, keptBack, keptFront, standFront, turnBack } from './face.js';
 import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, lieNow } from './stage.js';
+import { clearOf } from './rowed.js';
 import { laidEdges } from './gestures.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
@@ -370,14 +371,15 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       const r = e.getBoundingClientRect(), w = e.offsetWidth || r.width, h = e.offsetHeight || r.height;
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
-    // In Focus Pause and the hand stand at the foot: they push in the foot only; Back and More stand in the top corners, over the page. What else is the app's stands beside the work, set back, and takes none of it.
-    if (focusRef.current && gameRef.current) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
+    // In Focus the app's buttons stand in their row over the page, or at its sides (rowed.ts): none of them takes anything of it. A page that fills a wide screen without one has Pause at its foot.
+    const row = app instanceof Element && app.hasAttribute('data-row');
+    if (focusRef.current && (row || gameRef.current)) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
     else if (focusRef.current) add(app.querySelector('.focus-pause'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     // What is laid right on the work (inplace.ts layOver): Stop, and who can see a work that just changed.
     const its = stage.current?.getBoundingClientRect(); if (its) marks.push(...laidIn(its));
-    return boxOf(marks, at.w, at.h, focusRef.current ? insets : { ...insets, top: 0 });
+    return boxOf(marks, at.w, at.h, focusRef.current ? clearOf(insets, row, lieNow(stage.current)) : { ...insets, top: 0 });
   };
   /** How far up ✕ and ⋯ stand over a game now, on this size of the screen. */
   const sides = useRef<{ of: string; up: number[] } | null>(null);
@@ -390,18 +392,19 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), frame = current ? frames.current[current.id] : null; if (!app || !frame) return;
     const o = flat(frame), words = wordsOf(at, o.x, o.y);
-    const pause = app.querySelector<HTMLElement>('.focus-pause'), hand = app.querySelector<HTMLElement>('.focus-hand'), say = app.querySelector<HTMLElement>('.focus-say'), place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
+    const row = app.hasAttribute('data-row'), pause = app.querySelector<HTMLElement>('.focus-pause'), say = app.querySelector<HTMLElement>('.focus-say'), place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
     if (!pause) return;
-    // The line stands over Pause and the hand and goes where they go: one mark to the page's words.
+    // The line stands over Pause and goes where it goes: one mark to the page's words. In the row (rowed.ts) Pause and the pen are off the page, and the line has the foot alone.
     const line = app.querySelector<HTMLElement>('.focus-ask'), bar = line?.firstElementChild as HTMLElement | null | undefined;
     // The mark alone has room where the line would not: what was found of one is not said of the other.
     const its = `${current!.id} ${app.offsetWidth} ${tall} ${line ? 'line' : 'mark'}`;
-    const left = [pause, hand, line].filter((e): e is HTMLElement => Boolean(e));
+    const left = (row ? [line] : [pause, line]).filter((e): e is HTMLElement => Boolean(e));
     const stand = (withLine: boolean): Rect[] => {
-      const of = [pause, hand, withLine ? bar : null].flatMap((e) => (e ? [{ x: e.offsetLeft + (e === bar ? line!.offsetLeft : 0), y: e.offsetTop + (e === bar ? line!.offsetTop : 0), w: e.offsetWidth, h: e.offsetHeight }] : []));
+      const of = [row ? null : pause, withLine ? bar : null].flatMap((e) => (e ? [{ x: e.offsetLeft + (e === bar ? line!.offsetLeft : 0), y: e.offsetTop + (e === bar ? line!.offsetTop : 0), w: e.offsetWidth, h: e.offsetHeight }] : []));
+      if (!of.length) return [];
       const x = Math.min(...of.map((m) => m.x)), y = Math.min(...of.map((m) => m.y));
       const one = { x, y, w: Math.max(...of.map((m) => m.x + m.w)) - x, h: Math.max(...of.map((m) => m.y + m.h)) - y };
-      return say ? [one, { x: say.offsetLeft, y: say.offsetTop, w: say.offsetWidth, h: say.offsetHeight }] : [one];
+      return say && !row ? [one, { x: say.offsetLeft, y: say.offsetTop, w: say.offsetWidth, h: say.offsetHeight }] : [one];
     };
     // Only where the page leaves the foot to it, or a last line that it can sit down under: never up among the page's words, nor on its buttons.
     let up = footAt(stand(true), words, tall);
@@ -409,20 +412,20 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
     const room = footFull.current !== its; if (!room) up = footAt(stand(false), words, tall);
     if (place) {
       // With the work's one line first; where that would lie on the page's words, its name alone (styles.css); not even so, or with no room for the line, it waits until the work is set back.
-      const at = (): Rect => ({ x: place.offsetLeft, y: place.offsetTop, w: place.offsetWidth, h: place.offsetHeight }), lifted = (): number => (up[0]! < 0 ? up[0]! : footUp(at(), words));
+      const at = (): Rect => ({ x: place.offsetLeft, y: place.offsetTop, w: place.offsetWidth, h: place.offsetHeight }), lifted = (): number => ((up[0] ?? 0) < 0 ? up[0]! : footUp(at(), words));
       const fits = (): boolean => room && footClear([at()], [lifted()], words);
       place.removeAttribute('data-short'); if (!fits()) { place.setAttribute('data-short', ''); if (!fits()) place.setAttribute('data-short', 'none'); }
       place.style.setProperty('--foot-up', lifted() + 'px');
     }
     // Over a game the foot's marks go up their own sides, clear of its sticks and buttons, and never into its top edge.
-    if (gameRef.current) {
+    if (gameRef.current && !row) {
       const at = stand(false), was = sides.current?.of === its ? sides.current.up : [];
       up = sidesUp(at, words, Math.min(...at.map((m) => m.y)) - TOP_KEPT, was); sides.current = { of: its, up };
     }
-    for (const e of left) e.style.setProperty('--foot-up', up[0] + 'px');
-    say?.style.setProperty('--foot-up', up[1] + 'px');
+    for (const e of left) e.style.setProperty('--foot-up', (up[0] ?? 0) + 'px');
+    say?.style.setProperty('--foot-up', (up[1] ?? 0) + 'px');
     // The page says the colours under the two sides of the foot where they now stand (bridge.ts `foot`), and each takes its ink from them.
-    const under = stand(false).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
+    const under = row ? [[44, tall - 52 - o.y]] : stand(false).map((m, i) => [m.x + m.w / 2 - o.x, m.y + m.h / 2 - up[i]! - o.y]);
     if (under.length === 1) under.push([app.offsetWidth - under[0]![0]! - 2 * o.x, under[0]![1]!]);
     if (!app.hasAttribute('data-back')) tell({ tiffin: 'foot', at: under });
     // What of the phone the page has is told in the top right corner, or under the page's own words there (PhoneAsk.tsx).
@@ -532,6 +535,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   });
 
   useEffect(() => { if (flip && !coveredRef.current && timed.current) turnOver(); }, [flip]);
+  /** In Focus a sweep in the app's own room goes on to the work beside this one, where there is one and it is not in its own hands alone. */
+  const sweeps = !handed && (pages.length > 1 || Boolean(onBeyond));
   /** The page on stage claimed a touch (the bridge's 'touch', claimed): it keeps its drags, so the app keeps a thin edge on each side to turn it (#569). */
   const [hard, setHard] = useState(false);
   useEffect(() => { setHard(false); }, [current?.id, focus]);
@@ -782,7 +787,6 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       // State A is looked at, State B is played (docs/INTERACTION_SPEC.md §1, owner 12-19): a tap on the page leads in, a pull down from its top edge out.
       if (m.tiffin === 'words') { if (focusRef.current && e.source === win() && Array.isArray(m.at)) { wordsNow.current = { of: current?.id ?? '', at: m.at }; clearFoot(m.at); onNamed?.(m.named === true); } return; }
       if (m.tiffin === 'enter') { if (!focusRef.current && !coveredRef.current) inRef.current?.(); return; }
-      if (m.tiffin === 'down') { if (focusRef.current) outRef.current?.(); return; }
       if (m.tiffin === 'holding') { if (lost.current && keepsHolding(performance.now(), movedAt.current)) watch(); return; }
       if (m.tiffin === 'sound' || m.tiffin === 'ambience') { heardFromPage(m); return; }
       const w = innerWidth;
@@ -858,7 +862,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
         </>}
       </Fragment>;
     })}
-    {(focus ? !handed && (pages.length > 1 || Boolean(onBeyond)) : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
+    {(focus ? sweeps : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
+    {focus && !covered && <Edge side="top" onHand={(m) => { if (sweeps && typeof m.dx === 'number') gestureRef.current(m, true); }} onDown={() => { if (!document.body.hasAttribute('data-player-open')) outRef.current?.(); }} />}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     {current && <span key={`way-${current.id}`} className="still-on" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || up ? '' : undefined} aria-hidden="true"><Passing on={groundUnder(current)} /></span>}
@@ -868,10 +873,10 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
 
 /**
  * A thin edge of the stage the app keeps over a page that claims its drags (#569): the same drag and release the bridge
- * would tell, from the same lock (swipe.ts sweeper), into the same turn. In Focus they are the only way the app turns: a
- * sweep from the screen's edge to the next or previous work (owner 2026-12-19); the page keeps every other touch.
+ * would tell, from the same lock (swipe.ts sweeper), into the same turn. In Focus every touch on the page is the page's, its edges
+ * too: the app is swept in its own room, the row over the page (`top`: across it to the next or previous work, down out of Focus) or, where there is none, beside it.
  */
-function Edge({ side, onHand }: { side: 'left' | 'right'; onHand: (m: Said) => void }): JSX.Element {
+function Edge({ side, onHand, onDown }: { side: 'left' | 'right' | 'top'; onHand: (m: Said) => void; onDown?: () => void }): JSX.Element {
   const sweep = useRef(sweeper()), told = useRef(onHand); told.current = onHand;
   /** Taken away unreleased (the system took the pointer, or a sheet came over the stage and the edge went): the turn goes back where it began. */
   const lost = (): void => { const d = sweep.current.cancel(); if (d) told.current({ tiffin: 'release', ...d }); };
@@ -879,6 +884,6 @@ function Edge({ side, onHand }: { side: 'left' | 'right'; onHand: (m: Said) => v
   return <div className="edge" data-side={side} aria-hidden="true"
     onPointerDown={(e) => { if (!e.isPrimary || e.button !== 0) return; e.currentTarget.setPointerCapture?.(e.pointerId); sweep.current.start(e.clientX, e.clientY, e.timeStamp); }}
     onPointerMove={(e) => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d) onHand({ tiffin: 'drag', ...d }); }}
-    onPointerUp={(e) => { const d = sweep.current.end(e.timeStamp); if (d) onHand({ tiffin: 'release', ...d }); }}
+    onPointerUp={(e) => { const d = sweep.current.end(e.timeStamp); if (d) onHand({ tiffin: 'release', ...d }); if (d?.dy !== undefined && d.dy > innerHeight / 4) onDown?.(); }}
     onPointerCancel={lost} onLostPointerCapture={lost} />;
 }

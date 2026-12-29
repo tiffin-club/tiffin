@@ -9,6 +9,7 @@ import { atRest, frameName, isBehind } from './kept.js';
 import { FADES_MS, hear, unheard } from './sound/heard.js';
 import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, pins, small } from './moving.js';
 import { deviceInsets, lieNow } from './stage.js';
+import { clearOf, isRowed } from './rowed.js';
 import { laidEdges } from './gestures.js';
 
 const WIDE = '(min-width: 720px)';
@@ -36,6 +37,9 @@ export function Hole({ p, onNear, onStage }: { p: PageInfo; onNear?: (card: unkn
   useEffect(() => () => onNear?.(card.current, null), [onNear]);
   return <i ref={el} className="card-live card-hole" data-drawn="" aria-hidden="true" />;
 }
+
+/** What the device takes of a work's edges once it has the whole screen: told from its first frame in the card, so that it is not laid out anew there. */
+const edgesOf = (f: Element | null): Safe => clearOf(deviceInsets(), isRowed(innerWidth, innerHeight, { lie: lieNow(f) }), lieNow(f));
 
 export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false, lends = false, voice = false }: { /** A place of the Lounge: the one on screen is heard (sound/heard.ts). */ voice?: boolean; /** Its frame is in the reel now (lent.ts). */ lends?: boolean; /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
@@ -118,11 +122,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   }, [run, p.id, staged]);
   // Little of the app's lies over the card: the page keeps clear of the device's own edges, and of what is laid right on it (inplace.ts layOver), from its first frame
   // (?tfsafe=), and is told them again back from Focus (which told it its own marks, Pages.tsx) and when the screen turns.
-  const [box] = useState(() => safeQuery(deviceInsets())), laid = useSyncExternalStore(onTake, laidNow);
+  const [box] = useState(() => safeQuery(edgesOf(null))), laid = useSyncExternalStore(onTake, laidNow);
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const clear = (): Safe => { const r = (lends ? f : f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, deviceInsets()); };
+    const clear = (): Safe => { const r = (lends ? f : f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, edgesOf(f)); };
     const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(clear(), lieNow(f))) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;

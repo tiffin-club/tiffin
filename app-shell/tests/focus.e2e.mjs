@@ -157,13 +157,13 @@ try {
   // ✕ stays while no hand is on the game (owner 12-23): there is always a way out.
   if ((await app.evaluate(() => getComputedStyle(document.querySelector('.focus-exit')).opacity)) !== '1') fail('✕ is not there while the rail is away');
   const full = await frame.boundingBox();
-  if (Math.round(full.width) !== 390 || Math.round(full.height) !== 844 || full.x !== 0 || full.y !== 0) fail('the page does not have the whole screen: ' + JSON.stringify(full));
-  // Nothing covers the page: sample the screen, and count what is on top that is neither the page nor, on the screen's outer 16 px, the edge a sweep begins on.
+  if (Math.round(full.width) !== 390 || Math.round(full.height) !== 776 || full.x !== 0 || Math.round(full.y) !== 68) fail('the page does not have the screen under the row (rowed.ts): ' + JSON.stringify(full));
+  // Nothing covers the page: sample all of it, and count what is on top that is not the page, at its edges too.
   const covering = () => app.evaluate((q) => {
     const out = [], page = document.querySelector(q);
-    for (let y = 2; y < innerHeight; y += 22) for (const x of [2, 15, ...Array.from({ length: Math.ceil((innerWidth - 40) / 22) }, (_, i) => 18 + i * 22), innerWidth - 18, innerWidth - 15, innerWidth - 2]) {
+    for (let y = page.getBoundingClientRect().top + 2; y < innerHeight; y += 22) for (const x of [2, 15, ...Array.from({ length: Math.ceil((innerWidth - 40) / 22) }, (_, i) => 18 + i * 22), innerWidth - 18, innerWidth - 15, innerWidth - 2]) {
       const e = document.elementFromPoint(x, y);
-      if (e === page || e?.closest('.focus-exit, .focus-more') || (e?.classList.contains('edge') && (x < 16 || x >= innerWidth - 16))) continue;
+      if (e === page) continue;
       out.push({ at: `${x},${y}:${e?.tagName}.${e?.className}`, mark: Boolean(e?.closest('.rail, .focus-exit, .focus-pause, .place')) });
     }
     return out;
@@ -362,7 +362,7 @@ try {
     if (tab === 'Mine') await p.locator('.rail').getByRole('button', { name: /Lounge/ }).waitFor({ timeout: 5000 }).catch(() => fail(says + 'the page is not the person\'s own'));
     await shoot('focus');
     const m = await marksOf(p), stood = await p.locator('.stage').boundingBox();
-    if (f.page.x !== 0 || f.page.y !== 0 || Math.round(f.page.width) !== f.w || Math.round(f.page.height) !== f.h) fail(`${says}in focus the page is ${JSON.stringify(f.page)}, not ${f.w}×${f.h}`);
+    if (f.page.x !== 0 || f.page.y < 60 || Math.round(f.page.width) !== f.w || Math.round(f.page.bottom) !== f.h) fail(`${says}in focus the page is ${JSON.stringify(f.page)}, not all under the row of ${f.w}×${f.h}`);
     for (const [k, r] of Object.entries(m)) {
       if (!r) fail(`${says}no ${k} in focus`);
       if (r.left < 0 || r.top < 0 || r.right > f.w || r.bottom > f.h) fail(`${says}the ${k} is off the screen: ${JSON.stringify(r)}`);

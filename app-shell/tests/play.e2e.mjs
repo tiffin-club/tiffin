@@ -81,17 +81,19 @@ try {
   // the finger and brings up the work's rail, and a 1 s hold breaks through to Focus.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
   const FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
+  // The work has all of the screen under the row of the app's buttons (rowed.ts), and nothing of theirs lies on it.
+  const lies = (pg, q) => pg.evaluate((q) => { const f = [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).find((r) => r.width > 0), a = document.querySelector('.app').getBoundingClientRect(), row = Math.max(...[...document.querySelectorAll('.focus-exit, .focus-hand, .focus-pause, .focus-more, .focus-sound')].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => r.bottom)) + 8; return [[f.x, f.y, f.width, f.height], [a.x, row, a.width, a.bottom - row]].map((r) => r.map(Math.round).join()); }, q);
   const reel = async (pg) => {
     await press(pg, '.lead-play', 60);
     await pg.locator(FIRST).waitFor({ timeout: 3000 }).catch(() => fail('Play did not open the reel on the work'));
     await pg.waitForTimeout(600);
-    const at = await pg.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return { whole: ['x', 'y', 'width', 'height'].every((k) => Math.abs(r[k] - a[k]) < 1), rail: Boolean(document.querySelector('.rail')), focus: document.querySelector('.app').hasAttribute('data-focus') }; }, FIRST);
-    if (!at.whole || at.rail || at.focus) fail('the reel opened as ' + JSON.stringify(at));
+    const [is, want] = await lies(pg, FIRST), at = await pg.evaluate(() => { return { rail: Boolean(document.querySelector('.rail')), focus: document.querySelector('.app').hasAttribute('data-focus') }; });
+    if (is !== want || at.rail || at.focus) fail(`the reel opened as ${is} of ${want} ` + JSON.stringify(at));
     await pg.locator('.reel .leaf[data-rel="0"] .card-live[data-drawn]').waitFor({ state: 'attached', timeout: 8000 }).catch(() => fail('the reel\'s work does not play'));
   };
-  /** The page itself, as it plays, to the screen's every edge: on the home screen the window is reported shorter than it is. */
+  /** The page itself, as it plays, to every edge that is its own: on the home screen the window is reported shorter than it is. */
   const fills = async (pg, when) => {
-    const at = await pg.evaluate(() => { const f = (document.querySelector('.card-live[data-focus]') ?? document.querySelector('.reel .leaf[data-rel="0"] .card-live')).getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return [f, a].map((r) => [r.x, r.y, r.width, r.height].map(Math.round).join()); });
+    const at = await lies(pg, '.card-live[data-focus], .reel .leaf[data-rel="0"] .card-live');
     if (at[0] !== at[1]) fail(`${when} the page is ${at[0]} on a screen of ${at[1]}`);
   };
   await reel(app);
@@ -141,9 +143,9 @@ try {
 
   // 2a. The page hears its safe box (safe.ts): in its first frame from the address, then by message, and the page is not loaded again.
   const safeBox = () => inside.evaluate(() => ['top', 'right', 'bottom', 'left'].map((k) => getComputedStyle(document.documentElement).getPropertyValue('--tf-safe-' + k)).join(' '));
-  // In Focus the page runs under the whole screen and is told what of the app lies over it: ✕ at the foot. The rail takes no width.
+  // Nothing of the app lies over the page: it is told of none, and this device has no insets of its own.
   const told = (await safeBox()).split(' ').map(parseFloat);
-  if (!(told[1] === 0 && told[2] >= 44 && told.every((n) => n >= 0))) fail('the page was not told its safe box: ' + (await safeBox()));
+  if (told.length !== 4 || told.some((n) => n !== 0)) fail('the page was told of something over it: ' + (await safeBox()));
   await inside.evaluate(() => { window.__same = 1; });
   await app.evaluate(() => document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').contentWindow.postMessage({ tiffin: 'safe', top: 10, right: 20, bottom: 30, left: 40 }, '*'));
   await app.waitForTimeout(100);
@@ -191,7 +193,7 @@ try {
   // 3c. In the work's hands the edges of the screen are the work's too, and a sweep from one turns nothing; Ctrl with → and ← go to the
   //     next work and back.
   const named = (id) => app.waitForFunction((id) => new URL(location.href).searchParams.get('p') === id, id, { timeout: 4000 });
-  if (await app.locator(ON + '.edge').count()) fail('an edge of the screen is kept from the work in its own hands');
+  if (await app.evaluate((q) => { const f = document.querySelector('.player-stage iframe[aria-hidden="false"], .card-live[data-focus]').getBoundingClientRect(); return [...document.querySelectorAll(q)].some((e) => { const r = e.getBoundingClientRect(); return r.width && r.bottom > f.top + 1; }); }, ON + '.edge')) fail('an edge of the screen is kept from the work in its own hands');
   const sweep = async (x0, x1) => { await app.mouse.move(x0, 420); await app.mouse.down(); for (let i = 1; i <= 8; i++) await app.mouse.move(x0 + ((x1 - x0) * i) / 8, 420); await app.mouse.up(); };
   const stood = app.url(); await sweep(386, 120); await app.waitForTimeout(700); if (app.url() !== stood) fail('a sweep from the right edge took the work out of the hands');
   await app.keyboard.press('Control+ArrowRight');

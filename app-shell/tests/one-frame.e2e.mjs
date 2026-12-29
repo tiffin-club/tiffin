@@ -16,13 +16,13 @@ try {
   const same = async (what, box) => { await b.waitForTimeout(700); const all = await frames(), f = all.find((x) => x.id === first.id); await who.shot(what.replace(/\W+/g, '-')); check(all.length === 1 && f && f.n > was + 5 && f.box.seen, `${what}: the same frame, and it goes on ${JSON.stringify(all)}`); was = f.n; if (typeof box === 'function') box = await box(); if (box) check(f.box.at.every((v, i) => Math.abs(v - box[i]) <= 1), `${what}: it lies where it should ${f.box.at} / ${box}`); return f; };
   const reel = () => b.evaluate(() => { const r = document.querySelector('.reel').getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
   await b.locator(`.work .card[data-page="${on}"]`).first().click(); await b.waitForTimeout(500); await same('its card', reel);
-  await b.locator('.view-play, .beside-play').first().click(); await b.waitForTimeout(500); await same('the whole screen', process.env.DESK ? null : [0, 0, W, H]);
+  await b.locator('.view-play, .beside-play').first().click(); await b.waitForTimeout(500); const ROW = 68; await same('the whole screen', process.env.DESK ? null : [0, ROW, W, H - ROW]);
   if (!process.env.DESK) {
     await touch('touchStart', [[195, 600]]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [[195, 600 - i * 25]]); await b.waitForTimeout(20); } await b.waitForTimeout(100);
     const mid = (await frames())[0].box.at, leaf = await b.evaluate(() => Math.round(document.querySelector('.reel .leaf[data-rel="0"]').getBoundingClientRect().y)); check(Math.abs(mid[1] - leaf) <= 1 && leaf < -50, `half turned, it goes with the finger ${mid} / ${leaf}`); await who.shot('turning');
-    for (let i = 5; i >= 0; i--) { await touch('touchMove', [[195, 600 - i * 25]]); await b.waitForTimeout(40); } await touch('touchEnd', []); await b.waitForTimeout(700); await same('turned back', [0, 0, W, H]);
-    await b.locator('.focus-hand').click(); await b.waitForTimeout(700); await b.touchscreen.tap(200, 300); const h = await same('in the hands', [0, 0, W, H]); check(h.hits === 1, 'and a tap is its own'); await b.locator('.focus-hand').click(); await b.waitForTimeout(400); await same('out of the hands', [0, 0, W, H]);
-    await b.keyboard.press('r'); await b.waitForTimeout(900); const l = await same('on its side', [0, 0, W, H]); check(l.inner === `${H},${W}`, `laid out wide ${l.inner}`); await b.keyboard.press('r'); await b.waitForTimeout(700); await same('stood up', [0, 0, W, H]);
+    for (let i = 5; i >= 0; i--) { await touch('touchMove', [[195, 600 - i * 25]]); await b.waitForTimeout(40); } await touch('touchEnd', []); await b.waitForTimeout(700); await same('turned back', [0, ROW, W, H - ROW]);
+    await b.locator('.focus-hand').click(); await b.waitForTimeout(700); await b.touchscreen.tap(200, 300); const h = await same('in the hands', [0, ROW, W, H - ROW]); check(h.hits === 1, 'and a tap is its own'); await b.locator('.focus-hand').click(); await b.waitForTimeout(400); await same('out of the hands', [0, ROW, W, H - ROW]);
+    await b.keyboard.press('r'); await b.waitForTimeout(900); const l = await same('on its side', [0, ROW, W, H - ROW]); check(l.inner === `${H - ROW},${W}`, `laid out wide ${l.inner}`); await b.keyboard.press('r'); await b.waitForTimeout(700); await same('stood up', [0, ROW, W, H - ROW]);
   }
   await b.locator('.focus-exit').click(); await b.waitForTimeout(300); await same('back in its card', reel); 
   // Laid out anew it draws itself anew, and holds up the way home: only once it is there.
