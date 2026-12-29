@@ -2850,7 +2850,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .olds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 16px; }
 .old { position: relative; aspect-ratio: 4 / 5; }
 .old-hand { position: absolute; inset: 0; }
-.old-hand > i.pile-back, .old-hand > .pile-front { position: absolute; inset: 0; border-radius: var(--r-old); overflow: hidden; display: flex; background-position: center; background-size: cover; box-shadow: 0 0 0 1.5px var(--deep), 0 4px 12px -6px rgb(0 0 0 / .4); transform-origin: 50% 130%; }
+/* Its soft shadow (0 4px 12px -6px, black .4, round its 10px corners) is a picture of one, laid at its edges: blurred anew for a hundred works each time this place comes round, it stopped the box a third of a second. */
+.old-hand > i.pile-back, .old-hand > .pile-front { position: absolute; inset: 0; border-radius: var(--r-old); overflow: hidden; display: flex; background-position: center; background-size: cover; box-shadow: 0 0 0 1.5px var(--deep); border: 0 solid transparent; border-image: url('./soft-old.png') 80 / 40px / 16px; transform-origin: 50% 130%; }
 .old-hand > i.pile-back { transform: rotate(7deg) scale(.97); filter: grayscale(1); }
 .old .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
 .mfan .piles > :nth-child(5n+3) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }

@@ -47,3 +47,16 @@ describe('a work while the app moves', () => {
     expect([drawn(12, false), drawn(12, true), drawn(2, true)]).toEqual([10, 6, 10]);
   });
 });
+
+describe('what is not seen is not painted', () => {
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+  it('a work on its way out of its card is cut at its edge, and casts nothing till it is there', async () => {
+    const { goes } = await import('../web/src/sidework.js'); let steps: Keyframe[] = [];
+    const at = { x: 10, y: 20, w: 100, h: 150, r: 16 }; goes({ animate: (k: Keyframe[]) => { steps = k; return { cancel() {} }; } } as never, at, { ...at, w: 300, h: 450 }, at, 'open');
+    expect(steps.length).toBeGreaterThan(2); expect(steps.every((k) => k.boxShadow === 'none' && /^inset\(/.test(String(k.clipPath)))).toBe(true);
+  });
+  it('the shadow of a hundred small works is a picture of one, never blurred for each', () => {
+    const rule = css.match(/\.old-hand > i\.pile-back, \.old-hand > \.pile-front \{[^}]*\}/)![0];
+    expect(rule).toContain("border-image: url('./soft-old.png') 80 / 40px / 16px"); expect(rule.match(/box-shadow:[^;]*/)![0]).toBe('box-shadow: 0 0 0 1.5px var(--deep)');
+  });
+});
