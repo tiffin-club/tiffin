@@ -5,10 +5,12 @@ import { applyTone, savedTone } from './Tones.js';
 import { startGlass } from './glassway.js';
 import { followsTheWork } from './homescreen.js';
 import { readIn } from './inplace.js';
+import { tellsPace } from './pace.js';
 import { hearsWaiting, tongueNow } from './tongue.js';
 import { hearsLines } from './translator.js';
 import { standalone } from './viewport.js';
 
+tellsPace();
 applyTone(savedTone());
 startGlass();
 readIn(tongueNow());

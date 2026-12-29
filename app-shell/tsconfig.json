@@ -20,6 +20,7 @@
     "tests/opening-aisle.test.ts",
     "tests/opening-edges.test.ts",
     "tests/opening-ring.test.ts",
+    "tests/pace-app.test.ts",
     "tests/pageask-send.test.ts",
     "tests/pause.test.ts",
     "tests/reach-ring.test.ts",
