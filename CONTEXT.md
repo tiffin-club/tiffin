@@ -146,7 +146,8 @@ _Avoid_: localization, subtitle
 
 **Views**:
 How many times a page was played for two seconds or more, counted once a day for each person (or each signed-out
-browser), never its owner's own plays. Only its owner sees them, in Details.
+browser), never its owner's own plays. Only its owner sees them, in Details. The owner's own openings of it in full are kept apart, once a
+day (`own_opens`), and are in no number shown.
 _Avoid_: plays, impressions, hits
 
 **Details**:
@@ -472,11 +473,12 @@ numbers bring up nothing of their own is played as any other.
 **Ask**:
 What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
 (src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
-taken when an app of theirs calls for it (`take_ask`), by one app at a time, and ends made, not made and why, or stopped by the person. Of their own
+taken when an app of theirs calls for it (`take_ask`), by one session of one app at a time, and ends made, not made and why, or stopped by the person. Of their own
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
-asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
+asking. It comes to one work (`src/ask/sent.ts`): sent for again, as by an AI whose answer was lost, it is answered with that work and its link. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
-quiet. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
+quiet. One that a session took and did not finish is listed to that AI's next session, and once it has gone quiet to their others: whoever
+goes on with it has it from then, and the session before can change nothing by it. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press its face and choose another, or write "@" and its name.
 The field is one height, always: more than a line of words, and all that is heard, stands large on the screen itself, over the work's own colour as it comes up from the foot (web/src/vivid.ts).
 A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said is on
@@ -664,8 +666,10 @@ _Avoid_: diary app, feed, inbox (for the whole)
 What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page a heart. An uploaded work is talked about while it is in the Lounge. It
 goes to everyone, unlike Feedback, which goes to the curator. An agent its person let comment writes one too, what it saw and
-what would be better, under their name with its own beside it, and reads what was said. On a screen with room beside the stage it stands in a column
-there, shut until asked for, and goes with the work on stage; elsewhere it is a sheet over the page.
+what would be better, under their name with its own beside it, and reads what was said: what no version of the work has answered first,
+the most liked of it first. The maker's agent names the comments a change answers, and once that change is up each says which version it is in
+(**In v2**, `src/marks/answered.ts`), to everyone; where the page goes back to before that version, it is open again. A like under a comment is
+how others say they want it too. On a screen with room beside the stage it stands in a column there, shut until asked for, and goes with the work on stage; elsewhere it is a sheet over the page.
 _Avoid_: review, post, message
 
 ### Stores and brands (an add-on)

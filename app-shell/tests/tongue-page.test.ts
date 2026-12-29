@@ -165,6 +165,15 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     for (const [by, later] of [['-50%', true], ['-50%', false], ['0', false]] as const) {
       for (const line of await set(build(by, later))) line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 3 || Math.abs(gap - 10) < 3, `${by} ${later} ${JSON.stringify(line)}`).toBe(true); });
     }
+    // On a curve, each turned where it stands: large letters are further apart at their middle than at their foot, and one of another typeface is taller.
+    const ring = `<div id="w"></div><script>const m=document.createElement('canvas').getContext('2d');m.font='60px serif';${JSON.stringify(LINES)}.forEach((s,l)=>{const all=[...s],room=all.map((c)=>m.measureText(c).width*1.04),of=room.reduce((a,b)=>a+b);let x=0;all.forEach((c,i)=>{const e=document.createElement('span'),turn=(x+room[i]/2-of/2)/250;x+=room[i];e.textContent=c;e.dataset.l=l;e.style.cssText='position:absolute;left:0;top:0;white-space:pre;font:60px/'+(i?1:1.4)+' serif;transform-origin:50% 60px;transform:translate('+(195+250*Math.sin(turn)-room[i]/2)+'px,'+(360+l*90-250*Math.cos(turn))+'px) rotate('+turn+'rad)';w.append(e)})})</script>`;
+    for (const line of JSON.parse(await played(ring, 'JSON.stringify([0,1].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].filter((e)=>e.textContent.trim()).map((e)=>{const at=new DOMMatrix(getComputedStyle(e).transform).e+parseFloat(getComputedStyle(e).marginLeft);return [at,at+e.offsetWidth,e.style.marginLeft]})))', { words }, { ms: 600 }) as string) as [number, number, string][][]) {
+      expect(line.every((l) => l[2]), JSON.stringify(line)).toBe(true);
+      line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 8 || Math.abs(gap - 15) < 8, JSON.stringify(line)).toBe(true); });
+    }
+    // A little further apart than the letters are: what comes in their places is one word yet, its parts no further from each other.
+    const wide = (await set(build('0', false).replaceAll('x+=wide', 'x+=wide*1.08'))).map((line) => line.slice(1).map(([left], i) => left - line[i]![1]));
+    for (const gaps of wide) for (const gap of gaps) expect(Math.abs(gap) < 1.6 || Math.abs(gap - 10) < 1.6, JSON.stringify(wide)).toBe(true);
     // Where the page gives every letter the same room, a space too, each stays where the page put it.
     expect((await set(build('-50%', false, 40))).flat().map((l) => l[2]).join('')).toBe('');
   });

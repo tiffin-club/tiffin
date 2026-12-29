@@ -156,23 +156,33 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
   }
 
   /**
-   * Where a letter's place is moved to, once the page shows it. What the page sets it by, its left edge (0), its middle or
-   * its right one (1), is seen by making it wider for a moment. Only where the page's places are as wide as its letters were.
+   * Where the letters' places of a line are moved to, once the page shows them. What the page sets one by, its left edge (0),
+   * its middle or its right one (1), is seen by making it wider for a moment. Only where the page's places are as wide as its
+   * letters were, and all of a line or none of it.
    */
-  const seats = new WeakMap(), seated = new IntersectionObserver((es) => es.forEach(({ target: e, isIntersecting }) => {
+  const seats = new WeakMap(), seated = new IntersectionObserver((es) => {
+    const lines = new Set(es.map(({ target: e, isIntersecting }) => (isIntersecting && (seated.unobserve(e), seats.get(e)) || {}).line));
     // And once more when the page has had time to lay itself out for its typeface.
-    if (isIntersecting) { seated.unobserve(e); seat(e); setTimeout(() => seat(e), 300); }
-  }));
-  function seat(e) {
-    const own = seats.get(e), was = e.getBoundingClientRect(), mid = (r) => (r.left + r.right) / 2;
-    if (!own || !was.width) return;
-    let by = 0;
-    set([e], () => { const had = e.style.paddingRight; e.style.paddingRight = '20px'; const r = e.getBoundingClientRect(); by = r.width > was.width ? Math.round(1 - 2 * (mid(r) - mid(was)) / (r.width - was.width)) / 2 : 0; e.style.paddingRight = had; });
+    lines.forEach((line) => { if (line) { seat(line); setTimeout(() => seat(line), 300); } });
+  });
+  /** Where a place stood before the page turned it: on a curve, letters that are side by side at their foot are not so at their middle. */
+  function placed(e) {
+    const r = e.getBoundingClientRect(), css = getComputedStyle(e), m = new DOMMatrix(css.transform), [ox, oy] = css.transformOrigin.split(' ').map(parseFloat), x = ox - e.offsetWidth / 2, y = oy - e.offsetHeight / 2;
+    return [(r.left + r.right) / 2 + m.a * x + m.c * y - ox, (r.top + r.bottom) / 2 + m.b * x + m.d * y - oy];
+  }
+  function seat(line) {
+    const there = line.filter((e) => (seats.get(e) || {}).line === line && e.offsetWidth), was = there.map(placed);
+    if (!there.length) return;
+    let by;
+    set(there, () => {
+      const had = there.map((e) => e.style.paddingRight), all = (px) => there.forEach((e, k) => { e.style.paddingRight = px || had[k]; });
+      all('20px'); by = there.map((e, k) => Math.min(1, Math.max(0, Math.round((was[k][0] - placed(e)[0]) / 10) / 2))); all();
+    });
     // How far apart the first and the last place in sight are set, beside how far their letters were.
-    const there = own.line.filter((l) => l.getClientRects().length), [a, b] = [there[0], there[there.length - 1]].map((l) => { const r = l.getBoundingClientRect(); return [mid(r) + (by - 0.5) * l.offsetWidth - parseFloat(getComputedStyle(l).marginLeft), r.top, seats.get(l).at(by)]; });
-    const apart = a[2] === b[2] ? 1 : Math.hypot(b[0] - a[0], b[1] - a[1]) / ((b[2] - a[2]) * parseFloat(getComputedStyle(e).fontSize));
-    if (Math.abs(apart - 1) > 0.1) { e.style.marginLeft = ''; return; }
-    e.style.marginLeft = own.move(by).toFixed(3) + 'em';
+    const [a, b] = [0, there.length - 1].map((k) => [was[k][0] + by[k] * there[k].offsetWidth - parseFloat(getComputedStyle(there[k]).marginLeft), was[k][1], seats.get(there[k]).at(by[k])]);
+    const apart = a[2] === b[2] ? 1 : Math.hypot(b[0] - a[0], b[1] - a[1]) / ((b[2] - a[2]) * parseFloat(getComputedStyle(there[0]).fontSize));
+    // Letters set a little apart stand so far from the line's middle that what comes in their places would come apart with them.
+    there.forEach((e, k) => { const own = seats.get(e); e.style.marginLeft = Math.abs(apart - 1) > 0.1 ? '' : (own.move(by[k]) - (own.at(by[k]) - own.mid) * (apart - 1)).toFixed(3) + 'em'; });
   }
   /**
    * Lines set one letter to an element, all of them in one place, each letter put where it goes by the page. They are told
@@ -221,7 +231,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
         left += rooms[k];
         run.set(c, true); write(c, written(c), says.replace(/ /g, NBSP)); alone.add(c); sides.unobserve(e);
         if (small < 1) e.style.setProperty('font-size-adjust', (small * high).toFixed(3));
-        seats.set(e, { line, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
+        seats.set(e, { line, mid: room / 200, at: (by) => (start + by * rooms[k]) / 100, move: (by) => (from[k] - start + by * (spare + wide(says) * size - rooms[k])) / 100 });
         if (says) seated.observe(e);
       });
     }
