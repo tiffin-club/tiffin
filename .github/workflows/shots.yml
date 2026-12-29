@@ -16,8 +16,7 @@ jobs:
       matrix:
         include:
           - { n: phone, run: "node tests/reach.e2e.mjs" }
-          - { n: small, run: "node tests/xapp.mjs" }
-          - { n: tablet, was: "1", run: "node tests/reach.e2e.mjs" }
+          - { n: small, was: "1", run: "ONE=connect node tests/reach.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell
@@ -31,7 +30,7 @@ jobs:
       - run: npm ci && npm run build
       - run: |
           npm i --no-save --no-audit --no-fund playwright@1.63.0
-          npx playwright install --with-deps chromium webkit
+          npx playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/shots"
       - run: export SHOTS="$RUNNER_TEMP/shots"; ${{ matrix.run }}
       - name: The pictures, on a branch of their own

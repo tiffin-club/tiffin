@@ -38,6 +38,8 @@ try {
   await post(m, '/auth/test', {}); await post(m, '/api/age', { year: 1990 }); await post(m, '/api/join', {});
   const make = async (title, more = {}) => (await post(m, '/api/pages', { title, subject: title, color: '#23405a', html: `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#23405a;color:#fff"><main>${title}</main></body></html>`, ...more })).id;
   const open = await make('Low tide'), own = await make('Kept by its link'); passes(CWD, [open]);
+  // Its maker lets others make their own of it, so there is something to say to it.
+  execSync(`npx wrangler d1 execute DB --local --command "UPDATE pages SET remix_ok = 1 WHERE id = '${open}'"`, { cwd: CWD, stdio: 'ignore' });
   const key = await m.evaluate(async (id) => (await (await fetch('/api/feed?tab=mine')).json()).pages.find((p) => p.id === id)?.key, own);
   if (!key) throw new Error('the maker is given no link');
   const links = { open: `${BASE}/?p=${open}`, own: `${BASE}/?p=${own}&k=${encodeURIComponent(key)}` };
@@ -59,9 +61,10 @@ try {
   })));
 
   // Signed in by it, new to tiffin: back at the work, by its link, with what they pressed done.
-  await Promise.all(Object.entries(ACTS).map(([act, [press, line, there]]) => told(act, async () => {
+  await Promise.all(Object.entries(ACTS).filter(([a]) => !process.env.ONE || a === process.env.ONE).map(([act, [press, line, there]]) => told(act, async () => {
     const listed = ['save', 'comments', 'follow', 'connect'].includes(act), ctx = await browser.newContext(phone), p = await opened(ctx, listed ? links.open : links.own);
-    await press(p).catch(async (e) => { console.log('BTN', act, e.message.split('\n').slice(0,4).join(' / '), await p.evaluate(() => [...document.querySelectorAll('button,a')].filter((b) => b.offsetWidth).map((b) => (b.className + ':' + (b.getAttribute('aria-label') || b.textContent)).slice(0, 60)).join(' | '))); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/fail-${act}.png` }); throw e; }); await p.locator('.reach h1').waitFor({ timeout: 8000 });
+    const see = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${act}-${n}.png` }); };
+    try { await press(p); await p.waitForTimeout(900); await see('pressed'); await p.locator('.reach h1').waitFor({ timeout: 8000 }); } catch (e) { console.log('BTN', act, e.message.split('\n').slice(0, 4).join(' / ')); await see('fail'); throw e; }
     if (await p.locator('.reach h1').innerText() !== line) bad.push(`${act}: it says ${await p.locator('.reach h1').innerText()}`);
     if (await p.locator('.more-menu, .comments, .maker').count()) bad.push(`${act}: something is left under it`);
     await Promise.all([p.waitForNavigation(), p.locator('.signin-go').click()]);
