@@ -15,7 +15,7 @@ import { ring, type BellEnv } from './bell.js';
 import { makePair, takePair, waits } from './pair.js';
 import { door, KNOCK, knock } from './knock.js';
 import { CONNECT_PATH, frontDoor } from './front.js';
-import { authorize, connected, metadata, register, switchApp, token } from './oauth.js';
+import { authorize, metadata, register, switchApp, token } from './oauth.js';
 
 /*
  * The connector's addresses (the Campsite Studio sheet, the address and the AI apps' dial, belongs in

@@ -1,7 +1,7 @@
 import { personOf } from '../account/auth.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { HELD } from '../page/report.js';
-import { idsOf, originalOf } from '../page/copy.js';
+import { idsOf } from '../page/copy.js';
 import { playing } from '../page/line.js';
 import { quoted } from '../safety/outside.js';
 import { privateFaults } from '../make/private.js';

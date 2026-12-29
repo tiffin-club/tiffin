@@ -36,11 +36,6 @@ export async function journalPage(env: { DB: D1Database; R2?: R2Bucket; PLACE?: 
   return { page, tiffin: tiffin! };
 }
 
-/** Whether a page is a journal page: never linked, shared or sent to the Lounge. */
-export async function isJournal(db: D1Database, page: string): Promise<boolean> {
-  return Boolean(await db.prepare(`SELECT 1 FROM pages WHERE id = ? AND origin = 'journal'`).bind(page).first());
-}
-
 /** Draws the person's newest issue on their journal page, where they have one. */
 export async function showNewest(env: { DB: D1Database; R2?: R2Bucket; APP_ORIGIN?: string }, person: string): Promise<void> {
   const newest = await env.DB.prepare('SELECT id FROM squirrel_issues WHERE person_id = ? AND page_id IS NOT NULL ORDER BY day DESC LIMIT 1').bind(person).first<{ id: string }>();
