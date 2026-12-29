@@ -1,4 +1,4 @@
-# Temporary: speaking over a work, in the whole app on its real worker, before its merge. Never merged.
+# Temporary: the test place after the merge, nobody signed in. Never merged.
 name: ask-shots
 on:
   push:
@@ -6,25 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  e2e:
+  look:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [main, fix/hearing-over-a-work]
-        of: [speak, talk, hush, lounge-sound, card-sound]
     defaults:
       run:
-        working-directory: app-shell
+        working-directory: app-shell/hear
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ matrix.ref }}' }
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: app-shell/package-lock.json }
-      - run: npm ci
+        with: { node-version: 22 }
       - run: |
-          npm i --no-save --no-audit --no-fund playwright@1.63.0
-          npx playwright install --with-deps chromium
-          npm run build
-      - run: node tests/${{ matrix.of }}.e2e.mjs
+          npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+      - run: node staging.mjs
+        env:
+          GH: ${{ github.token }}
+          WANT: 4c8949f7af843682e1fa43ead00c187370c2671f
+          WORKS: pg_0s2f6c2k402d3n4u1e,pg_5u4z1t025m5e67574b,pg_094c4d0h266g2b1f6p,pg_6s650z2i5c0m1e1z45,pg_45061h4y0d2o126u2t,pg_4g4a530e5q5w6m2f1v,pg_1s55730e1l412w1h6g,pg_4213235b5u11184d12,pg_4f4f0l10432g23376s,pg_454c3x5p3m46376f10
