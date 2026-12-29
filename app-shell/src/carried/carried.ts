@@ -98,7 +98,7 @@ async function comes(env: Env, key: string, was: Carry, request: Request, code?:
     const c = await held<Carry>(db, key), h = await sha(html); if (!c) return no('UNKNOWN');
     const ok = async (page: string, more: object = {}): Promise<Response> => json({ ok: true, page, ...more,
       ...(c.ask === null && code ? { keep: await keepAt(env.APP_ORIGIN ?? '', page, code), next: 'It plays at the address in keep, whole, where Save makes it theirs. While it is not saved, send it again to the same address as often as they ask for more.' }
-        : { plays: 'in the tab your person came from', ...(isVisit(c.person) ? { next: 'Tell them it plays there, and is theirs once they press Save. While it is not saved, send it again to the same address as often as they ask for more.' } : {}) }) });
+        : { plays: 'in the tab your person came from', ...(isVisit(c.person) ? { next: 'Tell them it plays there, and "Sign in to keep it" on that screen makes it theirs. While it is not saved, send it again to the same address as often as they ask for more.' } : {}) }) });
     if (c.made?.sha === h) return ok(c.made.page, { again: true });
     if (c.made && !isVisit(c.person)) return no('USED');
     // A draft is read by the gate, and played by tiffin's own browser once it is kept.
