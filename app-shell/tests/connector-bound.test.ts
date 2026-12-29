@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAID, stated } from './floor.js';
+import { SAID, floorPage, stated } from './floor.js';
 import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
 
@@ -34,7 +34,7 @@ async function world() {
     const out = ((await r.json()) as { result: { content: { text: string }[]; isError?: boolean } }).result;
     return { said: out.content[0]!.text, bad: Boolean(out.isError) };
   };
-  return { kept, call };
+  return { raw, kept, call };
 }
 
 describe('an app let change pages changes any page of the person\'s', () => {
@@ -61,11 +61,10 @@ describe('an app let change pages changes any page of the person\'s', () => {
 });
 
 describe('which app put a page up', () => {
-  it('is kept on the page by publish_page, called or run by an upload\'s then', async () => {
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/if \(app && name === 'publish_page' && !again\) await env\.DB!\.prepare\('UPDATE pages SET made_app = \? WHERE id = \? AND made_app IS NULL'\)/);
-    expect(src).toMatch(/pageCall\(env, person, then\.by, then\.tool, then\.args, get, then\.app, false\)/);
-    expect(src).toMatch(/startUpload\(env\.R2, who\.person, args, Date\.now\(\), by, who\.app\)/);
+  // One put up through the link an upload answers keeps it too: tests/link-instead.test.ts.
+  it('is kept on the page by publish_page', async () => {
+    const w = await world();
+    expect((await w.call(EDIT, 'publish_page', { title: 'The bow', subject: 'Taegeuk', html: floorPage() })).bad).toBe(false);
+    expect(w.raw.prepare("SELECT made_app FROM pages WHERE title = 'The bow'").all()).toEqual([{ made_app: 'c_claude' }]);
   });
 });

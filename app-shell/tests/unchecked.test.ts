@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FILL, fillMaterial, filledSpec, uncheckedIn, uncheckedLines } from '../src/make/unchecked.js';
 import type { Spec } from '../src/make/order.js';
+import type { Rail, Rails } from '../src/model/ask.js';
+import { makePage, type MakeEnv } from '../src/page/make.js';
+import type { Row } from '../src/run/runs.js';
+import { bucket } from './bucket.js';
+import { d1 } from './d1.js';
 
 /*
  * #512 (QA #7): a page on three hot springs came out with all 18 figure cells "확인 전", though the same run's search had
@@ -98,9 +103,27 @@ describe('figures the fill checked are not shown unchecked', async () => {
 });
 
 describe('the make asks the fill once more when it searched nothing', () => {
-  it('src/page/make.ts asks again on a fill with no search and no page read, and logs its searches', async () => {
-    const src = (await import('node:fs')).readFileSync(new URL('../src/page/make.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/if \(f && !f\.searches && !f\.read\?\.length\) \{ f = await fill\(\) \?\? f;/);
-    expect(src).toMatch(/\.\.\.overMarked\(h, open, filled\)/);
+  /** The searches a make asks for its open lines, where the first `idle` of them read no page. */
+  async function fills(idle: number): Promise<number> {
+    let asked = 0;
+    const order = { ...spec(['Spa entry: not checked yet'], ['The price page']), touch: 'drag' };
+    const rail: Rail = { chat: async (q) => {
+      if (!q.system.includes(FILL)) return { text: q.system.includes('you do not write the page') ? JSON.stringify(order) : '<!doctype html><html><body><h1>Spa</h1></body></html>' };
+      asked++;
+      return asked <= idle ? { text: '{"filled":[]}', searches: 0, read: [] } : { text: '{"filled":[]}', searches: 1, read: ['https://www.spavis.co.kr/price'] };
+    } };
+    const { db, raw } = d1();
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
+    const run = { id: 'run_1', person_id: 'p1', kind: 'make', lock: 'make:p1', track_id: null, asked: JSON.stringify({ brief: 'Three hot springs', into: 'Hot springs', talk: '', name: 'A', likes: [] }), state: 'making', stop: 0, steps: '[]', tiffin: null, page_id: null, code: '', rules: '', release: null, started_at: 0, ended_at: null } as Row;
+    await makePage({ DB: db, R2: bucket() } as unknown as MakeEnv, run, { house: rail } as Rails, () => undefined);
+    return asked;
+  }
+  it('asks again on a fill with no search and no page read, once and no more', async () => {
+    expect(await fills(0)).toBe(1);
+    expect(await fills(1)).toBe(2);
+    expect(await fills(9)).toBe(2);
+  });
+  it('src/page/make.ts names the cells still unchecked for the card', async () => {
+    expect((await import('node:fs')).readFileSync(new URL('../src/page/make.ts', import.meta.url), 'utf8')).toMatch(/\.\.\.overMarked\(h, open, filled\)/);
   });
 });

@@ -223,7 +223,7 @@ describe.skipIf(!chromium)('a page drawn into a canvas, where the browser has no
   });
 
   it('stays out of the way where the browser has it', async () => {
-    const { browser, page } = await open({}, withCanvas(PAGE));
+    const { browser, page } = await open({ args: ['--enable-blink-features=CanvasDrawElement'] }, withCanvas(PAGE));
     try {
       expect(await page.evaluate('HTMLCanvasElement.prototype.requestPaint.toString()')).toContain('[native code]');
       expect(await page.evaluate("document.querySelector('[data-tiffin-canvas]')")).toBeNull();

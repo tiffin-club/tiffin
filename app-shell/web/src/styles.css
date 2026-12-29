@@ -131,7 +131,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 
 /* Pages, side by side: a page turns sideways. */
 /* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
-.stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; transform-origin: 0 0; transition: transform 420ms cubic-bezier(.32, .72, 0, 1), border-radius 420ms cubic-bezier(.32, .72, 0, 1); }
+html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
+.stage { position: absolute; inset: 0; perspective: var(--deep-view, 1400px); container-type: inline-size; transform-origin: 0 0; transition: transform 420ms cubic-bezier(.32, .72, 0, 1), border-radius 420ms cubic-bezier(.32, .72, 0, 1); }
 /* The work called back (setback.ts): whole, playing, and seen smaller on tiffin's own ground, with nothing of the app's on it. It is moved as a
    picture is, by transform alone: the page is not laid out anew. What stands around it is on that ground, so it takes the app's look, never the page's light. */
 .app[data-back] .scene { background: var(--deep); }
@@ -285,7 +286,6 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: var(--rim); width: calc(100px * var(--q)); height: calc(56px * var(--q)); display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
 /* The way to say what to change (Door.tsx): two of their AIs side by side, or the one and a pen where words wait. While one is at it they breathe. */
 .grows { position: absolute; z-index: 42; overflow: hidden; pointer-events: none; }
-.grows.finds { z-index: 8; }
 .app .grows.door > i { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none; }
 .app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
 .app[data-talk] .grows.door > i { opacity: 0; transition: opacity 200ms var(--ease); }
@@ -1760,6 +1760,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+/* A face gone aside is darker (cube.ts lightOf). */
+.cube[data-turning] > .face::after { content: ''; position: absolute; inset: 0; z-index: 99; background: #000; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
 .scene[data-behind] :is(.rail, .place) { opacity: 0; pointer-events: none; }
 /* The shield over a work in the Lounge's reel (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
@@ -2627,6 +2629,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-list[data-long] { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .beside-list > * { animation: beside-tell .3s var(--ease) both; animation-delay: calc(60ms + min(var(--n), 5) * 40ms); }
 .beside-list :is(a, button) { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-3); line-height: 20px; text-decoration: none; }
+.beside-list :is(a, button) > svg { flex: none; }
 .beside-list b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 @keyframes beside-tell { from { opacity: 0; transform: translateY(8px); } }
 .beside-say { display: grid; gap: 8px; width: 100%; min-height: 44px; align-content: end; text-align: left; transition: transform .24s var(--ease); }
@@ -2828,6 +2831,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mshelves:has(:is(.mfan, .found)) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
 .header > :is(.mark, .end), .mshelves-top { translate: 0 var(--mine-y, 0); }
 .header:has(.tabs[data-tab='lounge']) > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.header[data-rides='lounge'] > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.app:has(.cube[data-turning] .header) .header:not([data-rides]) > :is(.mark, .end) { opacity: 0; transition: none; }
 .mshelf.mfan { height: auto; display: block; max-width: none; }
 .mfan .piles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; }
 .mfan .pile { position: relative; display: block; min-width: 0; --cw: 58%; --ar: 1 / .8; }
@@ -2891,34 +2896,38 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Mine's filter (spec: filter, found). */
 .filter-button { position: absolute; z-index: 9; left: 19px; bottom: max(28px, var(--safe-bottom)); width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 .filter-button:is([aria-expanded='true'], [data-asked]) { background: var(--t1); color: var(--deep); }
-.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(max(28px, var(--safe-bottom)) + 68px); padding: 8px 12px 12px; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); color: var(--t1); opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: calc(50% - 148px) calc(100% + 40px); transition: transform .2s var(--ease), opacity .16s, visibility 0s .2s; }
-.finder[data-on] { opacity: 1; visibility: visible; transform: none; transition: transform .24s var(--ease), opacity .14s, visibility 0s; }
-.finder[data-comes] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; transition: none; }
-.finder[data-comes] > * { animation: fade 200ms var(--ease) 120ms backwards; }
-.filter-button[data-grows] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(max(28px, var(--safe-bottom)) + 68px); color: var(--t1); visibility: hidden; }
+.finder:is([data-on], [data-goes]) { visibility: visible; }
+/* Its glass and what is in it are cut to one piece while they are drawn out of the button (tray.ts). */
+.finder-glass { position: absolute; inset: 0; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); }
+.finder-in { position: relative; padding: 8px 12px 12px; }
+.finder[data-goes='in'] > .finder-in > * { animation: fade 240ms var(--ease) 120ms backwards; }
+.finder[data-goes='out'] > .finder-in > * { opacity: 0; transition: opacity 120ms; }
 .tn { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 4px; }
 .tn b { font-size: var(--fs-9); line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .clr { flex: none; min-height: 44px; padding: 0 12px; margin: -4px -12px 0 0; font-size: var(--fs-3); font-weight: 500; color: var(--t2); }
 .tn .clr { margin: 0 -8px 0 0; }
-.ts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.tl { display: grid; align-content: start; justify-items: center; text-align: center; min-width: 0; min-height: 116px; padding: 0; font-size: var(--fs-1); line-height: 16px; color: inherit; transition: transform .24s var(--ease), opacity .2s; }
-.tl:active { transform: scale(.96); transition-duration: .12s; }
-.tl:disabled { opacity: .3; }
-.tl-im { position: relative; width: 100%; aspect-ratio: 1; margin-bottom: 8px; border-radius: 14px; background: rgb(var(--ink) / .06); }
+.ts { position: relative; height: 148px; margin: 0 -12px; overflow: hidden; touch-action: none; cursor: grab; -webkit-mask: linear-gradient(90deg, transparent, #000 48px calc(100% - 48px), transparent); mask: linear-gradient(90deg, transparent, #000 48px calc(100% - 48px), transparent); }
+.ts:active { cursor: grabbing; }
+.ts-row { position: absolute; left: 50%; top: 0; width: 0; height: 100%; }
+.ts > i { position: absolute; z-index: 2; left: calc(50% - 47px); top: 5px; width: 94px; height: 94px; border-radius: 26px; box-shadow: inset 0 0 0 2.5px var(--t1); pointer-events: none; }
+.tl { position: absolute; left: -36px; top: 0; width: 72px; height: 148px; padding: 0; text-align: center; color: inherit; will-change: transform; }
+.tl:active .tl-im { filter: brightness(.92); }
+.tl:focus-visible .tl-im { outline: 2px solid var(--t1); outline-offset: 2px; }
+.tl-im { position: absolute; left: 6px; top: 22px; display: block; width: 60px; height: 60px; border-radius: 15px; background: rgb(var(--ink) / .06); transform: scale(var(--k, 1)); }
 .tl-im > i { position: absolute; inset: 0; border-radius: inherit; background-position: center; background-size: cover; }
-.tl[aria-pressed='true'] .tl-im { box-shadow: 0 0 0 2px var(--card), 0 0 0 4.5px var(--t1); }
-.tl b { font-weight: 500; max-width: calc(100% + 8px); margin: 0 -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl em { display: inline-flex; align-items: center; gap: 3px; font-style: normal; color: var(--t2); font-variant-numeric: tabular-nums; }
-.tl em svg { width: 12px; height: 12px; }
+.tl b { position: absolute; left: -20px; right: -20px; top: 106px; font-size: var(--fs-2); line-height: 16px; font-weight: 500; white-space: nowrap; opacity: calc(.62 + .38 * var(--o, 0)); transform: scale(calc(1 + .15 * var(--o, 0))); }
+.tl em { position: absolute; left: -20px; right: -20px; top: 126px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-2); line-height: 16px; font-style: normal; font-variant-numeric: tabular-nums; color: var(--t2); opacity: var(--o, 0); }
+.tl em svg { width: 14px; height: 14px; }
 .tl u { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; text-decoration: none; background: var(--card); color: var(--t1); box-shadow: 0 1px 4px rgb(0 0 0 / .16); }
 .tl u svg { width: 14px; height: 14px; }
 .tl u .by-ai { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; color: #fff; }
 .tl u .by-ai svg { width: 12px; height: 12px; }
 .tl .gz { display: grid; grid-template-columns: repeat(var(--c), 1fr); gap: calc(12px / var(--c)); padding: calc(12px / var(--c)); }
 .tl .gz i { position: static; aspect-ratio: 1; min-width: 0; min-height: 0; border-radius: calc(12px / var(--c)); }
-.tb { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 8px; padding: 4px; border-radius: 26px; background: rgb(var(--ink) / .06); }
+.tb { position: relative; touch-action: none; display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 8px; padding: 4px; border-radius: 26px; background: rgb(var(--ink) / .06); }
 .tb button { position: relative; min-height: 44px; padding: 0; border-radius: 22px; font-size: var(--fs-8); font-weight: 500; color: var(--t1); }
-.tb button[aria-pressed='true'] { background: light-dark(#fff, rgb(255 255 255 / .18)); }
+.tb-bead { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5); border-radius: 999px; background: light-dark(#fff, rgb(255 255 255 / .18)); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 .tb [data-has]::after { content: ''; position: absolute; top: 8px; right: calc(50% - 24px); width: 6px; height: 6px; border-radius: 50%; background: var(--t1); }
 .hits { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 16px; }
 .hits > div { min-width: 0; }
@@ -2942,7 +2951,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 [data-size='2'] .old-hand > * { border-radius: 16px; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .filter-button { left: calc(50% - 172px); top: max(var(--safe-top), 28px); bottom: auto; width: 52px; height: 52px; }
-  .finder { left: calc(50% - 220px); right: auto; width: 440px; top: calc(max(var(--safe-top), 28px) + 64px); bottom: auto; transform-origin: calc(50% - 146px) -38px; }
+  .finder { left: calc(50% - 220px); right: auto; width: 440px; top: calc(max(var(--safe-top), 28px) + 64px); bottom: auto; }
   .hits { justify-content: flex-start; gap: 24px; padding-bottom: 24px; }
   .hits h2 { font-size: var(--fs-17); line-height: 44px; }
   .prt { padding-bottom: 40px; }
@@ -3356,7 +3365,8 @@ button.came-tell { font-weight: 500; text-align: center; }
 .share-who b { font-weight: 500; }
 .share-ways { display: flex; gap: 4px; padding: 16px 16px 0; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
 .share-ways::-webkit-scrollbar { display: none; }
-.share-ways button { flex: none; width: 66px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
+/* Six of them on the narrowest phone: the last is seen to go on past the edge. */
+.share-ways button { flex: none; min-width: 58px; display: grid; justify-items: center; gap: 6px; font-size: var(--fs-1); line-height: 16px; transition: transform .24s var(--ease); touch-action: manipulation; }
 .share-ways button:active { transform: scale(.96); }
 .share-ways span { width: 56px; height: 56px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .09); transition: background-color .2s, color .2s; }
 .share-ways svg { width: 24px; height: 24px; }
@@ -3365,8 +3375,9 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .share-veil { background: rgb(0 0 0 / .12); }
   .share { left: calc(50% - 200px); right: auto; width: 400px; top: max(16px, calc(50% - 280px)); bottom: auto; transform-origin: 50% 60%; border-radius: var(--r-card); box-shadow: 0 24px 64px -16px rgb(0 0 0 / .5); animation-name: share-in; }
-  .share-ways { justify-content: center; gap: 16px; }
-  .share-ways button { width: 84px; }
+  .share-ways { justify-content: safe center; }
+  .share-ways:not(:has(> :nth-child(4))) { gap: 16px; }
+  .share-ways:not(:has(> :nth-child(4))) button { width: 84px; }
 }
 @keyframes share-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .share, .share-veil { animation: none; } }
@@ -3388,6 +3399,8 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
+/* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */
+.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
 .about .about-words h1 { font-size: var(--fs-7); line-height: 34px; }
@@ -3479,6 +3492,18 @@ button.came-tell { font-weight: 500; text-align: center; }
 }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .cl-body { padding-top: 56px; } .cl-back { top: 28px; } }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .cl-back { left: 40px; width: 56px; height: 56px; } }
+/* A low screen: the code and Copy are on the cloth too, not under its hem. Turned, they stand beside the line. */
+@media (max-height: 640px) {
+  .cl-body { padding-top: calc(max(var(--safe-top), 12px) + 4px); padding-bottom: 40px; gap: 12px; }
+  .cl-back { top: max(var(--safe-top), 12px); }
+  .cl-paste h2 { padding-left: 56px; font-size: var(--fs-9); line-height: 40px; }
+  .cl-line { font-size: var(--fs-8); line-height: 20px; }
+  .cl-code { gap: 0; } .cl-code b { font-size: var(--fs-19); line-height: 36px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .cl-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; padding-bottom: calc(40px + round(7.8vw, 1px) * .35); }
+  .cl-paste h2 { grid-column: 1 / -1; padding-left: 0; } .cl-line { grid-row: 2 / span 2; }
+}
 /* A screen too short for all of it: the line is scrolled, and Back stays. */
 @media (max-height: 640px) { .cl-paste { padding-bottom: 32px; } .cl-body { max-height: calc(100dvh - 128px); padding-bottom: 20px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } }
 @media (prefers-reduced-motion: reduce) { .cl-ring circle:last-child { transition: none; } }

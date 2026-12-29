@@ -121,6 +121,18 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
     expect((await at(row('두 줄', '두 줄').replace(/72px/g, '12px'))).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is set smaller where it is a caption that runs into a control below it, and the page\'s own does not', async () => {
+    const words = { '돌을 쌓았다': 'Around 2600 BCE, people decided to stack stones up to this height', '소리 끄기': 'Turn sound off' }, own = '돌을 쌓았다';
+    // A caption of two lines, its second level with the control at the right of the screen; how large it is, and how far each of its lines goes.
+    const ask = '(()=>{const g=document.createRange(),q=(e)=>{g.selectNodeContents(e);return [...g.getClientRects()]},k=q(b)[0];return JSON.stringify([parseFloat(getComputedStyle(c).fontSize),q(c).some((r)=>Math.min(r.right,k.right)>Math.max(r.left,k.left)&&Math.min(r.bottom,k.bottom)-Math.max(r.top,k.top)>2)])})()';
+    const at = async (t: string, { style = '', over = '', w = 240 } = {}): Promise<[number, boolean]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><p id="c" style="position:absolute;left:20px;top:300px;width:${w}px;margin:0;font-size:16px;line-height:23px">${t}</p><button id="b" style="position:absolute;right:100px;top:${w > 240 ? 300 : 326}px;padding:0;border:0;font-size:13px;white-space:nowrap;${style}">소리 끄기</button>${over}`, ask, { words }, { ms: 700 }) as string);
+    const [px, runs] = await at(own);
+    expect(runs).toBe(false); expect(px).toBeLessThan(16); expect(px).toBeGreaterThanOrEqual(9.6);
+    // One the page itself has over the control, one that is not in sight, and one that something lies over, are none of its concern.
+    expect((await at(`${own}<br>${'가나다 '.repeat(20)}`))[0]).toBe(16);
+    expect((await at(own, { style: 'visibility:hidden' }))[0]).toBe(16);
+    expect((await at(own, { over: '<div style="position:absolute;right:60px;top:320px;width:140px;height:40px"></div>' }))[0]).toBe(16);
+  });
   it('is measured again once the page\'s own typeface has come, which may be wider', async () => {
     const words = { 시점: 'Point of view', '다시 시작': 'Start it again' }, wide = readFileSync(new URL('../web/public/assets/fonts/ibm-plex-mono-5.3.2-latin-600.woff2', import.meta.url)).toString('base64');
     const come = `<script>setTimeout(()=>{const f=new FontFace('W','url(data:font/woff2;base64,${wide})');document.fonts.add(f);f.load()},600)</script>`;

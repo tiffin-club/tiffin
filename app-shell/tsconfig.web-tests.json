@@ -1,0 +1,32 @@
+{
+  "extends": "./tsconfig.web.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": [
+    "tests/buttons.test.ts",
+    "tests/camera.test.ts",
+    "tests/deck.test.ts",
+    "tests/details-view.test.ts",
+    "tests/family.test.ts",
+    "tests/first-asks.test.ts",
+    "tests/hearing.test.ts",
+    "tests/homescreen-app.test.ts",
+    "tests/jelly.test.ts",
+    "tests/kept.test.ts",
+    "tests/line-strip.test.ts",
+    "tests/lineway.test.ts",
+    "tests/opening-aisle.test.ts",
+    "tests/opening-edges.test.ts",
+    "tests/opening-ring.test.ts",
+    "tests/pace-app.test.ts",
+    "tests/pageask-send.test.ts",
+    "tests/pause.test.ts",
+    "tests/reach-ring.test.ts",
+    "tests/save-mark.test.ts",
+    "tests/share-card.test.ts",
+    "tests/sidework.test.ts",
+    "tests/sound-engine.test.ts",
+    "tests/talkplace.test.ts",
+    "tests/tongue-app.test.ts",
+    "tests/turn-setting.test.ts"
+  ]
+}

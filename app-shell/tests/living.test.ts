@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { afterTab, cubeAngle, faceAngle } from '../web/src/cube.js';
+import { cubeAngle, faceAngle } from '../web/src/cube.js';
 import { LINES } from '../src/page/changes.js';
 import { ago, fold, inOrder, isFresh, keyIn, orderOf, pageOf, saidOf, sayOf, type LivingItem } from '../web/src/living.js';
 
@@ -90,7 +90,6 @@ describe('where Living is', () => {
   it('is the face to the left of the Lounge, and the two others stay where they were', () => {
     expect([faceAngle('living'), faceAngle('lounge'), faceAngle('mine')]).toEqual([-90, 0, 90]);
     expect([cubeAngle('living'), cubeAngle('lounge'), cubeAngle('mine')]).toEqual([90, 0, -90]);
-    expect(afterTab({ tab: 'living', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
   });
   it('is on hermes alone, for a person signed in: without agents nothing is drawn and nothing is asked', () => {
     const app = read('App.tsx'), hook = read('useLiving.ts');

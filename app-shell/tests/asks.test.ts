@@ -180,6 +180,38 @@ describe('said to someone else’s work', () => {
     await w.ben.app(`/api/asks/${said.id}/stop`, {});
     expect((await w.ben.ai('get_page_source', { id })).isError).toBe(true);
   });
+  it('played by a link alone, comes to a spin-off that tells its maker which work it is of, and no one else, for as long as that link lives', async () => {
+    const w = await world(), id = await w.put(w.ana, 'Night harbour'); await allowRemix(w.db, 'Ana', id, true);
+    const said = (await w.ben.app<{ ask: Ask }>(`/api/pages/${id}/asks?k=${await linkKey(w.env, id, 1)}`, { words: 'Snow' })).body.ask;
+    const up = await w.ben.ai('publish_page', { subject: 'Snow harbour', title: 'Snow harbour', html: floorPage('<p>snow</p>'), made_from: id, ask: said.id, change_description: 'Snow, and quieter' });
+    const mine = up.structuredContent!.page as string;
+    type Node = { handle: string; made_from: string | null };
+    const from = async (who: typeof w.ana, page = mine): Promise<unknown> => (await who.app<{ remixedFrom?: unknown }>(`/api/pages/${page}/details`)).body.remixedFrom;
+    const line = async (): Promise<{ nodes: Node[]; from?: unknown }> => (await w.ben.app<{ nodes: Node[]; from?: unknown }>(`/api/pages/${mine}/line`)).body;
+    const card = async () => (await w.ben.ai('open_page', { page: mine })).structuredContent as { line?: { nodes: Node[]; from?: unknown } };
+    // By its name, with no way there: they hold no key to it any more.
+    const named = { id, title: 'Night harbour' };
+    expect(up.structuredContent!.made_from).toContain(id);
+    expect(await from(w.ben)).toEqual(named);
+    expect(await line()).toMatchObject({ from: named, nodes: [{ handle: `${mine}@1`, made_from: id }] }); expect((await line()).nodes).toHaveLength(1);
+    expect((await card()).line).toMatchObject({ from: named, nodes: [{ made_from: id }] });
+    // Whoever they give theirs to is told of no work that its maker sent by a link.
+    const k = await linkKey(w.env, mine, 1), seen = JSON.stringify(await Promise.all(['details', 'line'].map(async (at) => (await pages(new Request(`${ORIGIN}/api/pages/${mine}/${at}?k=${k}`), w.env))!.json())));
+    expect(seen).toContain('"name":"Ben"'); expect(seen).not.toContain(id); expect(seen).not.toContain('Night harbour');
+    // Another work of theirs, that did not come of it, says nothing.
+    expect(await from(w.ben, await w.put(w.ben, 'Paper boats'))).toBeUndefined();
+    // The link stopped, and a new one made since: neither is the link they came by.
+    for (const gen of [-1, 2]) {
+      w.raw.prepare('UPDATE pages SET link_gen = ? WHERE id = ?').run(gen, id);
+      expect(await from(w.ben)).toBeUndefined();
+      expect(await line()).not.toHaveProperty('from'); expect((await line()).nodes[0]!.made_from).toBeNull();
+      expect(await card()).not.toHaveProperty('line');
+    }
+    // In the Lounge it is told to anyone, and stands in the line itself.
+    w.raw.prepare('UPDATE pages SET lounge_at = 1 WHERE id = ?').run(id);
+    expect(await from(w.ben)).toEqual({ ...named, open: true });
+    expect((await line()).nodes.map((n) => [n.handle, n.made_from])).toEqual([[id, null], [`${mine}@1`, id]]); expect(await line()).not.toHaveProperty('from');
+  });
   it('is known to the others there while an AI is at it: who, and with which, never what they said', async () => {
     const w = await world(), [id, seen] = await w.open('Night harbour'), said = await w.say(w.ben, seen, 'Snow, for my mother');
     // Waiting is not being made: nothing is shown until an AI has it.

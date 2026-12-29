@@ -470,7 +470,7 @@ export const LINE = `  function lineLay(ns, W, H) {
   }
   function bring(n) { closeLine(); if (n.page_id !== id) turnTo(n); }
   function lineAt(n, held) {
-    var ns = page.line.nodes, k = over.children, on = [], from = ns.find(function (o) { return o.handle === n.made_from; }), who = n.maker ? '@' + n.maker : n.by === 'person' ? 'You' : (n.by || '').replace('app:', '');
+    var ns = page.line.nodes, k = over.children, on = [], from = ns.find(function (o) { return o.handle === n.made_from; }), org = !from && n.made_from && page.line.from ? 'Made from ' + page.line.from.title : '', who = n.maker ? '@' + n.maker : n.by === 'person' ? 'You' : (n.by || '').replace('app:', '');
     step = n;
     for (var b = n; b && on.indexOf(b) < 0; b = lineBefore(ns, b)) on.push(b);
     steps.forEach(function (s) {
@@ -483,7 +483,7 @@ export const LINE = `  function lineLay(ns, W, H) {
     });
     if (n.picture) { var shot = el('img'); shot.alt = ''; shot.src = n.picture; while (k[0].children.length > 1) k[0].firstChild.remove(); k[0].append(shot); } else k[0].replaceChildren();
     k[1].replaceChildren(el('strong', '', n.title), el('small', '', who + (n.at ? ' \u00b7 ' + new Date(n.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '') + (page.line.more ? ' \u00b7 ' + page.line.more + ' more' : '')),
-      el('span', '', (n.words ? n.words + '\\n' : '') + (n.changed || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed'))));
+      el('span', '', (n.words ? n.words + '\\n' : '') + (n.changed ? n.changed + (org ? '\\n' + org : '') : org || (from ? 'Made from ' + from.title + (from.version === null ? '' : ', version ' + from.version) : n.gone ? 'Kept no longer' : n.version === null || n.version === 1 ? 'The original' : 'Changed'))));
     k[3].replaceChildren();
     if (n.open) k[3].append(spinOff(n));
     if (n.current) { var go = el('button', 'go', 'Play'); go.type = 'button'; go.onclick = function () { bring(n); }; k[3].append(go); }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { storeModule } from '../scripts/build-bridge.mjs';
 import { forLook } from '../src/make/critic.js';
 import { withBridge } from '../src/play/bridge.js';
@@ -76,6 +76,41 @@ describe('the store a sandboxed page keeps for its visit', () => {
     const { window } = sandboxed();
     window.localStorage.setItem('k', 1);
     expect([window.localStorage.getItem('k'), window.localStorage.length, window.sessionStorage.getItem('k')]).toEqual(['1', 1, null]);
+    // Kept and read by its name too, as a browser's own is.
+    window.localStorage.wins = 3; delete window.localStorage.k;
+    expect([window.localStorage.wins, window.localStorage.getItem('wins'), window.localStorage.none, Object.keys(window.localStorage), 'wins' in window.localStorage, 'k' in window.localStorage]).toEqual(['3', '3', undefined, ['wins'], true, false]);
+  });
+
+  /** A work in the app's frame: `name` is the frame's, and `told` what the app hears. */
+  function framed(name: string) {
+    const told: W[] = [], on: Record<string, () => void> = {}, raw = { name }, window: W = { origin: 'null', parent: { postMessage: (m: W) => told.push(m) }, setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), addEventListener: (k: string, f: () => void) => { on[k] = f; } }, document: W = {};
+    Object.defineProperty(window, 'name', { configurable: true, get: () => raw.name, set: (v: string) => { raw.name = v; } });
+    for (const n of ['localStorage', 'sessionStorage']) Object.defineProperty(window, n, { configurable: true, get: denied });
+    window.indexedDB = { open: denied };
+    new Function('window', 'self', 'document', STORE_CLIENT)(window, window, document);
+    return { w: window, told, raw, leaves: () => on.pagehide!() };
+  }
+  it('has in the app what it kept before, from its first line, and tells the app each change: what changed since, a few times a second', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = framed('tiffin-app\n[["wins","[1]"],["old","x"]]');
+      expect([f.w.localStorage.getItem('wins'), f.w.localStorage.length, f.w.sessionStorage.length, f.w.name]).toEqual(['[1]', 2, 0, 'tiffin-app']);
+      f.w.localStorage.setItem('wins', '[1,2]'); f.w.localStorage.removeItem('old'); f.w.localStorage.getItem('wins'); f.w.sessionStorage.setItem('s', '1');
+      vi.advanceTimersByTime(0);
+      expect(f.told).toEqual([{ tiffin: 'kept', keys: { wins: '[1,2]', old: null } }]);
+      for (let i = 0; i < 100; i++) { f.w.localStorage.setItem('at', i); vi.advanceTimersByTime(4); }
+      expect(f.told.length).toBeLessThan(5);
+      f.w.localStorage.clear(); f.leaves();
+      expect(f.told.at(-1)).toEqual({ tiffin: 'kept', keys: { wins: null, at: null } });
+      // Loaded again in its frame, it has what it had.
+      f.w.localStorage.setItem('wins', '[3]'); f.leaves();
+      expect(framed(f.raw.name).w.localStorage.getItem('wins')).toBe('[3]');
+      expect(framed('tiffin-app').w.localStorage.length).toBe(0);
+      expect(framed('tiffin-app\nnot json').w.localStorage.length).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+  it('keeps for the visit alone, telling nobody, wherever it is not in the app', () => {
+    for (const name of ['', 'tiffin-quiet', 'tiffin-apps']) { const f = framed(name); f.w.localStorage.setItem('k', '1'); expect([f.w.name, f.told, f.leaves]).toEqual([name, [], f.leaves]); expect(f.w.localStorage.getItem('k')).toBe('1'); }
   });
 
   it('opens a database, upgrades it, and keeps rows with their keys and indexes (Dexie, idb)', async () => {

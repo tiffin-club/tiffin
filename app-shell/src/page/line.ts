@@ -8,6 +8,7 @@ import { HELD } from './report.js';
 import { COPIED, openTo } from './remix.js';
 import { mergeOpenSource } from './opensource.js';
 import { carriedFrom, keepTerms, shownTerms } from './terms.js';
+import { sourceFor } from './views.js';
 import { filesStamp, latest, shaOf, stampOf, versionOf, versionsOf } from './versions.js';
 
 /*
@@ -87,13 +88,13 @@ export interface LineNode {
   /** Whose work it is, where it is not the asker's, and their picture. */ maker?: string; face?: string;
   /** What a work has as it plays now: its likes, and what people said of it. */ likes?: number; said?: number;
   changed: string | null; /** What was said to the work it came of, where the asker said it or it was shown to them. */ words?: string; /** The work proposed them (src/ask/proposed.ts). */ proposed?: true; picture?: string;
-  /** On the first of a page's: the handle it was made from. */ made_from: string | null;
+  /** On the first of a page's: the handle it was made from. That of the line's `from` stands in no line. */ made_from: string | null;
   /** A version something was made from that is kept no longer. */ gone?: true;
   /** The asker may make a spin-off from here. */ open?: true;
   /** On an earlier version of their own page: marked by them. */ kept?: true;
   /** Its place: a step along, and the row of its page. */ col: number; row: number;
 }
-export interface Line { /** The handle of the page asked for, as it plays now. */ at: string | null; nodes: LineNode[]; /** Works left out for length alone. */ more: number }
+export interface Line { /** The handle of the page asked for, as it plays now. */ at: string | null; nodes: LineNode[]; /** Works left out for length alone. */ more: number; /** What the first of the line was made from, where the asker is told its name alone (views.ts sourceFor). */ from?: { id: string; title: string } }
 
 /** How many works one line shows, and how far up it is walked. */
 export const LINE_WORKS = 24;
@@ -117,7 +118,7 @@ export async function lineOf(env: Env, page: string, asker: string | null): Prom
   const way = new Map([[asked.id, asked]]);
   let top = asked;
   while (top.remixed_from && way.size < DEEP) { const [from] = await ask('p.id', [top.remixed_from]); if (!from || way.has(from.id)) break; way.set(from.id, from); top = from; }
-  const works = new Map([[top.id, top]]);
+  const began = top.remixed_from ? await sourceFor(env.DB, top.id, asker) : null, works = new Map([[top.id, top]]);
   let more = 0, blanks = 0;
   for (let level = [top.id]; level.length;) {
     const next: string[] = [];
@@ -150,13 +151,13 @@ export async function lineOf(env: Env, page: string, asker: string | null): Prom
   // The works that left latest lie nearest their original, so no way down crosses another's row.
   const lay = (w: Work): void => {
     const step = from.get(w.id), mine = row++;
-    rows.get(w.id)!.forEach((s, i) => nodes.push(Object.assign(s, { col: (step ? step.col + 1 : 0) + i, row: mine, made_from: i || !step ? null : step.handle })));
+    rows.get(w.id)!.forEach((s, i) => nodes.push(Object.assign(s, { col: (step ? step.col + 1 : 0) + i, row: mine, made_from: i ? null : step?.handle ?? (w === top && began?.id || null) })));
     for (const k of [...works.values()].filter((o) => o !== top && o.remixed_from === w.id).sort((a, b) => from.get(b.id)!.col - from.get(a.id)!.col)) lay(k);
   };
   lay(top);
   const counts = await lovedOf(env.DB, [...works.keys()]);
   for (const w of works.values()) { const now = rows.get(w.id)!.find((s) => s.current); if (now) Object.assign(now, counts.get(w.id)); }
-  return { at: rows.get(asked.id)!.find((s) => s.current)!.handle, nodes, more };
+  return { at: rows.get(asked.id)!.find((s) => s.current)!.handle, nodes, more, ...(began ? { from: { id: began.id, title: began.title } } : {}) };
 }
 
 /**

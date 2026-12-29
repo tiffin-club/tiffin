@@ -6,6 +6,7 @@
  */
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
+import { homeScreenShell, type HomeScreen, type Work } from './homescreen.js';
 import { DARK_NAME } from './shots.js';
 import { saying, type Told } from '../tongue/shown.js';
 
@@ -23,10 +24,13 @@ export const passing = (on?: string): string => `<span class="passing"${on && in
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** The work a link names, where it is kept and stands in this place. Who may be told of it is for the asker to say. */
+export const workOf = (db: D1Database, id: string, place: string): Promise<(Work & { subtitle: string | null }) | null> => db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first();
+
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
-export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** What it is to its viewer in their tongue, and the one it is in where their browser may translate it (src/tongue/shown.ts). */ tells: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Told | null> = async () => null): Promise<string | null> {
+export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** What it is to its viewer in their tongue, and the one it is in where their browser may translate it (src/tongue/shown.ts). */ tells: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Told | null> = async () => null, /** What a Home Screen keeps of it (homescreen.ts). */ keeps: (row: Work) => Promise<HomeScreen | null> = async () => null): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }>();
+  const r = await workOf(db, id, place);
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
   // A private page's front is opened by the same key as its link (src/page/link.ts: its files follow the page).
@@ -67,6 +71,8 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
     html = html.replace('<div id="opening">', () => `<div id="opening" data-bare>${passing(ground)}`);
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
-  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(told?.title ?? r.title)} · tiffin</title>`);
+  const name = esc(told?.title ?? r.title), on = await keeps(r);
+  html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${name} · tiffin</title>`);
+  if (on) html = homeScreenShell(html, name, on);
   return saying(html, told?.says ?? null).replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

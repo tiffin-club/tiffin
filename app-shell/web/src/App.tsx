@@ -5,8 +5,12 @@ import { flushSync } from 'react-dom';
 import { reelFrame } from './lent.js';
 import { Sound } from './Sound.js';
 import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
-import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
+import { cubeAngle, cubeTransform, faceTransform, slotOf, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
+import { playTurn } from './cubeplay.js';
+import { SPRINGS } from './motion.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
+import { pin, pinAsked, pins } from './homescreen.js';
+import { forgetKept } from './kept.js';
 import { standalone, usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
@@ -61,7 +65,7 @@ import type { Asked } from './StageTalk.js';
 import { aiFor, aisOf, handAt, matesOf, turnOf, wayOf } from './ais.js';
 import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
-import { askMiss, draftOf, TalkOver } from './Talk.js';
+import { askMiss, draftBack, draftOf, takeDraft, TalkOver } from './Talk.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
 import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
@@ -227,23 +231,22 @@ export function App(): JSX.Element {
    * The face the cube shows: 'lounge' the Lounge, 'mine' the Profile. The app always opens on the Lounge ("이 앱에 들어오면
    * 무조건 라운지 먼저"). Only the pill turns it (owner 2026-12-20: "위에 버튼 누를때만";
    * a sweep or an overscroll never does, since it kept turning by itself). Restored from before #723: at rest the cube lies
-   * flat, a new face brings the 3D back at the old angle, then the cube turns a quarter and lies flat again.
+   * flat, a new face brings the 3D back at the old angle and the cube turns a quarter from there, then lies flat again.
    */
   const [tab, setTab] = useState<Slot>('lounge');
   const [drawn, setDrawn] = useState<Slot>(tab);
   const [rest, setRest] = useState(true);
   const [turning, setTurning] = useState(false);
-  const CUBE_MS = 450;
-  useEffect(() => {
-    const next = afterTab({ tab, drawn, turning, leaning: false });
-    if (next !== 'turn') { setDrawn(tab); if (next === 'flat') setRest(true); return; }
-    setRest(false);
-    return startTurn(() => { setTurning(true); setDrawn(tab); }, { request: (f) => requestAnimationFrame(f), cancel: (id) => cancelAnimationFrame(id) });
-  }, [tab]);
-  useEffect(() => {
-    if (!turning) return;
-    const t = setTimeout(() => { setTurning(false); setRest(true); }, CUBE_MS + 40);
-    return () => clearTimeout(t);
+  const CUBE_MS = SPRINGS.cube.ms, cube = useRef<HTMLDivElement>(null), cubeGoes = useRef<Turn | null>(null), cubeAt = useRef<number>(cubeAngle(tab));
+  // Said while drawing, so the box and its faces change in one frame: the turn begins with the press.
+  if (slotOf(tab) !== slotOf(drawn)) { setDrawn(tab); setRest(false); setTurning(true); }
+  // Pressed again on the way, it goes on from the angle and the speed it has.
+  useLayoutEffect(() => {
+    const to = cubeAngle(drawn);
+    if (!turning) { cubeGoes.current = null; cubeAt.current = to; return; }
+    const off = !cube.current || matchMedia('(prefers-reduced-motion: reduce)').matches ? undefined : playTurn(cube.current, cubeGoes.current = cubeTo(to, cubeGoes.current, cubeAt.current, performance.now()));
+    const t = setTimeout(() => { setTurning(false); setRest(true); }, off ? CUBE_MS + 40 : 0);
+    return () => { clearTimeout(t); off?.(); };
   }, [turning, drawn]);
   // What was read in Focus, on this device (read.ts): the Profile's archive, and the Lounge's featured page is the first not yet read. It is taken when the feeds come in, so nothing moves while the person looks.
   const [read, setRead] = useState<Read>(() => readOf(localStorage.getItem(READ)));
@@ -259,9 +262,9 @@ export function App(): JSX.Element {
   /** Escape from the whole screen leads back to where it was opened from; a work a link opened has its menu there. */
   const outNow = useRef(false); outNow.current = focused?.view === 'full' || Boolean(focused?.direct);
   const outOfFocus = (): void => { restWork(); wakeWork(); setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null)); };
-  // From the press on Back the work stands, not from the change it brings.
+  // From the press on Back, or on the Lounge or Mine, the work stands, not from the change it brings: the turn is the screen's alone.
   useEffect(() => {
-    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
+    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back, .tabs button')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
     addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true);
   }, []);
   /** The work screen: the work in its frame, with what is said and counted around it. */
@@ -870,6 +873,9 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) void api.view(id, key); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [page?.id]);
+  // Opened to be put on the Home Screen: the rest is the browser's own menu, which no page may open.
+  const toHome = (p: PageInfo): void => notify({ title: 'Add to Home Screen', line: 'In your browser’s Share menu', color: p.color, cover: p.cover, ms: 8000 });
+  useEffect(() => { if (focused && page && pinAsked(page.id)) toHome(page); }, [focused !== null, page?.id]);
   // Their own page in full as long is an opening of theirs, which is no view (src/page/views.ts opened).
   const ownOn = focused && !closed && page && mine.some((p) => p.id === page.id && !p.kept) ? page.id : null;
   useEffect(() => {
@@ -1038,7 +1044,11 @@ export function App(): JSX.Element {
   const pageAskTo = whoHears(pageAsk?.to_ai, aiNow, ais ?? [], pageAsk?.refused);
   useEffect(() => { if (pageAsk && !pageAsk.to_ai && pageAskTo.to) setPageAsk({ ...pageAsk, to_ai: pageAskTo.to }); }, [pageAsk, pageAskTo.to]);
   const noneIn = noneLeft({ bringing, person: Boolean(me?.person), ais, withHermes }), wasOut = useRef(false);
-  useEffect(() => { if (noneIn) wasOut.current = true; else if (bringing && ais?.length) { setBringing(false); if (wasOut.current) notify({ title: 'Connected' }); wasOut.current = false; } }, [noneIn, bringing, ais?.length]);
+  useEffect(() => { if (noneIn) wasOut.current = true; else if (bringing && ais?.length) {
+    setBringing(false); if (wasOut.current) notify({ title: 'Connected' }); wasOut.current = false;
+    // What they were writing as they went to connect is in the line again, to be sent.
+    if (askPage && draftOf(askPage.id)) window.setTimeout(() => askOver(), 0);
+  } }, [noneIn, bringing, ais?.length]);
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
   useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
@@ -1128,7 +1138,12 @@ export function App(): JSX.Element {
     void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); setAround('called'); setBringing(true); });
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
-  const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, connectAi = (): void => { if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
+  const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
+  const connectAi = (): void => {
+    // Signed out, nothing can be connected yet: one sign-in over the work, and back at it with the way to connect.
+    if (me && !me.person) { if (askPage) takeDraft(askPage.id); if (!reach('connect', askPage ?? undefined)) begin('hello'); return; }
+    if (!withHermes && ais && !ais.length) { setCurtain('closed'); setBringing(true); return; } setOver(false); begin('home');
+  };
   /** Replies to a page's tiffin.ask() call, as the bridge waits for. */
   const answerPageAsk = (r: Pick<PageAskRequest, 'n' | 'to'>, m: { ok: boolean; body: unknown } | { held: true }): void => { try { r.to?.postMessage({ tiffin: 'answer', n: r.n, ...m }, '*'); } catch { /* the frame is gone */ } };
   /** Its words wait while they go to sign in, or for an AI: the sheet comes back with them. */
@@ -1391,6 +1406,13 @@ export function App(): JSX.Element {
   const shutOf = (p: PageInfo): boolean => Boolean(ownOf(p)) && levelOf(p).at === 0;
   const urlOf = (p: PageInfo): string | null => { const its = mineNow(p), key = its.key ?? (willBe?.of === p.id ? willBe.key ?? undefined : undefined); return shutOf(p) && !key ? null : linkOf(location.origin, { id: p.id, ...(key ? { key } : {}) }); };
   const share = (): void => { if (!page) return; setSharing(page); if (shutOf(page)) void api.link(page.id, 'next').then((r) => setWillBe(r && { of: page.id, key: r.key })); };
+  /** On the Home Screen (homescreen.ts): theirs opens there by their sign-in, so its link stays as it is. The sheet's own place in the history is the one the work's document takes: closed first, its way back would undo the opening. */
+  const putHome = (p: PageInfo): void => {
+    const how = pin(p.id, addressOf(p.id, 'page', ownOf(p) ? null : p.key ?? (p.id === sharedPage ? sharedKey : null)));
+    // Kept whole by the browser and come back to, this document is where a back landed: the sheet over it closes as for any back (opener.ts).
+    if (how === 'opened') return addEventListener('pageshow', () => dispatchEvent(new PopStateEvent('popstate', { state: history.state })), { once: true });
+    setSharing(null); if (how === 'here') toHome(p);
+  };
   /** It went: the button they shared it from says so for a moment, and a link that plays it as it was before says that. */
   const wentOut = (p: PageInfo, how: string): void => {
     if (how === 'save') return;
@@ -1568,6 +1590,7 @@ export function App(): JSX.Element {
     if (act === 'favorite') mark('favorite', true);
     else if (act === 'comments') talk?.onOpen();
     else if (act === 'details') { setTells(true); setMore(true); }
+    else if (act === 'connect') { draftBack(page.id); setBringing(true); }
     else if (act === 'follow') { const id = page.id; void api.follow(id, true).then(() => setMaker(id), () => notify({ title: 'That did not go through' })); }
   }, [me?.person?.email, marksIn, focus, page?.id]);
   // Back from signing in to like a page (P1-17): the like is kept now, on the page they asked for.
@@ -1715,7 +1738,7 @@ export function App(): JSX.Element {
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed' || aboutLounge} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
       <div className="stage">
         {/* In Focus the feed behind it is out of reach: Tab and screen readers stay on the page and its rail (audit 2 P2-3). */}
-        <div className="cube" inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
+        <div className="cube" ref={cube} data-turning={turning || undefined} inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
@@ -1855,13 +1878,13 @@ export function App(): JSX.Element {
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
       onLogout={() => { setProfile(false); void api.out().then(async () => { setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
-      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
       onSignIn={() => { keepPageAsk(pageAsk); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
-    {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
+    {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />

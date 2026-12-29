@@ -21,7 +21,6 @@ import { labelOf, PROPOSED_MAX, proposedWords } from './proposed.js';
 import { ticketFits } from './ticket.js';
 import { noticedOn, putNotice, type Noticed } from './notice.js';
 import { secondsIn, secondsOf, type Second } from './second.js';
-import { quoted } from '../safety/outside.js';
 import { giftsOf, keepGifts, putLine, saysOf, withSays, wordsFor, type Asking, type Gift, type Given, type Say } from './says.js';
 
 /*

@@ -36,6 +36,9 @@
  *     touch a moment after the page does.
  *     {tiffin:'waits', on}: told to sound, it cannot yet, a browser holding it until a touch in the work itself (Web Audio in WebKit);
  *     the app's switch says so.
+ *   - while the person speaks to their agent (web/src/hearing.ts) every work is silent by the same means, on {tiffin:'hush', on}: its
+ *     sound went into the microphone with their voice (owner 12-28: "the precision is really worse"). It plays on, picture and
+ *     clocks, and is heard again as they finish, if it is the one to be heard; what it was speaking waits, and goes on.
  * The clip is never in the document, so the bridge's time (a playing <video>/<audio>) never counts it.
  */
 
@@ -73,8 +76,8 @@ var level=function(){},waits=function(){};
 if(!chat)delete w.tiffinLater;
 if(chat){
 var later=(w.tiffinLater||w.setTimeout).bind(w);delete w.tiffinLater;
-var outs=[],all=[],rests=false,full=quiet?0:1,run=0;
-function shut(){return quiet||rests;}
+var outs=[],all=[],rests=false,hushed=false,full=quiet?0:1,run=0;
+function shut(){return quiet||rests||hushed;}
 function sounds(){if(!said){said=true;try{w.parent.postMessage({tiffin:"sounds"},"*");}catch(e){}}}
 var N=w.AudioNode&&w.AudioNode.prototype;
 if(N){var NC=N.connect,ND=N.disconnect,E=w.AudioDestinationNode,O=w.OfflineAudioContext;
@@ -106,6 +109,7 @@ for(var k=0;k<keys.length;k++)w.addEventListener(keys[k],function(){later(waits,
 w.tiffinFade=function(on){if(rests!==on){rests=on;level();}return ${FADE_MS};};
 w.addEventListener("message",function(e){if(e.source!==w.parent||!e.data)return;
 if(e.data.tiffin==="touch"&&app){if(w.document.hidden)return;if(M)w.document.querySelectorAll("audio,video").forEach(hush);if(M)each(function(m){var c=D.get.call(m);if(m.paused||c){D.set.call(m,!c);D.set.call(m,c);}});begin();later(begin,200);return;}
+if(e.data.tiffin==="hush"){var h=e.data.on===true;if(h!==hushed){hushed=h;level();if(V)w.speechSynthesis[h?"pause":"resume"]();}return;}
 if(e.data.tiffin!=="sound")return;soon=e.data.on==="touch";var was=quiet;quiet=e.data.on!==true;if(was!==quiet)level();
 if(quiet){stop();if(V)w.speechSynthesis.cancel();}else{if(used)tell();begin();if(app)later(begin,200);}});
 function begin(){if(quiet||w.document.hidden)return;if(M&&app&&!shut())each(open);go();wake();songs();if(app)later(waits,400);}

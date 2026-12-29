@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SILENT, SOUND_CLIENT, withSound } from '../src/play/sound.js';
 import { pageHears, pageSound } from '../web/src/sound/session.js';
+import { keptPage } from './kept-page.js';
 
 /*
  * A page's own sound on an iPhone (2026-12-21). iOS mutes Web Audio with the ring/silent switch, and not <audio>/<video>.
@@ -167,11 +167,14 @@ describe('a page that sounds, on an iPhone with the switch on', () => {
     });
   });
 
-  it('is put into every played page, at the top of its head, ahead of the page\'s own scripts', () => {
+  it('is put into every played page, at the top of its head, ahead of the page\'s own scripts', async () => {
     expect(withSound('<!doctype html><html><head><script>new AudioContext()</script></head></html>')).toBe(`<!doctype html><html><head><script>${SOUND_CLIENT}</script><script>new AudioContext()</script></head></html>`);
     expect(withSound('<p>bare</p>')).toBe(`<script>${SOUND_CLIENT}</script><p>bare</p>`);
     expect(SOUND_CLIENT).not.toMatch(/<\/script/i);
-    expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/withBridge\(withSound\(/);
+    const w = await keptPage({ subject: 'Sea', title: 'Tide', html: '<!doctype html><html><head><title>t</title><script>new AudioContext()</script></head><body><h1>Tide</h1></body></html>' });
+    const played = await (await w.get(`/play/${w.id}`)).text();
+    expect(played).toContain(SOUND_CLIENT);
+    expect(played.indexOf(SOUND_CLIENT)).toBeLessThan(played.indexOf('<script>new AudioContext()'));
   });
 });
 

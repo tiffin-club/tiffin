@@ -22,7 +22,7 @@ import { KINDS, type Kind } from '../make/personal.js';
 import { asMade, inShort, isFeatured, noteOf, saidOver, saysWhoPaid } from '../page/featured.js';
 import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAnswered, spinsAt } from '../page/door.js';
-import { allowRemix, openTo, remixPage } from '../page/remix.js';
+import { allowRemix, openTo, remixAllowed, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { SIDE_LEAST, SIDE_MOST, SLIDES_MAX } from '../page/slides.js';
 import type { LeftOut } from '../page/listed.js';
@@ -44,7 +44,7 @@ import { namedBy } from './filein.js';
 import { FILM_READ, isFilm } from './film.js';
 import { appMay, bearer, connected, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, loungeWord, newId, pagesIn, patchData, publishPage, putTranslations, restoreData, revertPage, rowOf, saysKeep, updatePage, type Row } from '../page/bundle.js';
-import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
+import { elsewhere, placeOf } from '../page/place.js';
 import { nextOf } from '../page/next.js';
 import { current, versionOf } from '../page/versions.js';
 import { linkKey, pressKey } from '../page/link.js';
@@ -161,15 +161,16 @@ const spinsSaid = async (db: D1Database, id: string, fresh = false): Promise<str
  * spin it off). One wording for every answer, so a creator and their agent never hear two things about the same page:
  * a review scored publishing 5 of 10, "the privacy confirmation and the publishing instructions were confusing".
  */
-export const standingSaid = (o: { id: string; link?: string; appUrl: string; lounge?: true; private?: true }, opts: { goes: boolean; spins: boolean | null }): string => {
+export const standingSaid = (o: { id: string; link?: string; appUrl: string; lounge?: true; private?: true }, opts: { goes: boolean; spins: boolean | null; /** Its maker lets others, of a work that is not on its way to the Lounge (`spins` null). */ open?: boolean }): string => {
   const vis = 'lounge' in o && o.lounge ? 'in the Lounge — public: everyone in tiffin can see and play it'
     : opts.goes ? 'in their Mine now; in the Lounge in ten minutes — public then, unless the person stops it on the card or in tiffin'
       : o.link ? 'in their Mine only — listed nowhere else; whoever is given the link can play it'
         : 'in their Mine, private — no link; only the person, signed in, can play it';
   const link = o.link ? `link: ${o.link} — whoever has it can play it, signed in or not, until the person stops it in tiffin`
     : `link: none — it opens for the person alone in this chat, or after one sign-in to tiffin at ${o.appUrl}`;
-  const remix = opts.spins === null ? 'remix: off — no one else may make a spin-off of it'
-    : opts.spins ? 'remix: on — others may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off'
+  const on = (who: string): string => `remix: on — ${who} may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off`;
+  const remix = opts.spins === null ? (opts.open ? on(o.link ? 'whoever has the link' : 'whoever is given a link to it later') : 'remix: off — no one else may make a spin-off of it')
+    : opts.spins ? on('others')
       : 'remix: off — no one else may make a spin-off of it; update_page spin_off true turns it on, for whoever has the link too';
   return `visibility: ${vis}\n${link}\n${remix}`;
 };
@@ -489,7 +490,7 @@ const TOOLS = [
       spin_off: SPIN_OFF,
       private: { type: 'boolean', description: 'Visibility PRIVATE: true makes no link — only the person, signed in, can play it; nobody else can until they make a link in tiffin. Use it for a trial, or for a work that is not yet theirs to pass on. Only on the person\'s word that nobody else may open it. It cannot go with lounge or take_of; to change the page, use update_page, which keeps it private' },
       take_of: { type: 'string', description: 'Optional: a page of theirs (pg_...) this page is another take of, on the same subject (another year, another angle, another form). It goes into that page\'s tiffin, and the person sees it by sweeping that page sideways. Give tiffin or subject only when it is not a take. A page made again from an earlier one, changed or better, is made_from, not a take' },
-      made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it, another version of a page they keep too: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. It goes with private too' },
+      made_from: { type: 'string', description: 'Optional: the page this one was made from, pg_..., or pg_...@3 for a version of it, another version of a page they keep too: it is then a spin-off, names its original and stands in one line with it. A page of theirs, or one whose maker lets others make spin-offs. Its files that your html names come with it: send only those you change. It goes with private too' },
       ask: ASK_ARG,
       change_description: { type: 'string', maxLength: 200, description: 'With made_from: what is different from the page it was made from, in one line the person would read, such as "Snow on the harbour, and quieter"' },
       subject: { type: 'string', description: 'The tiffin it goes into, by subject (found, or made); such as "Banff trip". Use it only for a subject they do not keep yet; a tiffin they keep goes by its id. ' + NAMED },
@@ -747,6 +748,7 @@ const EYES = [
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload of kind html or bundle, sent without then' },
       assets: PUBLISH_PROPS.assets,
       data: { description: 'Its data, any JSON, as publish_page takes it' },
+      made_from: { type: 'string', description: 'Optional: the page it is made from, as publish_page takes it: it is played with that page\'s files where your html names them' },
       at: { type: 'array', minItems: 1, maxItems: AT_MOST, items: { type: 'number', minimum: 0, maximum: 3600 }, description: `The seconds to see it at; 1.5 and 6 when left out. A page that listens for tiffinseek (tk.scrub does) is sent to each at once, however late; any other is played for real, up to ${PLAY_MOST} s` },
       touch: { type: 'array', maxItems: TOUCHES_MOST, items: { type: 'array', minItems: 1, maxItems: 24, items: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'number' } } }, description: `What a finger does after the last second, in order, each seen after it: a path of [x, y] points on the ${SHOT.width} by ${SHOT.height} screen, one point a tap ([[195, 420]]), more a drag ([[80, 500], [300, 520]]). Left out, one drag across the largest thing that takes touch; [] for none` },
       against: { type: 'string', maxLength: 40, description: 'Optional: the work you studied that yours is to match or go past, by its page (pg_...): any work in the Lounge. It comes beside your frames; left out, one of tiffin\'s own picks does' },
@@ -819,7 +821,7 @@ async function askCall(env: McpEnv & { DB: D1Database }, person: string, app: st
   const at = t.from ? handleOf(t.page, t.from) : t.page, read = old ? `tiffin_pages, tiffin "${at}"` : `get_page_source, id ${at}`;
   const how = t.own
     ? `${t.from ? `It is a page of their own, and they had an earlier version of it on the stage, ${at}: start from that one, not from the page as it is now. Read` : 'It is a page of their own: read'} ${old ? `it with ${read}` : `the part they mean with ${read} and find`}, and send it changed with ${old ? `publish_page, tiffin "${t.page} update: what changed", in a line they would read.` : `update_page, id ${t.page}, ask ${ask} and edits, only what changes. What changed goes in change_description, in a line they would read.`}`
-    : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read.'}`;
+    : `It is someone else's work, whose maker lets them make a spin-off of it: read it with ${read}, and send theirs with publish_page, ${old ? `tiffin "${ask}"` : `made_from ${t.page} and ask ${ask}`}. That is the person's own spin-off, and the work it came from stays as it is.${old ? '' : ' What is different goes in change_description, in a line they would read. Its files come with it where your html names them, in preview_page with that made_from too: send only those you change.'}`;
   const talk = t.resumed || t.talk.some((s) => !s.app) ? `${t.resumed ? '\n\nAn earlier session of yours had this and did not finish it: go on from what it came to, and do not ask them again for what is here.' : ''}${t.talk.length ? `\n\nOver it since, in order:\n${t.talk.map((s) => (s.app === app ? `You said: "${quoted(s.said, WORKING_MAX)}"` : s.app ? `Another AI of theirs said: "${quoted(s.said, WORKING_MAX)}"` : `They said: "${s.said}"`)).join('\n')}` : ''}` : '';
   // Told again how it goes, it has read what came before.
   const before = t.fresh || !line0 ? beforeSaid(t.before, app) : { text: '', list: [] };
@@ -1187,7 +1189,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
     const goes = (out as { by_itself?: { state: string } }).by_itself?.state === 'goes';
     // The three plain lines that say where the page stands (visibility, link, remix), for a page just put up.
-    const standing = name === 'publish_page' ? `\n${standingSaid(out, { goes, spins: await spinsAt(env.DB!, out.id) })}` : '';
+    const standing = name === 'publish_page' ? `\n${standingSaid(out, { goes, spins: await spinsAt(env.DB!, out.id), open: await remixAllowed(env.DB!, out.id) })}` : '';
     const where = out.link ? ('lounge' in out && out.lounge ? 'in their Mine and in the Lounge' : goes ? 'in their Mine, and goes to the Lounge in ten minutes' : 'in their Mine, listed nowhere else')
       : `in their Mine, ${goes ? 'and goes to the Lounge in ten minutes' : 'private, with no link'}`;
     const said = text(`${out.title} is ${name === 'publish_page' ? `${where}.` : `${dayOf(out) ? `kept as it was for everyone in the Lounge, and today's data is there for the person alone: it may hold ${kindsSaid(dayOf(out)!)}. Tell them so in one short line, by the kind alone and never the words themselves, and that Show everyone, on its card or in tiffin, shows it to everyone. Wait for no answer: the next data with none of it goes out by itself. Its link plays today's for them, signed in, and the last one for anyone else` : 'held' in out && out.held ? `to have this data with the change that waits for ${(out as { yours?: true }).yours ? 'the person\'s word' : 'its check'}` : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${standing}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + byItselfSaid(out) + ('private' in out && out.private && byItselfOn(env) && !saysKeep(given) ? PRIVATE_SAID : '') + outAgain(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) + (by.startsWith('app:') ? await openSourceSaid(env.DB!, out.id, given, out, true) : '') : '') + (by.startsWith('app:') ? await translationsSaid(env, out.id, name === 'publish_page' && out.link ? 'all' : 'left') : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) + await listenSaid(env.DB!, person, by) + (given.data != null && !piped && by.startsWith('app:') ? `\n${eachTime(out.id)}` : '') : await saidToIt(env.DB!, person, placeOf(env), by, out.id)) + (name === 'publish_page' && by.startsWith('app:') && !parent ? await besideSaid(env.DB!, out.id) : '')) as object;
@@ -1406,7 +1408,7 @@ async function study(env: McpEnv, person: string, id: string, file: string | und
   const lines = file || offset || part ? [] : (await changesOf(env.DB!, id)).filter((c) => c.version !== null && c.via !== 'system').slice(0, 20).map((c) => ({ at: new Date(c.at).toISOString().slice(0, 10), line: quoted(c.line, 200) }));
   const { repo, openSource } = file || offset || part ? {} as Awaited<ReturnType<typeof shownTerms>> : await shownTerms(env.DB!, id);
   const fence = fenceName(), next = old ? `tiffin "${id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
-  const head = [`Another maker's work, whose maker lets them make a spin-off of it. To learn from: read how it is made, and make your own. It cannot be changed here, and copy_template makes the person a spin-off of it. ${QUOTED} So is everything between the two lines that say ${fence}.`,
+  const head = [`Another maker's work, whose maker lets them make a spin-off of it. To learn from: read how it is made, and make your own. It cannot be changed here: publish_page with made_from ${id} puts up the person's own spin-off, and its files come with it where your html names them, so send only those you change. ${QUOTED} So is everything between the two lines that say ${fence}.`,
     ...(!file && !part && isFilm(s.text) ? [FILM_READ(false)] : []),
     ...(repo ? [`Its maker keeps the code it is built from in the repository named under repo: go on from that, not from the built page. ${THEIRS}`] : []),
     ...(openSource ? ['What it stands on, as its maker says it, is under open_source. A spin-off carries that list on: what yours adds goes in open_source with it, merged by address.'] : []),
@@ -1450,7 +1452,7 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
     ...(stands ? [`open_source (what it stands on, as its Details name it; where your change adds or changes a project, send open_source with it — on a spin-off it merges by address with this list): ${JSON.stringify(spoken(stands))}`] : []),
     ...(!file && isFilm(s.text) ? [FILM_READ(true)] : []),
     ...(file || s.from ? [] : [...(s.url ? [`source_url: ${s.url} (its html whole; the address carries a key, so give it to nobody)`] : []), `data: ${s.dataChars} characters${s.dataChars > 4 ? `, read with ${old ? `tiffin "${row.id} ${DATA}"` : `file "${DATA}"`}` : ''}`,
-      s.files.length ? `files (${s.files.length}, all of them), which stay on the page unless update_page replaces them, and come along to a take whose html names one, each at files_url and its path${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\nfiles_url: ${s.filesUrl}\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes`).join('\n')}` : 'files: none'])].join('\n');
+      s.files.length ? `files (${s.files.length}, all of them), which stay on the page unless update_page replaces them, and come along to a take or a spin-off whose html names one, each at files_url and its path${old ? `; one of text is read with tiffin "${row.id} <path>"` : ''}:\nfiles_url: ${s.filesUrl}\n${s.files.map((f) => `  ${f.path}, ${f.bytes} bytes`).join('\n')}` : 'files: none'])].join('\n');
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
 

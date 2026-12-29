@@ -304,12 +304,12 @@ describe.skipIf(!runnable)('preview_page on the real box', () => {
   const page = (script: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"><style>body{margin:0;height:100dvh;overflow:hidden;background:#fff}#b{position:absolute;inset:0;touch-action:none}h1{font-size:60px}</style></head><body><div id="b"><h1 id="w">start</h1></div><script>${script}</script></body></html>`;
 
   it('words on a canvas cut by the edge, and a link that cannot be tapped, are found; whole ones and passing ones are not', async () => {
-    const drawn = (x: string, dead: boolean) => page(`const a=document.createElement('a');a.href='https://example.org/';a.textContent='Source';a.style.cssText='position:absolute;left:20px;top:300px;z-index:2;${dead ? 'pointer-events:none' : ''}';document.body.append(a);
-      const c=document.createElement('canvas');c.width=innerWidth*2;c.height=innerHeight*2;c.style.cssText='position:absolute;inset:0;width:100%;height:100%';document.getElementById('b').append(c);const g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.font='16px sans-serif';let n=0;(function f(){n++;g.clearRect(0,0,innerWidth,innerHeight);g.fillText('Twenty day average',${x},200);requestAnimationFrame(f)})()`);
+    const link = (dead: boolean) => `<a href="https://example.org/" style="position:absolute;left:20px;top:300px;z-index:2;${dead ? 'pointer-events:none' : ''}">Source</a>`;
+    const drawn = (x: string, dead: boolean) => page(`const c=document.createElement('canvas');c.width=innerWidth*2;c.height=innerHeight*2;c.style.cssText='position:absolute;inset:0;width:100%;height:100%';document.getElementById('b').append(c);const g=c.getContext('2d');g.setTransform(2,0,0,2,0,0);g.font='16px sans-serif';let n=0;(function f(){n++;g.clearRect(0,0,innerWidth,innerHeight);g.fillText('Twenty day average',${x},200);requestAnimationFrame(f)})()`).replace('<script>', `${link(dead)}<script>`);
     const seen = async (html: string) => { const r = await (await world((_, raw) => box(_, raw))).call({ html, at: [1], touch: [] }) as Said & { structuredContent: { quality: { checks: { name: string; ok: boolean; says: string }[] } } }; return Object.fromEntries(r.structuredContent.quality.checks.map((c) => [c.name, c])); };
     const bad = await seen(drawn('-30', true)), good = await seen(drawn('30', false)), passing = await seen(drawn('-30-n%60', false));
     expect(bad.edges!.says).toContain('"Twenty day average"'); expect(bad.leads_on!.says).toMatch(/cannot be tapped \("Source"\)/);
-    expect([good.edges!.ok, good.leads_on!.ok, passing.edges!.ok]).toEqual([true, true, true]);
+    expect([good.edges!, good.leads_on!, passing.edges!].filter((c) => !c.ok).map((c) => c.says)).toEqual([]);
   }, 60_000);
 
   it('a page with its own clock is seen at 600 s at once; a real finger draws', async () => {

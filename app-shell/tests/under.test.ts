@@ -57,6 +57,7 @@ describe('a press on the page under the player', () => {
     for (const p of [page(false), page(true, false)]) { p.fire('pointerdown'); p.fire('pointerup', { timeStamp: 80 }); p.fire('click'); expect(p.said).toEqual([]); expect(p.got).toEqual(['pointerdown', 'pointerup', 'click']); }
   });
   it('is heard before the app\'s tap, so the rail does not come up as well', () => {
-    expect(bridge.indexOf('say({ tiffin: "under" })')).toBeLessThan(bridge.indexOf('say({ tiffin: "tap", touch'));
+    const at = (said: RegExp): number => { const i = bridge.search(said); expect(i).toBeGreaterThan(-1); return i; };
+    expect(at(/tiffin: ["']under["'] \}\)/)).toBeLessThan(at(/tiffin: ["']tap["'],\s*touch/));
   });
 });

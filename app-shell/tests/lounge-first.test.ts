@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { archiveOf, featuredOf, readOf } from '../web/src/read.js';
-import { afterTab, cubeAngle, cubeTransform, faceAngle, faceTransform } from '../web/src/cube.js';
+import { cubeAngle, cubeTransform, faceAngle, faceTransform } from '../web/src/cube.js';
 
 /*
  * Owner 2026-12-20, the final structure: "라운지를 먼저 첫 경험으로 들어오고, 이 앱에 들어오면 무조건 라운지 먼저 보고, 내가 올린 거 다
@@ -47,7 +47,6 @@ describe('the cube between them', () => {
     expect(cubeAngle('mine')).toBe(-90);
     expect(cubeTransform(true, -90)).toBe('none');
     expect(faceTransform(true, true, 'mine')).toBe('none');
-    expect(afterTab({ tab: 'mine', drawn: 'lounge', turning: false, leaning: false })).toBe('turn');
     const header = read('Header.tsx');
     expect(header.indexOf(">Lounge</button>")).toBeLessThan(header.indexOf(">Mine</button>"));
   });

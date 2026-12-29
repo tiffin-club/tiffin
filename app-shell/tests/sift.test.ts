@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedFor, CLEAR, factsOf, fits, modelsIn, nameOfWay, ordered, toggled, works } from '../web/src/sift.js';
+import { askedFor, CLEAR, factsOf, fits, modelsIn, nameOfWay, only, ordered, works } from '../web/src/sift.js';
 import { kindsOf } from '../src/page/feat.js';
 
 const cover = (id: string, latest: number, more: Partial<Parameters<typeof factsOf>[0][number]> = {}) => ({ id, own: true, latest, ...more });
@@ -18,16 +18,16 @@ describe("finding a work in Mine", () => {
   it('tells who can open it: everyone, whoever has its link, or only them', () => {
     expect(factsOf(covers, [page('a', { key: 'g1.x' }), page('b', { key: 'g1.x' }), page('c')]).map((x) => x.see[0])).toEqual(['link', 'me', 'all']);
   });
-  it('orders by a number, and narrows by any of a group and by every group', () => {
+  it('orders by a number, and narrows by one of each way to ask, and by every way', () => {
     expect(ordered(facts, 'loved').map((x) => x.c.id)).toEqual(['a', 'b', 'c']);
-    let f = toggled(CLEAR, 'made', 'Claude Opus 5.6');
+    let f = only(CLEAR, ['made'], 'made', 'Claude Opus 5.6');
     const of = (): string[] => facts.filter((x) => fits(x, f)).map((x) => x.c.id);
     expect(of()).toEqual(['c', 'a']);
-    f = toggled(f, 'made', 'GPT-6.3'); expect(of()).toEqual(['b', 'c', 'a']);
-    f = toggled(f, 'need', 'look'); expect(of()).toEqual(['b']);
+    f = only(f, ['made'], 'made', 'GPT-6.3'); expect(of()).toEqual(['b']);
+    f = only(f, ['need', 'see'], 'need', 'look'); expect(of()).toEqual(['b']); expect(only(f, ['need', 'see'], 'see', 'me')).toMatchObject({ need: [], see: ['me'], made: ['GPT-6.3'] }); expect(only(f, ['made']).made).toEqual([]);
     // A choice of its own group is counted as if that group asked for nothing.
-    expect(facts.filter((x) => fits(x, f, 'need')).length).toBe(3);
-    expect(askedFor({ ...f, by: 'loved' }).map(nameOfWay)).toEqual(['Loved', 'Your look', 'Opus 5.6', 'GPT-6.3']);
+    expect(facts.filter((x) => fits(x, f, 'need', 'made')).length).toBe(3);
+    expect(askedFor({ ...f, by: 'loved' }).map(nameOfWay)).toEqual(['Loved', 'Your look', 'GPT-6.3']);
   });
   it('names the models most used first', () => { expect(modelsIn(facts)).toEqual(['Claude Opus 5.6', 'GPT-6.3']); });
   it('reads what a work holds from its own html', () => {

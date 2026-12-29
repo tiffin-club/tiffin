@@ -1,4 +1,3 @@
-import { personOf } from '../account/auth.js';
 import { audit } from '../admin/audit.js';
 import { bearer } from '../connector/oauth.js';
 import type { Fetch, Source } from '../track/sources.js';

@@ -39,6 +39,9 @@ export async function originalOf(db: D1Database, id: string): Promise<string> {
   return id;
 }
 
+/** When the work a page shows was made, in SQL: a Lounge copy is the page it was copied from, so a chapter shared late keeps its place. `p`: the query's name for the page. */
+export const madeAt = (p: string): string => `COALESCE((SELECT o.made_at FROM pages o WHERE o.id = ${p}.copy_of), ${p}.made_at)`;
+
 /** Both ids what was said of a page may sit under: the original's, and its copy's (from before the two were one). */
 export async function idsOf(db: D1Database, id: string): Promise<[string, string]> {
   const original = await originalOf(db, id);

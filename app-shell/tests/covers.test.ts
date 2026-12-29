@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import core from '../src/core.js';
 import { d1 } from './d1.js';
 import { WAKES_MS } from '../src/make/critic.js';
 import { BOX_WAIT_S, COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
@@ -250,8 +251,16 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing({ DB: w.db, R2: w.r2 }, 12, T)).toEqual({ shot: [], failed: [], left: 0 });
   });
 
-  it('runs on every tick of the clock where C-Side is bound', () => {
-    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8')).toMatch(/if \(db && env\.CSIDE\) ctx\.waitUntil\(once\(db, 'covers', async \(\) => \{ const c = await coverMissing\(env\);/);
+  it('runs on every tick of the clock where C-Side is bound', async () => {
+    const w = world(), e = eyes();
+    w.page('pg_old', null, Date.now() - SETTLED_MS - 1);
+    const tick = async (env: object): Promise<void> => {
+      const waits: Promise<unknown>[] = [];
+      await core.scheduled({} as ScheduledController, { DB: w.db, R2: w.r2, ASSETS: {}, ...env } as never, { waitUntil: (p: Promise<unknown>) => waits.push(p.catch(() => undefined)) } as never);
+      await Promise.all(waits);
+    };
+    await tick({}); expect(w.cover('pg_old')).toBeNull();
+    await tick({ CSIDE: e.CSIDE }); expect(w.cover('pg_old')).not.toBeNull();
   });
 });
 

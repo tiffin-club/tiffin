@@ -58,34 +58,112 @@
 })(window, document);
 (function() {
   // Web Storage: the play origin's sandbox gives a work no origin, so touching localStorage throws and a page made
-  // elsewhere stops on its first line. It gets a store of the same shape that keeps what it holds for this visit.
+  // elsewhere stops on its first line. It gets a store of the same shape. sessionStorage holds for this visit. In the app
+  // localStorage is kept on the person's device (web/src/kept.ts): what was kept comes in the frame's name, before the
+  // page's first line, and each change is told to the app. The name follows, so a page that loads itself again has it too.
+  var APP = "tiffin-app", name = String(window.name || ""), inApp = window.parent && window.parent !== window && (name === APP || name.indexOf(APP + "\n") === 0);
+  var was = [], tell = function() {
+  };
+  if (inApp) {
+    try {
+      was = JSON.parse(name.slice(APP.length + 1) || "[]");
+    } catch (_) {
+    }
+    var raw = Object.getOwnPropertyDescriptor(window, "name"), shown = APP, keys = {}, due = 0, last = 0, later = window.setTimeout, all = null, named = 0;
+    if (raw && raw.set) Object.defineProperty(window, "name", { configurable: true, enumerable: true, get: function() {
+      return shown;
+    }, set: function(v) {
+      shown = String(v);
+    } });
+    else window.name = APP;
+    var rename = function() {
+      named = Date.now();
+      if (raw && raw.set) raw.set.call(window, APP + (all.size ? "\n" + JSON.stringify(Array.from(all)) : ""));
+    };
+    var send = function() {
+      due = 0;
+      if (!Object.keys(keys).length) return;
+      last = Date.now();
+      rename();
+      window.parent.postMessage({ tiffin: "kept", keys: keys }, "*");
+      keys = {};
+    };
+    // At once, then five times a second at most: a game may keep its place on every frame.
+    tell = function(m, k, v) {
+      all = m, keys[k] = v;
+      // Named before the page goes on: one that keeps and loads itself again in one breath is given the name it had as it asked to.
+      if (Date.now() - named >= 200) rename();
+      if (!due) due = later.call(window, send, Math.max(0, last + 200 - Date.now()));
+    };
+    window.addEventListener("pagehide", function() {
+      send();
+    });
+    if (document.addEventListener) document.addEventListener("visibilitychange", function() {
+      if (document.hidden) send();
+    });
+  }
   ["localStorage", "sessionStorage"].forEach(function(n) {
     try {
       window[n].length;
     } catch (_) {
-      var m = new Map();
+      var local = n === "localStorage", m = new Map(), told = local ? tell : function() {
+      };
+      if (local) try {
+        m = new Map(was);
+      } catch (_2) {
+      }
+      var has = function(k) {
+        return typeof k === "string" && m.has(k);
+      };
+      var store = {
+        getItem: function(k) {
+          return m.has(String(k)) ? m.get(String(k)) : null;
+        },
+        setItem: function(k, v) {
+          m.set(String(k), String(v));
+          told(m, String(k), String(v));
+        },
+        removeItem: function(k) {
+          if (m.delete(String(k))) told(m, String(k), null);
+        },
+        clear: function() {
+          Array.from(m.keys()).forEach(store.removeItem);
+        },
+        key: function(i) {
+          var k = Array.from(m.keys())[i];
+          return k === void 0 ? null : k;
+        },
+        get length() {
+          return m.size;
+        }
+      };
+      Object.keys(store).forEach(function(k) {
+        Object.defineProperty(store, k, { enumerable: false });
+      });
       try {
-        Object.defineProperty(window, n, { configurable: true, value: {
-          getItem: function(k) {
-            return m.has(String(k)) ? m.get(String(k)) : null;
+        // By a key's own name too (localStorage.wins = 3), as a browser's is.
+        Object.defineProperty(window, n, { configurable: true, value: new Proxy(store, {
+          get: function(t, k) {
+            return k in t || !has(k) ? t[k] : m.get(k);
           },
-          setItem: function(k, v) {
-            m.set(String(k), String(v));
+          set: function(t, k, v) {
+            if (typeof k === "string") store.setItem(k, v);
+            return true;
           },
-          removeItem: function(k) {
-            m.delete(String(k));
+          has: function(t, k) {
+            return k in t || has(k);
           },
-          clear: function() {
-            m.clear();
+          deleteProperty: function(t, k) {
+            if (has(k)) store.removeItem(k);
+            return true;
           },
-          key: function(i) {
-            var k = Array.from(m.keys())[i];
-            return k === void 0 ? null : k;
+          ownKeys: function(t) {
+            return Reflect.ownKeys(t).concat(Array.from(m.keys()).filter(function(k) { return !(k in t); }));
           },
-          get length() {
-            return m.size;
+          getOwnPropertyDescriptor: function(t, k) {
+            return !(k in t) && has(k) ? { configurable: true, enumerable: true, writable: true, value: m.get(k) } : Object.getOwnPropertyDescriptor(t, k);
           }
-        } });
+        }) });
       } catch (_2) {
       }
     }

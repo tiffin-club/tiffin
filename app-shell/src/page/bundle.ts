@@ -21,7 +21,7 @@ import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/s
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
-import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
+import { SHARED, copyIdOf, copyTakes, madeAt, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
@@ -90,7 +90,7 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -383,28 +383,30 @@ export async function bringAll(html: string, list: readonly unknown[], get: Fetc
 }
 
 /**
- * A take made from a page's own html (get_page_source) names that page's files, and a take is a page of its own: they come
- * along, but for those sent anew (owner 2026-12-22). One the html names brings them all, as a script names others only as
- * it runs ('sound/' + n + '.mp3'); a take that names none is a work of its own and brings none. The named go first, while
- * they fit in what a page may weigh; `left` is what did not. The caller has checked whose page it is.
+ * A page made from another's html (get_page_source) names that one's files, and is a page of its own: they come along, but
+ * for those sent anew (owner 2026-12-22; a spin-off's too, 2026-12-29). One the html names brings them all, as a script
+ * names others only as it runs ('sound/' + n + '.mp3'); a page that names none is a work of its own and brings none. The
+ * named go first, while they fit in what a page may weigh; `left` is what did not. The caller has checked that it may be made from that one.
  */
-async function carried(env: { DB: D1Database; R2: R2Bucket }, from: string, html: string, assets: readonly Asset[]): Promise<{ assets: Asset[]; left: string[] }> {
-  const at = `pages/${from}/assets/`, had = new Set(assets.map((a) => a.name)), files: { path: string; size: number }[] = [];
-  for (let cursor: string | undefined, more = true; more;) {
+export async function carried(env: { DB: D1Database; R2: R2Bucket }, from: { id: string; /** The version it was made from: its files as they were in that one, and none where which one is not known (null). Left out, the page as it stands. */ version?: number | null }, html: string, assets: readonly Asset[]): Promise<{ assets: Asset[]; left: string[] }> {
+  const at = `pages/${from.id}/assets/`, had = new Set(assets.map((a) => a.name)), files: { path: string; size: number; get: () => Promise<R2ObjectBody | null> }[] = [];
+  const now = from.version === undefined ? null : await latest(env.DB, from.id), v = now && from.version ? (now.version === from.version ? now : await versionOf(env.DB, from.id, from.version)) : null;
+  if (from.version === null || (now && !v)) return { assets: [], left: [] };
+  if (now && v) files.push(...Object.entries(v.files).map(([path, id]) => ({ path, size: 0, get: () => bytesOf(env.R2, from.id, 'assets/' + path, id, now) })));
+  else for (let cursor: string | undefined, more = true; more;) {
     const l = await env.R2.list({ prefix: at, ...(cursor ? { cursor } : {}) });
-    files.push(...l.objects.map((o) => ({ path: o.key.slice(at.length), size: o.size })));
+    files.push(...l.objects.map((o) => ({ path: o.key.slice(at.length), size: o.size, get: () => env.R2.get(o.key) })));
     more = l.truncated; cursor = l.truncated ? l.cursor : undefined;
   }
   const named = (f: { path: string }): boolean => !houseShot(f.path) && html.includes(f.path);
-  if (!files.some(named) || await childHeld(env.DB, from)) return { assets: [], left: [] };
+  if (!files.some(named) || await childHeld(env.DB, from.id)) return { assets: [], left: [] };
   let room = PAGE_ALL_MAX - html.length - assets.reduce((n, a) => n + a.bytes.length, 0);
   const out: Asset[] = [], left: string[] = [];
   for (const f of files.filter((x) => !houseShot(x.path) && !had.has(x.path)).sort((a, b) => Number(named(b)) - Number(named(a)))) {
-    const type = kindOf(f.path), o = type && f.size <= room && assets.length + out.length < MAX_ASSETS ? await env.R2.get(at + f.path) : null;
-    if (!type || !o) { left.push(f.path); continue; }
-    const bytes = new Uint8Array(await o.arrayBuffer());
+    const type = kindOf(f.path), o = type && f.size <= room && assets.length + out.length < MAX_ASSETS ? await f.get() : null, bytes = o && !(o.size > room) ? new Uint8Array(await o.arrayBuffer()) : null;
+    if (!type || !bytes || bytes.length > room) { left.push(f.path); continue; }
     if (type.startsWith('image/')) stripGps(bytes);
-    out.push({ name: f.path, type, bytes }); room -= f.size;
+    out.push({ name: f.path, type, bytes }); room -= bytes.length;
   }
   return { assets: out, left };
 }
@@ -579,7 +581,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const brought = await bringAll(html, list, get);
   if ('error' in brought) return [brought, 400];
   const { assets } = brought;
-  const along = from ? await carried(env, from, html, assets) : { assets: [], left: [] };
+  const along = from ? await carried(env, { id: from }, html, assets) : !was && parent ? await carried(env, parent, html, assets) : { assets: [], left: [] };
+  // Whose they are is said of it as of the work they came from (terms.ts), unless it says whose itself.
+  const credit = !was && parent && along.assets.length && !terms.provenance?.attribution ? (await shownTerms(env.DB, parent.id)).provenance?.attribution : undefined;
+  if (credit) terms.provenance = { ...terms.provenance, attribution: credit };
   assets.push(...along.assets, ...(prior?.assets ?? []).filter((a) => !houseShot(a.name) && !assets.some((x) => x.name === a.name)));
   if (was && await tooHeavy(env.R2, was.id, new TextEncoder().encode(html).length, assets.map((a) => ({ name: a.name, size: a.bytes.length })))) return [{ error: 'ASSET_TOO_BIG' }, 400];
   // A long scroll of prose alone, with no scene and nothing that moves, is refused before the look (src/make/slop.ts):
@@ -625,7 +630,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
   // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
-  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' && !finished ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it is a take of did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
+  let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' && !finished ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it was made from did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
   let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
@@ -1386,7 +1391,7 @@ export async function pagesOf(db: D1Database, personId: string, place: string): 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** Its maker lets others make spin-offs of it (remix.ts). */ spins?: true; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** What it weighs (weight.ts). */ bytes?: number; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE ${LISTED} ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, ${madeAt('p')} AS made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE ${LISTED} ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
   // Its tiffin and when it was made: the app turns a tiffin's Lounge pages as one magazine's chapters, in the order made (web/src/magazine.ts).
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.spins ? { spins: true as const } : {}), ...(r.bytes !== null ? { bytes: r.bytes } : {}), ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
 }
@@ -1584,6 +1589,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         const card = await cardOf(store, id, row.cover);
         return card ? new Response(card, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
           : new Response(null, { status: 302, headers: { location: `/play/${id}/assets/${row.cover}${url.search}`, 'cache-control': 'no-store' } });
+      }
+      // Its icon on a Home Screen (homescreen.ts); where it cannot be made, tiffin's.
+      if (file === ICON_FILE) {
+        const icon = row.cover ? await iconOf(store, id, row.cover) : null;
+        return icon ? new Response(icon, { headers: { 'content-type': 'image/png', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
+          : new Response(null, { status: 302, headers: { location: '/icon-512.png', 'cache-control': 'no-store' } });
       }
       // Its moving cover (loop.ts), at an address of its own for each one made.
       if (file === LOOP_FILE) {

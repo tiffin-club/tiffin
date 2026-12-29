@@ -103,7 +103,8 @@ import { STORE_CLIENT } from './store.gen.js';
  * The app may send {tiffin:'flip'}, {tiffin:'stay'}, {tiffin:'seek', t}, {tiffin:'pause', on, sings} (sings: only what it draws stands, its sound and its timers go on), {tiffin:'sound', on} and {tiffin:'touch'} (src/play/sound.ts), {tiffin:'safe', top, right, bottom, left} (the CSS
  * variables --tf-safe-*) and {tiffin:'inside', on, game}: in Focus the page keeps every drag, key, wheel and tap, as one that entered itself.
  */
-// The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage,
+// The store (src/play/store.client.js) goes first, in a script of its own: a page's first line may reach for localStorage
+// (in the app it says {tiffin:'kept', keys} of what it keeps there, web/src/kept.ts),
 // a cookie or IndexedDB, which its sandbox denies, and the look (src/make/critic.ts forLook) plays it with the same store.
 const STORE = `<script>${STORE_CLIENT}</script>`, BRIDGE = `<script>${BRIDGE_CLIENT}</script><script>${LENS_CLIENT}</script><script>${GLASS_CLIENT}</script>`;
 

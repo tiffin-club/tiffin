@@ -5,7 +5,8 @@ import { GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer,
 import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
 import { endLent, holds, lentAt } from './lent.js';
-import { APP_FRAME, FADES_MS, hear, unheard } from './sound/heard.js';
+import { atRest, frameName, isBehind } from './kept.js';
+import { FADES_MS, hear, unheard } from './sound/heard.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -78,7 +79,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   if (!mine && !coming && (anew.current || !frame.current || !turnsWhereItStands(frame.current.src, asked))) { hl.current = asked; anew.current = false; }
   useEffect(() => { turnIn(frame.current); }, [asked]);
   // The page changed under its card (the kept Lounge gave way to the feed's, opened.ts), or is asked for in another tongue: a new address loads, not yet drawn.
-  const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
+  // Played in another frame meanwhile, and something kept there (kept.ts): back in sight it is loaded anew, with what was kept.
+  const [anewer, setAnewer] = useState(0);
+  useEffect(() => { if (run && !quiet && !mine && isBehind(frame.current)) setAnewer((n) => n + 1); }, [run, quiet, mine]);
+  const version = `${versionOf(p) ?? 0} ${hl.current ?? ''} ${anewer}`;
+  useEffect(() => atRest(frame.current, !mine && run !== 'live'), [run, mine, version]);
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
   // Off the stage it makes no sound from the start, and stands once it has drawn (the bridge's 'away' and 'pause').
@@ -120,7 +125,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   const s = slides && p.slides, src = playSrc(p.id, p.key, s ? undefined : box, versionOf(p), undefined, hl.current);
-  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} name={APP_FRAME} className="card-live" data-lent={lends ? staged : undefined} src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" loading="eager"
+  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} name={frameName(p.id)} className="card-live" data-lent={lends ? staged : undefined} src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" loading="eager"
     data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (voice && !mine && run === 'live') hear(e.currentTarget, true); if (takenFrame() !== e.currentTarget) hold(e.currentTarget); }} />;
   return s ? <Deck p={p} s={s} staged={staged} quiet={quiet && !mine} frame={frame} src={src} lit={stood} taken={mine}>{page}</Deck> : page(src);
 }
