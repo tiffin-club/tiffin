@@ -68,7 +68,8 @@ async function round(d, url, clock, note, shot) {
   const took = async (step, act, stands) => {
     await sleep(1100); await d.js('window.__pace.length = 0');
     if (await act() === false) { note(`${step}: nothing to press`); await shot(step); return false; }
-    await sleep(1100); if (stands && !await until(stands, 5000)) { note(`${step}: it did not come`); await shot(step); }
+    // Longer than a move is counted with a long still at its end: read sooner, the worst ones were left out as untimed.
+    await sleep(1900); if (stands && !await until(stands, 5000)) { note(`${step}: it did not come`); await shot(step); }
     const got = await d.js('return window.__pace.slice()'); const m = got.find((x) => x.m !== 'scroll') ?? got[0]; if (!m) { note(`${step}: nothing was timed`); return false; }
     note(null, { step, ...m }); return true;
   };
@@ -87,9 +88,10 @@ async function round(d, url, clock, note, shot) {
     await took('turn to the next', swipe(.75, .25)); await took('turn on', swipe(.75, .25)); await took('turn back', swipe(.3, .8));
     await took('details over it', tap('.focus-more'), `document.querySelector('.about, .more-menu')`);
     await took('back from those', tap('.about-back|.about [aria-label="Back"]'), `!document.querySelector('.about')`);
-    await took('into the work', tap('.focus-hand'), `document.querySelector('.app[data-focus]')`);
+    // Before the hand: in it the way to talk is put away. It is there for a person signed in alone.
     await took('the talk', tap('.focus-say'), `document.querySelector('.tk, .curtain[data-state="open"], .signin')`);
     if (await d.js(`return Boolean(document.querySelector('.tk, .curtain[data-state="open"], .signin'))`)) await took('back from the talk', tap('.tk-back|.curtain-back|.signin [aria-label="Close"]'));
+    await took('into the work', tap('.focus-hand'), `document.querySelector('.app[data-focus]')`);
     await took('back to the Lounge', tap('.focus-exit'), LOUNGE);
   }
 }
