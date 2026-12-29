@@ -48,7 +48,7 @@ export interface Dictionary { engine: string; words: Record<string, string>; own
 /** What the row says there is in a tongue: how many strings, and the work's own name and line. `shot`: where its first screen is kept in it (front.ts), the way the words were laid over it then (LAID); 0 where there is none to keep; not said until it is known, and again once the words change. */
 export interface Made { n: number; title?: string; subtitle?: string; shot?: number }
 /** The way words are laid over a work (src/play/tongue.client.js), by number. Raised where a change of it shows on works' first screens: those shot before are shot again, each as the work is next opened in that tongue, and stand until then. */
-export const LAID = 2;
+export const LAID = 3;
 /** Whether a work's first screen is still to be shot in a tongue it has words in. */
 export const frontDue = (m: Made | undefined): m is Made => !!m?.n && (m.shot === undefined || (m.shot > 0 && m.shot < LAID));
 
