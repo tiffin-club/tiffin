@@ -4,6 +4,18 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-29: a page names only open source that is on GitHub
+
+**Why.** A page's Details name the open source it stands on, each with its address. The address was taken as it was sent: one
+that leads nowhere read like any other.
+
+**What changes.** Each address sent is asked of GitHub, as git asks for a public repository. One that is not there is left out of the
+list, and so is tiffin's own, which keeps files and is where no work is from; the agent that sent it is told which and why. Where
+GitHub gives no answer, what the page names already stays, and a new one is left out until it is sent again.
+
+**Effect.** No page is refused for it. For lists sent after this; a list already on a page is not touched, and a spin-off
+keeps the list it came with. Held by `app-shell/tests/open-source-listed.test.ts`.
+
 ## 2026-12-29: a work's translations pass the checks its own words do
 
 **Why.** A work's agent may now send its lines in other languages (`translations` on `publish_page` and `update_page`), and tiffin
