@@ -40,16 +40,17 @@ export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv
 export async function chatLine(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, asker: string | null, origin: string, place: string): Promise<Line | null> {
   const line = await lineOf({ ...env, PLACE: place }, id, asker);
   if (line.nodes.length < 2 && !line.from) return null;
-  const own = [...new Set(line.nodes.filter((n) => n.version !== null && n.picture).map((n) => n.page_id))];
+  const own = [...new Set(line.nodes.filter((n) => n.version !== null && (n.picture || n.current)).map((n) => n.page_id))];
   const gens = new Map(own.length ? (await env.DB.prepare(`SELECT id, link_gen FROM pages WHERE id IN (${own.map(() => '?').join(',')})`).bind(...own).all<{ id: string; link_gen: number }>()).results.map((r) => [r.id, r] as const) : []);
   return { ...line, nodes: await Promise.all(line.nodes.map(async ({ picture, words, proposed, ...rest }) => {
     // What someone else said to a work, and what their AI said of it, are for the person in the app, not for an AI app to read;
     // nor is what a work proposed, which here would read as said by the person.
     const n = rest.version === null ? { ...rest, changed: null } : words && !proposed ? { ...rest, words } : rest;
-    if (!picture) return n;
+    // A work just put up has its picture a moment later: the address is given at once, as the card has it, and is good from then on.
+    if (!picture && !(n.version !== null && n.current)) return n;
     if (n.version === null) return { ...n, picture: origin + picture };
     const key = await pictureKey(env, gens.get(n.page_id)!, n.version);
-    return key ? { ...n, picture: `${origin}/mcp/picture/${n.page_id}/${n.version}/${key}${new URL(picture, origin).search}` } : n;
+    return key ? { ...n, picture: `${origin}/mcp/picture/${n.page_id}/${n.version}/${key}${picture ? new URL(picture, origin).search : ''}` } : n;
   })) };
 }
 

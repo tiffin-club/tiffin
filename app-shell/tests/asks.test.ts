@@ -188,13 +188,15 @@ describe('said to someone else’s work', () => {
     type Node = { handle: string; made_from: string | null };
     const from = async (who: typeof w.ana, page = mine): Promise<unknown> => (await who.app<{ remixedFrom?: unknown }>(`/api/pages/${page}/details`)).body.remixedFrom;
     const line = async (): Promise<{ nodes: Node[]; from?: unknown }> => (await w.ben.app<{ nodes: Node[]; from?: unknown }>(`/api/pages/${mine}/line`)).body;
-    const card = async () => (await w.ben.ai('open_page', { page: mine })).structuredContent as { line?: { nodes: Node[]; from?: unknown } };
+    const card = async () => (await w.ben.ai('open_page', { page: mine })).structuredContent as { picture?: string; line?: { nodes: (Node & { picture?: string })[]; from?: unknown } };
     // By its name, with no way there: they hold no key to it any more.
     const named = { id, title: 'Night harbour' };
     expect(up.structuredContent!.made_from).toContain(id);
     expect(await from(w.ben)).toEqual(named);
     expect(await line()).toMatchObject({ from: named, nodes: [{ handle: `${mine}@1`, made_from: id }] }); expect((await line()).nodes).toHaveLength(1);
     expect((await card()).line).toMatchObject({ from: named, nodes: [{ made_from: id }] });
+    // tiffin's picture of a work just put up comes a moment after it: the line has where it will be, as the card has.
+    const fresh = await card(); expect(fresh.picture).toContain(`/mcp/picture/${mine}/1/`); expect(fresh.line!.nodes[0]!.picture).toBe(fresh.picture);
     // Whoever they give theirs to is told of no work that its maker sent by a link.
     const k = await linkKey(w.env, mine, 1), seen = JSON.stringify(await Promise.all(['details', 'line'].map(async (at) => (await pages(new Request(`${ORIGIN}/api/pages/${mine}/${at}?k=${k}`), w.env))!.json())));
     expect(seen).toContain('"name":"Ben"'); expect(seen).not.toContain(id); expect(seen).not.toContain('Night harbour');
