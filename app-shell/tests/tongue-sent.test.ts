@@ -158,6 +158,15 @@ describe('translations sent with a work', () => {
     expect(w.dictionary(id, 'en')).toMatchObject({ words: { '다시 시작': 'Start again' }, own: { '다시 시작': 'Start again' } });
   });
 
+  it('hold for a line a script puts together as the work plays, sent as it comes out', async () => {
+    const w = await world(), html = PAGE.replace('</body>', "<output id=o></output><script>const at=['서쪽','동쪽'][0];o.textContent=at+' 물질 · '+7+'번'</script></body>"), { id, text } = await w.publish({ html });
+    // No file of the work holds it whole, so it is not among the lines named: the agent, who wrote the script, is told to send it too.
+    expect(text).not.toMatch(/서쪽 물질 · 7번/);
+    expect(text).toMatch(/and with them the lines a script puts together as the work plays, which are not among these/);
+    await w.call('update_page', { id, translations: { en: { ...EN, 서쪽: 'West', 동쪽: 'East', '서쪽 물질 · 7번': 'West dive · 7 times' } } });
+    expect(await w.given(id, 'en')).toMatchObject({ '서쪽 물질 · {0}번': 'West dive · {0} times' });
+  });
+
   it('are read back by the maker\'s agent, line by line', async () => {
     const w = await world(), { id } = await w.publish({ translations: { en: EN } }), back = await w.call('get_page_source', { id, file: 'translations' });
     expect(back.text).toMatch(/"written_in": "ko"/);
