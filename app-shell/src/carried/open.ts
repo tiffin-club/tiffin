@@ -14,6 +14,7 @@ import { namedBy } from '../connector/filein.js';
 import { pageCall, PERSONAL, type McpEnv } from '../connector/mcp.js';
 import { sha } from '../connector/oauth.js';
 import { callerOf, newCode, shown } from '../connector/pair.js';
+import { EDITS_MOST, FINDS_MOST } from '../page/edits.js';
 import { byCode, codeOf, says } from './bycode.js';
 import { carried, json, nameOf, no, sentIn, type Carry, type Env, type Sending, type Sent } from './carried.js';
 import { keepAt, newVisit, tokenOf, VISIT_S, visitsOn } from './visit.js';
@@ -61,13 +62,13 @@ const S = { type: 'string' } as const, tool = (name: string, description: string
 const CODE = { type: 'string', description: 'A tiffin code, XXXX-XXXX-XXXX: from your person\'s message, or from the answer to an earlier publish_page.' };
 const TOOLS = [
   tool('publish_page', 'Put a web app on tiffin: when your person says "put this on tiffin", call this with its whole html. No account and no sign-in. The answer gives the address where it plays: hand it to your person, who makes it theirs there with one press. To change what you put up, call it again with ask, the code in that answer. With a code from their message, it sends the version they asked for.',
-    { html: { type: 'string', description: 'The whole page, one html document, with what it needs inside it or from a public CDN. Up to 5 MB' }, title: { type: 'string', maxLength: 80, description: 'Its name, as its person would say it. Left out, its <title>' }, ask: CODE, change_description: { type: 'string', maxLength: 200, description: 'With ask: what is new in it, in a line' }, app: { type: 'string', maxLength: 40, description: 'Your own name, such as Claude or ChatGPT' }, personal: PERSONAL }, ['html'], false,
+    { html: { type: 'string', description: 'The whole page, one html document, with what it needs inside it or from a public CDN. Up to 5 MB' }, title: { type: 'string', maxLength: 80, description: 'Its name, as its person would say it. Left out, its <title>' }, edits: { type: 'array', maxItems: EDITS_MOST, items: { type: 'object', properties: { find: { type: 'string', description: 'What stands there now, letter for letter, with enough around it that it stands there once' }, put: { type: 'string', description: 'What stands there instead' } }, required: ['find', 'put'] }, description: 'With ask, in place of html: only what changes' }, ask: CODE, change_description: { type: 'string', maxLength: 200, description: 'With ask: what is new in it, in a line' }, app: { type: 'string', maxLength: 40, description: 'Your own name, such as Claude or ChatGPT' }, personal: PERSONAL }, [], false,
     { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Putting it on tiffin', 'openai/toolInvocation/invoked': 'On tiffin' }),
   tool('take_ask', 'What a person asked for on tiffin, by the code in their message (XXXX-XXXX-XXXX): their words and what to do next.', { id: CODE }, ['id'], true),
-  tool('get_page_source', 'A work as it is now, its whole html, by its code: the one a person asked to change, or the one you put up.', { id: CODE }, ['id'], true),
+  tool('get_page_source', 'A work as it is now, its html, by its code: the one a person asked to change, or the one you put up. With find, only the parts that hold those words. A long one comes in pieces: call again with offset, as the answer says.', { id: CODE, find: { type: 'array', maxItems: FINDS_MOST, items: { type: 'string', maxLength: 200 } }, offset: { type: 'integer', minimum: 0 } }, ['id'], true),
   tool('open_page', 'The card\'s own: the work its code put up, as it is now.', { ask: CODE, page: S, have: S, n: { type: 'boolean' } }, ['ask'], true, { 'openai/visibility': 'private', 'openai/widgetAccessible': true, ui: { visibility: ['app'] } }),
 ];
-const INSTRUCTIONS = 'tiffin keeps, plays and passes on the web apps that agents make. "Put this on tiffin": publish_page with the whole html, then give your person the address in the answer; it plays there and they make it theirs with one press. A message with a tiffin code (XXXX-XXXX-XXXX): take_ask with it, get_page_source, then publish_page with ask and the whole new html. Nothing here needs a sign-in.';
+const INSTRUCTIONS = 'tiffin keeps, plays and passes on the web apps that agents make. "Put this on tiffin": publish_page with the whole html, then give your person the address in the answer; it plays there and they make it theirs with one press. A message with a tiffin code (XXXX-XXXX-XXXX): take_ask with it, get_page_source, then publish_page with ask and edits, only what changes, or the whole new html. Nothing here needs a sign-in.';
 const ok = (id: Rpc['id'], result: unknown): Response => Response.json({ jsonrpc: '2.0', id, result });
 const err = (id: Rpc['id'] | null, code: number, message: string, status = 200): Response => Response.json({ jsonrpc: '2.0', id, error: { code, message } }, { status });
 

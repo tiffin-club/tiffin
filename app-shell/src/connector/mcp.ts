@@ -51,7 +51,7 @@ import { linkKey, pressKey } from '../page/link.js';
 import { changesOf } from '../page/changes.js';
 import { FULL, dropPipe, hasRoom, keepAsked, setPipe, type PipeSaid } from '../page/pipe.js';
 import { DATA, LINK, pieceOf, TRANSLATIONS, sourceOf as pageSource, studyOf, versionSource, wholeOf } from '../page/source.js';
-import { edited, EDITS_MOST, editsOf, finds, FINDS_MOST } from '../page/edits.js';
+import { edited, EDITS_MOST, editsOf, FINDS_MOST, lookedFor } from '../page/edits.js';
 import { handleOf, nodeOf, pointed } from '../page/node.js';
 import { trashOf, trashPage, untrashPage } from '../page/trash.js';
 import { createDataset, DATASET_CHARS, DATASET_ROWS, DATASETS_A_PERSON, dropDataset, listDatasets, PAGE_DATASETS, PLAY_CHARS, readDataset, ROW_CHARS, ROWS_A_CALL, writeRows, datasetsOn, DATASET_TOOLS } from '../page/datasets.js';
@@ -1481,12 +1481,7 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   return { content: [{ type: 'text', text: head }, { type: 'text', text: s.text }] };
 }
 
-/** Of a page's text, only the parts that hold the words looked for (src/page/edits.ts). */
-function lookedFor(s: { what: string; text: string; of: number }, words: readonly string[]): { said: string; at: string } {
-  const f = finds(s.text, words);
-  return { said: `${s.what}, ${s.of} characters in all: the parts that hold what you look for.${f.more ? ` ${f.more} more hold it: look for something rarer.` : ''}${f.none.length ? ` Not there: ${f.none.map((w) => JSON.stringify(w)).join(', ')}.` : ''}`, at: f.at };
-}
-/** The same of the person's own page, to change them. */
+/** The parts of the person's own page that hold the words looked for, to change them. */
 function partsOf(name: string, s: { what: string; text: string; of: number }, words: readonly string[], also: readonly string[] = []): unknown {
   const f = lookedFor(s, words), head = `${name}, ${f.said} Change them with update_page and edits.${also.map((l) => '\n' + l).join('')}`;
   return { content: [{ type: 'text', text: head }, ...(f.at ? [{ type: 'text', text: f.at }] : [])] };
