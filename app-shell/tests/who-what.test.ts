@@ -69,7 +69,7 @@ describe('the foot of Focus says it', () => {
 const details = (d: object): ReactElement => createElement(DetailsView, { d } as never) as unknown as ReactElement;
 it('Details leads with the work\'s line', () => {
   const d = { saved: 0, likes: 0, comments: 0, files: { n: 1, bytes: 10 }, by: null };
-  expect(renderToStaticMarkup(details({ ...d, subtitle: 'Fold it.' }))).toMatch(/<div class="about"><p class="says">Fold it\.<\/p>/);
+  expect(renderToStaticMarkup(details({ ...d, subtitle: 'Fold it.' }))).toMatch(/<div class="more-about"><p class="says">Fold it\.<\/p>/);
   expect(renderToStaticMarkup(details(d))).not.toMatch(/says/);
 });
 

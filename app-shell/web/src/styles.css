@@ -1202,8 +1202,8 @@ body[data-player-full] { overflow: hidden; }
 :root[data-look='light'] { --menu-glass: color-mix(in srgb, #fbfbfd 64%, transparent); --menu-edge: inset 0 0 0 .5px rgba(60, 60, 67, .16), inset 0 1px 0 rgba(255, 255, 255, .9), 0 24px 64px rgba(0, 0, 0, .18); }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .more-menu { background: var(--raised); } }
 .more-menu .rows { flex: none; max-width: none; border-radius: 0; background: transparent; }
-.more-menu .rows + .rows, .more-menu .about + .rows { position: relative; margin-top: 4px; padding-top: 4px; }
-.more-menu .rows + .rows::before, .more-menu .about + .rows::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--line); }
+.more-menu .rows + .rows, .more-menu .more-about + .rows { position: relative; margin-top: 4px; padding-top: 4px; }
+.more-menu .rows + .rows::before, .more-menu .more-about + .rows::before { content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var(--line); }
 .more-menu .row + .row { box-shadow: none; }
 .more-menu[data-from='card'] { left: 50%; right: auto; translate: -50% 0; bottom: calc(var(--safe-bottom) + 24px); transform-origin: 50% 100%; }
 .more-menu .row:hover { background: rgb(var(--ink) / .06); }
@@ -1227,18 +1227,18 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .made-by span { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 /* Details (More.tsx DetailsView): a page's numbers as figures in one row, aligned by their digits (owner 12-21: five figures
    in a 3 + 2 grid left a hole); what is known of the page under them in one quiet block, no rule between its lines. */
-.more-menu .about { display: flex; flex-direction: column; gap: 2px; padding: 0 16px 12px; }
-.more-menu .about .says { margin: 0 0 8px; color: var(--t1); font-size: var(--fs-3); line-height: 21px; word-break: keep-all; overflow-wrap: break-word; }
-.more-menu .about .counts { margin: 0 0 2px; color: var(--t1); font-size: var(--fs-3); line-height: 20px; font-variant-numeric: tabular-nums; }
-.more-menu .about .made-by { padding: 0; box-shadow: none; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
+.more-menu .more-about { display: flex; flex-direction: column; gap: 2px; padding: 0 16px 12px; }
+.more-menu .more-about .says { margin: 0 0 8px; color: var(--t1); font-size: var(--fs-3); line-height: 21px; word-break: keep-all; overflow-wrap: break-word; }
+.more-menu .more-about .counts { margin: 0 0 2px; color: var(--t1); font-size: var(--fs-3); line-height: 20px; font-variant-numeric: tabular-nums; }
+.more-menu .more-about .made-by { padding: 0; box-shadow: none; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
 .more-menu .row[data-danger] .row-mark { color: inherit; }
 .more-menu .row[data-copied] .row-mark { color: var(--ok); animation: copied 320ms var(--ease) both; }
 @keyframes copied { 0% { scale: .4; opacity: 0; } 60% { scale: 1.15; opacity: 1; } 100% { scale: 1; } }
 /* A work's source, taken to by a tap: the line stays as tall, its touch 44 px. */
-.more-menu .about .made-by a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
+.more-menu .more-about .made-by a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 /* Many links on lines of their own: each line is as high as a finger needs, and no link lies over the next. */
-.more-menu .about .stands { line-height: 32px; }
-.more-menu .about .stands a { padding: 0; margin: 0; }
+.more-menu .more-about .stands { line-height: 32px; }
+.more-menu .more-about .stands a { padding: 0; margin: 0; }
 .more-menu .row .row-tail { margin-left: auto; display: grid; place-items: center; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
 .more-menu .row { justify-content: flex-start; width: 100%; min-height: 44px; padding: 0 16px; font-size: var(--fs-3); }
@@ -3408,7 +3408,7 @@ button.came-tell { font-weight: 500; text-align: center; }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
 /* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */
-.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
+.beside.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
 .about .about-words h1 { font-size: var(--fs-7); line-height: 34px; }

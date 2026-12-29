@@ -65,7 +65,7 @@ describe('how the owner\'s page was made reads whole', () => {
 
 describe('the groups meet on the same hairline as the rows (owner 12-13: no black band under a group)', () => {
   it('a group after a group is parted by one hairline inset to the words, not a band; rows inside a group are not ruled', () => {
-    expect(css).toMatch(/\.more-menu \.rows \+ \.rows::before, \.more-menu \.about \+ \.rows::before \{ content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var\(--line\); \}/);
+    expect(css).toMatch(/\.more-menu \.rows \+ \.rows::before, \.more-menu \.more-about \+ \.rows::before \{ content: ''; position: absolute; top: 0; left: 56px; right: 0; height: 1px; background: var\(--line\); \}/);
     expect(css).toMatch(/\.more-menu \.row \+ \.row \{ box-shadow: none; \}/);
     expect(css).not.toMatch(/\.more-menu \.rows \+ \.rows \{[^}]*border-top: 8px/);
   });
