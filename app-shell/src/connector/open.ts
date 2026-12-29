@@ -71,7 +71,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - single-screen: page = 100% x 100% of viewport, no margin or frame; relayout on resize / rotate / unfold
 - screens played: ${screensLine}
 - html <= ${mb(files.html_bytes)}; one file <= ${mb(files.one_file_bytes)}; total <= ${mb(files.all_bytes)} / ${files.files} files
-- one call ~64 KB -> start_page_upload + put_url, or append_page_chunk 40-50 KB -> publish_page({upload_id})
+- one call ~64 KB -> start_page_upload + append_page_chunk; zip, > 200 KB: put_url -> publish_page({upload_id})
 - longer than the screen: scroll inside one scroll box in the page
 
 ## 5. TOOLS — call contract

@@ -333,8 +333,9 @@ export function App(): JSX.Element {
   useEffect(() => { document.body.toggleAttribute('data-curtain', tintsTop(curtain)); }, [curtain]);
   // The page playing says its colour at the top (bridge, tone): the ground behind it takes it, and what lies over it turns dark on a light one. The top layer does not.
   // It says those at its foot too, under the ✕ and the ⋯: what stands there follows them, and the top's until they are said.
-  const footed = useRef(false), toned = useRef('');
+  const footed = useRef(false), toned = useRef(''), staged = useRef(false);
   const tone = useCallback((c: string, at?: 'foot' | 'more') => {
+    if (!staged.current) return;
     if (isSolid(c) && (at || !footed.current)) { footed.current = Boolean(at); for (const k of at ? [at] : ['foot', 'more']) document.documentElement.toggleAttribute('data-light-' + k, isLight(c)); }
     // A work says it again and again; on the page's root, said once more, everything is styled anew.
     if (at || c === toned.current) return;
@@ -1275,6 +1276,9 @@ export function App(): JSX.Element {
   // Like's sign-in, the chapters, the player, the pause menu) hears it and closes itself; Focus stays.
   // The pause menu (Pause.tsx): of the one page it was opened over, so a turn or a way out puts it away.
   const reeling = reel !== null && (row !== null || tab === 'lounge') && !closed && reelMags.length > 0, reelWork = reeling ? reelMags.find((m) => m.key === reel) : undefined;
+  // With no work on the screen the ground and what lies on it are the Lounge's own again, not the last work's.
+  const onStage = staged.current = Boolean(focus || reeling);
+  useEffect(() => { if (onStage) return; const r = document.documentElement; footed.current = false; toned.current = ''; r.style.removeProperty('--tone'); for (const k of ['page', 'foot', 'more']) r.removeAttribute('data-light-' + k); }, [onStage]);
   const framed = Boolean((reeling && viewing && !focused) || framedFocus);
   /** The work that has the reel. */
   const reelPage = reelWork && workOf(reelWork), onScreen = focus ? page : reelPage, beheld = framedFocus ? page : reelPage, lit = onScreen ?? featured;

@@ -3,22 +3,16 @@ import type { Ask } from './asking.js';
 import { monthOf } from './sift.js';
 import type { Cover, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
+import { behind, lean } from './hand.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
 import { Where } from './Where.js';
-import type { Does, Stand } from './stands.js';
+import { told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 
 const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
-/** How far each card behind is turned, by how many are in the hand. */
-const lean = (n: number): number => [0, 0, 9, 7, 5.6][n] ?? 4.6;
-/** Cards in one hand: the work and the latest four behind it. */
-const HAND = 5;
 /** How many works stand as hands before the rest stand small. */
 const HANDS = 5;
-
-/** The pictures behind a work, the nearest first. */
-const behind = (c: Cover): { cover?: string; color: string }[] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.faces.filter((f) => f.id !== c.id)).slice(0, HAND - 1);
 
 interface Plays { of: (key: string) => boolean; over: (key: string) => void; out: () => void }
 /** A work as one small picture, on the one behind it. */
@@ -45,7 +39,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
   plays: Plays;
   asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void;
 }): JSX.Element {
-  // The one on its way keeps its place and its switch once that is settled, for as long as they stay.
+  // The one on its way keeps its place once that is settled, for as long as they stay.
   const due = useRef<string | null>(null), mine = (c: Cover | null): PageInfo | undefined => (c?.own ? own.find((p) => p.id === c.id) : undefined);
   const goes = (c: Cover | null): boolean => { const p = mine(c); return p !== undefined && ['goes', 'rest'].includes(stands(p).st); }, next = covers.find(goes);
   if (next && !goes(covers.find((c) => c?.id === due.current) ?? null)) due.current = next.id;
@@ -75,7 +69,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
-      {hero && its && at && !c?.yours && !its.journal && (its.id === due.current || at.st !== 'in') ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
+      {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */

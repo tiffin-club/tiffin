@@ -2848,9 +2848,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .old .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
 .mfan .piles > :nth-child(5n+3) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }
 .mfan .pile[data-hero] { --cw: 70%; --ar: 1; margin-bottom: 56px; container-type: inline-size; }
-.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 12px; padding: 0; }
+/* From the second behind, each card stands a little higher: the fan ends above the name and shows nothing over the front one (tests/mine-hand.test.ts). */
+.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 16px; padding: 0; }
 .pile[data-hero] .pile-hand { margin-bottom: 22px; }
-.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
+.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: translateY(calc(max(0, var(--j, 0) - 1) * -2.4%)) rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
 .pile[data-hero] .pile-hand > .pile-back, .pile[data-hero] .pile-front { border-radius: var(--r-hero); }
 @media (hover: hover) { .pile-hand:hover { --open: 1.12; } }
 .pile-front { display: flex; overflow: hidden; }
@@ -2864,8 +2865,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
-.pile-where { display: flex; margin: 14px 0 0; }
-.pile-where .whr { background: var(--fill); }
+.pile-where { display: flex; margin: 2px 0 -8px; }
+.pile-where .whr { height: 44px; padding: 0 12px 0 0; gap: 8px; font-size: var(--fs-2); }
+.pile-where .rg { width: 20px; height: 20px; }
 /* Where a work stands to the Lounge: a ring that fills while it can still be held, and the mark of what a press does. */
 .whr { position: relative; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 20px 0 14px; border-radius: var(--r-full); color: inherit; font-size: var(--fs-3); font-weight: 500; white-space: nowrap; touch-action: manipulation; transition: transform .16s var(--ease), background-color .18s; }
 .whr:active { transform: scale(.975); }
