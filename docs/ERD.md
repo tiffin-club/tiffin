@@ -70,6 +70,7 @@ erDiagram
   people ||--o{ kept_pages : "saved a page (Received)"
   people ||--o{ follows : "follows a maker"
   people ||--o{ library_stewards : "runs a library"
+  people ||--o{ memberships : "pays for"
   people ||--o{ asks : "said to a work"
   pages ||--o{ asks : "was said to"
   asks ||--o{ ask_says : "talked over"
@@ -147,6 +148,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_open_sources` | `page_id`, `url`, `name`, `license`, `pos`, `at` | one open source project a page stands on, by its address in lower case (src/page/opensource.ts): the same list as `page_terms.open_source`, normalised so a page is found by what it is built with (the reverse index; `url` is indexed); `name` as its maker called it, `license` as the work states it (NULL where not said), `pos` its place in the list; a spin-off keeps its original's list, merged by address |
 | `public_repos` | `url`, `at` | a public repository GitHub answered for (src/page/listed.ts), by its address in lower case, and when it last did: only what is one is named in a page's list of open source; a no is not kept |
 | `library_stewards` | `url`, `person_id`, `repo_id`, `owner_id`, `github_id`, `login`, `role`, `at`, `until` | who runs an open source project, as GitHub said when they asked (src/page/steward.ts), by the project's address as `page_open_sources` has it: `repo_id`, `owner_id` and `github_id` GitHub's numbers of the repository, of whoever it is under and of the person; `login` their name there; `role` owner, admin or maintain. From `until` on it is as if never said. No token and no address of theirs is kept |
+| `memberships` | `id`, `person_id`, `seller`, `tier`, `state`, `until`, `said_at`, `at` | a subscription a person pays for, by its seller's own id (src/membership/tier.ts): `state` active, late, ending or ended, `until` when it is paid up to, `said_at` when the seller says it became so, so an older word never takes the place of a newer. No card, address or amount |
 | `starter_pages` | `page_id`, `rank`, `at` | a page someone at tiffin picked as a template (src/page/remix.ts): Profile → Templates lists the first eight that are up and whose maker allows spin-offs (`pages.remix_ok`), by `rank` |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |
