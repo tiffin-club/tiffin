@@ -3225,13 +3225,27 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk .by-ai { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-full); color: #fff; font: 500 var(--fs-9)/1 var(--font); }
 .tk .by-ai svg { width: 58%; height: 58%; }
 .tk-row { left: var(--x); width: var(--w); bottom: calc(var(--low) + 100%); }
-.tk-picks { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 4px; overflow-x: auto; overflow-y: clip; overflow-clip-margin: 8px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--grown) + 12px)); transition: translate 320ms var(--ease); }
+.tk-chips, .tk-picks:has(.seconds) { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 4px; overflow-x: auto; overflow-y: clip; overflow-clip-margin: 8px; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; bottom: 0; }
 .tk-picks:has(.seconds) { height: 104px; }
-.tk-picks > button:not(.tk-chip) { flex: none; position: relative; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); opacity: .55; transition: transform 240ms var(--ease), opacity 200ms; }
-.tk-picks > button:is([aria-pressed='true'], [data-to]) { opacity: 1; transform: scale(1.1); }
-.tk-picks .tk-off .by-ai { background: none; color: var(--t1); box-shadow: inset 0 0 0 1.5px var(--line); }
-.tk-picks > button[data-noticed]:not(.tk-chip)::after { content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--on); }
+.tk > :is(.tk-picks, .tk-chips) { bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--grown) + 12px)); transition: translate 320ms var(--ease); }
+/* What can be said at once stands over the faces. */
+.tk > .tk-chips { translate: 0 calc(-1 * (var(--low) + var(--grown) + 88px)); }
+/* The faces of the AIs, in one drop of glass that is wide where the one it goes to is (Faces.tsx, draw.ts). */
+.tk-picks[data-seats] { right: calc(100% - var(--x) - var(--w)); height: 64px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.tk-picks > :is(svg, i) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tk-picks > i { clip-path: var(--line); background: var(--glass); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
+.tk-picks > svg path { fill: rgb(0 0 0 / .17); filter: blur(6px); transform: translateY(3px); }
+.tk-picks > i + svg { clip-path: var(--line); }
+.tk-picks > i + svg path { fill: none; stroke: rgb(255 252 222 / .84); stroke-width: 2px; filter: none; transform: none; }
+.tk-picks[data-draws] > :is(svg, i) { visibility: hidden; }
+.tk-picks > button { position: absolute; top: 8px; right: 0; translate: calc(var(--seat) + var(--dx, 0px)) var(--dy, 0px); width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); transition: translate 240ms var(--ease); }
+.tk-picks[data-draws] > button { transition: none; }
+.tk-picks > button > .by-ai { width: 48px; height: 48px; scale: var(--d); transform: scale(var(--grows, 1)); transition: scale 240ms var(--ease); }
+.tk-picks[data-called] > button:not([data-to]) { opacity: .55; }
+.tk-picks .tk-off .by-ai { background: none; color: var(--on); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on) 24%, transparent); }
+.tk-picks > button[data-noticed]::after { content: ''; position: absolute; right: 2px; top: 2px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--on); }
 .tk-chip { flex: none; max-width: 280px; height: 44px; padding: 0 16px; border-radius: var(--r-full); background: var(--tint); font-size: var(--fs-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-chip svg { margin-right: 8px; vertical-align: -4px; }
 
 .tk-say { width: 100%; height: 64px; display: grid; place-items: center; }
 .tk-say svg { width: 18px; height: 18px; }
@@ -3256,7 +3270,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk[data-big] .tk-words { font-size: var(--fs-10); line-height: 60px; }
 
 .tk-room { left: var(--rx); width: var(--rw); top: var(--top); bottom: calc(var(--low) + 84px); display: flex; flex-direction: column; }
-.tk[data-mode='type'] .tk-room { bottom: calc(var(--low) + var(--grown, var(--tall)) + 68px); }
+.tk[data-mode='type'] .tk-room { bottom: calc(var(--low) + var(--grown, var(--tall)) + 88px); }
+.tk[data-mode='type'][data-asks] .tk-room { bottom: calc(var(--low) + var(--grown, var(--tall)) + 148px); }
 .tk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .tk-meet { position: relative; flex: none; display: flex; align-items: center; gap: 14px; min-height: 52px; }
 .tk-face { flex: none; position: relative; transition: transform 320ms var(--ease), opacity 400ms; }

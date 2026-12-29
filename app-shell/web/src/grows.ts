@@ -1,4 +1,4 @@
-import { DRAW, drawAt, liftAt, outline, pullAt, type Box } from './draw.js';
+import { DRAW, DROP, drawAt, dropAt, liftAt, outline, pullAt, type Box, type Seat } from './draw.js';
 
 /*
  * The button to an AI, which draws out into the field they write in (Door.tsx, Talk.tsx; the numbers are draw.ts's): one glass from the press
@@ -59,19 +59,30 @@ function lets(s: Saying): void {
   if (!s.button.isConnected) { ends(s); return; } s.stop(); const from = s.now, to = boxOf(s.button), mark = s.button.querySelector(':scope > i');
   s.stop = frames((ms) => { if (ms > 220) { ends(s); return true; } const k = 1 - (1 - ms / 220) ** 3, at = from.map((v, i) => v + (to[i]! - v) * k) as unknown as Box; s.now = at; s.g.put([{ box: at }], s.look, s.look, 0); if (mark) s.g.mark(mark, at, 1); return false; });
 }
+/** The faces over the field, which come out of its glass as one drop (Faces.tsx). `data-seats` says where they stand. */
+interface Out { at: Seat[]; put: (ms: number, bar: Box) => ReturnType<typeof dropAt>; done: () => void }
+function outOf(field: HTMLElement): Out | null {
+  const el = field.parentElement?.querySelector<HTMLElement>('.tk-picks'), at = JSON.parse(el?.dataset.seats ?? '[]') as Seat[]; if (!el || !at.length) return null; el.setAttribute('data-draws', '');
+  const faces = [...el.querySelectorAll<HTMLElement>(':scope > button')];
+  return { at, done: () => { el.removeAttribute('data-draws'); for (const f of faces) { f.style.opacity = ''; for (const n of ['--dx', '--dy', '--grows']) f.style.removeProperty(n); } }, put: (ms, bar) => {
+    const d = dropAt(ms, bar, at), r = el.getBoundingClientRect(); d.faces.forEach((f, i) => { const b = faces[i]; if (!b) return; b.style.setProperty('--dx', `${bar[0] + bar[2] - r.right}px`); b.style.setProperty('--dy', `${d.a[1] - r.top - DROP.r[0]}px`); b.style.opacity = String(f.on); b.style.setProperty('--grows', String(f.d / at[i]![1])); }); return d;
+  } };
+}
 /** The field is there: the glass draws out into it, wherever the keys have it, and what is written in it comes once there is room. */
 export function sayDraws(field: HTMLElement): void {
   const seen = (e: Element): boolean => e.getBoundingClientRect().width > 0, s = saying ?? ((b): Saying | null => (b ? begins(b) : null))([...document.querySelectorAll('.focus-say, .beside-talk')].find(seen)); if (!s) return; s.drawn = true;
   const from = s.now, look = lookOf(field), mark = s.button.querySelector(':scope > i'); s.stop(); for (const e of document.querySelectorAll('[data-melts]')) e.removeAttribute('data-melts');
-  field.setAttribute('data-draws', '');
+  field.setAttribute('data-draws', ''); const out = outOf(field);
   s.stop = frames((ms) => {
-    if (ms > DRAW.ms || !field.isConnected) { field.removeAttribute('data-draws'); field.style.removeProperty('--drawn'); ends(s); return true; }
-    const p = drawAt(ms, from, boxOf(field)); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p], s.look, look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - from[2], p.box[1], from[2], p.box[3]], Math.max(0, 1 - ms / 90)); field.style.setProperty('--drawn', String(Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)))); return false;
+    if (ms > DRAW.ms || !field.isConnected) { out?.done(); field.removeAttribute('data-draws'); field.style.removeProperty('--drawn'); ends(s); return true; }
+    const p = drawAt(ms, from, boxOf(field)); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p, ...(out ? [out.put(ms, p.box)] : [])], s.look, look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - from[2], p.box[1], from[2], p.box[3]], Math.max(0, 1 - ms / 90)); field.style.setProperty('--drawn', String(Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)))); return false;
   });
 }
+/** How long the faces take to be the field's again as it goes. */
+const IN = 220;
 /** The field goes: back into the button it came from, where that is still there. */
 export function sayGoes(field: HTMLElement): void {
   if (saying) ends(saying); const b = [...document.querySelectorAll('.focus-say')].find((e) => e.getBoundingClientRect().width > 0), from = boxOf(field), look = lookOf(field); if (!b || !from[2]) return; const s = begins(b); if (!s) return; s.drawn = true;
-  const to = s.now, mark = b.querySelector(':scope > i'), beside = b.parentElement?.querySelector<HTMLElement>('.view-acts, .beside-acts');
-  s.stop = frames((ms) => { const on = Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)); if (beside) beside.style.opacity = on < 1 && b.isConnected ? String(on) : ''; if (ms > DRAW.ms || !b.isConnected) { ends(s); return true; } const p = drawAt(ms, from, to); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p], look, s.look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - to[2], p.box[1], to[2], p.box[3]], on); return false; });
+  const seats = JSON.parse(field.parentElement?.querySelector<HTMLElement>('.tk-picks')?.dataset.seats ?? '[]') as Seat[], to = s.now, mark = b.querySelector(':scope > i'), beside = b.parentElement?.querySelector<HTMLElement>('.view-acts, .beside-acts');
+  s.stop = frames((ms) => { const on = Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)); if (beside) beside.style.opacity = on < 1 && b.isConnected ? String(on) : ''; if (ms > DRAW.ms || !b.isConnected) { ends(s); return true; } const p = drawAt(ms, from, to); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p, ...(seats.length && ms < IN ? [dropAt((1 - ms / IN) * DROP.ms, p.box, seats)] : [])], look, s.look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - to[2], p.box[1], to[2], p.box[3]], on); return false; });
 }
