@@ -1,9 +1,11 @@
-import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type JSX, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Filter, Found, useSift } from './Filter.js';
 import type { Does, Stand } from './stands.js';
+import { Bench } from './Bench.js';
+import { BIG, benchOf } from './bench.js';
 import { Piles, Small } from './Piles.js';
 import { SIDE } from './sidework.js';
-import type { Cover, PageInfo, Pile } from './api.js';
+import type { Cover, LineNode, PageInfo, Pile } from './api.js';
 import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
 import { type Ask, type Hears, isOpen, standOf } from './asking.js';
 import { nameOf } from './madeby.js';
@@ -36,10 +38,11 @@ import { usePlaying } from './Preview.js';
  */
 const ASK = 'Group my tiffins on tiffin for me: read them all with my_tiffins, decide yourself which belong together, and put every one in a group with group_tiffins.';
 const COPIED_MS = 2400;
+const onBig = (f: () => void): (() => void) => { const m = matchMedia(BIG); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -58,6 +61,10 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   onOpen: (chapters: PageInfo[], id: string, mine: boolean) => void;
   /** Opens the line of a work, out of where its picture stands. */
   onLine: (page: PageInfo, from: DOMRect) => void;
+  /** Something to say to one of theirs, over it. */
+  onChange: (c: Cover) => void;
+  /** One version of a work of theirs. */
+  onVersion: (c: Cover, n: LineNode) => void;
   /** The details of one work. */
   onMore: (id: string) => void;
   /** Their own works with their numbers, for the filter. */
@@ -98,11 +105,11 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
     unseen: received.some((p) => p.sent?.fresh), ...(received[0].sent ? { day: received[0].sent.name } : {}), ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
   const sift = useSift(covers, own);
-  const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0 });
+  const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0, all: 0 });
   useLayoutEffect(() => {
     if (!floor) return;
     // Its padding keeps clear of the header, the line All and the glass stand on, and the home bar; what is inside it is the wall's.
-    const read = (): void => { const s = getComputedStyle(floor); setRoom({ w: floor.clientWidth, h: floor.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) }); };
+    const read = (): void => { const s = getComputedStyle(floor); setRoom({ w: floor.clientWidth, all: floor.clientHeight, h: floor.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) }); };
     read();
     const ro = new ResizeObserver(read);
     ro.observe(floor); return () => ro.disconnect();
@@ -165,22 +172,25 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** What stands around the one laid out: its group's others. */
   const kin = kinOf(all, cover?.tr);
   const plays = usePlaying(awake && !over && clear);
+  const big = useSyncExternalStore(onBig, () => matchMedia(BIG).matches), bench = big && !sift.found && !boards.length && covers.length > 0 && room.w > 0;
   // The mark, the face and what stands with them go up with the works; the bar stays, and the works show through its glass.
   useEffect(() => {
-    const root = document.documentElement, away = (): void => { root.style.removeProperty('--mine-y'); };
+    const root = document.documentElement, away = (): void => { root.style.removeProperty('--mine-y'); root.removeAttribute('data-bench'); };
     if (!floor || !here || over) { away(); return; }
     const read = (): void => root.style.setProperty('--mine-y', `${-Math.min(200, Math.max(0, floor.scrollTop))}px`);
-    read(); floor.addEventListener('scroll', read, { passive: true });
+    root.toggleAttribute('data-bench', bench); read(); floor.addEventListener('scroll', read, { passive: true });
     return () => { floor.removeEventListener('scroll', read); away(); };
-  }, [floor, here, over]);
+  }, [floor, here, over, bench]);
   useEffect(() => { floor?.scrollTo(0, 0); }, [floor, sift.f]);
+  const all1 = more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>,
+    ask = loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>;
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
-    {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" ref={setFloor} inert={over} data-size={sift.size}>
-      {!sift.found && more && <button className="mshelf-more tap" type="button" aria-label={`All ${list.length}`} onClick={() => setOpen('all')}>All<span className="cover-n">{list.length}</span><Chevron /></button>}
-      {!sift.found && loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>}
+    {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
+      {!sift.found && !bench && all1}{!sift.found && !bench && ask}
       {!covers.length && !given.length ? begins : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
+        : bench ? <Bench rows={rows} at={(lone) => benchOf(room.w, room.all, lone)} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
         : <Piles rows={rows} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} />}
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
     {!over && here && <Filter sift={sift} away={!awake} />}
