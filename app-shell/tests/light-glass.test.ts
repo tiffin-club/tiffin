@@ -69,7 +69,7 @@ describe('the app’s glass is one material that takes the page’s light', () =
     expect(css).not.toMatch(/:is\(\.focus-exit, [^)]*\)(?::active)? i::after/);
   });
   it('its marks turn graphite on a light page: those at the top by the page’s light, those at the foot by the foot’s', () => {
-    expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-hand:not\(\[aria-pressed='true'\]\)\) i \{ color: #161614; \}/);
+    expect(css).toMatch(/:root\[data-light-page\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{ color: #161614; \}/); expect(css).toMatch(/:root\[data-light-page\] \.focus-hand:not\(\[aria-pressed='true'\]\) i \{ color: #161614; \}/);
     expect(css).toMatch(/:root\[data-light-foot\] \.focus-pause i \{ color: #161614; \}/);
   });
 

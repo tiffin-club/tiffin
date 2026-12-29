@@ -57,7 +57,7 @@ describe('the top layer keeps the app\u2019s own colour, whatever plays', () => 
     expect(takes).toEqual(['.face[data-on]', '.player-stage']);
   });
   it('nor on the row of buttons over it, which is the app\u2019s own ground (12-30)', () => {
-    const row = css.split('\n').find((l) => l.startsWith('.app[data-row]:not([data-back]) .scene::before'))!;
+    const row = css.split('\n').find((l) => l.startsWith('.app[data-row] .scene::before'))!;
     expect(row).toMatch(/background: var\(--deep\);/);
     expect(css).not.toMatch(/data-light-page\][^{]*data-row/);
   });
