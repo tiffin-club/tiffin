@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Rail, Rails } from '../src/model/ask.js';
 import { publishPage } from '../src/page/bundle.js';
@@ -7,6 +6,7 @@ import { keepDue } from '../src/keep/keeper.js';
 import { keepOfHtml, pipeInto, sourceOf } from '../src/track/sources.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { told } from './told.js';
 
 /*
  * Owner 2026-12-20 ("모델 없이 API 값을 바로 꽂는 모드", Phase 2 item 9): an API-shaped page is kept by a pipe. The keeper reads the
@@ -72,18 +72,17 @@ describe('a pipe keeps a page from its API with no model', () => {
     expect(m.sent).toHaveLength(0);
     expect(JSON.parse(kept.get(`pages/${id}/data.json`)!)).toEqual({ mag: 6.2, where: 'near Chile' });
   });
-  it('is agreed at upload: publish_page takes keep, and the tiffin is kept from that API daily', () => {
-    const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(mcp).toMatch(/keep: \{ type: 'object', description: 'Optional, and the way to keep a page whose data comes from a public JSON API with no key/);
-    expect(mcp).toMatch(/required: \['url', 'gives', 'pick', 'into'\]/);
+  it('is agreed at upload: publish_page takes keep, and the tiffin is kept from that API daily', async () => {
+    const keep = (await told()).tools.get('publish_page')!.inputSchema.properties.keep!;
+    expect(keep.description).toMatch(/^Optional, and the way to keep a page whose data comes from a public JSON API with no key/);
+    expect(keep).toMatchObject({ type: 'object', required: ['url', 'gives', 'pick', 'into'] });
   });
-  it('can be declared in the page itself, for an agent whose app sends no keep', () => {
+  it('can be declared in the page itself, for an agent whose app sends no keep', async () => {
     const k = { url: 'https://quakes.example/day.json', gives: ['latest quake'], pick: ['features.0.properties.mag'], into: { mag: 'features.0.properties.mag' } };
     expect(keepOfHtml(`<head><script type="application/json" id="tiffin-keep">${JSON.stringify(k)}</script></head><body></body>`)).toEqual(k);
     expect(keepOfHtml('<script type="application/json" id="tiffin-keep">{nope</script>')).toBeNull();
     expect(keepOfHtml('<body>no keep</body>')).toBeNull();
-    const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(mcp).toMatch(/id=\\?"tiffin-keep\\?"/);
+    expect((await told()).tools.get('publish_page')!.inputSchema.properties.keep!.description).toContain('<script type="application/json" id="tiffin-keep">');
   });
   it('fills the page from its API the moment the pipe is agreed, still with no model', async () => {
     const { setPipe } = await import('../src/page/pipe.js');

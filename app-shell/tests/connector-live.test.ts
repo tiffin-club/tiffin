@@ -5,6 +5,7 @@ import { publishPage } from '../src/page/bundle.js';
 import { tiffinFor } from '../src/track/align.js';
 import { d1 } from './d1.js';
 import { floorPage } from './floor.js';
+import { told } from './told.js';
 
 /*
  * Owner 2026-12-21: the infrastructure is in tiffin, and the example goes up through MCP ("인프라 갖추고 예시는 mcp로
@@ -45,9 +46,9 @@ describe('an agent makes a live page through the connector', () => {
     expect(r.ok && r.text).not.toMatch(/Live/);
   });
 
-  it('tells the agent how: keep.every in publish_page, and tiffin.live in the page', () => {
-    const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-    expect(mcp).toMatch(/every: \{ type: 'integer', minimum: 30, maximum: 3600, description: 'Optional, for a live page/);
+  it('tells the agent how: keep.every in publish_page, and tiffin.live in the page', async () => {
+    const keep = (await told()).tools.get('publish_page')!.inputSchema.properties.keep!;
+    expect(keep.properties!.every).toMatchObject({ type: 'integer', minimum: 30, maximum: 3600, description: expect.stringMatching(/^Optional, for a live page/) });
     expect(readFileSync(new URL('../src/connector/frame.ts', import.meta.url), 'utf8')).toMatch(/tiffin\.live\(function \(data, said\) \{\.\.\.\}\)/);
   });
 });
