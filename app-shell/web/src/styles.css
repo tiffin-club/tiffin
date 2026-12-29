@@ -2831,6 +2831,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mshelves:has(:is(.mfan, .found)) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
 .header > :is(.mark, .end), .mshelves-top { translate: 0 var(--mine-y, 0); }
 .header:has(.tabs[data-tab='lounge']) > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.header[data-rides='lounge'] > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.app:has(.cube[data-turning] .header) .header:not([data-rides]) > :is(.mark, .end) { opacity: 0; transition: none; }
 .mshelf.mfan { height: auto; display: block; max-width: none; }
 .mfan .piles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; }
 .mfan .pile { position: relative; display: block; min-width: 0; --cw: 58%; --ar: 1 / .8; }

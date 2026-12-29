@@ -50,26 +50,3 @@ export const turnTo = (to: number, was: Turn | null, stood: number, now: number)
   const t = was ? now - was.since : 0;
   return { way: way(was ? was.way.at(t) : stood, to, SPRINGS.cube, was ? was.way.speed(t) : 0), since: now, to };
 };
-/** A face loads its pages when it is on, or while the cube turns; at rest, the face turned away holds no page off screen. */
-export const framesOn = (on: boolean, rest: boolean): boolean => on || !rest;
-
-/**
- * What a tab change does to the cube (staging 12-11: a blank Lounge). Another face: it turns. Back on the face drawn
- * before a turn began (two taps inside a frame): it lies flat at once, since no turn will end to flatten it. A turn or a
- * finger underway flattens it when it ends.
- */
-export const afterTab = (s: { tab: string; drawn: string; turning: boolean; leaning: boolean }): 'turn' | 'flat' | 'wait' =>
-  slotOf(s.tab) !== slotOf(s.drawn) ? 'turn' : s.turning || s.leaning ? 'wait' : 'flat';
-
-/**
- * Starts a turn once the 3D at the old angle has been drawn: on the second animation frame, or after `ms` if the browser runs
- * none (WebKit after a page sat still, staging 12-11), whichever comes first, and once. Returns what calls it off.
- */
-export type Frames = { request: (f: () => void) => number; cancel: (id: number) => void };
-export function startTurn(run: () => void, frames: Frames, ms = 120): () => void {
-  let done = false, b = 0;
-  const go = (): void => { if (done) return; done = true; run(); };
-  const a = frames.request(() => { b = frames.request(go); });
-  const t = setTimeout(go, ms);
-  return () => { done = true; frames.cancel(a); frames.cancel(b); clearTimeout(t); };
-}

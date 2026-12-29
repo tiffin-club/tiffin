@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { reelFrame } from './lent.js';
 import { Sound } from './Sound.js';
 import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
-import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
+import { cubeAngle, cubeTransform, faceTransform, slotOf, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
 import { playTurn } from './cubeplay.js';
 import { SPRINGS } from './motion.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
@@ -229,19 +229,15 @@ export function App(): JSX.Element {
    * The face the cube shows: 'lounge' the Lounge, 'mine' the Profile. The app always opens on the Lounge ("이 앱에 들어오면
    * 무조건 라운지 먼저"). Only the pill turns it (owner 2026-12-20: "위에 버튼 누를때만";
    * a sweep or an overscroll never does, since it kept turning by itself). Restored from before #723: at rest the cube lies
-   * flat, a new face brings the 3D back at the old angle, then the cube turns a quarter and lies flat again.
+   * flat, a new face brings the 3D back at the old angle and the cube turns a quarter from there, then lies flat again.
    */
   const [tab, setTab] = useState<Slot>('lounge');
   const [drawn, setDrawn] = useState<Slot>(tab);
   const [rest, setRest] = useState(true);
   const [turning, setTurning] = useState(false);
   const CUBE_MS = SPRINGS.cube.ms, cube = useRef<HTMLDivElement>(null), cubeGoes = useRef<Turn | null>(null), cubeAt = useRef<number>(cubeAngle(tab));
-  useEffect(() => {
-    const next = afterTab({ tab, drawn, turning, leaning: false });
-    if (next !== 'turn') { setDrawn(tab); if (next === 'flat') setRest(true); return; }
-    setRest(false);
-    return startTurn(() => { setTurning(true); setDrawn(tab); }, { request: (f) => requestAnimationFrame(f), cancel: (id) => cancelAnimationFrame(id) });
-  }, [tab]);
+  // Said while drawing, so the box and its faces change in one frame: the turn begins with the press.
+  if (slotOf(tab) !== slotOf(drawn)) { setDrawn(tab); setRest(false); setTurning(true); }
   // Pressed again on the way, it goes on from the angle and the speed it has.
   useLayoutEffect(() => {
     const to = cubeAngle(drawn);
@@ -264,9 +260,9 @@ export function App(): JSX.Element {
   /** Escape from the whole screen leads back to where it was opened from; a work a link opened has its menu there. */
   const outNow = useRef(false); outNow.current = focused?.view === 'full' || Boolean(focused?.direct);
   const outOfFocus = (): void => { restWork(); wakeWork(); setFocused((f) => (f?.view === 'full' ? { ...f, view: 'seat' } : null)); };
-  // From the press on Back the work stands, not from the change it brings.
+  // From the press on Back, or on the Lounge or Mine, the work stands, not from the change it brings: the turn is the screen's alone.
   useEffect(() => {
-    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
+    const down = (e: PointerEvent): void => { if (!(e.target as Element).closest?.('.focus-exit, .view-back, .beside-back, .tabs button')) return; restWork(); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, wakeWork, { once: true, capture: true }); };
     addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true);
   }, []);
   /** The work screen: the work in its frame, with what is said and counted around it. */
