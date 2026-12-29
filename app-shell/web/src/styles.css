@@ -3479,6 +3479,18 @@ button.came-tell { font-weight: 500; text-align: center; }
 }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .cl-body { padding-top: 56px; } .cl-back { top: 28px; } }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .cl-back { left: 40px; width: 56px; height: 56px; } }
+/* A low screen: the code and Copy are on the cloth too, not under its hem. Turned, they stand beside the line. */
+@media (max-height: 640px) {
+  .cl-body { padding-top: calc(max(var(--safe-top), 12px) + 4px); padding-bottom: 40px; gap: 12px; }
+  .cl-back { top: max(var(--safe-top), 12px); }
+  .cl-paste h2 { padding-left: 56px; font-size: var(--fs-9); line-height: 40px; }
+  .cl-line { font-size: var(--fs-8); line-height: 20px; }
+  .cl-code { gap: 0; } .cl-code b { font-size: var(--fs-19); line-height: 36px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .cl-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; padding-bottom: calc(40px + round(7.8vw, 1px) * .35); }
+  .cl-paste h2 { grid-column: 1 / -1; padding-left: 0; } .cl-line { grid-row: 2 / span 2; }
+}
 /* A screen too short for all of it: the line is scrolled, and Back stays. */
 @media (max-height: 640px) { .cl-paste { padding-bottom: 32px; } .cl-body { max-height: calc(100dvh - 128px); padding-bottom: 20px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } }
 @media (prefers-reduced-motion: reduce) { .cl-ring circle:last-child { transition: none; } }

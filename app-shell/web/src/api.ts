@@ -253,6 +253,8 @@ export const api = {
     const r = await fetch(`/api/pages/${page}${key ? '?k=' + encodeURIComponent(key) : ''}`, { credentials: 'same-origin' }).catch(() => null);
     return r?.ok ? ((await r.json().catch(() => ({}))) as { look?: { madeWith?: PageInfo['madeWith'] } }).look?.madeWith ?? null : null;
   },
+  /** Their own page, opened in full: from the app on a Home Screen, or not (src/page/views.ts opened). */
+  opened: (page: string, home: boolean): Promise<unknown> => post(`/api/pages/${page}/view?own=${home ? 'home' : 'app'}`, {}).catch(() => undefined),
   view: (page: string, key: string | null = null): Promise<unknown> => post(`/api/pages/${page}/view${key ? '?k=' + encodeURIComponent(key) : ''}`, {}).catch(() => undefined),
   /** A page's Details: what anyone it plays for sees, and its owner's numbers and link. */
   details: async (page: string, key: string | null = null): Promise<Details | null> => {

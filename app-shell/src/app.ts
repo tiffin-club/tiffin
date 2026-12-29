@@ -11,7 +11,7 @@ import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
 import { shootFront } from './tongue/front.js';
-import { isFront, isWords, makeWords, readsIt, wordsDue, type FrontMsg, type WordsMsg } from './tongue/keep.js';
+import { isFront, isWords, madeIn, makeWords, readsIt, wordsDue, type FrontMsg, type WordsMsg } from './tongue/keep.js';
 import { followDue } from './tongue/sent.js';
 import { linkIn, loungeIn, saying } from './tongue/shown.js';
 import type { EngineEnv } from './tongue/translate.js';
@@ -34,7 +34,8 @@ import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 // production, which sets neither, carries it dark; staging sets the day and hold.
 import { hear } from './hear/hear.js';
 import { tv, tvCors, tvPreflight } from './tv/tv.js';
-import { PAGE, sharedShell } from './page/share.js';
+import { appManifestOf, homeScreenOf, MANIFEST_PATH, mayKeep } from './page/homescreen.js';
+import { PAGE, sharedShell, workOf } from './page/share.js';
 import { canSee, secretMissing } from './page/link.js';
 import { siblingsOf, twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
@@ -70,9 +71,20 @@ import { tuned } from './admin/settings.js';
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
  * plays, and what the app asks for.
  */
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET,
-  // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
-  icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+// The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
+const ICONS = ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose })));
+const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET, icons: ICONS });
+/** The manifest of the work an address names (src/page/homescreen.ts); null where it names none, or none this person may be told of. */
+async function workManifest(request: Request, env: Env, url: URL): Promise<Response | null> {
+  const id = url.searchParams.get('p') ?? '', k = url.searchParams.get('k'), f = url.searchParams.get('f');
+  if (!env.DB || !PAGE.test(id)) return null;
+  const db = env.DB, work = await workOf(db, id, placeOf(env));
+  if (!work || !(await mayKeep({ ...env, DB: db }, work, k, f, async () => (await personOf(request, db))?.id ?? null))) return null;
+  // Its name as its link's page says it: in their tongue where it has one, and as it was written on its owner's own.
+  const to = work.lounge_at !== null || k ? tongueWanted(request.headers.get('accept-language')) : null, told = to ? (await madeIn(db, [id], to).catch(() => null))?.get(id)?.title : undefined;
+  const on = await homeScreenOf(env, work, k), open = work.lounge_at !== null && !k;
+  return new Response(appManifestOf(work, told ?? work.title, on, ICONS), { headers: { 'content-location': on.manifest, 'cache-control': open ? 'public, max-age=300' : 'private, no-store', vary: 'accept-language' } });
+}
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
 
 /** The hardening every public tiffin worker carries. Pages are framed by the app, so they skip the framing deny. */
@@ -136,7 +148,11 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
       return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     }
-    if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
+    if (url.pathname === MANIFEST_PATH) {
+      const r = (url.searchParams.has('p') ? await workManifest(request, env, url) : null) ?? new Response(MANIFEST, { headers: { 'cache-control': url.search ? 'private, no-store' : 'public, max-age=300' } });
+      for (const [h, v] of Object.entries({ ...PUBLIC, 'content-type': 'application/manifest+json; charset=utf-8' })) r.headers.set(h, v);
+      return r;
+    }
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
@@ -174,7 +190,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
     let named = id ? await sharedShell(await shell.clone().text(), env.DB, id, env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
       async (row) => canSee(env, row, await viewerOf(), k), k,
-      async (row) => (link && readsIt(row, await viewerOf(), k) ? link(row) : null)) : null;
+      async (row) => (link && readsIt(row, await viewerOf(), k) ? link(row) : null),
+      (row) => homeScreenOf(env, row, k)) : null;
     if (!named) { const tongue = await (home ?? lounge()); if (tongue) named = saying(await shell.clone().text(), tongue); }
     if (!named) return shell;
     const h = new Headers(shell.headers);

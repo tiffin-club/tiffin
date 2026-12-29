@@ -21,7 +21,7 @@ import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/s
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
 import { CHANGES_PER_READ, LINES, changeOfVersions, changesOf, keysOf, movedOf, noted, oneLine } from './changes.js';
-import { SHARED, copyIdOf, copyTakes, originalOf, shareCopy } from './copy.js';
+import { SHARED, copyIdOf, copyTakes, madeAt, originalOf, shareCopy } from './copy.js';
 import { seenNow, subscribe } from './subscriptions.js';
 import { policy, rewritten } from './maintainer.js';
 import { eraseTrashed, trashOf, trashPage, untrashPage } from './trash.js';
@@ -29,7 +29,7 @@ import { hiddenOf } from './chapters.js';
 import { same } from '../safety/same.js';
 import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, sourceKey, wasKey, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
-import { detailsOf, view, VISITOR, type ViewMsg } from './views.js';
+import { opened, detailsOf, view, VISITOR, type ViewMsg } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { SOURCE_FILE, sourceHtml } from './source.js';
 import { weigh } from './weight.js';
@@ -90,7 +90,7 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -1386,7 +1386,7 @@ export async function pagesOf(db: D1Database, personId: string, place: string): 
 /** The pages people sent to the Lounge, newest sent first, as its feed lists them (a page hidden by its owner is not there). */
 export async function loungePages(db: D1Database, place = '', since = 0, most = LOUNGE_SHOWN): Promise<{ id: string; title: string; tiffin: string; tr: string; made: number; color: string; likes: number; /** Its one line, where its maker gave one. */ subtitle?: string; cover?: string; uploaded?: true; day?: number; /** Its maker lets others make spin-offs of it (remix.ts). */ spins?: true; /** When its data or page last changed: the app breathes a card changed since the person last looked. */ changed?: number; /** Who sent it, by the name they go by: a tap opens their page (maker.ts). */ maker?: { name: string; picture: string }; /** What it is like (feat.ts). */ feat?: Feat; /** The model and thinking level it says it was made with (meta.ts). */ madeWith?: MadeWith; /** What it weighs (weight.ts). */ bytes?: number; /** When it was sent to the Lounge. */ at: number }[]> {
   // since: a twin's Lounge starts over from this time (LOUNGE_SINCE, wrangler.toml); the pages before it are kept, only not listed.
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, p.made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE ${LISTED} ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, t.id AS tr, t.subject, p.color, p.cover, p.origin, ${madeAt('p')} AS made_at, p.updated_at, p.lounge_at, p.feat, p.bytes, t.upkeep, COALESCE((SELECT o.remix_ok FROM pages o WHERE o.id = p.copy_of), p.remix_ok) AS spins, ${shownName('c')} AS maker_name, ${shownPicture('c')} AS maker_picture, m.models, m.thinking, m.reported FROM pages p JOIN tracks t ON t.id = p.track_id LEFT JOIN people c ON c.id = p.made_by LEFT JOIN page_meta m ON m.page_id = COALESCE(p.copy_of, p.id) WHERE ${LISTED} ORDER BY p.lounge_at DESC LIMIT ?`).bind(since, place, most).all<{ id: string; title: string; subtitle: string | null; tr: string; subject: string; color: string; cover: string | null; origin: string; made_at: number; updated_at: number; lounge_at: number; spins: number; bytes: number | null; upkeep: string | null; feat: string | null; maker_name: string | null; maker_picture: string | null; models: string | null; thinking: string | null; reported: number | null }>()).results;
   // Its tiffin and when it was made: the app turns a tiffin's Lounge pages as one magazine's chapters, in the order made (web/src/magazine.ts).
   return rows.map((r) => ({ id: r.id, title: r.title, tiffin: r.subject, tr: r.tr, made: r.made_at, color: r.color, likes: 0, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.origin === 'person' ? { uploaded: true as const } : {}), ...dayOf(r), changed: r.updated_at, ...(r.spins ? { spins: true as const } : {}), ...(r.bytes !== null ? { bytes: r.bytes } : {}), ...(r.maker_name ? { maker: { name: r.maker_name, picture: r.maker_picture ?? '' } } : {}), ...(featRead(r.feat) ? { feat: featRead(r.feat)! } : {}), ...(madeFrom(r) ? { madeWith: madeFrom(r)! } : {}), at: r.lounge_at }));
 }
@@ -1488,6 +1488,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM marks WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM comments WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (?, ?)').bind(id, copy),
+    env.DB.prepare('DELETE FROM own_opens WHERE page_id = ?').bind(id),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM spend WHERE key = 'change:' || ?").bind(id),
     ...dropPrints(env.DB, '?', id),
@@ -1506,6 +1507,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
   // Who played their pages goes with the pages (src/page/views.ts), and so does every view they made of anyone's.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
+    env.DB.prepare('DELETE FROM own_opens WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare("DELETE FROM spend WHERE key IN (SELECT 'change:' || id FROM pages WHERE made_by = ?)").bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
@@ -1582,6 +1584,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         const card = await cardOf(store, id, row.cover);
         return card ? new Response(card, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
           : new Response(null, { status: 302, headers: { location: `/play/${id}/assets/${row.cover}${url.search}`, 'cache-control': 'no-store' } });
+      }
+      // Its icon on a Home Screen (homescreen.ts); where it cannot be made, tiffin's.
+      if (file === ICON_FILE) {
+        const icon = row.cover ? await iconOf(store, id, row.cover) : null;
+        return icon ? new Response(icon, { headers: { 'content-type': 'image/png', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
+          : new Response(null, { status: 302, headers: { location: '/icon-512.png', 'cache-control': 'no-store' } });
       }
       // Its moving cover (loop.ts), at an address of its own for each one made.
       if (file === LOOP_FILE) {
@@ -1779,6 +1787,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     }
     const row = await playNow(env.DB, request, id);
     if (!row || row.gone || row.held || row.place !== here || !(await canSee(env, row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
+    // Its maker's own opening of it, told apart from a view (views.ts); of anyone else it is nothing.
+    const own = url.searchParams.get('own');
+    if (own) { if (row.viewer === row.made_by) await opened(env.DB, id, own === 'home'); return json({ ok: true }); }
     const visitor = row.viewer ? null : cookieOf(request, VISITOR) ?? newVisitor();
     await view(store, row, row.viewer ?? 'v:' + visitor, k);
     const r = json({ ok: true });

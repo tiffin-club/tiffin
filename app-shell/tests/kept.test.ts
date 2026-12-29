@@ -50,6 +50,21 @@ describe('what a work keeps', () => {
     keep(A, { a: '1' }); disk.set('tiffin.sound', 'off'); forgetKept();
     expect([says(A), [...disk.keys()]]).toEqual([null, ['tiffin.sound']]);
   });
+  it('is what the person did in the frame in their hands: the same work standing behind it undoes nothing, and is told to load anew', async () => {
+    const frame = (id: string) => ({ name: 'tiffin-app', src: `https://x.test/play/${id}?v=1`, contentWindow: {} }), focus = frame(A), card = frame(A), other = frame(B), on: Record<string, (e: object) => void> = {};
+    vi.stubGlobal('document', { querySelectorAll: () => [card, focus, other] }); vi.stubGlobal('addEventListener', (k: string, f: (e: object) => void) => { on[k] = f; });
+    try {
+      const m = await again(), says = (f: { contentWindow: object }, keys: object): void => on.message!({ source: f.contentWindow, data: { tiffin: 'kept', keys } }), behind = (): boolean[] => [focus, card, other].map((f) => m.isBehind(f as never));
+      m.atRest(card as never, true); says(focus, { wins: '4' }); says(card, { wins: '3' });
+      expect([m.frameName(A), card.name, other.name, behind()]).toEqual(['tiffin-app\n[["wins","4"]]', m.frameName(A), 'tiffin-app', [false, true, false]]);
+      // Alone, or back in their hands, it is the one they play.
+      m.atRest(other as never, true); says(other, { wins: '1' }); expect(m.frameName(B)).toBe('tiffin-app\n[["wins","1"]]');
+      m.atRest(card as never, false); says(card, { wins: '5' }); expect(m.frameName(A)).toBe('tiffin-app\n[["wins","5"]]');
+      // Kept in another tab, it is read anew.
+      disk.set('tiffin.kept.' + A, '[["wins","9"]]'); on.storage!({ key: 'tiffin.kept.' + A }); expect(m.frameName(A)).toBe('tiffin-app\n[["wins","9"]]');
+      says({ contentWindow: {} }, { wins: '0' }); on.message!({ source: focus.contentWindow, data: null }); expect(m.frameName(A)).toBe('tiffin-app\n[["wins","9"]]');
+    } finally { vi.stubGlobal('document', undefined); }
+  });
   it('is the work\'s whose frame it is, by its address', () => {
     expect(['/play/pg_aaaaaaaaaaaa?v=2&hl=en', 'https://x.test/play/pg_aaaaaaaaaaaa', '/play/', '/other/pg_a', ''].map(workAt)).toEqual([A, A, null, null, null]);
   });

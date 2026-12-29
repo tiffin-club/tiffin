@@ -4,6 +4,7 @@ import { pages, publishPage } from '../src/page/bundle.js';
 import { copyIdOf } from '../src/page/copy.js';
 import { sharedShell } from '../src/page/share.js';
 import { stores } from '../src/store/routes.js';
+import { magazinesOf } from '../web/src/magazine.js';
 import { d1 } from './d1.js';
 
 /*
@@ -97,5 +98,45 @@ describe('a Lounge copy (made by Share before the upload pivot) still plays, lis
     const { readFileSync } = await import('node:fs');
     const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
     expect(app).not.toMatch(/shareCopy/);
+  });
+});
+
+/*
+ * A tiffin's chapters stand in the order they were made (CONTEXT.md Chapter). A copy is a row of its own, written when its
+ * page was first shared: read by that, a second chapter shared before the first came first to everyone but its maker.
+ */
+describe('a Lounge copy stands where the page it was copied from does', () => {
+  const two = async () => {
+    const w = await world(), tr = (w.raw.prepare('SELECT track_id AS tr FROM pages WHERE id = ?').get(w.id) as { tr: string }).tr;
+    const person = (w.raw.prepare('SELECT made_by AS p FROM pages WHERE id = ?').get(w.id) as { p: string }).p;
+    const next = ((await publishPage(w.env, person, { tiffin: tr, title: 'Banff tomorrow', html: HTML.replace('Banff</h1>', 'Tomorrow</h1>') }))[0] as { id: string }).id;
+    w.raw.prepare('UPDATE pages SET made_at = 1000 WHERE id = ?').run(w.id); w.raw.prepare('UPDATE pages SET made_at = 2000 WHERE id = ?').run(next);
+    // The second is shared before the first.
+    for (const id of [next, w.id]) expect((await w.owner.go(`/api/pages/${id}/share`, { method: 'POST', body: {} })).status).toBe(200);
+    for (const [at, id] of [[5000, next], [6000, w.id]] as const) w.raw.prepare('UPDATE pages SET made_at = ? WHERE id = ?').run(at, await copyIdOf(id));
+    return { ...w, tr, first: await copyIdOf(w.id), second: await copyIdOf(next) };
+  };
+  it('in its tiffin laid out, to anyone', async () => {
+    const w = await two(), read = async (go: typeof w.owner.go) => ((await (await go(`/api/tiffins/${w.tr}/chapters`)).json()) as { chapters: { title: string; made: number }[] }).chapters.map((c) => [c.title, c.made]);
+    expect(await read(w.stranger.go)).toEqual([['Banff today', 1000], ['Banff tomorrow', 2000]]);
+    expect(await read(w.owner.go)).toEqual([['Banff today', 1000], ['Banff tomorrow', 2000]]);
+  });
+  it('in the Lounge, which still lists the latest sent first and turns a tiffin by when each was made', async () => {
+    const w = await two(), sent = (await feed(w.nobody.go, 'lounge')) as unknown as { id: string; tiffin: string; tr: string; made: number }[];
+    expect(new Map(sent.map((p) => [p.id, p.made]))).toEqual(new Map([[w.first, 1000], [w.second, 2000]]));
+    expect(magazinesOf(sent)[0]!.chapters.map((c) => c.id)).toEqual([w.first, w.second]);
+  });
+  it('in the Mine of someone who saved it', async () => {
+    const w = await two();
+    expect((await w.stranger.go(`/api/tiffins/${w.tr}/save`, { method: 'POST' })).status).toBe(200);
+    const [cover] = ((await (await w.stranger.go('/api/mine/tiffins')).json()) as { tiffins: { id: string; at: number; count: number; line: { id: string }[] }[] }).tiffins;
+    expect(cover!.line.map((c) => c.id)).toEqual([w.first, w.second]);
+    expect([cover!.id, cover!.at, cover!.count]).toEqual([w.first, 1, 2]);
+  });
+  it('by its own time where the page it was copied from is not known', async () => {
+    const w = await two();
+    w.raw.prepare("UPDATE pages SET copy_of = NULL WHERE origin = 'share'").run();
+    const theirs = ((await (await w.stranger.go(`/api/tiffins/${w.tr}/chapters`)).json()) as { chapters: { made: number }[] }).chapters;
+    expect(theirs.map((c) => c.made)).toEqual([5000, 6000]);
   });
 });

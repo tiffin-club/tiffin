@@ -8,7 +8,7 @@ import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
 import { afterTab, cubeAngle, cubeTransform, faceTransform, startTurn, type Slot } from './cube.js';
 import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
 import { forgetKept } from './kept.js';
-import { usePosture, useViewportHeal } from './viewport.js';
+import { standalone, usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
@@ -871,6 +871,16 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) void api.view(id, key); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [page?.id]);
+  // Their own page in full as long is an opening of theirs, which is no view (src/page/views.ts opened).
+  const ownOn = focused && !closed && page && mine.some((p) => p.id === page.id && !p.kept) ? page.id : null;
+  useEffect(() => {
+    if (!ownOn) return;
+    let t = 0;
+    const seen = (): void => { clearTimeout(t); if (!document.hidden) t = window.setTimeout(() => void api.opened(ownOn, standalone()), VIEWED_AFTER); };
+    // An app on a Home Screen stands for days: brought back is opened again.
+    seen(); document.addEventListener('visibilitychange', seen);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', seen); };
+  }, [ownOn]);
   // A page in Focus as long as a view is read (read.ts): it goes to the Profile's archive, and the Lounge features another next time.
   const shown = !closed && (focused || row) ? page : undefined;
   useEffect(() => {
