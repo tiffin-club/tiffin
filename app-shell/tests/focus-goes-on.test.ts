@@ -44,7 +44,7 @@ describe('a page in place, offered and taken', () => {
   });
   it('is offered once it has played on screen, and made as Focus makes its own frames', () => {
     expect(inPlace).toMatch(/const f = run && \(shown \|\| \(drawn && run === 'live'\) \|\| mine\) \? frame\.current : null; if \(!f\) return; offer\(p\.id, f\); return \(\) => withdraw\(p\.id, f\);/);
-    expect(inPlace).toMatch(/sandbox="allow-scripts allow-pointer-lock" allow="fullscreen"/);
+    expect(inPlace).toMatch(/sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen"/);
   });
 });
 

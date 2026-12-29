@@ -3,6 +3,7 @@
  * with, its versions and what came of them, and what people say. What a line holds comes down under it. The work itself is not drawn
  * here: it plays where it plays (the reel, or Pages), and this lies over it.
  */
+import { Sound } from './Sound.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
 import { useRound, useSlide } from './Deck.js';
@@ -261,6 +262,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
     <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>
     <button className="beside-play tap" type="button" style={inkAt(z.e + 64 * GL.q, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <Sound className="beside-sound" />
     {came?.picture && !shown && <Was key={came.of} picture={came.picture} className="beside-was" on={was} onOn={onWas} />}
     <div ref={box} className="beside-words">
       <h1 data-long={[...name].length > 26 ? '' : undefined}>{name}</h1>
