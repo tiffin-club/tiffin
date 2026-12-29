@@ -2993,7 +2993,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .maker-count > span + svg { margin-left: 12px; }
 @media (min-width: 600px) and (not ((min-width: 700px) and (min-aspect-ratio: 1001/1000))) { .view-hand, .view-play { bottom: calc(var(--foot) + 184px); } .view-hand { left: 40px; } .view-play { left: calc(52px + 64px * var(--q)); } .sound.view-sound { right: 40px; bottom: calc(var(--foot) + 160px + 32px * var(--q)); } .view-said { left: 36px; right: 36px; top: calc(100% - var(--foot) - 152px); } }
 @media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) { .view-head button { opacity: .82; } }
-.pile-name .cover-new { display: inline-block; margin-right: 4px; vertical-align: middle; }
+.mshelf .pile-name .cover-new { position: static; display: inline-block; margin-right: 8px; vertical-align: middle; }
 .pile-ai { display: flex; align-items: center; gap: 4px; }
 
 /* The versions of a work and its family (Tree.tsx). */
