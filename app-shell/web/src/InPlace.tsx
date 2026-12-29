@@ -104,7 +104,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
       const w = frame.current?.contentWindow, m = e.data as { tiffin?: unknown; n?: unknown; c?: unknown };
       if (!w || e.source !== w || !m || typeof m.tiffin !== 'string') return;
       // One turned as it was loading had not heard it.
-      if (m.tiffin === 'ready') { setDrawn(true); if (tongueAsked() !== hl.current) turnIn(frame.current); }
+      // It draws before it has loaded, and hears nothing said before it was there.
+      if (m.tiffin === 'ready') { setDrawn(true); if (takenFrame() !== frame.current) { hold(frame.current); if (movingNow()) w.postMessage({ tiffin: 'ease', on: true }, '*'); } if (tongueAsked() !== hl.current) turnIn(frame.current); }
       else if (m.tiffin === 'tongue' && (m as { anew?: unknown }).anew === true) { anew.current = true; draw((n) => n + 1); }
       else if (m.tiffin === 'settled') setStood(true);
       else if (m.tiffin === 'face') onFace?.(p.id, (m as { back?: unknown }).back === true);

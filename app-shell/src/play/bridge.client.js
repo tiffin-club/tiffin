@@ -196,13 +196,14 @@
   // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
   performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
-    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen && drewOnce);
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && (unseen || offStage) && drewOnce);
   }
   function frame(f) {
     var id;
     if (gate()) gated.push([id = -(++gid), f]);
     // Its last frames were long: a breath before the next, or on a phone's one thread nothing of the app's is heard between them (its Back, 12-28).
-    else if (cost > LONG) { id = -(++gid); breaths.set(id, 0); LATER(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); }, BREATH); }
+    else if (cost > LONG) { id = -(++gid); breaths.set(id, 0); LATER(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); }, unseen || offStage ? Math.min(cost * 2, 600) : BREATH); }
+    // One not looked at takes a longer one: a press may come at any moment, and waits out the frame it falls in.
     // The app moves under a finger (web/src/moving.ts): a work that takes much of a frame draws every second one, and the app has the other.
     else if (easing && cost > HALF) { id = -(++gid); breaths.set(id, RAF(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); })); }
     // One already on its way as the work was held waits with the others.

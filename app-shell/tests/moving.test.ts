@@ -35,9 +35,9 @@ describe('the app moves', () => {
 describe('a work while the app moves', () => {
   const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8'), part = src.slice(src.indexOf('  function frame(f) {'), src.indexOf('  window.requestAnimationFrame = frame;'));
   /** How many of ten of the screen's frames a work draws that takes `ms` of each. */
-  const drawn = (ms: number, easing: boolean): number => {
+  const drawn = (ms: number, easing: boolean, unseen = false, waits: number[] = []): number => {
     let queue: ((t: number) => void)[] = [], now = 0, n = 0;
-    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void) => f() }, () => false, 0, [], false, 0, easing) as (f: () => void) => void;
+    const frame = new Function('RAF', 'NOW', 'window', 'gate', 'gid', 'gated', 'still', 'lost', 'ease', 'unseen', 'offStage', `${part}\neasing = ease; return frame;`)((f: (t: number) => void) => queue.push(f), () => now, { setTimeout: (f: () => void, t: number) => { waits.push(t); f(); } }, () => false, 0, [], false, 0, easing, unseen, false) as (f: () => void) => void;
     const draw = (): void => { n++; now += ms; frame(draw); }; frame(draw);
     for (let i = 0; i < 10; i++) { const q = queue; queue = []; for (const f of q) f(now); }
     return n;
@@ -46,9 +46,15 @@ describe('a work while the app moves', () => {
     // Its first tells what it costs.
     expect([drawn(12, false), drawn(12, true), drawn(2, true)]).toEqual([10, 6, 10]);
   });
+  it('one that is long at a frame leaves room between them, and one not looked at more, for the press that may come', () => {
+    const seen: number[] = [], beside: number[] = []; drawn(100, false, false, seen); drawn(100, false, true, beside);
+    expect([seen[0], beside[0]]).toEqual([16, 200]);
+    // It hears that it is beside as it first draws, not only once its files are in.
+    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/m\.tiffin === 'ready'\) \{ setDrawn\(true\); if \(takenFrame\(\) !== frame\.current\) \{ hold\(frame\.current\);/);
+  });
   it('one beside the one looked at draws nothing, and goes on from there once the app is still or it is come to', () => {
-    const w = { L: { paused: false } }, gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
-    const at = (easing: boolean, unseen: boolean, drew = true): boolean => gate(false, drew, w.L, () => false, easing, unseen);
+    const w = { L: { paused: false } }, gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', 'offStage', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
+    const at = (easing: boolean, unseen: boolean, drew = true): boolean => gate(false, drew, w.L, () => false, easing, unseen, false);
     expect([at(true, true), at(true, false), at(false, true), at(true, true, false)]).toEqual([true, false, false, false]);
     for (const k of ['ease', 'away']) expect(src.split('\n').find((l) => l.includes(`e.data.tiffin === "${k}"`))).toContain('if (!gate()) ungate();');
   });
