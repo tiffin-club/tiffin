@@ -29,7 +29,7 @@ import { hiddenOf } from './chapters.js';
 import { same } from '../safety/same.js';
 import { canSee, playsFor, filesAt, filesOpen, filesOpenToAll, linkKey, linkOpens, sourceKey, wasKey, type LinkEnv } from './link.js';
 import { live, type LiveEnv } from './live.js';
-import { detailsOf, view, VISITOR, type ViewMsg } from './views.js';
+import { opened, detailsOf, view, VISITOR, type ViewMsg } from './views.js';
 import { sentFiles, zip, zipName } from './export.js';
 import { SOURCE_FILE, sourceHtml } from './source.js';
 import { weigh } from './weight.js';
@@ -90,7 +90,7 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -1488,6 +1488,7 @@ export async function erasePage(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, perso
     env.DB.prepare('DELETE FROM marks WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM comments WHERE page_id IN (?, ?)').bind(id, copy),
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (?, ?)').bind(id, copy),
+    env.DB.prepare('DELETE FROM own_opens WHERE page_id = ?').bind(id),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id = ?').bind(id),
     env.DB.prepare("DELETE FROM spend WHERE key = 'change:' || ?").bind(id),
     ...dropPrints(env.DB, '?', id),
@@ -1506,6 +1507,7 @@ export async function forgetPages(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, per
   // Who played their pages goes with the pages (src/page/views.ts), and so does every view they made of anyone's.
   await env.DB.batch([
     env.DB.prepare('DELETE FROM page_views WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?) OR viewer = ?').bind(personId, personId),
+    env.DB.prepare('DELETE FROM own_opens WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare('DELETE FROM page_versions WHERE page_id IN (SELECT id FROM pages WHERE made_by = ?)').bind(personId),
     env.DB.prepare("DELETE FROM spend WHERE key IN (SELECT 'change:' || id FROM pages WHERE made_by = ?)").bind(personId),
     ...dropPrints(env.DB, 'SELECT id FROM pages WHERE made_by = ?', personId),
@@ -1582,6 +1584,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         const card = await cardOf(store, id, row.cover);
         return card ? new Response(card, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
           : new Response(null, { status: 302, headers: { location: `/play/${id}/assets/${row.cover}${url.search}`, 'cache-control': 'no-store' } });
+      }
+      // Its icon on a Home Screen (homescreen.ts); where it cannot be made, tiffin's.
+      if (file === ICON_FILE) {
+        const icon = row.cover ? await iconOf(store, id, row.cover) : null;
+        return icon ? new Response(icon, { headers: { 'content-type': 'image/png', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
+          : new Response(null, { status: 302, headers: { location: '/icon-512.png', 'cache-control': 'no-store' } });
       }
       // Its moving cover (loop.ts), at an address of its own for each one made.
       if (file === LOOP_FILE) {
@@ -1779,6 +1787,9 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     }
     const row = await playNow(env.DB, request, id);
     if (!row || row.gone || row.held || row.place !== here || !(await canSee(env, row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);
+    // Its maker's own opening of it, told apart from a view (views.ts); of anyone else it is nothing.
+    const own = url.searchParams.get('own');
+    if (own) { if (row.viewer === row.made_by) await opened(env.DB, id, own === 'home'); return json({ ok: true }); }
     const visitor = row.viewer ? null : cookieOf(request, VISITOR) ?? newVisitor();
     await view(store, row, row.viewer ?? 'v:' + visitor, k);
     const r = json({ ok: true });

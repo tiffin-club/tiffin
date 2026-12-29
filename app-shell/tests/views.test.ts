@@ -95,6 +95,37 @@ describe('views go when a person leaves', () => {
   });
 });
 
+describe('its maker\'s own openings of a page are kept apart from its views', () => {
+  const rows = (w: Awaited<ReturnType<typeof world>>): unknown[] => w.raw.prepare('SELECT page_id, home FROM own_opens').all().map((x) => ({ ...(x as object) }));
+  const open = (go: (p: string, i?: object) => Promise<Response>, id: string, how = 'app', k = ''): Promise<Response> => go(`/api/pages/${id}/view?own=${how}${k}`, { method: 'POST', body: {} });
+  it('once a day, from the Home Screen where any that day was, and adds nothing to its views', async () => {
+    const w = await world();
+    for (const how of ['app', 'home', 'app']) expect((await open(w.owner.go, w.id, how)).status).toBe(200);
+    expect(rows(w)).toEqual([{ page_id: w.id, home: 1 }]);
+    const { opened } = await import('../src/page/views.js');
+    await opened(w.db, w.id, false, Date.now() + 86_400_000);
+    expect(rows(w)).toEqual([{ page_id: w.id, home: 1 }, { page_id: w.id, home: 0 }]);
+    expect(await details(w.owner.go, `/api/pages/${w.id}/details`)).toMatchObject({ views: 0, people: 0 });
+    expect((w.raw.prepare('SELECT COUNT(*) AS n FROM page_views').get() as { n: number }).n).toBe(0);
+  });
+  it('of nobody else: someone it plays for is not its maker, and one it does not play for hears nothing', async () => {
+    const w = await world(), k = await linkKey(w.env, w.id);
+    expect((await open(w.stranger.go, w.id, 'home', `&k=${k}`)).status).toBe(200);
+    expect((await open(w.nobody.go, w.id)).status).toBe(404);
+    expect(rows(w)).toEqual([]);
+  });
+  it('go with the page, and with the account', async () => {
+    const w = await world();
+    await open(w.owner.go, w.id);
+    const { erasePage } = await import('../src/page/bundle.js'), person = (w.raw.prepare('SELECT made_by FROM pages WHERE id = ?').get(w.id) as { made_by: string }).made_by;
+    await erasePage({ ...w.env, R2: { ...w.env.R2, delete: async () => undefined } } as never, person, w.id);
+    expect(rows(w)).toEqual([]);
+    const v = await world(); await open(v.owner.go, v.id);
+    await forgetPages({ ...v.env, R2: { ...v.env.R2, delete: async () => undefined } } as never, (v.raw.prepare('SELECT made_by FROM pages').get() as { made_by: string }).made_by);
+    expect(rows(v)).toEqual([]);
+  });
+});
+
 describe('the app counts a view', () => {
   it('counts a page two seconds on stage, the same two seconds the server names', async () => {
     const { VIEWED_AFTER } = await import('../src/page/views.js');

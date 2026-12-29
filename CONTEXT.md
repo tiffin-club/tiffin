@@ -146,7 +146,8 @@ _Avoid_: localization, subtitle
 
 **Views**:
 How many times a page was played for two seconds or more, counted once a day for each person (or each signed-out
-browser), never its owner's own plays. Only its owner sees them, in Details.
+browser), never its owner's own plays. Only its owner sees them, in Details. The owner's own openings of it in full are kept apart, once a
+day (`own_opens`), and are in no number shown.
 _Avoid_: plays, impressions, hits
 
 **Details**:
