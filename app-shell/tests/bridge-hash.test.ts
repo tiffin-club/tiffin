@@ -9,7 +9,7 @@ import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
  * its start, and none of the fifteen scenes of Living Cutaways could be opened. A #link moves within the page it is in.
  */
 const src = readFileSync(new URL('../src/play/bridge.client.js', import.meta.url), 'utf8');
-const links = src.slice(src.indexOf('addEventListener("click", function(e) {\n    if (e.defaultPrevented'), src.indexOf('// window.open has nowhere'));
+const links = src.slice(src.search(/addEventListener\(["']click["'], function\s*\(e\) \{\s*if \(e\.defaultPrevented/), src.indexOf('// window.open has nowhere'));
 const PAGE = 'https://staging.tiffin.club/play/pg_abc?k=1', FOLDER = 'https://staging.tiffin.club/play/pg_abc/~key/';
 
 function tap(written: string, resolved: string, at = PAGE) {
