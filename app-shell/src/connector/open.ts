@@ -32,11 +32,10 @@ ${placeLine(origin).trim()}
 ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 1. DONE — finished only when all are true
-- preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems.
+- preview_page 390x844 touch -> frames and the 1440x900 web picture read; devices.phone | tablet | web = 0 problems.
 - NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio.
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.
 - ending -> end on the Payoff and cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off (the viral loop).
-- iPhone Safari 390x844 touch -> first tap plays sound + motion; no desktop-only path.
 - publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed.
 - Lounge work -> comment_page only if it adds something new; read_comments after.
 
@@ -69,7 +68,6 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 4. LIMITS — hard
 - single-screen: page = 100% x 100% of viewport, no margin or frame; relayout on resize / rotate / unfold
-- viewport: 390x844 touch (min, iPhone 16) .. 1440x900 (max, Wide 1440); CSS px
 - screens played: ${screensLine}
 - html <= ${mb(files.html_bytes)}; one file <= ${mb(files.one_file_bytes)}; total <= ${mb(files.all_bytes)} / ${files.files} files
 - one call ~64 KB -> start_page_upload + put_url, or append_page_chunk 40-50 KB -> publish_page({upload_id})
@@ -77,7 +75,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 5. TOOLS — call contract
 - find_capabilities({about, kind}): frame | quality | craft | motion | design | glossary | 3d | data | pictures | sound | reading | brand | guide | tools -> rules, recipes, tools
-- preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames, words, touch, errors, devices, quality, advice; keeps nothing
+- preview_page({html|upload_id, assets, data, at, touch, against}): 390x844 frames, a web picture, words, touch, errors, devices, quality, advice; keeps nothing
 - publish_page({subject|tiffin, title, subtitle, html|upload_id, assets, data, category, tags, audience, personal, keep}): -> id pg_... + link; puts it in your person's ${WHERE.read[0]}
 - update_page({id, edits|html|upload_id, assets, data, change_description}): same link, same comments; edits = only what changes
 - set_page_data({id, data}): new data, same link
@@ -89,7 +87,6 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - read_comments({id}) | comment_page({id, saw, better}): comments under a Lounge work
 - my_tiffins: existing tiffins (tr_...); publish_page({tiffin}) for the subject's tiffin
 - look_at_page({url}) | watch_video({url, at}) -> picture ids for assets ({name, capture:"cap_..."})
-- advice or refusal in the answer -> apply its code and resend
 
 ## 6. UPLOAD — payload contract
 - form: A page is html, with its own files beside it. No chart, block or template format.
@@ -112,7 +109,7 @@ ${list(DIRECTIVES_TEXT.split('\n'))}
 - NO close button (✕ at top right)
 - NO page dots, page count, Back/Next arrows, swipe or tap hints
 - NO .tk-glass behind a control
-- NO desktop-only: no hover, keyboard or wide-window dependency; no device or user-agent branch; keep a 390x844 touch path
+- NO desktop-only: nothing by hover, keys or a wide window alone; no device or user-agent branch
 - NO iframe or embedded player (cannot load); link out with <a href> or window.open
 - NO @font-face, font file or data: URL for Pretendard, Newsreader, IBM Plex Mono
 - NO "new" or "updated" wording for fresh:true

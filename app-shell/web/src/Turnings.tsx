@@ -39,7 +39,7 @@ export function TurnSample({ kind, way = 'across' }: { kind: Turning; way?: Way 
   const [play, setPlay] = useState(0);
   const first = useRef(true);
   useEffect(() => { if (first.current) { first.current = false; return; } setPlay((n) => n + 1); }, [kind, way]);
-  const leaves = [0, 1].map((i) => ({ id: `sample-${i}`, look: {}, node: <div className="turn-card" data-i={i} /> }));
+  const leaves = [0, 1].map((i) => ({ id: `sample-${i}`, look: () => ({}), node: () => <div className="turn-card" data-i={i} /> }));
   return <div className="turn-sample" data-turn={kind} data-way={way}>
     <Leaves leaves={leaves} turn={kind} way={way} play={play} />
   </div>;

@@ -9,17 +9,16 @@ const ID = 'pg_471e0h6h5o6b0u2k4v', KEY = 'g1.' + 'aB3_-'.repeat(8) + 'xyz', ACT
 const tab = (): Storage => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as Storage; };
 
 describe('where signing in at a work comes back to', () => {
-  it('is that work, by the link it was opened by, for each thing pressed; what was said to it is kept with its work', () => {
+  it('is that work, by the link it was opened by, for each thing pressed and for what was said to it', () => {
     expect(wayTo('like', ID, KEY)).toBe(`/?p=${ID}&like=1&k=${KEY}`);
     expect(wayTo('save', ID, KEY)).toBe(`/?p=${ID}&mine=1&k=${KEY}`);
-    for (const a of ['favorite', 'comments', 'details', 'follow', 'connect'] as const) expect([a, wayTo(a, ID, KEY), wayTo(a, ID, null)]).toEqual([a, `/?p=${ID}&k=${KEY}`, `/?p=${ID}`]);
-    expect(wayTo('ask', ID, KEY)).toBeNull();
+    for (const a of ['favorite', 'comments', 'details', 'follow', 'connect', 'ask'] as const) expect([a, wayTo(a, ID, KEY), wayTo(a, ID, null)]).toEqual([a, `/?p=${ID}&k=${KEY}`, `/?p=${ID}`]);
     expect(startTo(null)).toBe('/auth/google/start');
     expect(startTo(`/?p=${ID}`)).toBe(`/auth/google/start?then=%2F%3Fp%3D${ID}`);
   });
   it('is an address the server keeps on the way to Google', () => {
     const kept = new RegExp(/const PAGE_THEN = \/(.*)\/;/.exec(auth)![1]!);
-    for (const a of ACTS) for (const id of [ID, 't-mejuri-com.1']) for (const k of [KEY, null]) { const to = wayTo(a, id, k); if (to !== null) expect([a, to, kept.test(to)]).toEqual([a, to, true]); }
+    for (const a of ACTS) for (const id of [ID, 't-mejuri-com.1']) for (const k of [KEY, null]) { const to = wayTo(a, id, k); expect([a, to, kept.test(to)]).toEqual([a, to, true]); }
   });
   it('asks for the like of the page alone', () => {
     expect(likeBack(ID)).toBe(`/?p=${ID}&like=1`);
@@ -41,8 +40,8 @@ describe('what they came for', () => {
   });
   it('is to connect their AI, with what they were writing in the line again, where they pressed one signed out', () => {
     const s = tab(); hold(s, ID, 'connect', 0); expect(held(s, ID, 1)).toBe('connect');
-    expect(app).toMatch(/if \(me && !me\.person\) \{ if \(askPage\) takeDraft\(askPage\.id\); if \(!reach\('connect', askPage \?\? undefined\)\) begin\('hello'\); return; \}/);
-    expect(app).toContain("else if (act === 'connect') { draftBack(page.id); setBringing(true); }");
+    expect(app).toMatch(/if \(me && !me\.person\) \{ if \(!reach\('connect', askPage \?\? undefined\)\) begin\('hello'\); return; \}/);
+    expect(app).toContain("else if (act === 'connect') setBringing(true);");
   });
   it('is nothing where the tab keeps nothing, or keeps something else', () => {
     const s = tab(); s.setItem('tiffin.reach', '{'); expect(held(s, ID)).toBeNull();

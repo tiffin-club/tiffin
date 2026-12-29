@@ -122,9 +122,12 @@ describe('a page kept without being played', () => {
 describe('preview_page plays one screen of each kind beside the phone', () => {
   it('a tablet held upright and the wide screen, each measured for its layout', async () => {
     const { deviceLoads, TABLET } = await import('../src/page/preview.js');
-    const loads = deviceLoads() as { viewport: { width: number; height: number }; steps: { eval: string }[] }[];
+    const loads = deviceLoads() as { viewport: { width: number; height: number }; steps: { eval?: string; shot?: unknown }[] }[];
     expect(loads.map((l) => [l.viewport.width, l.viewport.height])).toEqual([[TABLET.width, TABLET.height], [1440, 900]]);
     expect(TABLET.name).toBe('iPad upright');
-    expect(loads.every((l) => l.steps.at(-1)!.eval.startsWith('(async function(face)'))).toBe(true);
+    const measured = (steps: { eval?: string }[]): number => steps.findIndex((s) => s.eval?.startsWith('(async function(face)'));
+    expect(loads.map((l) => measured(l.steps))).toEqual([1, 2]);
+    // The web's picture is taken last: a page whose time runs out in it has been measured.
+    expect(loads.map((l) => l.steps.findIndex((s) => 'shot' in s))).toEqual([-1, 3]);
   });
 });
