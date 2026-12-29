@@ -454,7 +454,7 @@ float hash(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)
 void main(){vec2 w=wave(W.xz);if(dot(w,w)<${(FLAT * FLAT).toExponential()})discard;
   vec2 e=abs((W.xz-uWv.xy)*uWv.zw)*2.;float edge=smoothstep(1.,.7,e.x)*smoothstep(1.,.7,e.y);
   vec3 v=normalize(W-uEye),n=normalize(vec3(-w.x,1.,-w.y)),R=reflect(v,n);float up=R.y/max(.05,length(R.xz))+v.y/max(.05,length(v.xz)),side=dot(w,vec2(.8,-.3)),fr=.10+.90*pow(1.-max(0.,dot(-v,n)),3.);
-  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34);lit*=mix(1.,lit*3.6/(1.+lit*lit*1.6),uDark)*smoothstep(3.2,1.,up);dim/=dim+.5;
+  float tip=up+side*.35,lit=max(0.,tip-.01),dim=max(0.,-tip-.01);lit=lit/(lit+.34);lit*=mix(1.,1.5*lit/(lit+.06),uDark)*smoothstep(3.2,1.,up);dim/=dim+.5;
   vec3 l=mix(vec3(0.),vec3(1.,.985,.95)*1.55,uDark)*lit*fr*edge;float a=mix(.95*dim*(.5+.5*fr),.3*dim*fr,uDark)*edge;
   l+=(hash(gl_FragCoord.xy)-.5)/255.;F=vec4(max(uFloor*mix(.36,.1,uDark)*a+l,0.),clamp(a+(hash(gl_FragCoord.yx)-.5)/255.,0.,1.));}`;
 /* The line everything starts from. */
