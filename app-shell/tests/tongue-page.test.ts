@@ -154,6 +154,14 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<p id="p"></p><script>window.seen=[];const t="해녀의 한 숨";let i=0;const go=()=>{p.textContent=t.slice(0,++i);queueMicrotask(()=>setTimeout(()=>window.seen.push(p.textContent)));if(i<t.length)setTimeout(go,10)};go()</script>', 'window.seen.slice(1).join("|")', {}, { ms: 500 }))
       .toBe("The ha|The haeny|The haeny|The haenyeo's b|The haenyeo's b|The haenyeo's breath");
   });
+  it('comes out of noise as the page\'s own line does, none of that line in it', async () => {
+    const words = { '{0}Hz 절전 · 빛의 알갱이 풀': '{0}Hz saver · pool of light grains', '설정 열기': 'Open settings', '{0}Hz 절전 · 빚': 'debt', '{0}Hz 절전 모드': '{0}Hz saver mode' }, line = '30Hz 절전 · 빛의 알갱이 풀';
+    const at = (n: number): Promise<unknown> => played(`<p>${line.slice(0, n)}${[...line.slice(n)].map((c) => (c === ' ' ? c : 'X')).join('')}</p>`, TEXT, { words });
+    for (const n of [6, 9, 11, 13]) expect(await at(n), String(n)).toMatch(/^30Hz s[\x20-\x7e·]*X$/);
+    expect(await at(line.length)).toBe('30Hz saver · pool of light grains');
+    // Another line that begins the same is no line in the making.
+    for (const other of ['설정 열쇠', '설정 A', '설정 Apply']) expect(await played(`<p>${other}</p>`, TEXT, { words })).toBe(other);
+  });
   it('is shared out over a line set one letter to an element', async () => {
     const split = (cls = ''): string => `<h1>${[...'해녀의 한 숨'].map((c) => `<span class="${cls}" style="display:inline-block">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>`;
     expect(await played(split(), '[...document.querySelectorAll("span")].map(s=>s.textContent).join("|")')).toBe("The\u00a0|haenyeo's\u00a0|breath||||");
