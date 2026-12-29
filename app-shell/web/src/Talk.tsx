@@ -78,14 +78,16 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   // The work stands in the middle of what the column leaves it.
   useEffect(() => { const s = document.documentElement.style; if (shift) s.setProperty('--tk-shift', `${shift}px`); else s.removeProperty('--tk-shift'); return () => { s.removeProperty('--tk-shift'); }; }, [shift]);
 
-  // On the keys. Where the window itself shrinks to them (a Home Screen app), the work keeps the height it had, under them: it is not laid out anew.
+  // On the keys. Where the window itself shrinks to them (a Home Screen app), the work and this keep the height they had, under them: nothing is laid out anew.
+  /** How far Safari has carried what is seen down the page, for the field's sake: Back goes with it. */
+  const [pan, setPan] = useState(0);
   useEffect(() => {
     const vv = window.visualViewport, scene = document.querySelector<HTMLElement>('.scene'); let calm = Math.max(innerHeight, vv?.height ?? 0), wide = innerWidth;
     const hold = (): boolean => { const up = innerWidth === wide && calm - innerHeight >= KEYBOARD_MIN; if (scene) scene.style.height = up ? calm + 'px' : ''; return up; };
     const follow = (): void => {
       const typing = document.activeElement === field.current; if (innerWidth !== wide) { wide = innerWidth; calm = 0; }
       if (!typing || !calm) calm = Math.max(calm, innerHeight, vv?.height ?? 0);
-      const l = vv && lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing }); setKeys(l ? l.bottom + calm - innerHeight : 0); setSize([innerWidth, calm]); hold();
+      const l = vv && lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing }); setKeys(l ? l.bottom + calm - innerHeight : 0); setPan(l && calm - innerHeight < KEYBOARD_MIN ? Math.round(vv!.offsetTop) : 0); setSize([innerWidth, calm]); hold();
     };
     const free = (): void => { if (!hold()) removeEventListener('resize', free); };
     follow(); vv?.addEventListener('resize', follow); vv?.addEventListener('scroll', follow); addEventListener('resize', follow); document.addEventListener('focusin', follow); document.addEventListener('focusout', follow);
@@ -189,7 +191,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const status = standSays(state, left ? null : who), said = turn?.its.at(-1)?.said;
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
   const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), asks = Boolean((pass && to) || undo || chips.length || noticed || pairs);
-  const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
+  const style = { ...(keys ? { height: size[1], bottom: 'auto', '--pan': `${pan}px` } : {}), '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
   return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-asks={asks && !row && !called ? '' : undefined} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-across={z.across ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />

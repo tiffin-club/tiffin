@@ -87,8 +87,8 @@ for mode in "${modes[@]}"; do
   [ "$code" -eq 0 ] || { [ "$code" -eq 1 ] && rc=1 || rc=$code; say "pwa:check exited $code ($mode); full log: $log"; }
 done
 
-# The curtain with the keyboard up (owner 12-11): the visible area shrunk the way a phone's keyboard shrinks it, 390x844 to 390x500 and the
-# other classes, in Safari and as a Home Screen app. The page is the real bundle, signed in by a stand-in. TIFFIN_KEYBOARD_CHECK=0 skips it.
+# The line over the keyboard: the visible area shrunk the way a phone's keyboard shrinks it, 390x844 to 390x500 and the
+# other classes, in Safari and as a Home Screen app. The page is the real bundle, signed out. TIFFIN_KEYBOARD_CHECK=0 skips it.
 if [ "$1" != "--selftest" ] && [ "${TIFFIN_KEYBOARD_CHECK:-$((1 - smoke))}" != 0 ]; then
   say "== keyboard =="
   mkdir -p "$out"

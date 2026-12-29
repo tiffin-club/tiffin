@@ -384,9 +384,9 @@ jobs:
           path: iphone
           retention-days: 14
 
-  # The curtain with the keyboard up (owner 12-11): the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes (they
+  # The line over the keyboard: the visible area shrunk as a phone's keyboard shrinks it, on staging and on hermes (they
   # ship together), in WebKit. Its own job: it ran as the last step of `iphone` and was cut off by that job's 20 minutes (the first release
-  # that carried it, 12-11). The page is the real bundle, signed in by a stand-in; tools/iphone/keyboard.mjs says what it measures.
+  # that carried it, 12-11). The page is the real bundle, signed out; tools/iphone/keyboard.mjs says what it measures.
   # In Playwright's image, as `iphone-webkit` is.
   keyboard:
     needs: release

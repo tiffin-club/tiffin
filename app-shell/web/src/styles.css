@@ -3413,7 +3413,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-out { inset: 0; width: 100%; height: 100%; cursor: default; }
 .tk-glass, .tk-cancel, .tk-play, .tk-stop, .tk-back { border-radius: var(--r-full); background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 222 / .84), 0 3px 12px rgb(0 0 0 / .17); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
 .tk > :is(.tk-back, .tk-stop, .tk-play) { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .34), 0 1px 10px rgb(0 0 0 / .12); }
-.tk-back { left: var(--e); top: var(--head-y); width: var(--b); height: var(--b); display: grid; place-items: center; }
+.tk-back { left: var(--e); top: var(--head-y); margin-top: var(--pan, 0); width: var(--b); height: var(--b); display: grid; place-items: center; }
 .tk .tk-back { background: rgb(64 64 66 / calc(.42 + .57 * var(--z, 0))); -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); color: #fff; }
 :root[data-look='light'] .tk[data-side] .tk-back { background: rgb(255 255 255 / .24); }
 .tk[data-side] .tk-stop { box-shadow: inset 0 0 0 1px rgb(255 252 222 / .84), 0 1px 10px rgb(0 0 0 / .12); }
