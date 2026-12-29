@@ -92,7 +92,7 @@ async function run(W, H, look) {
   const tap = async (x, y, ms = 60) => { await touch('touchStart', x, y); await sleep(ms); await touch('touchEnd'); };
   const sweep = async (y0, y1, x = W / 2) => { await touch('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await touch('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(16); } await touch('touchEnd'); };
   // A wide screen has a work upright in its middle, four fifths of the height wide; every other screen is all its.
-  const whole = () => (W >= 900 && H >= 600 && W >= H ? `${Math.round(W / 2 - H * .4)},0,${Math.round(H * .8)},${H}` : `0,0,${W},${H}`);
+  const whole = () => (W >= 900 && H >= 600 && W >= H ? `${Math.round(W / 2 - H * .4)},0,${Math.round(H * .8)},${H}` : `0,68,${W},${H - 68}`); // under the app's row (rowed.ts)
   const IN = '.reel .leaf[data-rel="0"] ', reel = () => app.evaluate((q) => { const c = document.querySelector(q + '.card'), r = c?.getBoundingClientRect(); return c && { id: c.dataset.page, box: [r.x, r.y, r.width, r.height].map(Math.round).join(), rail: Boolean(document.querySelector('.rail')), header: getComputedStyle(document.querySelector('.header')).visibility, focus: document.querySelector('.app').hasAttribute('data-focus'), grid: document.querySelectorAll('.work .card-live').length }; }, IN);
   const playsIn = (when) => app.waitForSelector(IN + '.card-live[data-drawn]', { state: 'attached', timeout: 9000 }).catch(() => fail(`${when}, the reel's work does not play`));
 
@@ -129,7 +129,7 @@ async function run(W, H, look) {
   if (!rail || !rail.in || rail.edge > 20 || !rail.place || !rail.apart) fail(`the reel's rail: ${JSON.stringify(rail)}`);
   // The work stands back for them, and none of them lies on it.
   await app.waitForFunction(() => document.querySelector('.stage').getAnimations().length === 0, null, { timeout: 4000 });
-  const apart = await app.evaluate(() => { const s = document.querySelector('.stage').getBoundingClientRect(); return s.left >= 8 && s.top >= 8 && [...document.querySelectorAll('.rail, .place')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= s.right || r.top >= s.bottom; }); });
+  const apart = await app.evaluate(() => { const g = document.querySelector('.stage'), s = g.getBoundingClientRect(), row = parseFloat(/^inset\(([\d.]+)px/.exec(getComputedStyle(g).clipPath)?.[1] ?? 0); return s.left >= 8 && s.top + row * s.width / g.offsetWidth >= 8 && [...document.querySelectorAll('.rail, .place')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= s.right || r.top >= s.bottom; }); });
   if (!apart) fail('what is the app\'s lies on the work in the reel');
   await app.locator('.place-way[data-step="1"]').click(); await sleep(700);
   if ((await reel())?.id === second?.id || !(await reel())?.rail) fail(`the way on led to ${JSON.stringify(await reel())}`);
