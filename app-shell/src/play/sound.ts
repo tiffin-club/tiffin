@@ -28,7 +28,8 @@
  *     once, as the page first has something to be heard: only then is there a button. No such name: none of this.
  *   - in the app a work's frame is named tiffin-app and starts silent too: the app gives the one work on the screen its sound
  *     (web/src/sound/heard.ts), so no two are ever heard, and it goes on from the Lounge into the whole screen. It comes in and
- *     goes out over FADE_MS, and a work that is held is stopped only after that (tiffinFade, asked by the bridge's silence).
+ *     goes out over FADE, at equal power, so one that takes over from another is as loud all the way as either ({tiffin:'sound', on:false, ms}
+ *     says how long the one that goes has), and a work that is held is stopped only after that (tiffinFade, asked by the bridge's silence).
  *     Told 'touch' for on, it sounds from the first touch in the work itself.
  *     {tiffin:'touch'}, posted as the person's finger or key is heard in the app, is their word for every work there: what the
  *     browser kept back may begin, and does as the work gets its sound. A film a browser stops as it is given its sound without that
@@ -45,8 +46,10 @@
 /** 10 ms of silence, 8-bit mono at 8 kHz. */
 export const SILENT = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
 
-/** How long a work's sound takes to come in or to go. */
-export const FADE_MS = 110;
+/** A work's sound, ms: it goes as another takes over, comes in, or goes as it is left alone; `clean`, and then it is stopped. */
+export const FADE = { out: 120, in: 150, leave: 80, clean: 20 } as const;
+/** Where it stands at `q` (0 to 1) of its way from `v`, all the way in or out: the two add up to one loudness (cos² + sin²). */
+export const swell = (v: number, on: boolean, q: number): number => (on ? v + (1 - v) * Math.sin(q * Math.PI / 2) : v * Math.cos(q * Math.PI / 2));
 
 export const SOUND_CLIENT = `(function(w){
 var app=w.name==="tiffin-app",chat=app||/^tiffin-(quiet|loud)$/.test(w.name||""),quiet=app||w.name==="tiffin-quiet",said=false,used=false,el=null,armed=false,made=[],keys=["pointerdown","pointerup","touchend","click","keydown"];
@@ -76,7 +79,7 @@ var level=function(){},waits=function(){};
 if(!chat)delete w.tiffinLater;
 if(chat){
 var later=(w.tiffinLater||w.setTimeout).bind(w);delete w.tiffinLater;
-var outs=[],all=[],rests=false,hushed=false,full=quiet?0:1,run=0;
+var outs=[],all=[],rests=false,hushed=false,full=quiet?0:1,run=0,was=quiet,takes=0;
 function shut(){return quiet||rests||hushed;}
 function sounds(){if(!said){said=true;try{w.parent.postMessage({tiffin:"sounds"},"*");}catch(e){}}}
 var N=w.AudioNode&&w.AudioNode.prototype;
@@ -98,19 +101,20 @@ var V=w.SpeechSynthesis&&w.SpeechSynthesis.prototype;
 if(V){var VS=V.speak;V.speak=function(u){if(u.tiffinVolume===undefined)u.tiffinVolume=u.volume;u.volume=shut()?0:u.tiffinVolume;sounds();return VS.call(this,u);};}
 function each(f){all=all.filter(function(r){var m=r.deref();if(m)f(m);return m;});}
 function open(m){var ran=!m.paused&&D.get.call(m);D.set.call(m,m.tiffinMuted);if(app&&ran&&m.paused){D.set.call(m,true);PP.call(m).catch(function(){});}}
-level=function(){var to=shut()?0:1,from=full,n=++run,i=0;
-outs.forEach(function(g){g.gain.setTargetAtTime(to,g.context.currentTime,${FADE_MS / 4000});});
+var swell=function(v,on,q){return on?v+(1-v)*Math.sin(q*Math.PI/2):v*Math.cos(q*Math.PI/2);};
+level=function(ms){if(shut()===was)return;was=!was;var to=!was,from=full,n=++run,i=0,k=12;takes=ms=to?${FADE.in}:ms||${FADE.leave};
+outs.forEach(function(g){var p=g.gain,t=g.context.currentTime,v=p.value,c=new Float32Array(33);for(var j=0;j<33;j++)c[j]=swell(v,to,j/32);p.cancelScheduledValues(t);try{p.setValueCurveAtTime(c,t,ms/1000);}catch(e){p.setTargetAtTime(to?1:0,t,ms/4000);}});
 if(!M)return;if(to)each(open);
-(function step(){if(n!==run)return;full=from+(to-from)*(++i/5);each(part);if(i<5)later(step,${FADE_MS / 5});else if(!to)each(function(m){D.set.call(m,true);});})();};
+(function step(){if(n!==run)return;full=++i<k?swell(from,to,i/k):to?1:0;each(part);if(i<k)later(step,ms/k);else if(!to)each(function(m){D.set.call(m,true);});})();};
 if(app){var waited=false;waits=function(){if(quiet)return;var on=late.length>0,run=false;made.forEach(function(x){var c=x[0];if(c.state==="running")run=true;else if(c.state==="suspended"&&!c.tiffinRan&&!c.tiffinHeld)on=true;});
 if(M&&!shut())each(function(m){if(m.paused||m.tiffinMuted)return;if(D.get.call(m))on=true;else run=true;});on=on&&!run;
 if(on!==waited){waited=on;try{w.parent.postMessage({tiffin:"waits",on:on},"*");}catch(e){}}};
 for(var k=0;k<keys.length;k++)w.addEventListener(keys[k],function(){later(waits,300);},true);}
-w.tiffinFade=function(on){if(rests!==on){rests=on;level();}return ${FADE_MS};};
+w.tiffinFade=function(on){if(rests!==on){rests=on;level();}return (shut()?takes:0)+${FADE.clean};};
 w.addEventListener("message",function(e){if(e.source!==w.parent||!e.data)return;
 if(e.data.tiffin==="touch"&&app){if(w.document.hidden)return;if(M)w.document.querySelectorAll("audio,video").forEach(hush);if(M)each(function(m){var c=D.get.call(m);if(m.paused||c){D.set.call(m,!c);D.set.call(m,c);}});begin();later(begin,200);return;}
 if(e.data.tiffin==="hush"){var h=e.data.on===true;if(h!==hushed){hushed=h;level();if(V)w.speechSynthesis[h?"pause":"resume"]();}return;}
-if(e.data.tiffin!=="sound")return;soon=e.data.on==="touch";var was=quiet;quiet=e.data.on!==true;if(was!==quiet)level();
+if(e.data.tiffin!=="sound")return;soon=e.data.on==="touch";quiet=e.data.on!==true;level(e.data.ms>0&&e.data.ms<1000?e.data.ms:0);
 if(quiet){stop();if(V)w.speechSynthesis.cancel();}else{if(used)tell();begin();if(app)later(begin,200);}});
 function begin(){if(quiet||w.document.hidden)return;if(M&&app&&!shut())each(open);go();wake();songs();if(app)later(waits,400);}
 }

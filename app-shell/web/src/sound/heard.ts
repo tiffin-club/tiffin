@@ -9,7 +9,7 @@ import { useSyncExternalStore } from 'react';
 import { pageSound } from './session.js';
 
 type Frame = HTMLIFrameElement;
-/** A work that was heard has this long for its sound to go before its frame does: longer than src/play/sound.ts FADE_MS and the breath in `unheard`. */
+/** A work that was heard has this long for its sound to go before its frame does: longer than src/play/sound.ts FADE and the breath in `unheard`. */
 export const FADES_MS = 200;
 export const APP_FRAME = 'tiffin-app', KEPT = 'tiffin.sound';
 const read = (): boolean => { try { return localStorage.getItem(KEPT) === 'off'; } catch { return false; } };
@@ -17,14 +17,16 @@ let on: Frame | null = null, muted = read(), touched = false, going = 0;
 const sounds = new WeakSet<object>(), /** Told to sound, and held back by the browser. */ waits = new WeakSet<object>(), heard = new Set<() => void>();
 const say = (): void => { for (const f of heard) f(); };
 /** Before any touch it is told 'touch': its sound comes with the first one in the work itself. */
-const tell = (f: Frame | null, is: boolean): void => f?.contentWindow?.postMessage({ tiffin: 'sound', on: is && (touched || 'touch') }, '*');
+const tell = (f: Frame | null, is: boolean, ms?: number): void => f?.contentWindow?.postMessage({ tiffin: 'sound', on: is && (touched || 'touch'), ...(ms ? { ms } : {}) }, '*');
+/** Another takes over: the one that goes has this long, and the two are as loud together as either (src/play/sound.ts FADE.out). */
+const OVER_MS = 120;
 
 /** This work has the screen. Told again as it loads: a page loaded anew starts silent. */
 export function hear(f: Frame, anew = false): void {
   clearTimeout(going);
   if (anew && f.contentWindow) waits.delete(f.contentWindow);
   if (on === f && !anew) return;
-  if (on !== f) tell(on, false);
+  if (on !== f) tell(on, false, OVER_MS);
   on = f; tell(f, !muted); say();
 }
 /** It has it no more. Handed from its card to Focus and back it is let go and taken in one breath, and hears nothing of it. */
