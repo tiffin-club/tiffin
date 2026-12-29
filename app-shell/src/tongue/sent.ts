@@ -1,6 +1,6 @@
 import { keyOf, filled, placed, rawOf } from './key.js';
 import { MOST_STRINGS } from './gather.js';
-import { filesWords, tongueAt, wordsAt, wordsMade, type Dictionary, type Made, type WordsEnv } from './keep.js';
+import { askFront, filesWords, frontAt, tongueAt, wordsAt, wordsMade, type Dictionary, type Made, type WordsEnv } from './keep.js';
 import { ENGINE, kept } from './translate.js';
 import { isTongue, needs, tongueOf, TONGUES, type Tongue } from './which.js';
 
@@ -89,7 +89,7 @@ function standing(g: Says, words: Record<string, string>, to: Tongue): { need: s
 export async function follow(env: WordsEnv, id: string, sent: Sent = {}, now = Date.now()): Promise<void> {
   const asks = Object.keys(sent).length > 0, page = await pageOf(env, id);
   if (!page || !env.R2 || (!asks && (page.had === null || page.had === page.version || wordsMade(env)))) return;
-  const g = await filesWords(env, page), made: Partial<Record<Tongue, Made>> = page.had === page.version ? JSON.parse(page.made!) as Partial<Record<Tongue, Made>> : {};
+  const g = await filesWords(env, page), before = JSON.parse(page.made ?? '{}') as Partial<Record<Tongue, Made>>, made = page.had === page.version ? { ...before } : {};
   if (!g) return;
   for (const t of TONGUES) if (sent[t] === null) { delete made[t]; await env.R2.delete(tongueAt(id, t)); }
   const here = new Set([...await tonguesOf(env, id), ...TONGUES.filter((t) => sent[t])]);
@@ -106,6 +106,10 @@ export async function follow(env: WordsEnv, id: string, sent: Sent = {}, now = D
   }));
   await env.DB!.prepare(`INSERT INTO page_words (page_id, version, engine, state, asked, made, goes, next_at, at) VALUES (?1, ?2, ?3, 'ready', '[]', ?4, 0, NULL, ?5)
     ON CONFLICT(page_id) DO UPDATE SET version = ?2, engine = ?3, state = 'ready', made = ?4, next_at = NULL, at = ?5 WHERE page_words.version <= ?2`).bind(id, page.version, ENGINE, JSON.stringify(made), now).run();
+  // Its picture in each tongue it was just sent, or had one in before it changed (front.ts); one with the words from before goes.
+  const old = TONGUES.filter((t) => before[t]?.front && made[t]?.front === undefined).map((t) => frontAt(id, t));
+  if (old.length) await env.R2.delete(old);
+  await Promise.all(TONGUES.filter((t) => made[t]?.n && made[t]!.front === undefined && (sent[t] || before[t]?.front)).map((t) => askFront(env, id, t, now, now)));
 }
 /** The same after a version is made: the page is up, and words that could not follow it are no reason to say it is not. */
 export const followed = (env: WordsEnv, id: string, sent?: Sent): Promise<void> =>
