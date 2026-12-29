@@ -115,9 +115,9 @@ describe('what was said over the same work before', () => {
   it('says of each what became of it, and keeps a work\'s own words apart from the person\'s', async () => {
     const w = await world(), put = (id: string, words: string, at: number, state: string, more: Record<string, unknown> = {}): unknown => w.raw.prepare('INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state, said, proposed, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'Ana', w.page, w.page, words, at, state, (more.said ?? null) as string | null, (more.proposed ?? null) as number | null, (more.app ?? null) as string | null);
     const t = Date.now() - 60_000;
-    put('ak_aaaaaaaaaaa1', 'Snow', t, 'failed', { said: 'It has no sky', app: 'Claude' }); put('ak_aaaaaaaaaaa2', 'Rain', t + 1, 'stopped'); put('ak_aaaaaaaaaaa3', 'Open the next door', t + 2, 'waiting', { proposed: 1 });
+    put('ak_aaaaaaaaaaa1', 'Snow', t, 'failed', { said: 'It has no sky', app: 'Claude' }); put('ak_aaaaaaaaaaa2', 'Rain', t + 1, 'stopped'); put('ak_aaaaaaaaaaa4', 'Hail', t + 1, 'failed', { said: 'No AI of yours came for it in two days' }); put('ak_aaaaaaaaaaa3', 'Open the next door', t + 2, 'waiting', { proposed: 1 });
     const b = await w.say('Fog'), said = text(await w.ai({ id: b.id }));
-    expect(said).toContain('You said it could not be made: "It has no sky"'); expect(said).toContain('It was let go, and nothing was made of it');
+    expect(said).toContain('You said it could not be made: "It has no sky"'); expect(said).toContain('It was let go, and nothing was made of it'); expect(said).toContain('They said: "Hail"\nNo AI of theirs came for it, and nothing was made of it');
     expect(said).toContain('The work proposed, and they sent: "Open the next door"'); expect(said).toContain(PROPOSED); expect(said).toContain('It still waits, as an ask of its own (ak_aaaaaaaaaaa3)');
     expect(said.indexOf('Snow')).toBeLessThan(said.indexOf('Rain'));
   });

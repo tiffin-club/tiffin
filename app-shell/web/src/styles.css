@@ -3254,7 +3254,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-room[data-state='told'] .tk-face { opacity: .42; }
 .tk-room[data-state='told'] .tk-mine { transform: translateX(var(--far)); }
 .tk-room[data-state='on'] .tk-face { animation: breathe 1.8s ease-in-out infinite; }
-.tk-room[data-state='none'] .tk-face { opacity: .3; transform: scale(.8); }
+.tk-room:is([data-state='none'], [data-left]) .tk-face { opacity: .3; transform: scale(.8); }
 .tk-room[data-state='mute'] .tk-face { opacity: .42; }
 .tk-face[data-waits]::after { content: ''; position: absolute; left: 34px; top: 2px; width: 12px; height: 12px; border-radius: var(--r-full); background: var(--on); animation: breathe 1.8s ease-in-out infinite; }
 .tk-flow { position: relative; flex: 1; min-height: 0; padding: 18px 0 28px; outline: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); transition: opacity 300ms; }
