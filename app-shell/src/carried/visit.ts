@@ -6,7 +6,7 @@
  * On only where the place says so (VISITS, wrangler.toml). How it is kept, and how it ends: keeps.ts.
  */
 import { bake, cookieOf, sessionHash } from '../account/cookie.js';
-import { randomId } from '../account/google.js';
+import { b64url, randomId } from '../account/google.js';
 import { held, hold } from '../account/held.js';
 import { linkKey, type LinkEnv } from '../page/link.js';
 import { same } from '../safety/same.js';
@@ -29,8 +29,8 @@ export async function visits(request: Request, db: D1Database, was: string | nul
   const v = await newVisit(db); return { person: v.person, cookie: visitCookie(v.token, VISIT_S) };
 }
 /** Somebody new with no account, and the token that holds what they make. */
-export async function newVisit(db: D1Database): Promise<{ person: string; token: string }> {
-  const person = 'v_' + randomId(12), token = randomId(32);
+export async function newVisit(db: D1Database, token = randomId(32)): Promise<{ person: string; token: string }> {
+  const person = 'v_' + randomId(12);
   // only_me: nothing of a visit goes to the Lounge. agent_at: they are asked for no agent.
   await db.prepare("INSERT INTO people (id, email, name, picture, created_at, only_me, agent_at) VALUES (?1, ?1 || '@visit.invalid', '', '', ?2, 1, ?2)").bind(person, Date.now()).run();
   await hold(db, 'visit:' + await sessionHash(token), person, VISIT_S);
@@ -41,6 +41,9 @@ export const renews = async (db: D1Database, person: string): Promise<void> => {
 
 /** The key in the address of a work made with no line: whoever has it may see the work in the app, and keep it. It sends nothing, and no frame is given it. */
 export const keepKey = (token: string): string => 'keep.' + token;
+/** The token of a work made with no line, by the code it is sent with: whoever may send its next version is told, each time, where it is kept. */
+export const tokenOf = async (code: string): Promise<string> => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('keep ' + code))));
+export const keepAt = async (origin: string, page: string, code: string): Promise<string> => `${origin}/?p=${page}&k=${keepKey(await tokenOf(code))}`;
 export const keptBy = async (k: unknown): Promise<string | null> => { const m = /^keep\.([A-Za-z0-9_-]{43})$/.exec(typeof k === 'string' ? k : ''); return m ? 'visit:' + await sessionHash(m[1]!) : null; };
 /** Whether a draft is what this browser's visit made, or what the key opens. Any other page is answered with no look at either. */
 export async function madeHere(request: Request, db: D1Database, page: { made_by: string }, k: string | null): Promise<boolean> {

@@ -35,10 +35,10 @@ import { standsOn, type OpenSource } from '../page/terms.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v17.html';
-export const APP_URI = 'ui://tiffin/page-app-v17.html';
+export const CARD_URI = 'ui://tiffin/page-v18.html';
+export const APP_URI = 'ui://tiffin/page-app-v18.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v17.html', 'ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v17.html', 'ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -51,7 +51,8 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  * place: the new page loads over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back
  * to its own when they leave. It answers the bridge as the app does (Pages.tsx answer): load from what open_page gave, action through
  * page_action. It asks for no more height than the app gives, and gives way in steps (`fit`). It starts silent, with one button for its
- * sound (view.ts STAGE). Shut, it says only that the page is its maker's.
+ * sound (view.ts STAGE). Shut, it says only that the page is its maker's. A work put up with nobody signed in (src/carried/open.ts) stands
+ * on it the same way, asked for by its code, with Save in the place of the way to tiffin until somebody has it.
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -88,7 +89,7 @@ html[data-mode=fullscreen]{--b:var(--bottom,0px)}
 #bar .what[data-has]{width:52px}#bar .what[data-has] svg{width:24px;height:24px}#bar .what[data-has=play] svg{width:22px;height:22px}
 #go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
 #back{left:calc(14px + var(--left,0px));top:calc(14px + var(--top,0px))}
-html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
+html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']):not([data-save]):not([data-kept]) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
 html[data-over] #back{z-index:3;color:#fff;background:rgba(20,20,22,.56)}html[data-over]:not([data-mode=fullscreen]) #under{display:none}html[data-over] #stage>:is(#bar,#go,#say,.glass){display:none}
 #under{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-radius:0 0 24px 24px;background:var(--floor);padding:16px 0 14px}
 html[data-mode=fullscreen]:not([data-tell]) #under{display:none}
@@ -162,6 +163,8 @@ html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html:is([data-held
 /* Paused where no line stands under the work, the word for the next change stands beside the way to tiffin. */
 html[data-held] #say{left:auto;right:calc(76px + var(--right,0px));bottom:calc(14px + var(--b,0px));padding:0 20px}
 #say .face{width:24px;height:24px}#say[data-word]::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#f0a63c}
+/* A work put up with nobody signed in is kept from here, playing or not; kept since, and not here any more, there is the way to it alone. */
+html[data-save] #go{width:104px!important}html[data-save] #go span{display:inline!important}html[data-save] #go svg,html[data-kept] :is(#bar,#enter,#still){display:none!important}
 /* An app with no room beside the chat: the work, its name and the line. */
 html[data-inn] .chg:not([data-asks]),html[data-inn] .hand{display:none}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
@@ -180,7 +183,7 @@ ${HOST}  /**
   function fit() {
     var asks = function (yes) { root.toggleAttribute('data-held', yes && inside && paused && !over); };
     if (mode === 'fullscreen') { root.removeAttribute('data-fit'); asks(true); glass.draw(); return; }
-    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : Math.min(w, 480), h = 1;
+    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : root.hasAttribute('data-kept') ? 80 : Math.min(w, 480), h = 1;
     if (id) for (var k = !plays ? 0 : line.hidden ? 4 : under.querySelector('.two,.way') ? 1 : 3, least = [240, 200, 200, 180, 0]; k < 5; k++) {
       root.setAttribute('data-fit', k); var u = k === 4 ? 0 : under.offsetHeight; h = pic + u;
       if (!room || h <= room) break;
@@ -204,11 +207,18 @@ ${ASK}  /** Whether the app has room beside the chat; one that has not said so i
 ${DRAW}  function fills(d) { var s = mark(d); s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none'); return s; }
   function bold(d, w) { var s = mark(d); s.setAttribute('stroke-width', w); return s; }
   var bar = el('div'), playB = press('what on-glass', 'Play', '', function () { if (!inside) into(); else { paused = !paused; begun(); draw(); } });
-  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
+  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.keep || page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
   bar.id = 'bar'; goB.id = 'go'; backB.id = 'back'; sayB.id = 'say'; goB.append(mark('M8 16L17 7M9.5 7H17v7.5')); bar.append(playB); stage.append(bar, goB, backB, sayB);
   var glass = tiffinGlass(stage, function () { return Array.prototype.filter.call(stage.querySelectorAll('.on-glass'), function (b) { return b.offsetWidth; }); }, function () { var t = root.getAttribute('data-theme'); return t ? t === 'light' : matchMedia('(prefers-color-scheme: light)').matches; }, function (b, d) { b.toggleAttribute('data-dark', d); });
 ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
-  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
+  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && p.kept) return kept_(of, p); if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
+  /** A work put up with nobody signed in, and kept by somebody since: what plays here plays on, and the button is the way to it. */
+  function kept_(of, p) {
+    var had = page && page.id === of && page.html;
+    if (!had) { page = { id: of, title: came0, url: p.url, mine: {}, stamp: '' }; root.setAttribute('data-kept', ''); }
+    page.url = p.url; page.keep = ''; rest(); draw();
+    if (!had) throw p; return { same: page.stamp };
+  }
   /** The page is there. In the person's hands it plays; at rest it waits behind its picture, held a moment after its first frame, and one with no picture plays on. */
   var holds = 0;
   function begun() {
@@ -280,6 +290,8 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (!id) return;
     var title = page ? page.title : came0 || '';
     root.toggleAttribute('data-in', inside); root.toggleAttribute('data-inn', ready && !roomy());
+    var goes_ = page && page.keep ? 'Save' : 'Open in tiffin'; root.toggleAttribute('data-save', Boolean(page && page.keep)); goB.hidden = Boolean(page && !page.keep && !page.url);
+    if (goB.firstChild.textContent !== goes_) { goB.firstChild.textContent = goes_; goB.setAttribute('aria-label', goes_); }
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + title);
     var has = inside ? paused ? 'play' : 'pause' : '';
     part(playB, has, function () {
@@ -424,6 +436,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   function now() {
     var at = page.id + (page.version ? '@' + page.version : '');
     if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
+    if (page.draft) return 'The person is watching ' + at + ', the work you put up for them. What they say next is most likely about it: publish_page with ask ' + codes[page.id] + ' and the whole new html changes it, and the change comes up where they are watching.';
     return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
       + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Everyone on it there or in tiffin. ' : '')
       + (own() || open() ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
@@ -457,7 +470,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   var came0 = '';
   function show(o) {
     if (!o || typeof o.page !== 'string' || o.page === home) return;
-    home = id = o.page; came0 = o.title || ''; stage.hidden = false; draw();
+    home = id = o.page; came0 = o.title || ''; if (o.ask && /^\\w{4}-\\w{4}-\\w{4}$/.test(o.ask)) codes[id] = o.ask; stage.hidden = false; draw();
     if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
