@@ -305,7 +305,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app :is(.door, .beside-talk) .dots { flex: none; gap: 4px; width: 26px; height: 26px; margin: 0; }
 .app :is(.door, .beside-talk) .dots i { width: 6px; height: 6px; }
 .beside-talk .dots { margin-left: 12px !important; }
-@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i { animation: none; } }
+/* Told, the face breathes by itself; on it, it is still beside the dots, and breathes where a small button has no room for them. */
+@keyframes at-work { 50% { opacity: .4; } }
+.app .door[data-busy='told'] i > svg, .beside-talk > [data-busy='told'] > .by-ai, .app:is([data-small]:not([data-back]), [data-lie], [data-beside]:not([data-back])) .door[data-busy] i > svg { animation: at-work 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i, .app[class] .door[data-busy] i > svg, .beside-talk > [data-busy] > .by-ai { animation: none !important; } }
 .focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .focus-say i svg { width: 26px; height: 26px; }
 :root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
@@ -3251,7 +3254,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-room[data-state='told'] .tk-face { opacity: .42; }
 .tk-room[data-state='told'] .tk-mine { transform: translateX(var(--far)); }
 .tk-room[data-state='on'] .tk-face { animation: breathe 1.8s ease-in-out infinite; }
-.tk-room[data-state='none'] .tk-face { opacity: .3; transform: scale(.8); }
+.tk-room:is([data-state='none'], [data-left]) .tk-face { opacity: .3; transform: scale(.8); }
 .tk-room[data-state='mute'] .tk-face { opacity: .42; }
 .tk-face[data-waits]::after { content: ''; position: absolute; left: 34px; top: 2px; width: 12px; height: 12px; border-radius: var(--r-full); background: var(--on); animation: breathe 1.8s ease-in-out infinite; }
 .tk-flow { position: relative; flex: 1; min-height: 0; padding: 18px 0 28px; outline: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); transition: opacity 300ms; }
