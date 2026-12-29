@@ -275,7 +275,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         <Opened f={f} open={open} reach={reach} run={run} big={z.big} W={z.w} onPeek={see} onSource={onSource} />
         {!says && <Family line={line} page={page} at={version} big={z.big} W={z.w} others={others} onPeek={see} onWhole={onWhole} onWork={onWork}
           onVersion={(n) => { if (n.picture) { setPeek(n.picture); clearTimeout(hold.current); hold.current = window.setTimeout(() => setPeek(null), 1200); } onVersion(n); }} />}
-        {comments && <button className="beside-say" type="button" aria-expanded={Boolean(says)} onClick={toggle('say')}>{!says && remark && <span className="beside-remark">{remark.text}</span>}
+        {comments && <button className="beside-say" type="button" aria-expanded={Boolean(says)} onClick={toggle('say')}>{!says && remark && <span className="beside-remark" dir="auto">{remark.text}</span>}
           <span>{!says && remark && <Who name={remark.name} picture={remark.picture} />}{count > 0 || says ? <>Comments{count > 0 && <> <b>{count}</b></>}</> : 'Say something'}{says && <Chev />}</span></button>}
         {says && comments.thread()}
       </div>

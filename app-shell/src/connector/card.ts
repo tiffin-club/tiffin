@@ -267,7 +267,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
 
   /** What stands under the work: each part drawn again only as it changes, so what is held or typed stays. */
   var head = el('div', 'ch'), chg = el('div', 'chg'), sets = el('div', 'sets'), hand = el('div', 'hand'), strip = el('div', 'strip'), line = el('div', 'tell'), waits = el('span', 'waits'), field = el('input'), sendB = press('', 'Send', bold('M12 19V5m-6 6l6-6 6 6', 2), function () { speak(field.value); }), parts = {}, all = false;
-  field.type = 'text'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = ' ';
+  field.type = 'text'; field.dir = 'auto'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = ' ';
   strip.hidden = true; waits.setAttribute('role', 'img'); line.append(field, sendB, waits); under.append(head, chg, sets, hand, strip, line);
   function part(e, is, does) { is = JSON.stringify(is); if (parts[e.className] === is) return; parts[e.className] = is; does(); }
   function many(n) { return n > 999999 ? round(n / 1e6) + 'M' : n > 999 ? round(n / 1000) + 'K' : String(n); }
@@ -311,7 +311,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     part(chg, [page.id, text, who1, f && [f.has, f.change, f.here, f.open, f.copy, f.before && f.before.at], was, kept, l, rest, all, vs.length, roomy()], function () {
       var kids = [];
       if (who1) { var i = disc(who1); if (held && f.has) i.setAttribute('data-has', f.has); kids.push(i); }
-      var t = el('span', 'said', text); t.setAttribute('role', 'status'); kids.push(t);
+      var t = el('span', 'said', text); t.dir = 'auto'; t.setAttribute('role', 'status'); kids.push(t);
       if (l) kids.push(looked(l));
       var act1 = function (label, does) { var b = press('way', label, label, does); kids.push(b); return b; };
       if (held && !kept) {

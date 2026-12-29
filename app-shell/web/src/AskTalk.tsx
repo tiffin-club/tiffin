@@ -54,7 +54,7 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
   return <div className="st">
     <ol className="st-talk" aria-live="polite">
       {list.map((a) => [
-        <li key={a.id} data-is="ask">{a.by && <Who {...a.by} />}<p>{a.by && <b>{a.by.name}</b>}{a.words}</p></li>,
+        <li key={a.id} data-is="ask">{a.by && <Who {...a.by} />}<p dir="auto">{a.by && <b dir="auto">{a.by.name}</b>}{a.words}</p></li>,
         <li key={a.id + a.state} data-is={isOpen(a) ? 'doing' : 'change'} data-by={a.by ? '' : undefined} data-now={a.state === 'done' && (k ? ofIt(a) : a === last) ? '' : undefined}>
           {isOpen(a) && (a.app ?? a.told) && <Face app={a.app ?? a.told!.app} />}
           {isOpen(a) ? <p>{lineOf(a, hands)}{a.state === 'taken' && !isQuiet(a) && a.taken ? <span> · {a.thinking && a.model ? `${levelName(a.thinking)} · ` : ''}{ago(a.taken)}</span> : null}</p>
@@ -82,5 +82,5 @@ export function AskTalk({ title, own, on, apps, flip, onKeep, onUndo, undone: go
 /** All that is open, over the dial of agents: which work, what was said to it, and how it stands. */
 export function AskList({ list, ais, onOpen }: { list: readonly Told[]; ais: readonly Hears[] | null; onOpen: (a: Told) => void }): JSX.Element | null {
   return list.length === 0 ? null : <ul className="ask-list">{list.map((a) => <li key={a.id}><button className="tap" type="button" onClick={() => onOpen(a)}>
-    <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b>{short(a.words, 120)}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
+    <i style={{ background: a.cover ? `${a.color} center 30% / cover url("${a.cover}")` : a.color }} aria-hidden="true" /><span><b dir="auto">{short(a.words, 120)}</b><small>{a.title} · {lineOf(a, ais)}</small></span></button></li>)}</ul>;
 }

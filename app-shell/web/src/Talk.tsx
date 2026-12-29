@@ -191,20 +191,20 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     <button className="tk-back tap" type="button" aria-label="Back" onClick={back}><Back /></button>
     {over && <div className="tk-room" data-state={state} data-left={left ? '' : undefined}>
       <span className="tk-sr" role="status">{status}{said && state !== 'told' ? `. ${said}` : ''}</span>
-      {turn && <div className="tk-meet" ref={meet}><span className="tk-face" data-waits={waits ? '' : undefined}>{app && <Face app={app} />}</span><div className="tk-mine"><Given files={going && turn === going ? turn.files.map((f) => (f.image ? { src: f.src } : {})) : srcs(turn.files)} /><span>{turn.words}</span></div></div>}
+      {turn && <div className="tk-meet" ref={meet}><span className="tk-face" data-waits={waits ? '' : undefined}>{app && <Face app={app} />}</span><div className="tk-mine"><Given files={going && turn === going ? turn.files.map((f) => (f.image ? { src: f.src } : {})) : srcs(turn.files)} /><span dir="auto">{turn.words}</span></div></div>}
       {mode === 'room' && lost && <div className="tk-hand" ref={hand}><p>{state === 'none' ? 'Not picked up yet' : lastHeard(last.heard ?? last.told?.at ?? last.at)}</p>
         {way && (way.open ? <a className="tap" href={way.open} target="_blank" rel="noopener" onClick={() => { if (way.copy) void navigator.clipboard?.writeText(way.copy).then(() => onCopied(nameOf(way.name)), () => undefined); }}><Face app={way.name} /><b>Open {nameOf(way.name)}</b></a>
           : <button className="tap" type="button" onClick={() => void navigator.clipboard?.writeText(way.copy!).then(() => onCopied(nameOf(way.name)), () => undefined)}><Face app={way.name} /><b>Copy for {nameOf(way.name)}</b></button>)}
         <div className="tk-rest">{rest.map((a, i) => <button key={a.name} className="tap" type="button" aria-label={nameOf(a.name)} title={nameOf(a.name)} style={{ '--n': i + 1 } as CSSProperties} onClick={() => { onTo(a.name); void onGive(last, a.name); }}><Face app={a.name} /><b>{nameOf(a.name)}</b></button>)}
         {!rest.length && <button className="tap" type="button" onClick={onConnect}><i className="tk-plus"><Plus /></i><b>{ais.length ? 'Connect another' : 'Connect your AI'}</b></button>}</div></div>}
       {mode === 'room' && left && <div className="tk-hand"><p>{status}</p></div>}
-      <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its">{i.said}</p>)}{t === turn && state === 'on' && !waits && <Dots key={`dots ${t.its.length}`} late={t.its.length > 0} />}</div>)}</div>
+      <div className="tk-flow" ref={flow} tabIndex={0} role="log" aria-live="off" aria-label="What it said" onScroll={nudge}>{turns.map((t) => <div key={t.key} className="tk-turn">{t !== turn && <p className="tk-own" dir="auto"><Given files={srcs(t.files)} />{t.words}</p>}{t.its.map((i) => <p key={i.key} className="tk-its" dir="auto">{i.said}</p>)}{t === turn && state === 'on' && !waits && <Dots key={`dots ${t.its.length}`} late={t.its.length > 0} />}</div>)}</div>
       <button className="tk-nudge" type="button" aria-label="Read on" data-on={below ? '' : undefined} tabIndex={below ? 0 : -1} onClick={() => flow.current?.scrollBy({ top: flow.current.clientHeight * .8, behavior: 'smooth' })}><i /></button>
     </div>}
     {mode === 'room' && open && state !== 'ask' && state !== 'mute' && <button ref={stop} className="tk-stop tap" type="button" onClick={() => onStop(last)}>Stop</button>}
     {mode === 'room' && !going && state === 'done' && <button className="tk-play tap" type="button" aria-label={`Play ${title}`} onClick={onPlay}><LeadPlay />Play</button>}
     {(mode === 'speak' || mode === 'sure') && <>
-      <p className="tk-words" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>
+      <p className="tk-words" dir="auto" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>
       <button className="tk-cancel tap" type="button" aria-label="Do not send" data-on={hold === 'back' ? '' : undefined} onClick={back}><Close /></button></>}
     {mode === 'type' && (row && others?.length ? <div className="tk-picks tk-row"><Seconds list={others} onPick={put} /></div> : <div className="tk-picks tk-row" role="group" aria-label="Your AIs">
       {shownAis.map((a, i) => <button key={a.name} className="tap" type="button" aria-pressed={a.name === aim} data-to={called && i === at ? '' : undefined} data-noticed={a.noticed ? '' : undefined} aria-label={'says' in a ? mateSays(a as Mate) : nameOf(a.name)} title={nameOf(a.name)} onMouseDown={keep} onClick={() => turnTo(a.name, called ? called.rest : text)}><Face app={a.name} /></button>)}
@@ -224,7 +224,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
           {files.map((g, i) => <span key={i} className="tk-file" data-doc={g.url ? undefined : ''} style={g.url ? { backgroundImage: `url("${g.url}")` } : undefined}>{!g.url && <><Doc /><span>{g.file.name}</span></>}<button type="button" aria-label={`Take out ${g.file.name}`} onMouseDown={keep} onClick={() => { if (g.url) URL.revokeObjectURL(g.url); setFiles(files.filter((x) => x !== g)); }}><Close /></button></span>)}</div>}
         <div className="tk-line" ref={body}>
           <button className="tap" type="button" aria-label="Add pictures or files" onMouseDown={keep} onClick={choose}><Plus size={24} /></button>
-          <textarea ref={field} rows={1} value={text} maxLength={MOST} data-lines={tall} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${aim ? `, to ${nameOf(aim)}` : ''}`} autoComplete="off" enterKeyHint="send"
+          <textarea ref={field} dir="auto" rows={1} value={text} maxLength={MOST} data-lines={tall} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${aim ? `, to ${nameOf(aim)}` : ''}`} autoComplete="off" enterKeyHint="send"
             onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); take(e.clipboardData.files); } }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
