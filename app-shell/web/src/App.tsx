@@ -1183,16 +1183,15 @@ export function App(): JSX.Element {
   useEffect(() => { clothOver(lit?.cover, lit?.color); }, [lit?.cover, lit?.color]);
   /* The work's screen is about the work it stands on: its likes, comments, ⋯ and AI are that one's. */
   /* Between its own screen and the whole one the work grows from where it seatWas, and goes back there. */
-  const seatWas = useRef<{ framed: boolean; at: Bounds } | null>(null), going = useRef<Animation | null>(null);
+  const seatWas = useRef<{ framed: boolean; at: Bounds } | null>(null);
   useLayoutEffect(() => {
-    going.current?.cancel(); going.current = null;
     // Left, it goes back into its card (Strip.tsx), from here.
     if (!reeling && !focused) { seatWas.current = null; return; }
     const box = document.querySelector<HTMLElement>(focused ? '.player-stage' : '.reel'), work = focused || framed ? box : box?.querySelector<HTMLElement>('.leaf[data-rel="0"] .slot'), was = seatWas.current;
     if (!work || !box) { seatWas.current = null; return; }
     const at = { ...laidAt(work), r: framed && !side ? boundsOf(box).r : 0 }; seatWas.current = { framed, at };
     if (!was || was.framed === framed || !at.w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    going.current = goes(work, was.at, at, at, framed ? 'back' : 'whole');
+    goes(work, was.at, at, at, framed ? 'back' : 'whole');
     if (!framed) dresses('whole', '.focus-pause, .focus-hand, .focus-sound, .reel-name');
   }, [framed, Boolean(focused), reeling]);
   const framedId = reeling && !focused ? reelPage?.id : undefined;

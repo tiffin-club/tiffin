@@ -9,13 +9,13 @@ import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf } from './shield
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
 import { Hole, InPlace, useNear } from './InPlace.js';
-import { lentNow, onLent } from './lent.js';
+import { drifts, lentNow, onLent } from './lent.js';
 import { pressedOn } from './inplace.js';
 import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
 import type { Turning } from './turning.js';
 import type { Lie } from './gestures.js';
-import { dresses, goes, boundsOf, type Bounds } from './sidework.js';
+import { WAYS, dresses, goes, boundsOf, type Bounds } from './sidework.js';
 
 /** The press's depth (--p), on the work's slot: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
 const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
@@ -45,7 +45,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches), [upTo, said] = useNear(), at = useRef(start);
   // Out of its card, and the keys are its own from the first.
   useLayoutEffect(() => {
-    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; goes(box.current, from, at, at, way); dresses(way, way === 'open' ? '.view-more, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
+    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; drifts(goes(box.current, from, at, at, way), WAYS[way].on); dresses(way, way === 'open' ? '.view-more, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
     box.current?.querySelector<HTMLElement>('.leaves')?.focus({ preventScroll: true });
   }, []);
   // A key nobody has is the reel's: the work that had the keyboard may have turned away with it.
