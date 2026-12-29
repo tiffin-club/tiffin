@@ -185,6 +185,9 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       return tv.ok ? tv : new Response('Not found', { status: 404, headers: { ...PUBLIC, 'cache-control': 'no-store' } });
     }
     if (url.pathname !== '/') return Response.redirect(url.origin + '/', 302);
+    // A place in the Lounge (/?at=, web/src/stand.ts) that names a work the Lounge does not have: that work's own address, which opens it or says why not.
+    const at = url.searchParams.has('p') ? null : url.searchParams.get('at');
+    if (at && env.DB && PAGE.test(at) && !(await workOf(env.DB, at, placeOf(env)))?.lounge_at) return Response.redirect(`${url.origin}/?p=${at}`, 302);
     // The page says the tongue of what plays in it, so that a viewer's browser translates it (src/tongue/shown.ts). What that takes is asked for first: nothing waits for it after another read.
     const to = env.DB ? tongueWanted(request.headers.get('accept-language')) : null, id = url.searchParams.get('p'), k = url.searchParams.get('k');
     let viewer: Promise<string | null> | null = null;

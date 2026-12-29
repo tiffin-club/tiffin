@@ -106,7 +106,7 @@ import { Rail } from './Rail.js';
 import { hearingHere, missSaid } from './hearing.js';
 import { backCloses } from './opener.js';
 import { Comments, drafting } from './Comments.js';
-import { addressOf, linkOf, loungeAddress, loungeAt, titleOf } from './stand.js';
+import { addressOf, linkOf, standAddress, loungeAt, titleOf } from './stand.js';
 import { homeOf } from './leave.js';
 import { arrive, namesPage, type Arrived, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
@@ -538,8 +538,13 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!landed || !asked) return;
     let on = true;
-    void Promise.all([me?.person ? feed('mine').catch(() => null) : Promise.resolve([]), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(([m, l, g]) => {
+    void Promise.all([me?.person ? feed('mine').catch(() => null) : Promise.resolve([]), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(async ([m, l, g]) => {
       if (!on) return;
+      // The feed brings the newest of the Lounge: an older one the address names is asked for by itself, and stood on.
+      if (l && !named.current && namesPage(stoodAt) && stay.current === stoodAt && ![...l, ...m ?? []].some((p) => p.id === stoodAt)) {
+        const a = await arrive(stoodAt, null); if (!on) return;
+        if ('page' in a) named.current = { page: { ...a.page, lounge: true }, own: a.own }; else { location.replace(addressOf(stoodAt, 'page')); return; }
+      }
       let mine_ = sigsOf(localStorage.getItem(SIGS));
       if (g) {
         // What another device read or saw is read and seen here too, before the Lounge picks what it shows first.
@@ -885,12 +890,17 @@ export function App(): JSX.Element {
   // The address says which page is in Focus (/?p=…), or which work the Lounge stands on (/?at=…), so a reload opens it again.
   useEffect(() => {
     if (!loaded || closed) return;
-    const want = focused && page ? addressOf(page.id, 'page', page.id === sharedPage ? sharedKey : null) : loungeAddress(stand, turned.current);
+    const placed = (id: string | null): boolean => { const own = mine.find((x) => x.id === id && !x.kept); return own ? sent[own.id] ?? own.lounge === true : lounge.some((x) => x.id === id && (x.lounge === true || x !== named.current?.page)); };
+    // The key it came with, or the one of a link of theirs that is open: a draft, and a work whose link is closed, open for them alone.
+    const keyIn = (id: string | null): string | null => { if (id === sharedPage && sharedKey) return sharedKey; const its = mine.find((x) => x.id === id); return !its || its.draft || placed(id) ? null : its.key ?? null; };
+    // One of theirs is on screen in a reel alone: in the lists it was opened from, and in the Lounge after it, it is not.
+    const at = reel !== null || placed(stand) || (tab === 'lounge' && lounge.some((x) => x.id === stand)) ? stand : null;
+    const want = focused && page ? addressOf(page.id, 'page', keyIn(page.id)) : standAddress(at, turned.current, placed(at), keyIn(at));
     // Said again once Focus has given back its history entry (opener.ts backCloses), which lands on the entry before it.
     const put = (): void => { if (location.pathname + location.search !== want) history.replaceState(history.state, '', want); };
     put(); addEventListener('popstate', put);
     return () => removeEventListener('popstate', put);
-  }, [page?.id, focused !== null, loaded, closed, stand]);
+  }, [page?.id, focused !== null, loaded, closed, stand, mine, lounge, tab, reel]);
   // A page on stage two seconds is one view (src/page/views.ts, D6); the server counts it once a person a day, never its owner's.
   useEffect(() => {
     if (!page?.id.startsWith('pg_')) return;
