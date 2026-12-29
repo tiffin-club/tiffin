@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { profile } from '../src/account/profile.js';
 import { asks } from '../src/ask/asks.js';
@@ -6,9 +7,9 @@ import { linkKey } from '../src/page/link.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
 /*
- * Owner 2026-12-29: whoever wants to can have every change an app sends stay with them alone until they say yes, once, for all
- * their works (Settings, "Wait for my yes"), instead of having the agent say `hold` each time. Off unless they turn it on. What
- * waits is a change like any other that does (src/page/confirm.ts): its versions, and the way back, are the same.
+ * Owner 2026-12-29: a new work goes to the Lounge by itself, and a change to one others can open stays with its maker alone until they
+ * say yes. Whoever wants none of that turns it off, once, for all their works (Settings, "Wait for my yes"). What waits is a change like
+ * any other that does (src/page/confirm.ts): its versions, and the way back, are the same.
  */
 beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
@@ -26,11 +27,11 @@ const history = async (w: W, id: string): Promise<{ version: number; message: st
 const waits = (w: W, on: boolean) => w.raw.prepare("UPDATE people SET changes_wait = ? WHERE id = 'g_1'").run(on ? 1 : 0);
 
 describe('a person whose changes wait for their yes', () => {
-  it('is nobody until they say so, and is kept on the account', async () => {
-    const { w } = await place();
-    expect(await changesWait(w.db, 'g_1')).toBe(false);
-    waits(w, true);
-    expect(await changesWait(w.db, 'g_1')).toBe(true);
+  it('is everybody with an account, from the day this came, and nobody who has none to say yes with', () => {
+    const w = world({ phone: 1000, rest: 1000 }, SECRET), sql = readFileSync(new URL('../migrations/0129_changes_wait_first.sql', import.meta.url), 'utf8');
+    w.raw.exec("INSERT INTO people (id, email, name, picture, created_at) VALUES ('v_abc', 'v_abc@visit.invalid', '', '', 1)");
+    w.raw.exec(sql);
+    expect(w.raw.prepare("SELECT id, changes_wait FROM people WHERE id IN ('g_1', 'v_abc') ORDER BY id").all()).toEqual([{ id: 'g_1', changes_wait: 1 }, { id: 'v_abc', changes_wait: 0 }]);
   });
 
   it('turns it on and off in Settings, and is told so', async () => {

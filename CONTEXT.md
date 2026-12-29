@@ -543,15 +543,15 @@ _Avoid_: guest, trial, anonymous user, temporary account
 The owner's yes to a change an app of theirs sent to a page others can reach that waits for it (src/page/confirm.ts), and the word on
 tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it stands beside **Only you**,
 which the change is until then): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
-the page is as it was, and so are its title and its picture. Since 2026-12-28 a change lands by itself once its check has passed, as
-a work goes to the Lounge by itself (opt-out): it waits for Everyone only where the change brings something of somebody's own
-the work did not have before (said in `personal`, or read by tiffin; src/page/byitself.ts bringsOwn) or where the person asked to
-see it first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
+the page is as it was, and so are its title and its picture. A new work goes to the Lounge by itself; a change to one waits for Everyone
+(owner 2026-12-29), until its person turns that off in Settings (**Wait for my yes**). From then on a change lands by itself once its check has
+passed, but for one that brings something of somebody's own the work did not have before (said in `personal`, or read by tiffin;
+src/page/byitself.ts bringsOwn) and one the person asked to see first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
 beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
 was and back, **Undo** lets the change go, and it can be brought back until another comes. A change made upon one not shown yet
 waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
-once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and any change an app
-sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
+once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and, with **Wait for my yes** off,
+any change an app sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
 _Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Everyone)
 
 **To the Lounge**:

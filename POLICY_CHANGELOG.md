@@ -4,6 +4,20 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: a change to a work others can open waits for its maker's yes
+
+**Why.** A new work goes to the Lounge by itself, and its maker can stop it. A change to a work people already have open should be seen by
+its maker first.
+
+**What changes.** "Wait for my yes" in Settings is on for every account, where it was off. A change an app sends to a work others can open
+stays with the maker alone until they press Everyone, on its card in a chat or in tiffin; for everyone else the work plays as it was.
+Whoever turns the switch off has changes go up by themselves once their check passes, as before. Not held: the day's data of a page
+(`set_page_data`), a change to a page nobody else can open, what the maker changes in tiffin, and what comes from somebody with no
+account, who has nowhere to say yes.
+
+**Effect.** For changes sent after it; nothing that is up is taken back, and no change on its way is stopped. Held by
+`app-shell/tests/changes-wait.test.ts` and `app-shell/tests/account.test.ts`.
+
 ## 2026-12-30: on staging, a word is read as it is said before it keeps a work in Mine
 
 **Why.** Works about nobody were held as somebody's own for a word alone: a nap in an app about sleep, a button that says `My list`,

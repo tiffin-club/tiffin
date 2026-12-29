@@ -5,11 +5,11 @@ import { reportedOf } from './meta.js';
 import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from './next.js';
 
 /*
- * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
- * a new work's way to the Lounge is, src/page/byitself.ts): the person is not asked to approve every fix. It waits for
- * their yes (Everyone, CONTEXT.md) only where the person asked to look at this change first, or at every change (`changesWait`), or where the change
- * brings something of somebody's own — what its agent said in `personal`, and what tiffin reads in it that the work did
- * not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
+ * A new work goes to the Lounge by itself (src/page/byitself.ts); a change an app sends to a page someone else can reach
+ * waits for its owner's yes (Everyone, CONTEXT.md), and they alone see it until then (`changesWait`, owner 2026-12-29).
+ * Whoever turned that off has it land by itself once its check passes, but for one they asked to look at first (`hold`)
+ * and one that brings something of somebody's own: what its agent said in `personal`, and what tiffin reads in it that
+ * the work did not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *
  * Held, it stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it
  * has both: its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it,
@@ -25,16 +25,15 @@ const reached = async (db: D1Database, p: Row & { link_gen: number }): Promise<b
   || Boolean(await db.prepare('SELECT 1 FROM pages WHERE copy_of = ?1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM asks WHERE made_id = ?1 AND shown_at IS NOT NULL AND put_at IS NULL').bind(p.id).first());
 
 /**
- * Whether what an app sends waits for the owner's word. Only where the page is one others can reach, and only where the
- * change brings something of somebody's own or the person asked to look at it first (`hold`, decided by the caller,
- * src/page/bundle.ts). Everything else lands by itself once its check passes (2026-12-28).
+ * Whether what an app sends waits for the owner's word: only where the page is one others can reach, and where the caller
+ * found a reason (`hold`: src/page/bundle.ts). Everything else lands by itself once its check passes.
  */
 export async function needsWord(env: Env, p: Row & { link_gen: number }, by: string, hold: boolean): Promise<boolean> {
   if (!by.startsWith('app:') || !(await reached(env.DB, p))) return false;
   return hold;
 }
 
-/** Whether every change an app sends to a work of theirs waits for their yes: their own word, once for all of them (`hold` says it of one). */
+/** Whether every change an app sends to a work of theirs waits for their yes: so for every account until its person turns it off (`hold` says it of one). */
 export const changesWait = async (db: D1Database, person: string): Promise<boolean> => (await db.prepare('SELECT changes_wait FROM people WHERE id = ?').bind(person).first<{ changes_wait: number }>())?.changes_wait === 1;
 export const setChangesWait = async (db: D1Database, person: string, on: boolean): Promise<void> => { await db.prepare('UPDATE people SET changes_wait = ? WHERE id = ?').bind(on ? 1 : 0, person).run(); };
 
