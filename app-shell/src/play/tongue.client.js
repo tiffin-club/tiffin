@@ -330,11 +330,14 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     let far = 0, rows;
     for (const all of PRESSED) for (const s of all.length > CELLS ? [] : all) {
       const b = s.getBoundingClientRect();
-      if (!b.width || b.left - room > r.right || b.right + room < r.left || b.top > r.bottom || b.bottom < r.top || e.contains(s) || !clear(s)) continue;
-      const q = box(s), top = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
-      if (!q.width || !top || !s.contains(top)) continue;
+      if (!b.width || b.left - room > r.right || b.right + room < r.left || b.top > r.bottom || b.bottom < r.top || e.contains(s)) continue;
+      const q = box(s);
       if (!rows) { const g = document.createRange(); g.selectNodeContents(e); rows = [...g.getClientRects()]; }
-      for (const l of rows) if (Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top) > Math.min(l.height, q.height) / 4) far = Math.max(far, Math.min(l.right, q.right) - Math.max(l.left, q.left) + room);
+      const by = Math.max(0, ...rows.map((l) => (q.width && Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top) > Math.min(l.height, q.height) / 4 ? Math.min(l.right, q.right) - Math.max(l.left, q.left) + room : 0)));
+      // What lies over it is asked last, and only of one that is met: it is the one question that can take long.
+      if (by <= Math.max(1, far) || !clear(s)) continue;
+      const top = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
+      if (top && s.contains(top)) far = by;
     }
     return far > 1 ? { far, row: e } : null;
   }
