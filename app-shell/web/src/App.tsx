@@ -126,6 +126,7 @@ import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
 import { SIDE, dresses, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Reel } from './Reel.js';
+import { Library, type Stood } from './Library.js';
 import { Maker } from './Maker.js';
 import { LOOKED, lookedOf } from './looked.js';
 import { Player, playerUp } from './Player.js';
@@ -182,6 +183,8 @@ const LINK = 'hermes-link';
 /** Sent here by an agent that cannot use the pairing line it was given (src/connector/pair.ts): the curtain opens on what needs no line. */
 const toAgents = query.has('agents');
 if (toAgents) history.replaceState(null, '', '/');
+/** A page asked by an open source project's address, not by a work of somebody's. */
+const isSource = (of: string): boolean => of.startsWith('https://');
 const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorage.getItem(LINK) ?? 'null') as { link: string; until: number } | null; return h && h.until > Date.now() ? h.link : null; } catch { return null; } };
 
 /** Signing in (opening/SignIn.tsx) is code of its own, brought only to someone who is not signed in. */
@@ -394,7 +397,7 @@ export function App(): JSX.Element {
   if (stand && firstStand.current === null) firstStand.current = stand;
   if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
-  const [maker, setMaker] = useState<string | null>(null), [source, setSource] = useState<Source | null>(null);
+  const [maker, setMaker] = useState<string | null>(null), [libStood, setLibStood] = useState<(Stood & { url: string }) | null>(null), [source, setSource] = useState<Source | null>(null);
   /** Where what a work is was left for a page over it: Back from that is what it is again. */
   const about0 = useRef<{ pick: typeof pick } | null>(null), fromAbout = (): void => { if (more === true && !side) { about0.current = { pick }; setMore(false); } };
   /** An open source project (Maker.tsx has its page too, by its address): what stands on it in the Lounge, or its page on GitHub where nothing does. */
@@ -1153,6 +1156,8 @@ export function App(): JSX.Element {
   /** The version on stage as it was asked for: a work gone to along the line is brought to it once it is up. */
   const laid = useRef('');
   /** The line is put away, and the work is as it is. */
+  // The project somebody's page was gone to from is kept for as long as that page is up.
+  useEffect(() => { if (!maker || isSource(maker)) setLibStood(null); }, [maker]);
   useEffect(() => { if (makerUnder && reel === null && !focused) setMakerUnder(false); }, [makerUnder, reel, focused]);
   useEffect(() => { if (!maker) setMakerUnder(false); }, [maker]);
   const lineStep = (n: LineNode): void => {
@@ -1838,6 +1843,17 @@ export function App(): JSX.Element {
     setMakerUnder(true); openReel(id, seen, line.length > 1 ? worksIn('.maker [data-page]', p).map((x) => line.find((y) => y.id === x.id) ?? x) : line);
   };
   const sayOf = (p: PageInfo): { count: number; on: boolean; onTap: () => void } => ({ count: countOf(p), on: beside, onTap: () => { if (panel) turnColumn(); else { setPick({ id: p.id, shelf: 'lounge' }); setSaid(true); } } });
+  const makerActs = {
+    acts: { liked: (p: PageInfo) => marks.like.includes(p.id), onLike: (p: PageInfo) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p: PageInfo) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) },
+    onMenu: (id: string) => { setPick({ id, shelf: 'lounge' }); setMore(true); }, onOpen: (line: PageInfo[], id: string) => ofMaker(line, id, true), onPlay: (line: PageInfo[], id: string) => ofMaker(line, id, false),
+  };
+  /** Back from somebody's page or an open source project's: to the project they were gone to from, as it stood, to the settings, or to the work it was opened from. */
+  const leaveMaker = (): void => {
+    if (libStood && libStood.url !== maker) { setMaker(libStood.url); return; }
+    if (fromSet.current === maker) setProfile(true); fromSet.current = null;
+    const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); }
+    setMaker(null);
+  };
   const countNow = (id: string, n: number): void => setCounts((c) => ({ ...c, [id]: n }));
   const asMe = me?.person ? { name: me.person.name, picture: me.person.picture } : null;
   // A new account's first agent (one-agent.ts): alone on the screen, with nothing playing under it.
@@ -1902,9 +1918,7 @@ export function App(): JSX.Element {
       {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), played, saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
-    {maker && <Maker key={maker} page={maker} onSource={openSource} onMaker={setMaker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={() => { if (fromSet.current === maker) setProfile(true); fromSet.current = null; const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); } setMaker(null); }}
-        acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
-        onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
+    {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => setProfile(true)} />
       <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
         onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}

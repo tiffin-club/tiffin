@@ -204,12 +204,12 @@ describe('find_in_lounge reads the list through the reverse index', () => {
  * answers as one nobody ever named.
  */
 describe('one open source project, and the Lounge works that stand on it', () => {
-  type Built = { url: string; name: string; works: number; pages: { id: string }[] };
+  type Built = { url: string; name: string; works: number; makers: { page: string; name: string; works: number; likes: number; top: string[] }[]; pages: { id: string; likes: number; comments: number }[] };
   const ask = async (env: object, url: string): Promise<{ status: number; body: Built }> => {
     const r = (await feed(new Request(`${ORIGIN}/api/built?url=${encodeURIComponent(url)}`), env as never))!;
     return { status: r.status, body: await r.json() as Built };
   };
-  const NOBODY = 'https://github.com/nobody/nothing', unknown = { status: 200, body: { url: NOBODY, name: 'nothing', works: 0, pages: [] } };
+  const NOBODY = 'https://github.com/nobody/nothing', unknown = { status: 200, body: { url: NOBODY, name: 'nothing', works: 0, makers: [], pages: [] } };
   type World = Awaited<ReturnType<typeof world>>;
   const set = (w: World, id: string, sql: string): unknown => w.raw.prepare(`UPDATE pages SET ${sql} WHERE id = ?`).run(id);
 
@@ -263,6 +263,22 @@ describe('one open source project, and the Lounge works that stand on it', () =>
     expect((await ask(w.env, 'https://github.com/sgossner/VCSL')).body.name).toBe('Versilian Community Sample Library');
     await put('Barlow', 'https://github.com/jpt/Barlow', 8); await put('Barlow Condensed', 'https://github.com/jpt/Barlow', 9);
     expect((await ask(w.env, 'https://github.com/jpt/Barlow')).body.name).toBe('jpt/Barlow');
+  });
+  it('opens with the work people love most, or the one they love most of whoever runs it, and says who made them and how loved each is', async () => {
+    const w = await world(), a1 = await w.put('ana', { open_source: [D3] }), a2 = await w.put('ana', { open_source: [D3] }), b1 = await w.put('ben', { open_source: [D3] });
+    [a1, a2, b1].forEach((id, i) => set(w, id, `lounge_at = ${i + 1}`));
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('cy', 'cy@x', 'Cy', '', 0)").run();
+    const like = (id: string, ...who: string[]): void => { for (const p of who) w.raw.prepare("INSERT INTO marks (person_id, page_id, kind, at) VALUES (?, ?, 'like', 1)").run(p, id); };
+    like(a1, 'ben', 'cy'); like(b1, 'ana');
+    const { body } = await ask(w.env, D3.url);
+    expect(body.pages.map((p) => [p.id, p.likes, p.comments])).toEqual([[a1, 2, 0], [b1, 1, 0], [a2, 0, 0]]);
+    expect(body.makers.map((m) => [m.page, m.works, m.likes, m.top])).toEqual([[a2, 2, 2, [a1, a2]], [b1, 1, 1, [b1]]]);
+    // No id of a person's leaves the server.
+    expect(JSON.stringify(body)).not.toMatch(/"(made_by|theirs|person_id|id":"(ana|ben))"/);
+    w.raw.prepare("INSERT INTO library_stewards (url, person_id, repo_id, owner_id, github_id, login, role, at, until) VALUES (?, 'ben', 1, 1, 1, 'ben', 'owner', 1, ?)").run(D3.url, Date.now() + 1e9);
+    const run = (await ask(w.env, D3.url)).body as Built & { stewards: { github: string; page?: string }[] };
+    expect(run.pages.map((p) => p.id)).toEqual([b1, a2, a1]);
+    expect(run.stewards.map((s) => [s.github, s.page])).toEqual([['ben', b1]]);
   });
   it('says how many there are where the list is cut short', async () => {
     const w = await world(), id = await w.put('ana', { open_source: [D3] });
