@@ -117,7 +117,7 @@ export async function carried(request: Request, all: McpEnv): Promise<Response |
 
   // The AI's side: the code is all it holds.
   if (ai) {
-    const code = codeIn(decodeURIComponent(ai[1]!)); if (!code) return no('MISCOPIED');
+    const code = codeIn(ai[1]!.replace(/%[0-9A-F]{2}/gi, '-')); if (!code) return no('MISCOPIED');
     const key = 'carry:' + await sha(code), c = await held<Carry>(db, key); if (!c) return no('UNKNOWN');
     if (c.made && !isVisit(c.person) && method !== 'POST') return no('USED');
     if (c.until < Date.now()) return no('EXPIRED');
