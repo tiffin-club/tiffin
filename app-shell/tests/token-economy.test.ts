@@ -11,7 +11,7 @@ import { twinWorld } from './twin-world.js';
 
 /*
  * Token economy (2026-12-28, the TokenEconomizer pattern: #11 of the 15 references):
- * - the list carries the core tools alone (CORE_TOOLS, 13 at most); every other tool answers tools/call by its name the
+ * - the list carries the core tools alone (CORE_TOOLS, 14 at most); every other tool answers tools/call by its name the
  *   same, and find_capabilities kind tools names it with one line, about "tools: <name>" giving its description and
  *   input schema — so a host that loads every schema up front carries the core only;
  * - the failure loop guard: a worst-first row that stood unchanged from the preview before is flagged once (loop_guard)
@@ -36,17 +36,17 @@ const askCap = async (args: object, extra: Record<string, unknown> = {}): Promis
 const textOf = (o: Out): string => (o.content ?? []).filter((c) => c.type === 'text').map((c) => c.text ?? '').join('\n');
 
 describe('the tool list carries the core alone (2026-12-28, token economy)', () => {
-  it('lists 12 tools without the eyes, 13 with them: the core every work goes through, none more', async () => {
+  it('lists 13 tools without the eyes, 14 with them: the core every work goes through, none more', async () => {
     const on = (await connector()).tools!;
     expect([...on.map((t) => t.name)].sort()).toEqual([...CORE_TOOLS].sort());
     expect(on.length).toBeLessThanOrEqual(14);
-    expect(on.map((t) => t.name)).toEqual(expect.arrayContaining(['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload']));
+    expect(on.map((t) => t.name)).toEqual(expect.arrayContaining(['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload', 'page_status']));
     const off = (await connector({ CSIDE: null })).tools!;
     expect(off.map((t) => t.name)).not.toContain('preview_page');
-    expect(off.length).toBe(12);
+    expect(off.length).toBe(13);
     // No dataset tool without datasets, and none of the on-demand ones (the journal's included) where MORE hands them in.
     const bare = (await connector({ CSIDE: null, DATASETS: 'off' })).tools!;
-    expect(bare.filter((t) => /dataset|squirrel|version|template|notice|page_status|comment/.test(t.name))).toEqual([]);
+    expect(bare.filter((t) => /dataset|squirrel|version|template|notice|comment/.test(t.name))).toEqual([]);
     const full = (await connector({ DATASETS: 'on', MORE })).tools!;
     expect([...full.map((t) => t.name)].sort()).toEqual([...CORE_TOOLS].sort());
   });
@@ -75,7 +75,7 @@ describe('find_capabilities kind tools: the catalogue, on demand', () => {
     const cat = (await askCap({ kind: 'tools' })) as { listed: string[]; on_demand: { name: string; what: string }[]; how: string };
     expect(cat.listed).toEqual(listed);
     const off = cat.on_demand.map((t) => t.name);
-    expect(off).toEqual(expect.arrayContaining(['group_tiffins', 'notice_page', 'copy_template', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page', 'append_page_chunk', 'tiffin_pages', 'page_status', 'look_at_page', 'watch_video', 'read_brand_kit', 'comment_page', 'read_comments']));
+    expect(off).toEqual(expect.arrayContaining(['group_tiffins', 'notice_page', 'copy_template', 'list_page_versions', 'get_page_version', 'revert_page', 'delete_page', 'restore_page', 'append_page_chunk', 'tiffin_pages', 'look_at_page', 'watch_video', 'read_brand_kit', 'comment_page', 'read_comments']));
     expect(off.filter((n) => listed.includes(n))).toEqual([]);
     for (const t of cat.on_demand) expect(t.what.length, t.name).toBeGreaterThan(20);
     expect(cat.how).toMatch(/tools\/call by its name/);

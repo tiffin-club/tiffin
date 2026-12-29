@@ -248,12 +248,13 @@ async function pipeAsked(env: Parameters<typeof setPipe>[0], person: string, by:
 const ON_HOLD = new Set(['keep_track', 'my_tracks', 'make_tiffin', 'alignment', 'align']);
 /**
  * The tools listed by default (2026-12-28, token economy): the loop a work goes through from finding what to study to
- * publishing and keeping its data current, the two the card in a chat plays by, and the upload for what one call cannot
- * carry. Every other tool answers tools/call all the same; find_capabilities kind tools names it with a line on when to
- * call it, and about "tools: <name>" gives its description and input schema (toolbookOf). Ten to fourteen, so a host
+ * publishing and keeping its data current, the two the card in a chat plays by, the upload for what one call cannot
+ * carry, and how a page's check went, which an upload's answer sends the agent to. Every other tool answers tools/call
+ * all the same; find_capabilities kind tools names it with a line on when to call it, and about "tools: <name>" gives its
+ * description and input schema (toolbookOf). Ten to fourteen, so a host
  * that loads every schema up front carries only these.
  */
-export const CORE_TOOLS: readonly string[] = ['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload'];
+export const CORE_TOOLS: readonly string[] = ['find_capabilities', 'get_model_guide', 'find_in_lounge', 'my_tiffins', 'preview_page', 'publish_page', 'update_page', 'get_page_source', 'set_page_data', 'take_ask', 'open_page', 'page_action', 'start_page_upload', 'page_status'];
 const CORE = new Set<string>(CORE_TOOLS);
 /**
  * What each tool left off the list is for, in one line (find_capabilities kind tools): when to call it and what it gives.
@@ -271,7 +272,6 @@ const OFF_LIST: Record<string, string> = {
   restore_page: 'Bring a page back from the Trash, whole and under the same link.',
   append_page_chunk: 'Send one piece (40-50 KB) of an upload from start_page_upload, by index; then publish_page with its upload_id.',
   tiffin_pages: 'The pages already in one of the person\'s tiffins, newest first, with their ids and when their data last changed.',
-  page_status: 'Whether one of the person\'s pages is up, what tiffin\'s check found on phone, tablet and web, or appeal a page taken down.',
   list_datasets: 'The person\'s datasets: named tables of rows that their pages read by name.',
   get_dataset: 'The rows of one of the person\'s datasets, by key, a page at a time.',
   create_dataset: 'Make a dataset for the person, or set its visibility: a named table several of their pages read.',
@@ -289,7 +289,7 @@ const unDataset = <T extends { inputSchema: { properties?: Record<string, unknow
   return { ...t, inputSchema: { ...t.inputSchema, properties } };
 };
 /** What is somebody's own in a work, as the agent that made it saw (src/page/byitself.ts): listed where works go to the Lounge by themselves. */
-export const PERSONAL = { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: `What in it is somebody's own, as you see it: ${Object.entries(KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. Look through its words, its data and its pictures, whoever they are about, the person you work for too. [] says you looked and there is none: a game, an explainer, a drawing, a tool with empty fields, public people and places, names plainly made up. Where you are not sure, name the kind. Say whose its pictures and sounds are in provenance: attribution, or disclosure where they were made for it; with neither, the work waits for the person. Left out, tiffin reads the work itself and decides alone` };
+export const PERSONAL = { type: 'array', items: { type: 'string', enum: Object.keys(KINDS) }, description: `What in it is somebody's own, as you see it: ${Object.entries(KINDS).map(([k, v]) => `${k} (${v})`).join(', ')}. Look through its words, its data and its pictures, whoever they are about, the person you work for too. [] says you looked and there is none: a game, an explainer, a drawing, a tool with empty fields, public people (an artist, an author, whoever it credits) and places, names plainly made up. Where you are not sure, name the kind. Say whose its pictures and sounds are in provenance: attribution, or disclosure where they were made for it; with neither, the work waits for the person. Left out, tiffin reads the work itself and decides alone` };
 const LOUNGE_TOO = { type: 'boolean', description: 'Visibility LOUNGE: true sends it to the Lounge now — public: everyone in tiffin can see and play it. Only on the person\'s yes to this work, knowing what is in it. Leave it out: the work goes to the Lounge by itself after ten minutes, where everyone in tiffin can see and play it, unless something in it is somebody\'s own (personal), and the person can stop it before. Never false, which says nothing of what they want: where they want it to themselves, keep_in_mine. Visibility and spin-offs are two answers: ask the person "Everyone, or Spin-offs too?" and send spin_off explicitly (true only on their yes)' };
 /** Their own words, so that no agent keeps a work back on its own judgement: every one did (2026-12-27). */
 const KEEP_IN_MINE = { type: 'string', maxLength: 200, description: 'Visibility MINE ONLY, in their own words: where they said they want this work to themselves, quote their words for it. It then stays in their Mine for good, never in the Lounge. Never your own judgement of it: leave it out for a trial, a first version, or a work you are not sure of, and name what is in it in personal' };
@@ -573,7 +573,7 @@ const TOOLS = [
       thinking: PUBLISH_PROPS.thinking,
       spin_off: SPIN_OFF,
       category: PUBLISH_PROPS.category, tags: PUBLISH_PROPS.tags, audience: PUBLISH_PROPS.audience, datasets: PUBLISH_PROPS.datasets,
-      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, slides: PUBLISH_PROPS.slides, translations: PUBLISH_PROPS.translations, brand_kit: PUBLISH_PROPS.brand_kit,
+      for_whom: PUBLISH_PROPS.for_whom, commerce: PUBLISH_PROPS.commerce, provenance: PUBLISH_PROPS.provenance, repo: PUBLISH_PROPS.repo, open_source: PUBLISH_PROPS.open_source, slides: PUBLISH_PROPS.slides, translations: PUBLISH_PROPS.translations, brand_kit: { type: 'object', description: 'Optional: the Brand Kit this edition belongs to, in the shape publish_page takes it (find_capabilities kind brand), and judged the same' },
     }, required: ['id', 'change_description'], additionalProperties: false },
     annotations: { title: 'Change a page of mine', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: { 'openai/outputTemplate': CARD_URI, ui: { resourceUri: APP_URI }, 'openai/toolInvocation/invoking': 'Changing the page', 'openai/toolInvocation/invoked': 'Changed' },
