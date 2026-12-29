@@ -746,6 +746,14 @@
   addEventListener("pointerdown", function(e) {
     if (e.pointerType !== "touch") say({ tiffin: "touch" });
   }, true);
+  // A mouse is on it by going over it: every 160 px of its way counts once.
+  var way = 0, wx = null, wy = 0;
+  addEventListener("pointermove", function(e) {
+    if (e.pointerType !== "mouse" || !e.isTrusted) return;
+    if (wx !== null) way += Math.hypot(e.clientX - wx, e.clientY - wy);
+    wx = e.clientX; wy = e.clientY;
+    if (way > 160) { way = 0; say({ tiffin: "passes" }); }
+  }, { passive: true, capture: true });
   // The app's player curtain is down over the page ({tiffin:'under', on}, web/src/Player.tsx; owner 12-26): a still press on the page
   // closes it and presses nothing here. The page has had the finger come down, so it is told that press was called off; a drag, a
   // scroll and a long press are the page's as ever. Heard before the page's own listeners, and before the tap below.

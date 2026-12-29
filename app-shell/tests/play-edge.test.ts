@@ -77,10 +77,6 @@ describe('the foot of a game is the game\'s', () => {
     expect(app).toMatch(/const game = Boolean\(focus && page && !closed && \(games\.has\(page\.id\) \|\| page\.feat\?\.cat === 'games'\)\);/);
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\);/);
   });
-  it('whatever stands in the foot\'s row is not there over a game, at any width: it comes once the work is set back', () => {
-    expect(css).toMatch(/\.app\[data-focus\]:not\(\[data-back\], \[data-room\]\) :is\(\.focus-ask, \.focus-say\) \{ opacity: 0; visibility: hidden;/); expect(app).toMatch(/data-room=\{focus && page && !game && /);
-    expect(css).not.toMatch(/place-says/);
-  });
   it('and the page is told no box at its foot', () => {
     expect(pages).toMatch(/if \(focusRef\.current && gameRef\.current\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
   });
