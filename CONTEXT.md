@@ -453,7 +453,8 @@ _Avoid_: starter (in the UI), example
 **Spin-off**:
 A new page someone made from another's, where its maker lets others: it is theirs, grows its own way and names the page it came
 from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
-them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`).
+them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`),
+and so do the original's files that its html names, but for those it sent itself (`carried`, `src/page/bundle.ts`); its data does not.
 An original that is played by its link alone is named to nobody but its own maker and those who came to it by that link while it lives: who saved it,
 and whose spin-off came of what they said to it (`src/page/views.ts` `sourceFor`).
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
