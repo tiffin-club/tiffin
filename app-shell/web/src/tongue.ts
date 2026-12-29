@@ -20,9 +20,10 @@ export function playAsWritten(on: boolean): void {
 }
 
 interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true; cover?: string }
-/** The works of a list as they stand, each named and pictured as it is in what was just read. */
+/** The works of a list as they stand, each named and pictured as it is in what was just read; one read twice, as it was named last, with the front either says. */
 export function renamed<P extends Named>(list: readonly P[], read: readonly Named[]): P[] {
-  const now = new Map(read.map((p) => [p.id, p]));
+  const now = new Map<string, Named>();
+  for (const p of read) { const cover = p.cover ?? now.get(p.id)?.cover; now.set(p.id, { ...p, ...(cover ? { cover } : {}) }); }
   return list.map((p) => {
     const to = now.get(p.id); if (!to) return p;
     const { written: _w, subtitle: _s, tongue: _t, ...rest } = p, { title, written, subtitle, tongue, cover } = to;
