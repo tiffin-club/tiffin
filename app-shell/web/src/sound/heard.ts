@@ -14,7 +14,7 @@ export const FADES_MS = 200;
 export const APP_FRAME = 'tiffin-app', KEPT = 'tiffin.sound';
 const read = (): boolean => { try { return localStorage.getItem(KEPT) === 'off'; } catch { return false; } };
 let on: Frame | null = null, muted = read(), touched = false, going = 0;
-const sounds = new WeakSet<object>(), heard = new Set<() => void>();
+const sounds = new WeakSet<object>(), /** Told to sound, and held back by the browser. */ waits = new WeakSet<object>(), heard = new Set<() => void>();
 const say = (): void => { for (const f of heard) f(); };
 /** Before any touch it is told 'touch': its sound comes with the first one in the work itself. */
 const tell = (f: Frame | null, is: boolean): void => f?.contentWindow?.postMessage({ tiffin: 'sound', on: is && (touched || 'touch') }, '*');
@@ -22,6 +22,7 @@ const tell = (f: Frame | null, is: boolean): void => f?.contentWindow?.postMessa
 /** This work has the screen. Told again as it loads: a page loaded anew starts silent. */
 export function hear(f: Frame, anew = false): void {
   clearTimeout(going);
+  if (anew && f.contentWindow) waits.delete(f.contentWindow);
   if (on === f && !anew) return;
   if (on !== f) tell(on, false);
   on = f; tell(f, !muted); say();
@@ -40,7 +41,7 @@ export function mute(is: boolean): void {
   say();
 }
 /** What the switch shows: nothing while the work on the screen has nothing to be heard. */
-const now = (): 'on' | 'off' | null => (on?.contentWindow && sounds.has(on.contentWindow) ? (muted || !touched ? 'off' : 'on') : null);
+const now = (): 'on' | 'off' | null => (on?.contentWindow && sounds.has(on.contentWindow) ? (muted || !touched || waits.has(on.contentWindow) ? 'off' : 'on') : null);
 export const useHeard = (): 'on' | 'off' | null => useSyncExternalStore((f) => { heard.add(f); return () => { heard.delete(f); }; }, now, () => null);
 
 if (typeof document !== 'undefined') {
@@ -59,6 +60,7 @@ if (typeof document !== 'undefined') {
     if (!w || !m) return;
     // It has something to be heard, or it is: only the one on the screen is asked for.
     if (m.tiffin === 'sounds') { sounds.add(w); say(); } else if (m.tiffin === 'audio' && w === on?.contentWindow) { if (!muted) pageSound(true); }
+    else if (m.tiffin === 'waits') { if ((m as { on?: unknown }).on === true) waits.add(w); else waits.delete(w); say(); }
     // A touch in the work itself is one too.
     else if (m.tiffin === 'touched' && w === on?.contentWindow) { touched = true; say(); }
   });

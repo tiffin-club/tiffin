@@ -34,6 +34,8 @@
  *     browser kept back may begin, and does as the work gets its sound. A film a browser stops as it is given its sound without that
  *     word plays on without it, until the next touch. Asked twice: a browser that plays the page in another process may hear of the
  *     touch a moment after the page does.
+ *     {tiffin:'waits', on}: told to sound, it cannot yet, a browser holding it until a touch in the work itself (Web Audio in WebKit);
+ *     the app's switch says so.
  * The clip is never in the document, so the bridge's time (a playing <video>/<audio>) never counts it.
  */
 
@@ -55,7 +57,7 @@ function tell(){try{if(w.navigator.audioSession)w.navigator.audioSession.type="p
 function heard(){if(!used){used=true;if(!quiet)tell();}go();}
 function seen(c){if(c.state==="running")c.tiffinRan=true;}
 function wake(){if(off())return;for(var i=0;i<made.length;i++){var c=made[i][0];seen(c);if(c.state!=="suspended"||c.tiffinRan||c.tiffinHeld)continue;try{var p=made[i][1].call(c);if(p&&p.catch)p.catch(function(){});}catch(e){}}}
-function keep(c,r){if(typeof r!=="function")return;if(!made.length)for(var i=0;i<keys.length;i++)w.addEventListener(keys[i],wake,true);made.push([c,r]);seen(c);if(c.addEventListener)c.addEventListener("statechange",function(){seen(c);});}
+function keep(c,r){if(typeof r!=="function")return;if(!made.length)for(var i=0;i<keys.length;i++)w.addEventListener(keys[i],wake,true);made.push([c,r]);seen(c);if(c.addEventListener)c.addEventListener("statechange",function(){seen(c);waits();});}
 function wrap(C){if(typeof C!=="function")return C;var r=C.prototype.resume,q=C.prototype.suspend;var S=class extends C{constructor(){super(...arguments);heard();keep(this,r);}};try{Object.defineProperty(S,"name",{value:C.name});}catch(e){}if(typeof r==="function")C.prototype.resume=function(){this.tiffinHeld=false;heard();return r.apply(this,arguments);};if(typeof q==="function")C.prototype.suspend=function(){seen(this);this.tiffinHeld=true;return q.apply(this,arguments);};return S;}
 var A=w.AudioContext,K=w.webkitAudioContext,SA=wrap(A);if(A)w.AudioContext=SA;if(K)w.webkitAudioContext=K===A?SA:wrap(K);
 var M=w.HTMLMediaElement&&w.HTMLMediaElement.prototype,late=[],due=0;
@@ -67,7 +69,7 @@ M.pause=function(){this.tiffinHeld=true;drop(this);return MQ.apply(this,argument
 for(var n=0;n<keys.length;n++)w.addEventListener(keys[n],function(){w.clearTimeout(due);due=w.setTimeout(songs,120);},true);}
 w.addEventListener("tiffinstage",function(e){if(e.detail&&e.detail.on){if(used&&!quiet){tell();go();}}else stop();});
 w.document.addEventListener("visibilitychange",function(){if(w.document.hidden)stop();else go();});
-var level=function(){};
+var level=function(){},waits=function(){};
 if(!chat)delete w.tiffinLater;
 if(chat){
 var later=(w.tiffinLater||w.setTimeout).bind(w);delete w.tiffinLater;
@@ -97,12 +99,16 @@ level=function(){var to=shut()?0:1,from=full,n=++run,i=0;
 outs.forEach(function(g){g.gain.setTargetAtTime(to,g.context.currentTime,${FADE_MS / 4000});});
 if(!M)return;if(to)each(open);
 (function step(){if(n!==run)return;full=from+(to-from)*(++i/5);each(part);if(i<5)later(step,${FADE_MS / 5});else if(!to)each(function(m){D.set.call(m,true);});})();};
+if(app){var waited=false;waits=function(){if(quiet)return;var on=late.length>0,run=false;made.forEach(function(x){var c=x[0];if(c.state==="running")run=true;else if(c.state==="suspended"&&!c.tiffinRan&&!c.tiffinHeld)on=true;});
+if(M&&!shut())each(function(m){if(m.paused||m.tiffinMuted)return;if(D.get.call(m))on=true;else run=true;});on=on&&!run;
+if(on!==waited){waited=on;try{w.parent.postMessage({tiffin:"waits",on:on},"*");}catch(e){}}};
+for(var k=0;k<keys.length;k++)w.addEventListener(keys[k],function(){later(waits,300);},true);}
 w.tiffinFade=function(on){if(rests!==on){rests=on;level();}return ${FADE_MS};};
 w.addEventListener("message",function(e){if(e.source!==w.parent||!e.data)return;
 if(e.data.tiffin==="touch"&&app){if(w.document.hidden)return;if(M)w.document.querySelectorAll("audio,video").forEach(hush);if(M)each(function(m){var c=D.get.call(m);if(m.paused||c){D.set.call(m,!c);D.set.call(m,c);}});begin();later(begin,200);return;}
 if(e.data.tiffin!=="sound")return;soon=e.data.on==="touch";var was=quiet;quiet=e.data.on!==true;if(was!==quiet)level();
 if(quiet){stop();if(V)w.speechSynthesis.cancel();}else{if(used)tell();begin();if(app)later(begin,200);}});
-function begin(){if(quiet||w.document.hidden)return;if(M&&app&&!shut())each(open);go();wake();songs();}
+function begin(){if(quiet||w.document.hidden)return;if(M&&app&&!shut())each(open);go();wake();songs();if(app)later(waits,400);}
 }
 })(window);`;
 
