@@ -47,7 +47,7 @@ export function linkIn(db: D1Database, r2: R2Bucket | undefined, id: string, to:
     const got = await asked;
     if (!got) return null;
     const [made] = got;
-    if (made) return { says: null, ...(made.title ? { title: made.title } : {}), ...(made.front ? { front: to } : {}) };
+    if (made) return { says: null, ...(made.title ? { title: made.title } : {}), ...(made.shot ? { front: to } : {}) };
     // A name in Latin letters may stand on a work in any tongue.
     const by = namedIn([work.title, work.subtitle ?? '']), from = by === 'en' ? namedIn([work.title], got[1]) : by;
     return { says: from === to ? null : from };

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { parseHTML } from 'linkedom';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { COVER_NAME } from '../src/page/covers.js';
 import { DARK_NAME } from '../src/page/shots.js';
 import { FRONTS_A_DAY, shootFront } from '../src/tongue/front.js';
@@ -27,11 +28,15 @@ function world(o: { answer?: () => Response | Promise<Response>; cover?: string 
   const env = { ...w.env, APP_ORIGIN: ORIGIN, ASSETS: { fetch: async () => new Response(SHELL, { headers: { 'content-type': 'text/html' } }) },
     CSIDE: { fetch: async (_u: string, i: RequestInit) => { asked.push((await sentTo(i)).loads[0]!.html!); return at.answer(); } } } as unknown as WordsEnv & { DB: D1Database };
   w.page(A, { lounge: true }); w.raw.prepare('UPDATE pages SET cover = ? WHERE id = ?').run(o.cover === undefined ? COVER_NAME : o.cover, A); kept.set(`pages/${A}/assets/${COVER_NAME}`, 'as written');
-  const row = { id: A, made_by: 'p1', lounge_at: 5, link_gen: 1 }, front = () => (JSON.parse(w.row(A)!.made) as { en?: { front?: number } }).en?.front;
+  const row = { id: A, made_by: 'p1', lounge_at: 5, link_gen: 1 }, front = () => (JSON.parse(w.row(A)!.made) as { en?: { shot?: number } }).en?.shot;
   const ask = (path: string, accept = ''): Promise<Response> => handle(new Request(ORIGIN + path, { headers: { 'accept-language': accept } }), env as never);
   return { ...w, env, kept, asked, at, front, ask, fronts: () => (w.sent as unknown[]).filter(isFront) as FrontMsg[],
     open: (to: 'en' | 'ja' = 'en', now = NOW) => wordsFor(env, row, null, null, to, now), file: async (q = '', name: string = COVER_NAME) => (await (await ask(`/play/${A}/assets/${name}${q}`)).text()).slice(0, 10) };
 }
+type Page = { setContent(h: string): Promise<void>; evaluate(s: string): Promise<unknown>; close(): Promise<void> };
+const chromium = (() => { try { return (createRequire(import.meta.url)('playwright') as { chromium: { launch(o?: unknown): Promise<unknown> } }).chromium; } catch { return null; } })();
+const browser = chromium ? await (chromium.launch({ args: ['--no-sandbox'] }) as Promise<{ newPage(): Promise<Page>; close(): Promise<void> }>).catch(() => null) : null;
+afterAll(async () => { await browser?.close(); });
 /** One whose words in English were sent, and its picture shot. */
 async function pictured(o: Parameters<typeof world>[0] = {}) { const w = world(o); await follow(w.env, A, { en: EN }, NOW); await shootFront(w.env, A, 'en', NOW); return w; }
 
@@ -45,6 +50,11 @@ describe('a work\'s first screen in a tongue it has words in', () => {
     // Asked again by whoever was waiting, it is not shot again; and it is no tongue of its own.
     expect(await shootFront(w.env, A, 'en', NOW)).toBe('idle'); expect(w.asked).toHaveLength(1);
     expect(Object.keys((await translationsOf(w.env, A))!.tongues)).toEqual(['en']);
+  });
+
+  it.skipIf(!browser)('is of the page as the box plays it, with the words on the screen', { timeout: 30_000 }, async () => {
+    const w = await pictured(), page = await browser!.newPage();
+    try { await page.setContent(w.asked[0]!); expect(await page.evaluate('document.body.innerText.trim().split(/\\n+/)')).toEqual(['One Breath', 'Start again', 'LISTEN']); } finally { await page.close(); }
   });
 
   it('is what that tongue\'s readers are shown, in the Lounge and by its file, and nobody else', async () => {
