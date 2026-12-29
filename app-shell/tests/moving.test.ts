@@ -49,13 +49,13 @@ describe('a work while the app moves', () => {
   it('one that is long at a frame leaves room between them, and one not looked at more, for the press that may come', () => {
     const seen: number[] = [], beside: number[] = []; drawn(100, false, false, seen); drawn(100, false, true, beside);
     expect([seen[0], beside[0]]).toEqual([16, 200]);
-    // It hears that it is beside as it first draws, not only once its files are in.
-    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/m\.tiffin === 'ready'\) \{ setDrawn\(true\); if \(takenFrame\(\) !== frame\.current\) \{ hold\(frame\.current\);/);
+    // It hears that it is beside as it begins to listen, not only once its files are in.
+    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/m\.tiffin === 'here'\) \{ if \(takenFrame\(\) !== frame\.current\) hold\(frame\.current\);/);
   });
   it('one beside the one looked at draws nothing, and goes on from there once the app is still or it is come to', () => {
     const w = { L: { paused: false } }, gate = new Function('still', 'drewOnce', 'L', 'inside', 'easing', 'unseen', 'offStage', `${src.slice(src.indexOf('  function gate() {'), src.indexOf('  function frame(f) {'))} return gate();`);
-    const at = (easing: boolean, unseen: boolean, drew = true): boolean => gate(false, drew, w.L, () => false, easing, unseen, false);
-    expect([at(true, true), at(true, false), at(false, true), at(true, true, false)]).toEqual([true, false, false, false]);
+    const at = (easing: boolean, unseen: boolean): boolean => gate(false, true, w.L, () => false, easing, unseen, false);
+    expect([at(true, true), at(true, false), at(false, true)]).toEqual([true, false, false]);
     for (const k of ['ease', 'away']) expect(src.split('\n').find((l) => l.includes(`e.data.tiffin === "${k}"`))).toContain('if (!gate()) ungate();');
   });
   it('one beside it is laid out anew only once the app is still, and fits its place again as it is come to', async () => {

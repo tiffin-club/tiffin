@@ -196,7 +196,7 @@
   // Within the one frame drawn while it stands the clock goes on: a page that works for some milliseconds a frame would never be done.
   performance.now = function() { return (!still ? NOW() : drawnFrom ? stillAt + NOW() - drawnFrom : stillAt) - lost; };
   function gate() {
-    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen && drewOnce);
+    return still || (drewOnce && typeof L === "object" && L.paused && !inside()) || (easing && unseen);
   }
   function frame(f) {
     var id;
@@ -454,6 +454,8 @@
     RAF(function() { RAF(once); });
     setTimeout(once, 150);
   }
+  // It hears from now on: the app tells it at once whether it is looked at, and it may draw long before its document is read.
+  say({ tiffin: "here" });
   if (document.readyState === "loading") addEventListener("DOMContentLoaded", ready);
   else ready();
   addEventListener("message", function(e) {
