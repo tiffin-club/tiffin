@@ -4,6 +4,7 @@ import { BEST, FLOOR, FRAME } from '../src/connector/frame.js';
 import { BEGIN, GRAMMAR, PHILOSOPHY } from '../src/connector/grammar.js';
 import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { mcp } from '../src/connector/mcp.js';
+import { openText } from '../src/connector/open.js';
 import { skillText } from '../src/connector/skill.js';
 import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../src/make/audio.js';
 import { ENDING_DIRECTIVE } from '../src/make/ending.js';
@@ -13,6 +14,7 @@ import { EMPTY, READS, TAKE_AWAY, howPeopleRead } from '../src/make/kept.js';
 import { WHOLE } from '../src/make/lean.js';
 import { FORMAT, LINKS } from '../src/make/magazine.js';
 import { PLAY } from '../src/make/safe.js';
+import { STAGES, STAGES_DIRECTIVE, WIDE_QUERY } from '../src/make/stages.js';
 import { PAGE_ALL_MAX, PAGE_ASSET_MAX, PAGE_FILES_MAX, PAGE_HTML_MAX } from '../src/page/limits.js';
 import { BRIDGE_CLIENT } from '../src/play/bridge.gen.js';
 import { SOUND_ON } from '../src/sound/catalog.js';
@@ -68,6 +70,19 @@ describe('the agent is asked for its best of today, and told only the frame', ()
     // Every connected app reads it: what tiffin is to a person, never the house's own plan.
     expect(PHILOSOPHY).not.toMatch(/premium|strategy|segmentation|benefit|revenue|margin|founder|owner/i);
     expect(PHILOSOPHY.split(/\s+/).length).toBeLessThan(130);
+  });
+  it('that one html is laid out for a phone and again for a computer, in the same words at the start, in the skill, the open spec and kind frame (2026-12-29)', async () => {
+    const at = 'https://staging.tiffin.club', start = String((await said(at, undefined, 'initialize')).instructions);
+    for (const text of [start, skillText(at), openText(at)]) expect(text).toContain(STAGES_DIRECTIVE);
+    expect(FRAME.stages).toBe(STAGES);
+    for (const text of [STAGES_DIRECTIVE, STAGES.one_html]) expect(text).toContain(WIDE_QUERY);
+    // Every wide screen the check plays is WIDE, and every upright one is PHONE.
+    const wide = [...VIEWPORTS, WIDE].filter((v) => v.width >= 860 && v.width > v.height);
+    expect(wide.map((v) => [v.width, v.height])).toEqual([[890, 626], [1440, 900]]);
+    expect(STAGES.one_html).toMatch(/from 890 by 626 to 1440 by 900/);
+    // A pointer adds and never stands alone, so nothing said elsewhere forbids it.
+    expect(STAGES.pointer).toMatch(/add to touch.*Nothing works by them alone/);
+    for (const text of [skillText(at), openText(at)]) expect(text).not.toMatch(/no hover/i);
   });
   it('the grammar is stamped, and an answer read from it carries the same stamp', () => {
     expect(GRAMMAR).toMatch(/^[0-9a-f]{8}$/);

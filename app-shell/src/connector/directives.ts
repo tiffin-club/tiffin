@@ -1,5 +1,6 @@
 import { SOUND_DIRECTIVE, SYNTH_DIRECTIVE, TTS_DIRECTIVE } from '../make/audio.js';
 import { ENDING_DIRECTIVE } from '../make/ending.js';
+import { STAGES_DIRECTIVE } from '../make/stages.js';
 
 /*
  * What an agent is told to do as short IF / THEN lines (2026-12-27): prose an agent can skip is said as a condition it
@@ -39,6 +40,7 @@ export const DIRECTIVES: readonly string[] = [
   SYNTH_DIRECTIVE,
   ENDING_DIRECTIVE,
   LEAD_DIRECTIVE,
+  STAGES_DIRECTIVE,
   CRAFT_DIRECTIVE,
   PRIVACY_INIT_DIRECTIVE,
   OPEN_SOURCE_DIRECTIVE,

@@ -74,7 +74,7 @@ export interface Stopped {
 export interface Frame { /** The second asked, or the finger's path; `drag` where tiffin chose it. */ at?: number; touch?: Path; /** The second the page was at, by its own clock where it can be sought. */ played: number | null; sought: boolean; words: string; moved: number | null; flat: boolean; shot: string }
 /** The screen with words as wide as another tongue's (src/tongue/longer.ts): what they cut that the page's own did not, and the picture where something was. */
 export interface Abroad { cut: { where: string; measured: string; css: string }[]; shot: string | null }
-export interface Preview { /** How the page holds its words in another tongue; null where that was not seen. */ abroad: Abroad | null; /** What a viewer's own browser would not read whole (src/tongue/apart.ts). */ apart: Apart[]; frames: Frame[]; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
+export interface Preview { /** How the page holds its words in another tongue; null where that was not seen. */ abroad: Abroad | null; /** What a viewer's own browser would not read whole (src/tongue/apart.ts). */ apart: Apart[]; frames: Frame[]; /** The web's screen at 6 s; absent or null where it was not played. */ wide?: string | null; /** The one thing to fix before the rest (firstFix); null where nothing was found. */ first: string | null; /** A finger found nothing that takes touch. */ untouchable: boolean; /** The one line publishing would send it back with; null where it found none. */ refused: string | null; /** What publishing sends a new page back once for (src/make/polish.ts). */ once: string[]; /** False where the box ran out of time before it measured the page. */ measured: boolean; found: string[]; cut: boolean;
   /** One frame's own work, the 95th percentile in ms, as the no-GPU browser measured it; null where none was timed. */ frameMs: number | null;
   /** Where and how its time ran out, where it did (cut). */ stopped?: Stopped;
   /** Where it has problems on phone, tablet and web (src/make/devices.ts). */ devices?: Devices; /** What code can read of its quality, and what it cannot (src/make/reads.ts). */ quality: Quality; /** What stops it from being kept whoever sends it, the essay left aside (featured.ts); null where nothing does. */ stops: string | null; /** The long-scroll essay of prose alone publishing refuses (src/make/slop.ts); null where it is not one. */ slop: Slop | null; /** What the page as sent breaks of the Viral Pacing & Retention Rules (src/make/slop.ts pacingOf): advice only. */ pacing: Pacing; /** How the page stands against the Brand Kit it was given (src/make/branddrift.ts); absent where no brand_kit was sent. */ brand?: BrandDriftReport; /** The picky art director's rows, worst first, five at most (src/make/director.ts). */ worst: Worst[]; /** How this preview stands against the last one of the same work (src/page/delta.ts), where that one was kept. */ delta?: Delta; /** The worst-first rows that repeated unchanged from the last preview of this work, and one line of what to do (src/page/delta.ts loopOf). */ loop?: LoopGuard }
@@ -136,13 +136,13 @@ export function previewLoad(ask: { at: number[]; touch: Path[] | null }, wider?:
   return { names, load: { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, compare: true, viewport: { ...SHOT, deviceScaleFactor: PHONE_DPR, isMobile: true, hasTouch: true }, steps } };
 }
 
-/** The tablet and the web, beside the phone, for where the page has problems on each (owner 12-19): one screen of each, its layout at 6 s. */
+/** The tablet and the web, beside the phone, for where the page has problems on each (owner 12-19): one screen of each, its layout at 6 s. The web gives its picture too, after its measures, so a page whose time runs out in it is still measured (2026-12-29: an agent that saw the phone alone made the phone alone). */
 export const TABLET = VIEWPORTS[4];
 export function deviceLoads(): Record<string, unknown>[] {
   const at6 = { eval: GOTO(6) };
   return [
     { net: 'work', ua: PHONE_UA, settleMs: 200, maxMs: PREVIEW_MS, viewport: { width: TABLET.width, height: TABLET.height, deviceScaleFactor: 1, isMobile: true, hasTouch: true }, steps: [at6, { eval: GEOMETRY('front') }] },
-    { net: 'work', settleMs: 200, maxMs: PREVIEW_MS, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [at6, { eval: SPREAD }, { eval: GEOMETRY('front') }] },
+    { net: 'work', settleMs: 200, maxMs: PREVIEW_MS, viewport: { ...WIDE, deviceScaleFactor: 1 }, steps: [at6, { eval: SPREAD }, { eval: GEOMETRY('front') }, SHOOT] },
   ];
 }
 type Out = { ok?: boolean; error?: string; stage?: string; ms?: number; cutMs?: number; loadMs?: number; settledBy?: string; settleMs?: number; outputs?: unknown[]; errors?: unknown[]; asked?: unknown; cut?: boolean; cutAt?: number; after?: AfterCut; seen?: ({ moved?: unknown; flat?: unknown } | null)[] | null };
@@ -260,7 +260,7 @@ export function previewOf(html: string, files: readonly Sent[], ask: { at: numbe
   const brand = brandKit ? brandDrift(brandKit, out('brand')) : null;
   const worst = directorRows({ slop, refused, devices, quality, advice, pacing: pacing.issues, drift: brand?.rows ?? [] }), stopped = stoppedOf(ask, names, o, others);
   const js = files.filter((f) => /\.m?js$/i.test(f.name)).map((f) => (f.bytes ? new TextDecoder().decode(f.bytes) : ''));
-  return { abroad: abroadOf(out), apart: apartOf(out('apart'), html, js), frames, first: firstFix(refused, devices, once, quality.first), untouchable, measured, frameMs: look.frameMs, quality, stops, cut: o.cut === true, ...(stopped ? { stopped } : {}), ...(brand ? { brand: brand.report } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
+  return { abroad: abroadOf(out), apart: apartOf(out('apart'), html, js), frames, wide: wideShot(others[1]), first: firstFix(refused, devices, once, quality.first), untouchable, measured, frameMs: look.frameMs, quality, stops, cut: o.cut === true, ...(stopped ? { stopped } : {}), ...(brand ? { brand: brand.report } : {}), refused, once, found: kept && !slop ? advice : advice.slice(1), devices, slop, pacing, worst };
 }
 
 /** One thing: what stops the page, then what the phone shows broken, then what would send it back once, then what its quality lacks. */
@@ -268,6 +268,12 @@ export function firstFix(refused: string | null, devices: Devices, once: readonl
   const phone = devices.phone.fixes[0];
   return refused ?? (phone ? `${phone.code}${phone.where ? ` at ${phone.where}` : ''}, ${phone.measured}: ${phone.fix}` : once[0] ?? quality);
 }
+
+/** The picture of the web's screen (deviceLoads), where it was taken. */
+const wideShot = (web: Out | undefined): string | null => {
+  const shot = web?.ok && Array.isArray(web.outputs) ? web.outputs[3] : null;
+  return typeof shot === 'string' && shot ? shot : null;
+};
 
 /** The phone's look with the tablet's and the web's layout beside it, as the agent reads it by screen. */
 function devicesBeside(look: Look, measured: boolean, [tablet, web]: readonly (Out | undefined)[]): Devices {

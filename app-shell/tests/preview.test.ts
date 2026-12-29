@@ -7,6 +7,7 @@ import { EXEMPLARS } from '../src/connector/exemplars.js';
 import { copyIdOf } from '../src/page/copy.js';
 import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
 import { wasPreviewed } from '../src/page/previewed.js';
+import { WIDE_ASKS } from '../src/make/stages.js';
 import { APART } from '../src/tongue/apart.js';
 import { d1 } from './d1.js';
 import { sentTo } from './box.js';
@@ -75,6 +76,22 @@ describe('preview_page', () => {
     expect(w.sent.map((s) => s.loads.length)).toEqual([1, 2]);
     expect(w.sent[1]!.loads.every((l) => l.maxMs <= PREVIEW_MS)).toBe(true);
     expect(w.boxes).toEqual(['preview-p1', 'preview-p1']);
+  });
+
+  // 2026-12-29: an agent that saw the phone alone made the phone alone, and a computer's screen got it stretched.
+  it('gives the same page on a computer\'s screen as a picture beside the phone\'s, with what to ask of it', async () => {
+    const WEB = '/9j/WIDE', phone = answers();
+    const w = await world((b) => (b.loads.length === 1 ? phone(b) : Response.json({ outs: [{ ok: true, outputs: [[6, false], []] }, { ok: true, outputs: [[6, false], { span: 1, from: 0, to: 1440 }, [], WEB] }] })));
+    const r = await w.call({ html: HTML }) as Said & { structuredContent: { pictures: string[]; devices: { web: { verdict: string } } } };
+    const at = r.content.findIndex((c) => c.data === WEB);
+    expect(r.content.filter((c) => c.type === 'image')).toHaveLength(4);
+    expect(r.content[at - 1]!.text).toBe(`yours, on a computer's screen, 1440 by 900. ${WIDE_ASKS}`);
+    expect(r.structuredContent.pictures[3]).toBe('yours, on a computer\'s screen, 1440 by 900');
+    expect(r.structuredContent.devices.web.verdict).toBe('ok');
+    // Where the time left it unplayed, nothing is said of a picture that is not there.
+    const none = await (await world(phone)).call({ html: HTML }) as Said & { structuredContent: { pictures: string[] } };
+    expect(text(none)).not.toContain(WIDE_ASKS);
+    expect(none.structuredContent.pictures).toHaveLength(3);
   });
 
   it('a look whose time ran out before a picture says where the time went, and still counts as previewed', async () => {

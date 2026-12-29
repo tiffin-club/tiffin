@@ -25,7 +25,7 @@ concept: ${para(CONCEPT)}
 ${DIRECTIVES_TEXT}
 
 ## 1. DONE — finished only when all are true
-- preview_page 390x844 touch -> frames read; devices.phone | tablet | web = 0 problems
+- preview_page 390x844 touch -> frames and the web picture read; devices.phone | tablet | web = 0 problems
 - NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off
 - ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop)
@@ -100,7 +100,7 @@ privacy: ${PRIVACY_CRAFT_DIRECTIVE}
 target: one thing on screen a person reaches for — object, place or scene, with real size, weight, distance or light; NOT a grid of boxes or a dashboard.
 ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before it: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off.
 put up:
-1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, devices, advice; look at the frames; rebuild until it matches
+1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, a web picture, devices, advice; look at both screens; rebuild until both match
 2. publish_page -> puts it in your person's ${WHERE.read[0]} Too large -> start_page_upload({kind: "bundle"}) for one zip
    open-source: a page built with open-source work (library, code, data, font) -> open_source: [{name, url, license}] (its GitHub repository url, licence as the work states it); a spin-off keeps its original's list and merges by url
    slides: a deck or cards to be swiped -> slides: {count, width, height}; slide n stands alone at the page's address with #n, on load and on hashchange, with no arrows or dots of its own
