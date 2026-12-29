@@ -76,6 +76,10 @@ describe('the moving cover', () => {
   it('stops the tick where the box does not answer, and holds only a page the box began and did not finish', async () => {
     const asleep = world({ pg_a: 'down' }); asleep.page('pg_a'); asleep.page('pg_b');
     expect(await loopsMissing(asleep.env, 0, undefined, T)).toMatchObject({ made: [], failed: [], left: 2, down: expect.stringContaining('503') });
+    // The page the box failed waits (boxFailed): the next tick asks no box for it.
+    const ran = asleep.loads.length;
+    await loopsMissing(asleep.env, 0, undefined, T + 60_000);
+    expect(asleep.loads.slice(ran).filter((l) => /pg_a/.test(l.html))).toEqual([]);
     const slow = world({ pg_a: 'timeout' }); slow.page('pg_a'); slow.page('pg_b');
     expect(await loopsMissing(slow.env, 0, undefined, T)).toMatchObject({ failed: ['pg_a'], left: 1 });
     expect(await loopsMissing(slow.env, 0, undefined, T + 1)).toMatchObject({ made: ['pg_b'], left: 0 });

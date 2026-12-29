@@ -1,6 +1,6 @@
 # cside — C-Side, the browser tiffin brought from Campsite
 
-Cloudflare Containers (standard-3, at most 24) running headless Chromium, behind the Worker `tiffin-cside`. Copied from Campsite
+Cloudflare Containers (standard-2: 1 vCPU, 6 GiB, at most 60) running headless Chromium, behind the Worker `tiffin-cside`. Copied from Campsite
 (`ReliOptic/Campsite` `next/services/cside` and `next/worker/csideObject.ts` @ `0cf5056`); Cloudflare Browser Rendering
 is not used.
 

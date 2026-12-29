@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { d1 } from './d1.js';
 import { WAKES_MS } from '../src/make/critic.js';
-import { COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
+import { BOX_WAIT_S, COVER_MS, COVER_NAME, coverMissing, COVERS_PER_TICK, GIVE_UP_AFTER, SETTLED_MS, widen } from '../src/page/covers.js';
 import { cardPictures, type Store } from '../src/store/read.js';
 import { TEST_DOMAIN } from '../src/gate.js';
 import { sentTo } from './box.js';
@@ -81,15 +81,17 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_good'], failed: [], left: 0 });
   });
 
-  it('a box that does not answer holds no page: the tick stops, says why, and the next tick shoots it', async () => {
+  it('a box that does not answer counts against no page: the page waits an hour, and the next tick wakes no box for it', async () => {
     const w = world(), e = eyes();
     w.page('pg_cold', null);
     let up = false;
     const box = { fetch: async (u: string, init: never) => (up ? e.CSIDE.fetch(u, init) : new Response('starting', { status: 503 })) } as unknown as Fetcher;
     const env = { DB: w.db, R2: w.r2, CSIDE: box };
     expect(await coverMissing(env, 12, T)).toEqual({ shot: [], failed: [], left: 1, down: 'C-Side 503: starting' });
+    // The page waits (boxFailed), so the tick after it asks no box for it: a box that keeps failing a page is not woken every half hour.
+    expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: [], failed: [], left: 0 });
     up = true;
-    expect(await coverMissing(env, 12, T + 60_000)).toEqual({ shot: ['pg_cold'], failed: [], left: 0 });
+    expect(await coverMissing(env, 12, T + BOX_WAIT_S[0] * 1000 + 1)).toEqual({ shot: ['pg_cold'], failed: [], left: 0 });
   });
 
   it('a page the box cannot play in time is held a day, so it no longer blocks the pages behind it', async () => {
@@ -125,12 +127,22 @@ describe('a kept page with no picture is shot as the look shoots its front', () 
     await coverMissing({ ...env, CSIDE: eyes().CSIDE }, 12, T + 401 * 86_400_000).then((c) => expect(c.shot).toEqual(['pg_heavy']));
   });
 
-  it('a box that is down counts against no page: two cold ticks give up on nothing', async () => {
+  it('a box that is down counts against no page: no page is given up, and each failure waits longer (an hour, six, a day)', async () => {
     const w = world(), e = eyes();
     w.page('pg_fine', null);
     const down = { fetch: async () => new Response('starting', { status: 503 }) } as unknown as Fetcher;
-    for (const t of [T, T + 60_000, T + 120_000]) expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: down }, 12, t)).left).toBe(1);
-    expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, T + 180_000)).shot).toEqual(['pg_fine']);
+    const env = { DB: w.db, R2: w.r2, CSIDE: down };
+    expect((await coverMissing(env, 12, T)).left).toBe(1);
+    let t = T;
+    for (const wait of BOX_WAIT_S) { t += wait * 1000 + 1; expect((await coverMissing(env, 12, t)).left, `after ${wait} s`).toBe(1); }
+    // A day on it still stands there: never given up for the box's fault, and shot as soon as the box answers again.
+    expect((await coverMissing({ DB: w.db, R2: w.r2, CSIDE: e.CSIDE }, 12, t + 86_400_001)).shot).toEqual(['pg_fine']);
+    // Played once, its next failure starts again at the first wait.
+    w.raw.prepare("UPDATE pages SET cover = NULL WHERE id = 'pg_fine'").run();
+    const again = t + 86_400_002;
+    expect((await coverMissing(env, 12, again)).left).toBe(1);
+    expect((await coverMissing(env, 12, again + 3_600_001)).left).toBe(1);
+    expect((await coverMissing(env, 12, again + 3_600_002)).left).toBe(0);
   });
 
   it('a page of 29 MB is shot with every file it has: its cover is what a person opens', async () => {

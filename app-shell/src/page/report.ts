@@ -43,6 +43,8 @@ const OPEN = 'r.at > COALESCE((SELECT MAX(d.at) FROM page_decisions d WHERE d.pa
 const COUNTED = "r.reporter NOT LIKE 'v:%'";
 /** SQL for `p.id NOT IN (...)`: pages held out of the Lounge while their reports wait for a person. */
 export const HELD = `SELECT r.page_id FROM page_reports r WHERE ${OPEN} AND ${COUNTED} GROUP BY r.page_id HAVING COUNT(*) >= ${HELD_AT} OR SUM(r.reason = 'child') > 0`;
+/** SQL for what the Lounge lists, `p` a page: sent there since ?, in the place ?, and neither hidden, taken down, in the Trash, another take nor held. */
+export const LISTED = `p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD})`;
 
 /**
  * A page a signed-in person reported as endangering a child stops playing at once, everywhere and for everyone, its owner too, until

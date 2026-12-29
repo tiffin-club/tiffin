@@ -113,14 +113,21 @@ try {
   const sentA = /sent A (ak_[a-z0-9]{12})/.exec(await until(async () => { const t = await logOf(f); return /sent A ak_/.test(t) ? t : null; }, 'the page sees tiffin.ask resolve'));
   const mineA = (await ana.j(`/api/pages/${pageA}/asks`)).mine;
   check(mineA.length === 1 && mineA[0].words === A && mineA[0].id === sentA?.[1] && mineA[0].proposed === true && mineA[0].for === 'Claude' && mineA[0].label === 'Angle A', 'it waits in Ana’s own queue, for that AI, as the work’s words, with the label it was pressed by');
-  check(Boolean(await until(() => ana.says(), 'how it stands, over the same work')), 'how it stands is said on the same screen: ' + await ana.says());
+  // Nobody's session waits for it here: the talk is up at once and says so, with its words and a way on.
+  const talkOff = async (p) => until(async () => { await p.app.keyboard.press('Escape'); await p.app.waitForTimeout(400); return !(await p.app.locator('.tk').count()); }, 'the talk put away');
+  const notYet = async (p, words) => { const t = await until(async () => { const x = await p.app.locator('.tk').textContent().catch(() => ''); return x.includes('Not picked up yet') && x.includes(words) ? x : null; }, 'sent where no AI hears it, the talk says so'); check(Boolean(t), 'sent where no AI hears it, the talk says so at once'); };
+  await notYet(ana, A); await shot(ana.app, 'mobile-A-unheard'); await talkOff(ana);
+  const door = ana.app.locator('.focus-say.door'), doorIs = async (is) => (await door.getAttribute('data-busy')) === is;
+  // The button says it too, and is not at work.
+  check(Boolean(await until(async () => /\. Not picked up yet$/.test(await door.getAttribute('aria-label')), 'how it stands, on the button over the same work')) && await doorIs(null), 'how it stands is on the same screen: ' + await door.getAttribute('aria-label'));
   await shot(ana.app, 'mobile-A-sent');
   const told = await ana.ai('take_ask', { id: sentA?.[1] });
   check(told.includes('The work proposed this') && told.includes('ask the person') && told.includes('They pressed: "Angle A"') && !told.includes('They said this'), 'her AI is told the work wrote the words, the control they pressed, and what they are for');
   // The AI that has it says at once how its work goes (take_ask with working): the line on the work says that, not that it is on it.
   const going = await ana.ai('take_ask', { id: sentA?.[1], working: 'On it — making the next chapter.' });
   check(going.includes('You told them where they said it: "On it — making the next chapter."'), 'her AI is told where its line is read: ' + going.slice(0, 120));
-  check(Boolean(await until(async () => (await ana.says()) === 'On it — making the next chapter.', 'the working line on the work')), 'the line says what her AI said of how its work goes: ' + await ana.says());
+  check(Boolean(await until(() => doorIs('on'), 'the button over the work at work')) && /\. Claude is on it$/.test(await door.getAttribute('aria-label')), 'the button shows it is on it: ' + await door.getAttribute('aria-label'));
+  await door.click(); check(Boolean(await until(async () => (await ana.app.locator('.tk').textContent()).includes('On it — making the next chapter.'), 'the working line in the talk')), 'and the talk says what her AI said of how its work goes'); await talkOff(ana);
   await shot(ana.app, 'mobile-A-working');
 
   // The longest a work may propose, in wide letters: whole, with nothing to scroll, on every size it may stand on.
@@ -148,7 +155,7 @@ try {
   check(posts.length === before + 1 && posts.at(-1).to === first, 'the one that was gone is the only one tried');
   await press(ana, 'Send'); await gone(ana, 'sent to the one they chose');
   check(posts.at(-1).to === other, 'to the one they chose: ' + JSON.stringify(posts.at(-1)));
-  await until(async () => /sent B ak_/.test(await logOf(g)), 'the page sees B resolve');
+  await until(async () => /sent B ak_/.test(await logOf(g)), 'the page sees B resolve'); await talkOff(ana);
 
   // A page's own automation, with no tap of the person's: refused in the bridge, or at most shown and never posted.
   await ana.app.waitForTimeout(5200);
@@ -181,6 +188,7 @@ try {
   // ---- Signed out: the way is signing in; back, the same sheet stands over the same work, and it has not sent itself.
   const ctxOut = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'dark' }), out = { app: await ctxOut.newPage(), name: 'signed-out' }, outPosts = postsTo(out, pageA);
   await out.app.goto(`${BASE}/?p=${pageA}&k=${encodeURIComponent(lk)}`);
+  await until(() => out.app.evaluate(() => { const o = document.getElementById('opening'); return !o || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden'; }), 'the link\'s front lifted off it'); await out.app.waitForTimeout(1000);
   await (await frameIn(out, pageA)).locator('#b').click();
   check(eq((await waitPill(out)).said, [B, 'Sign in']), 'signed out, Sign in stands where Send does');
   await shot(out.app, 'mobile-signedout-pill');
@@ -207,6 +215,20 @@ try {
   await fn.locator('#a').click(); await until(async () => eq((await waitPill(no)).said, [A, 'Connect']), 'no AI: Connect stands where Send does');
   await shot(no.app, 'mobile-noai-pill');
   check(noPosts.length === 0, 'nothing is posted when no AI is connected');
+  // They go to connect one and come back with it: the same words stand over the same work, and wait for their Send.
+  await press(no, 'Connect'); await until(async () => (await pillOf(no).count()) === 0, 'the sheet gives way to it');
+  const mail = await no.app.evaluate(async () => (await (await fetch('/api/me')).json()).person.email);
+  sql(['access', 'refresh'].map((k) => `INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${as('no-' + k)}', '${k}', id, 'c_1', ${Date.now() + 3_600_000} FROM people WHERE email = '${mail}';`).join(' '));
+  await no.app.evaluate(() => { dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); });
+  await until(async () => (await pillOf(no).count()) === 1, 'the sheet back, now that an AI is there', 20000); check(eq((await waitPill(no)).said, [A, 'Send']) && noPosts.length === 0, 'what they were about to say waits for their Send'); await shot(no.app, 'mobile-noai-back');
+  // Two days with nobody: told once, with a way to say it again.
+  await press(no, 'Send'); await notYet(no, A); await talkOff(no);
+  sql(`UPDATE asks SET at = at - ${49 * 3_600_000}, told_at = NULL WHERE person_id = (SELECT id FROM people WHERE email = '${mail}');`);
+  await no.app.reload(); await frameIn(no, pageA); await until(() => no.app.evaluate(() => { const o = document.getElementById('opening'); return !o || getComputedStyle(o).display === 'none' || getComputedStyle(o).visibility === 'hidden'; }), 'the front lifted off it'); await no.app.waitForTimeout(1500);
+  check(/\. Not picked up$/.test(await no.app.locator('.focus-say.door').getAttribute('aria-label')), 'after two days the button says it was not picked up'); await shot(no.app, 'mobile-two-days');
+  await no.app.locator('.focus-say.door').click(); await no.app.getByRole('button', { name: 'Try again' }).waitFor(); await no.app.waitForTimeout(700); check(await no.app.locator('.tk-hand p').textContent() === 'Not picked up' && (await no.app.locator('.tk').textContent()).includes(A) && !(await no.app.locator('.tk').textContent()).includes('stopped'), 'pressed after it was seen, the talk opens on it'); await shot(no.app, 'mobile-two-days-talk');
+  const states = () => no.app.evaluate(async ([id, k]) => (await (await fetch(`/api/pages/${id}/asks?k=${k}`)).json()).mine.map((a) => [a.state, a.words, Boolean(a.seen)]), [pageA, encodeURIComponent(lk)]);
+  await no.app.getByRole('button', { name: 'Try again' }).click(); await until(async () => eq((await states()).map((x) => x[0]), ['waiting', 'failed']), 'said again'); check(eq(await states(), [['waiting', A, false], ['failed', A, true]]), 'Try again says the same words anew, and the old one was told once');
   await ctxNo.close();
 
   check(ana.errors.length === 0 && ben.errors.length === 0, 'nothing threw on the page: ' + [...ana.errors, ...ben.errors].join('; '));

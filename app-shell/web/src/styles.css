@@ -305,7 +305,10 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 .app :is(.door, .beside-talk) .dots { flex: none; gap: 4px; width: 26px; height: 26px; margin: 0; }
 .app :is(.door, .beside-talk) .dots i { width: 6px; height: 6px; }
 .beside-talk .dots { margin-left: 12px !important; }
-@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i { animation: none; } }
+/* Told, the face breathes by itself; on it, it is still beside the dots, and breathes where a small button has no room for them. */
+@keyframes at-work { 50% { opacity: .4; } }
+.app .door[data-busy='told'] i > svg, .beside-talk > [data-busy='told'] > .by-ai, .app:is([data-small]:not([data-back]), [data-lie], [data-beside]:not([data-back])) .door[data-busy] i > svg { animation: at-work 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .app .dots, .app .dots i, .app[class] .door[data-busy] i > svg, .beside-talk > [data-busy] > .by-ai { animation: none !important; } }
 .focus-say i { position: relative; border-radius: var(--r-full); display: grid; place-items: center; color: #fff; background: var(--glass-fill); box-shadow: var(--glass-edge); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); }
 .focus-say i svg { width: 26px; height: 26px; }
 :root[data-light-foot] :is(.focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #161614; }
@@ -1853,6 +1856,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .waits { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: #1c1c1e; box-shadow: inset 0 0 0 1px var(--line); animation: card-late 200ms var(--ease) both; }
 :root[data-look='light'] .waits { background: #fff; }
 .waits > canvas { position: absolute; }
+/* A layer of its own while it fades, or Safari draws it over Play and the sound's switch. */
+.slot > .waits { z-index: 1; }
 .cover-face:has(> .waits) { position: relative; }
 .slot:has(> .card-live:is([data-drawn], [data-focus])) > .waits { opacity: 0; transition: opacity 240ms ease-out; }
 /* Play's glass bends the picture that is not there yet: plain until it has opened. */
@@ -1879,9 +1884,10 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .work .card-live[data-focus] { left: calc(-1 * var(--x, 0px)); top: calc(-1 * var(--y, 0px)); width: var(--w); height: var(--h); transform: none; }
 /* Its frame lent to the reel over the grid (lent.ts): of the grid only that frame is seen, under the reel, which is clear where it is. */
 .strip[data-lends] { visibility: hidden; overflow-y: hidden; }
-.strip[data-lends] .work[data-lends] { opacity: 1 !important; }
-.strip[data-lends] .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
-.strip[data-lends] .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] { opacity: 1 !important; }
+.strip[data-homes] .work[data-lends] .slot { z-index: 5; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
+.strip:is([data-lends], [data-homes]) .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
 .reel:has(.card-hole[data-drawn]), .reel :is(.leaf, .slot):has(.card-hole[data-drawn]) { background: transparent !important; }
 .slot:has(> .card-hole[data-drawn]) > .card { background: none !important; }
 .slot:has(> .card-hole[data-drawn]) > .card > *, .reel .card-hole { visibility: hidden; }
@@ -1967,7 +1973,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mboard-name b { min-width: 0; font-size: var(--fs-3); line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mboard-name svg { flex: none; margin-left: auto; color: var(--t3); }
 .mboard-tiles { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); border-radius: var(--r-m); overflow: hidden; }
-.mtile { min-width: 0; min-height: 0; display: flex; text-align: left; }
+.mtile { position: relative; min-width: 0; min-height: 0; display: flex; text-align: left; }
 .mtile:first-child, .mboard-tiles[data-n='2'] > .mtile { grid-row: 1 / -1; }
 .mtile[data-wide] { grid-column: span 2; }
 .mtile .cover-face { border-radius: 0; }
@@ -2392,6 +2398,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .feed { --ux: min(1px, 100cqw / 1440); --gap: calc(32 * var(--ux)); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: calc(120 * var(--ux)) var(--gap); padding-left: max(32px, 64 * var(--ux)); padding-right: max(32px, 64 * var(--ux)); }
   .work:first-child { grid-column: 1 / 9; display: grid; grid-template-columns: subgrid; align-items: end; }
   .work:first-child .slot[data-lead] { --tall: calc(660 * var(--ux)); aspect-ratio: auto; height: calc(var(--tall) - var(--pile, 0px)); width: auto; grid-column: 1 / 6; }
+  .work:first-child .work-run { grid-column: 1 / 6; }
+  .work:first-child .work-run > .slot[data-lead] { grid-column: 1; }
   .work:first-child .work-pile { grid-column: 1 / 6; grid-row: 2; }
   .work:first-child .work-say { grid-column: 6 / 9; grid-row: 1; margin-bottom: 0; }
   .work:first-child .work-words b { font-size: max(var(--fs-7), 48 * var(--ux)); line-height: 1.18; margin-right: 0; }
@@ -2470,6 +2478,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   /* Small, it still answers where it stood whole, and More's reach stops short of it. */
   .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
   .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
+  /* The sound's switch, small, stands in that: it answers over it where it is seen, and where it stood whole too. */
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound { z-index: 15; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::after { inset: -28px -8px; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::before { content: ''; position: absolute; inset: -28px 168px -28px -224px; }
   .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
@@ -3244,7 +3256,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-room[data-state='told'] .tk-face { opacity: .42; }
 .tk-room[data-state='told'] .tk-mine { transform: translateX(var(--far)); }
 .tk-room[data-state='on'] .tk-face { animation: breathe 1.8s ease-in-out infinite; }
-.tk-room[data-state='none'] .tk-face { opacity: .3; transform: scale(.8); }
+.tk-room:is([data-state='none'], [data-left]) .tk-face { opacity: .3; transform: scale(.8); }
 .tk-room[data-state='mute'] .tk-face { opacity: .42; }
 .tk-face[data-waits]::after { content: ''; position: absolute; left: 34px; top: 2px; width: 12px; height: 12px; border-radius: var(--r-full); background: var(--on); animation: breathe 1.8s ease-in-out infinite; }
 .tk-flow { position: relative; flex: 1; min-height: 0; padding: 18px 0 28px; outline: none; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 28px), transparent); transition: opacity 300ms; }
@@ -3367,6 +3379,13 @@ button.came-tell { font-weight: 500; text-align: center; }
 .about { z-index: 44; pointer-events: auto; background: var(--ground); overflow: hidden; --head: calc(var(--head-y) + 48px); touch-action: none; }
 .about-work { top: 0; left: 0; right: 0; background: center / cover no-repeat; }
 .about-held { top: 0; left: 0; right: 0; }
+/* Over the work that plays: only the layer comes up, clear at its top, and what else stood on the work is away. */
+.about[data-live] { background: none; }
+.about[data-live] > .about-work { bottom: 0; }
+.about[data-live] > :is(.about-work, .about-words, .about-four) { animation: about-up 420ms var(--ease) backwards; }
+@keyframes about-up { from { transform: translateY(56px); } }
+.app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
@@ -3502,3 +3521,26 @@ button.came-tell { font-weight: 500; text-align: center; }
 .about .beside-nth { display: none; }
 .beside-nth { display: flex; align-items: center; gap: 8px; }
 .app:has(.reel .leaf[data-rel="0"] .deck[data-plays]) :is(.focus-turn, .reel-ways, .reel-name) { display: none; }
+
+/* A list pulled down from its top (pull.ts). --p: how far the umbrella is open. */
+.pull { --say-ink: var(--t1); --say: var(--deep); position: absolute; left: 50%; top: calc(var(--safe-top) + var(--head) - 34px); opacity: 0; pointer-events: none; }
+.pull .brolly { margin: 0; scale: .8; }
+.pull .brolly .turn { animation: none; transform: rotateX(-20deg) rotateY(calc(var(--p, 0) * 84deg - 60deg)); transition: transform 260ms var(--ease); }
+.pull .brolly i { animation: none; transform: rotateX(calc(6deg + var(--p, 0) * 68deg)) scaleX(calc(.1 + var(--p, 0) * .86)); transition: transform 260ms var(--ease); }
+/* The frosted glass on a picture whose list is asked for again, and the light that takes it away: it goes down, and what it has passed is plain. */
+.renew { position: absolute; z-index: 2; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; animation: renew-in 220ms var(--ease) backwards; }
+.renew[data-on] { animation: none; }
+.renew > * { position: absolute; left: 0; right: 0; }
+.renew > b { top: -34%; height: 134%; background: rgb(128 128 128 / .14); -webkit-backdrop-filter: blur(12px) saturate(.7) contrast(.9); backdrop-filter: blur(12px) saturate(.7) contrast(.9); -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
+.renew > u { top: -34%; height: 34%; background: linear-gradient(transparent, rgb(196 214 255 / .1) 30%, rgb(255 255 255 / .3) 62%, rgb(255 226 196 / .12) 82%, transparent); -webkit-backdrop-filter: brightness(1.16) saturate(1.5); backdrop-filter: brightness(1.16) saturate(1.5); -webkit-mask-image: linear-gradient(transparent, #000 60%, transparent); mask-image: linear-gradient(transparent, #000 60%, transparent); animation: renew-light 1500ms cubic-bezier(.45, 0, .3, 1) 260ms infinite; }
+.renew[data-lifts] > b { animation: renew-lift 640ms cubic-bezier(.45, 0, .2, 1) var(--at, 0ms) both; }
+.renew[data-lifts] > u { animation: renew-light 640ms cubic-bezier(.45, 0, .2, 1) var(--at, 0ms) both; }
+@keyframes renew-in { from { opacity: 0; } }
+@keyframes renew-lift { to { transform: translateY(100%); } }
+@keyframes renew-light { to { transform: translateY(400%); } }
+@media (prefers-reduced-motion: reduce) {
+  .pull .brolly :is(.turn, i) { transition: none; }
+  .renew > u { display: none; }
+  .renew[data-lifts] > b { animation: renew-off 240ms linear both; }
+  @keyframes renew-off { to { opacity: 0; } }
+}

@@ -57,10 +57,12 @@ export async function versionsOf(db: D1Database, page: string): Promise<Version[
 
 /** A version of the same html, brought back or with other data, is still that model's work until another says it is theirs (meta.ts). */
 const same = (col: 'model' | 'thinking'): string => `SELECT s.${col} FROM page_versions s WHERE s.page_id = ?1 AND s.html_sha = ?6 AND s.model IS NOT NULL ORDER BY s.version DESC LIMIT 1`;
+/** The open source the page stands on (terms.ts): a new version stands on the same, until its maker says another list of it. A Lounge copy's is its original's. */
+const STANDS = "COALESCE((SELECT t.open_source FROM page_terms t WHERE t.page_id = COALESCE((SELECT p.copy_of FROM pages p WHERE p.id = ?1), ?1)), '[]')";
 /** Keeps the page as it now stands as its next version, with the change that made it (changes.ts), both or neither. */
 export async function record(db: D1Database, page: string, v: Next, at = Date.now(), change?: Omit<Change, 'at' | 'by'>): Promise<{ version: number; change: number | null }> {
-  const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, model, thinking)
-    SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, (${same('model')}), (${same('thinking')}) FROM page_versions WHERE page_id = ?1 RETURNING version`)
+  const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, model, thinking, open_source)
+    SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, (${same('model')}), (${same('thinking')}), ${STANDS} FROM page_versions WHERE page_id = ?1 RETURNING version`)
     .bind(page, v.title, v.subtitle, v.cover, v.color, v.html, v.sent, v.data, JSON.stringify(v.files), v.by, v.via, v.message, at);
   const [r, c] = await db.batch<{ version?: number; id?: number }>([made, ...(change ? [changeRow(db, page, { ...change, at, by: v.by }, true)] : [])]);
   return { version: r?.results?.[0]?.version ?? 0, change: c?.results?.[0]?.id ?? null };

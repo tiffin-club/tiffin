@@ -297,10 +297,10 @@ export const api = {
   /** Said over an ask that is open: the AI that has it is told, and it waits for it again. */
   say: (id: string, words: string, files: readonly File[] = []): Promise<{ ask?: Ask; error?: string }> => said(`/api/asks/${id}/say`, { words }, files),
   /** A page's own tiffin.ask(), confirmed by the person (PageAsk.tsx): the same route and headers as ask, with the server's own error codes. */
-  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string, /** The work's one-time ticket for the words it proposed (src/ask/ticket.ts). */ ticket?: string, /** The work's own name for the control the person pressed (tiffin.ask words, {label}). */ label?: string): Promise<{ ask?: Ask; error?: string }> => {
+  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string, /** The work's one-time ticket for the words it proposed (src/ask/ticket.ts). */ ticket?: string, /** The work's own name for the control the person pressed (tiffin.ask words, {label}). */ label?: string): Promise<{ ask?: Ask; /** An AI it may go to hears it now. */ heard?: boolean; error?: string }> => {
     try {
       const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify({ words, to, proposed: true, ...(ticket ? { ticket } : {}), ...(label ? { label } : {}) }), signal: AbortSignal.timeout(15_000) });
-      const body = await r.json().catch(() => ({})) as { ask?: Ask; error?: string };
+      const body = await r.json().catch(() => ({})) as { ask?: Ask; heard?: boolean; error?: string };
       // A server that failed is not the person being offline: it is said as tiffin's own trouble, and 401 is the way in.
       return r.ok ? body : { error: body.error ?? (r.status === 401 ? 'SIGN_IN' : r.status >= 500 ? 'SERVER' : 'REFUSED') };
     } catch { return { error: 'OFFLINE' }; }
@@ -389,10 +389,12 @@ export async function chaptersOf(tr: string): Promise<Sheet | null> {
   const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
   return r?.ok ? (await r.json()) as Sheet : null;
 }
-export async function mineTiffins(): Promise<Cover[]> {
+/** None where they could not be read: what is shown stays. */
+export async function coversNow(): Promise<Cover[] | null> {
   const r = await fetch('/api/mine/tiffins', { credentials: 'same-origin' }).catch(() => null);
-  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : [];
+  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : null;
 }
+export const mineTiffins = async (): Promise<Cover[]> => (await coversNow()) ?? [];
 export async function saveTiffin(tr: string, on: boolean): Promise<boolean> {
   return (await fetch(`/api/tiffins/${encodeURIComponent(tr)}/save`, { method: on ? 'POST' : 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false;
 }
