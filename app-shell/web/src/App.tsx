@@ -422,6 +422,8 @@ export function App(): JSX.Element {
   useEffect(() => { if (!more && !railOn && !said) setPick(null); }, [more, railOn, said]);
   /** A quick tap: the work's rail comes up with three heavy beats (feel.ts), and the same tap again puts it away. */
   const [titled, setTitled] = useState(0);
+  /** Under the row (rowed.ts) nothing comes over a work by itself: its name does as a tap calls it, and goes as it always has. */
+  const [called, setCalled] = useState<string | null>(null);
   /** The name leaves as the buttons draw down, where it came with them big; sooner where it was turned to. Set once, as it arrives. */
   const nameAway = useCallback((el: HTMLButtonElement | null): void => { if (el) el.style.animationDelay = el.closest('.app')?.hasAttribute('data-small') ? '2400ms' : '3200ms'; }, []);
   const once = useRef<(Tapped & { small: boolean }) | null>(null), [heart, setHeart] = useState<{ x: number; y: number; n: number } | null>(null);
@@ -432,11 +434,11 @@ export function App(): JSX.Element {
     // The first of two goes ahead at once; the second, in the same place, is a like, and leaves the controls as they were before both.
     if (at && !(railUp && pick?.id === id)) {
       const now = { id, at: [at.x, at.y] as const, t: performance.now() }, was = once.current;
-      if (isTwice(was, now)) { once.current = null; setSmall(was!.small); hearts(at.x, at.y); return; }
-      once.current = { ...now, small }; setSmall((s) => !s); setTitled((n) => n + 1); return;
+      if (isTwice(was, now)) { once.current = null; setSmall(was!.small); setCalled(null); hearts(at.x, at.y); return; }
+      once.current = { ...now, small }; setSmall((s) => !s); setTitled((n) => n + 1); setCalled(id); return;
     }
     if (railUp && pick?.id === id) { setRailUp(false); return; }
-    setPick({ id, shelf: 'lounge' }); setTap(at ?? null); setRailUp(true); feel('rail');
+    setPick({ id, shelf: 'lounge' }); setTap(at ?? null); setCalled(null); setRailUp(true); feel('rail');
   };
   /** The reel, on a work: its screen first, or the whole one at once; `from`, the works of the list it lies in. What is opened out of a series goes through it. */
   const openReel = (key: string, seen: boolean, from: PageInfo[] | null = null): void => {
@@ -1391,6 +1393,7 @@ export function App(): JSX.Element {
   const { lie, turn: turnWork, stand: standUp } = useLie({ full, card, may: clear && (framedFocus || reeling && !focus), onFull: () => { if (reeling) playView(); else setFocused((f) => f && { ...f, view: 'full' }); }, onCard: () => { if (reeling) setViewing(true); else outOfFocus(); } });
   /** The buttons stand in a row and the work under it (rowed.ts): there none of them has to draw down. */
   const rowed = useSyncExternalStore(onSize, () => wide && isRowed(innerWidth, innerHeight, { flat, slides: Boolean(onScreen?.slides), lie }));
+  useEffect(() => { setCalled(null); }, [focus, reel, framed]);
   const standNow = useRef(standUp); standNow.current = standUp;
   useEffect(() => (lie ? backCloses(() => standNow.current()) : undefined), [lie !== 0]);
   usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-hand, .beside-play, .beside-back' : '.held, .reel-name, .view button, .view-head, .view-said') : null);
@@ -1954,7 +1957,7 @@ export function App(): JSX.Element {
       {reeling && !framed && !focus && !railUp && !paused && <div className="reel-ways held" data-on="" role="group" aria-label="Works">{([-1, 1] as const).map((d) => <button key={d} type="button" aria-label={d < 0 ? 'Previous' : 'Next'} title={d < 0 ? 'Previous' : 'Next'} disabled={!reelBeside(d)} onClick={() => { setPausedOn(null); reelHand.current?.go(d); }}><UpDown down={d > 0} /></button>)}</div>}
       {/* In the hands no words lie on the work: its name stands only beside it. */}
       {focus && !reeling && !rowed && !withHermes && !backed && page && !closed && !cameNow && <button key={`${page.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} onClick={() => setMore(true)}><b>{titleParts(toldOf(page).title).name}</b></button>}
-      {reeling && !framed && !railUp && reelPage && (!focus || reelPage.paid) && (() => { const p = toldOf(reelPage), nth = runOf(reelPage); return <button key={`${p.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} data-paid={p.paid ? '' : undefined} data-gone={focus ? '' : undefined} tabIndex={focus ? -1 : undefined} onClick={() => tapped(p.id)}><b>{titleParts(p.title).name}</b>
+      {reeling && !framed && !railUp && reelPage && (!focus && (!rowed || called === reelPage.id) || reelPage.paid) && (() => { const p = toldOf(reelPage), nth = runOf(reelPage), gone = focus || (rowed && called !== p.id); return <button key={`${p.id} ${titled}`} className="reel-name tap" type="button" ref={nameAway} data-paid={p.paid ? '' : undefined} data-gone={gone ? '' : undefined} tabIndex={gone ? -1 : undefined} onAnimationEnd={(e) => { if (e.animationName === 'name-away') setCalled(null); }} onClick={() => tapped(p.id)}><b>{titleParts(p.title).name}</b>
         {(p.maker || nth) && <span>{p.maker && <>{p.maker.picture ? <img src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</i>}{p.maker.name}</>}{nth && <em>{nth.at + 1} / {nth.works.length}</em>}</span>}<Paid by={p.paid} /></button>; })()}
       {/* Over the work alone. Set back, what is the app's stands around it: the line under it has what it was, and the rail its place in the Lounge and Share, which this lay on (12-29). */}
       {cameNow && focus && !backed && !framed && !closed && !paused && !saying && <>{cameNow.picture && <><Over picture={cameNow.picture} on={wasOn} className="focus-over" /><Was key={cameNow.of} picture={cameNow.picture} className="focus-was" on={wasOn} onOn={setWasOn} over={cameNow.of} /></>}<Tell key={`tell ${cameNow.of}`} came={cameNow} className="focus-tell" over /></>}

@@ -3974,9 +3974,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row] .focus-over { top: var(--row); }
 .app[data-row] .focus-over span { top: 16px; }
 /* Set back, the room it was laid out under is no part of it: it ends where the work does, round as it is. */
-.app[data-row][data-back]:not([data-lie]) .stage { clip-path: inset(var(--row) 0 0 round calc(var(--r-l) / var(--back-s, 1)) calc(var(--r-l) / var(--back-s, 1)) 0 0); animation: row-back 420ms cubic-bezier(.32, .72, 0, 1); }
+.app[data-row][data-back]:not([data-lie]) .stage { clip-path: inset(var(--row) 0 0 round calc(var(--r-l) / var(--back-s, 1)) calc(var(--r-l) / var(--back-s, 1)) 0 0); }
 .app[data-row][data-back]:not([data-lie]) .back-to { top: var(--row); height: auto; border-radius: calc(var(--r-l) / var(--back-s, 1)); box-shadow: inset 0 0 0 calc(1px / var(--back-s, 1)) rgb(var(--ink) / .12); }
-@keyframes row-back { from { clip-path: inset(var(--row) 0 0); } }
 .app[data-row] :is(.focus-pause, .focus-say) { translate: none; }
 :root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) { --glass-fill: rgb(255 255 255 / .1); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .18); }
 :root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say):not([aria-pressed='true']:is(.focus-hand)) i { color: #fff; }
@@ -4034,4 +4033,4 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Slides that lie wide keep their own room for the buttons, and the hand has the corner of the foot. */
 .app[data-beside] { --after: calc(16px + 56px * var(--q)); }
 .app[data-beside]:not([data-back], [data-lie]) .focus-hand { top: auto; bottom: var(--foot); left: var(--rim); }
-@media (prefers-reduced-motion: reduce) { .app[data-row][data-back] .stage { animation: none; } .app[data-row] .scene::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .app[data-row] .scene::before { animation: none; } }
