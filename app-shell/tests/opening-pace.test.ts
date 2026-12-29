@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRADES, gradeFor, pace } from '../web/src/opening/pace.js';
+import { GRADES, gradeFor, pace, points } from '../web/src/opening/pace.js';
 
 /** Plays so many seconds on a machine that takes `cost(grade)` ms for a picture, on a screen that shows one every `every` ms; the grades it went through. */
 function plays(cost: (grade: number) => number, every = 1000 / 60, seconds = 4, first = 0): { grades: number[]; since: number } {
@@ -37,5 +37,14 @@ describe('How finely the opening is drawn', () => {
   });
   it('begins lighter where one picture alone already takes too long', () => {
     expect(gradeFor(6)).toBe(0); expect(gradeFor(45)).toBe(2); expect(gradeFor(900)).toBe(GRADES.length - 1);
+  });
+  it('has as many points in the last grade on a screen with one to a point as on one with two or three, fewer than in any other while it moves, and is sharp at rest', () => {
+    const last = GRADES.length - 1, all = (own: number, W: number, H: number, rest = false): number => points(last, own, W, H, rest) ** 2 * W * H;
+    expect(GRADES.map((g) => Boolean(g.rests))).toEqual([false, false, false, false, true]);
+    for (const [W, H] of [[1440, 900], [2560, 1300], [390, 844], [800, 600]] as const) for (const own of [1, 1.25, 2, 3]) {
+      expect(all(own, W, H)).toBeLessThanOrEqual(.4e6 + 1); expect(points(last, own, W, H)).toBeLessThan(points(last - 1, own, W, H));
+      expect(points(last, own, W, H, true)).toBeGreaterThan(points(last, own, W, H) * 1.5); expect(points(last, own, W, H, true)).toBeLessThanOrEqual(own); expect(all(own, W, H, true)).toBeLessThanOrEqual(1.3e6 + 1);
+    }
+    expect(points(0, 2, 1440, 900)).toBe(2); expect(points(3, 1, 1440, 900)).toBe(.7);
   });
 });
