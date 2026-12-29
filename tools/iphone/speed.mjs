@@ -88,9 +88,9 @@ async function round(d, url, clock, note, shot) {
     await took('turn to the next', swipe(.75, .25)); await took('turn on', swipe(.75, .25)); await took('turn back', swipe(.3, .8));
     await took('details over it', tap('.focus-more'), `document.querySelector('.about, .more-menu')`);
     await took('back from those', tap('.about-back|.about [aria-label="Back"]'), `!document.querySelector('.about')`);
-    await took('into the work', tap('.focus-hand'), `document.querySelector('.app[data-focus]')`);
     await took('the talk', tap('.focus-say'), `document.querySelector('.tk, .curtain[data-state="open"], .signin')`);
     if (await d.js(`return Boolean(document.querySelector('.tk, .curtain[data-state="open"], .signin'))`)) await took('back from the talk', tap('.tk-back|.curtain-back|.signin [aria-label="Close"]'));
+    await took('into the work', tap('.focus-hand'), `document.querySelector('.app[data-focus]')`);
     await took('back to the Lounge', tap('.focus-exit'), LOUNGE);
   }
 }
