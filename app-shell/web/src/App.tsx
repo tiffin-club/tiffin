@@ -904,8 +904,8 @@ export function App(): JSX.Element {
   }, [around, more, said, sheetOf, page?.id, up]);
   // Someone new, signed out, is told once what tiffin is, in its own words, while the first work
   // is on its way: what time there is to read it in is the wait's. It goes by itself or with the first touch, and a tap on it opens where their agents connect.
-  // Not over a work a link brought (owner 12-24): that screen is the work's.
-  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && !unknown && !signing && sharedPage === null;
+  // Not over a work a link brought (owner 12-24), nor over a project's or a maker's page: that screen is theirs.
+  const greets = Boolean(me && !me.person) && !closed && curtain === 'closed' && !profile && !unknown && !signing && sharedPage === null && maker === null;
   useEffect(() => {
     if (!greets || localStorage.getItem(GREETED)) return;
     const t = window.setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER); return () => clearTimeout(t);
