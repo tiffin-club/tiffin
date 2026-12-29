@@ -248,7 +248,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
     if (!claims) return json({ error: 'NO_JOIN' }, 409);
     const b = await request.json().catch(() => ({})) as { personal?: unknown };
     const id = 'g_' + claims.sub, now = Date.now();
-    await db.prepare('INSERT INTO people (id, email, name, picture, created_at, agreed_at, personal) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture, agreed_at = excluded.agreed_at, personal = excluded.personal')
+    await db.prepare('INSERT INTO people (id, email, name, picture, created_at, agreed_at, personal, changes_wait) VALUES (?, ?, ?, ?, ?, ?, ?, 1) ON CONFLICT(id) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture, agreed_at = excluded.agreed_at, personal = excluded.personal')
       .bind(id, claims.email, claims.name, claims.picture, now, now, b.personal === true ? 1 : 0).run();
     const then = await thenOf(db, device);
     return json({ ok: true, ...(then ? { then } : {}) }, 200, [await signIn(db, id)]);

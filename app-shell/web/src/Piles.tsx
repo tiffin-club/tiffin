@@ -7,7 +7,7 @@ import { behind, lean } from './hand.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
 import { Where } from './Where.js';
-import { told, type Does, type Stand } from './stands.js';
+import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 
 export const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
@@ -80,7 +80,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
         {c && <button className="pile-more tap" type="button" aria-label={`About ${card.name}`} aria-haspopup="dialog" onClick={() => onMore(c.id)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>}
       </div>
       {hero && asked && <p className="pile-said">{asked}</p>}
-      {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || (hero && c?.yours)) && <p className="pile-tag"><Lock />Only you</p>}
+      {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || c?.yours) && <p className="pile-tag"><Lock />{onlyYours(at, c?.yours)}</p>}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */
