@@ -57,6 +57,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
 pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
 name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
+
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
 leaves the whole screen, out of the hands too. Over a game it is away only while the game is in the hands.
 **What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser

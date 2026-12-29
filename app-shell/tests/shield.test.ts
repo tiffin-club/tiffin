@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { BACK_MS, GIVE_AT, HOLD_MS, PULL_FROM, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, liftUnheard, pressOf, pullOf, growOf, shrinkOf } from '../web/src/shield.js';
+import { BACK_MS, GIVE_AT, HOLD_MS, PULL_FROM, SLOP, TEAR_FROM, TEAR_MS, depthOf, holeAt, liftUnheard, pressOf, pullOf, shrinkOf } from '../web/src/shield.js';
 
 /*
  * The shield over a Lounge card (owner 2026-12-19/20: a slow press breaks through into Focus, a quick tap opens the card menu;
@@ -54,10 +54,8 @@ describe('how it looks and answers', () => {
     expect(holeAt(TEAR_MS, 900)).toBeGreaterThan(900);
     expect(read('membrane.ts')).toMatch(/s -= dir \* near \* \(10\.0 \+ 30\.0 \* uOpen\);/);
   });
-  it('grows the page out of its card to the whole stage, and takes it back the same way: nothing in it is laid out anew', () => {
-    const card = { x: 16, y: 300, w: 173, h: 260, s: .444, fx: 0, round: 16 }, [from, there] = growOf(card, 390);
-    expect(from).toMatchObject({ translate: '16px 300px', scale: String(173 / 390) });
-    expect(there).toMatchObject({ translate: '0px 0px', scale: '1', clipPath: 'inset(0px 0px 0px 0px round 0px)' });
+  it('takes the page back into its card from the whole stage: nothing in it is laid out anew', () => {
+    const card = { x: 16, y: 300, w: 173, h: 260, s: .444, fx: 0, round: 16 };
     const [out, home] = shrinkOf(card, 390, 390);
     expect(Number(out!.scale) * 390 * card.s).toBeCloseTo(390);
     expect(out!.translate).toBe('-16.0px -300px');

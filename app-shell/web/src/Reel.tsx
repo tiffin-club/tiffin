@@ -5,7 +5,7 @@ import { Passing } from './Passing.js';
 import { groundUnder, isShot } from './ready.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
-import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf, type Step } from './shield.js';
+import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
 import { Hole, InPlace, useNear } from './InPlace.js';
@@ -15,12 +15,10 @@ import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
 import type { Turning } from './turning.js';
 import type { Lie } from './gestures.js';
+import { dresses, goes, boundsOf, type Bounds } from './sidework.js';
 
 /** The press's depth (--p), on the work's slot: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
 const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
-
-/** How long the reel takes to come out of its card. */
-const OUT_MS = 380;
 
 /**
  * The Lounge's reel: the work chosen in the grid (Strip.tsx) with the whole screen, the next a swipe up and the one before a
@@ -30,7 +28,7 @@ const OUT_MS = 380;
 export function Reel({ magazines, start, from, turn, quiet, picked, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box, lie = 0, onFace }: { onFace?: (id: string, back: boolean) => void; /** The works lie on their side. */ lie?: Lie;
   /** The Lounge's works, in the grid's order and without an end. */ magazines: Magazine<PageInfo>[];
   /** The key of the work it opens on. */ start: string;
-  /** The way out of the card it was chosen by, to the whole screen (shield.ts growOf). */ from?: Step[] | null;
+  /** Where the card it was chosen by stands: it comes out of it, to its own screen or the whole one. */ from?: Bounds | null;
   /** How a work turns to the next, as the person chose (turning.ts). */ turn: Turning;
   /** Something covers it (Focus, the curtain, a sheet): what plays is held. */ quiet: boolean;
   /** The work whose rail is up. */ picked?: string;
@@ -47,7 +45,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches), [upTo, said] = useNear(), at = useRef(start);
   // Out of its card, and the keys are its own from the first.
   useLayoutEffect(() => {
-    if (from && !still.current) box.current?.animate(from, { duration: OUT_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; goes(box.current, from, at, at, way); dresses(way, way === 'open' ? '.view-more, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
     box.current?.querySelector<HTMLElement>('.leaves')?.focus({ preventScroll: true });
   }, []);
   // A key nobody has is the reel's: the work that had the keyboard may have turned away with it.
