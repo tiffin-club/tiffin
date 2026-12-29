@@ -490,6 +490,8 @@ gave tiffin that address and its key (/mcp/doctor, src/connector/calls.ts). One 
 be called **waits** instead, from its first use of tiffin: `take_ask` gives it a command that runs in the background of its session, quiet, and ends
 with the words the moment they are said (src/connector/wait.ts). It holds a line to the person's **bell** (bell/, src/connector/bell.ts), rung as they speak: while they do not, nothing runs or asks, there or here. It is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
 once it calls for the ask. It then reads the **part** of the page they mean and sends what changes of it, not the page (`find`, `edits`, src/page/edits.ts).
+With an ask it is given what this person said over the same work **before**, the last few, what became of each, and the version it was made on and came to, as what they mean by it and never as
+asked again; what they said to another of their AIs by name is not in it.
 Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
 say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level
 (src/connector/team.ts). That model is its word, given as it takes an ask or sends a page; which one runs, and what is left of its
