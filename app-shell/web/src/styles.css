@@ -2719,7 +2719,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .index-find input { flex: 1; min-width: 0; font-size: var(--fs-4); color: var(--t1); background: none; border: 0; outline: 0; }
 .index-find input::-webkit-search-cancel-button { display: none; }
 .index-find:focus-within { box-shadow: inset 0 0 0 1px rgb(var(--ink) / .4); }
-.index-which { display: grid; grid-template-columns: repeat(3, 1fr); width: 288px; padding: 4px; margin-bottom: 24px; border-radius: var(--r-full); background: rgb(var(--ink) / .09); }
+.index-which { display: grid; grid-template-columns: repeat(4, 1fr); width: min(100%, 384px); padding: 4px; margin-bottom: 24px; border-radius: var(--r-full); background: rgb(var(--ink) / .09); }
 .index-which button { min-height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; }
 .index-which button[aria-pressed='true'] { background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 :root[data-look='dark'] .index-which button[aria-pressed='true'] { background: rgb(255 255 255 / .18); }
@@ -3860,8 +3860,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; background: linear-gradient(transparent, var(--paper) 56%); }
 .drawer-foot > * { pointer-events: auto; }
 .drawer-new { height: 52px; padding: 0 24px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: var(--t1); color: var(--deep); }
-.drawer-find { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
-.drawer-find svg { width: 22px; height: 22px; }
+.drawer-tools { display: flex; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
+.drawer-tools button { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-full); }
+.drawer-tools svg { width: 22px; height: 22px; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .menu { left: var(--rim); top: max(var(--safe-top), 28px); bottom: auto; width: 48px; height: 48px; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
   .menu[data-kind], .app:has(.maker:not([data-hidden])) .menu, .app:has(.index:not([data-hidden])) .menu { visibility: hidden; }

@@ -6,6 +6,8 @@
 /** When each page was read, on this device. */
 export type Read = Record<string, number>;
 export const READ = 'tiffin.today.read';
+/** When each work was last played in full, in the Lounge too: for Played (begins.ts) alone. What the Lounge opens on follows what was read. */
+export const PLAYED = 'tiffin.played';
 
 export function readOf(kept: string | null): Read {
   try { const r = JSON.parse(kept ?? 'null') as Read | null; if (r && typeof r === 'object') return r; } catch { /* kept badly: begin again */ }

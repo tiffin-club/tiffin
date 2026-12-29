@@ -10,7 +10,7 @@ import { playTurn } from './cubeplay.js';
 import { SPRINGS } from './motion.js';
 import { Begins, Rows } from './Begins.js';
 import { leadOf, playedOf } from './begins.js';
-import { archiveOf, featuredOf, READ, readOf, type Read } from './read.js';
+import { archiveOf, featuredOf, PLAYED, READ, readOf, type Read } from './read.js';
 import { pin, pinAsked, pins } from './homescreen.js';
 import { forgetKept } from './kept.js';
 import { standalone, usePosture, useViewportHeal } from './viewport.js';
@@ -270,6 +270,8 @@ export function App(): JSX.Element {
   // What was read in Focus, on this device (read.ts): the Profile's archive, and the Lounge's featured page is the first not yet read. It is taken when the feeds come in, so nothing moves while the person looks.
   const [read, setRead] = useState<Read>(() => readOf(localStorage.getItem(READ)));
   useEffect(() => { localStorage.setItem(READ, JSON.stringify(read)); }, [read]);
+  const [plays, setPlays] = useState<Read>(() => readOf(localStorage.getItem(PLAYED)));
+  useEffect(() => { localStorage.setItem(PLAYED, JSON.stringify(plays)); }, [plays]);
   const readThen = useRef<Read>(read);
   // Focus (docs/INTERACTION_SPEC.md §1): a card's page with the whole screen, every touch on it its own; ✕, Escape and the system's back lead out to the strip.
   const [focused, setFocused] = useState<Focused | null>(null);
@@ -935,6 +937,8 @@ export function App(): JSX.Element {
     const t = setTimeout(() => { if (!document.hidden) setRead((r) => (r[id] ? r : { ...r, [id]: Date.now() })); }, VIEWED_AFTER);
     return () => clearTimeout(t);
   }, [shown?.id]);
+  /** What was played and read is the person's: it does not stay on a device they left. Theirs is on the server, and back as they are. */
+  const forgetPlayed = (): void => { setPlays({}); setRead({}); setSigs({}); };
   // A page of Living on stage stands out no more, and once it has stayed as long as a view the server knows it was seen: a
   // page asks for its data as it comes on, so telling it sooner would take away the marks of what is new in it (fresh.ts).
   useEffect(() => {
@@ -1090,7 +1094,7 @@ export function App(): JSX.Element {
     setBacks((l) => inFront(l, { ...is, ...of, work, on: [work, a.as], ...(a.by ? { who: a.by } : {}), ...(a.app ? { app: a.app } : {}), seen: () => { if (!isOpen(a)) void api.seenAsk(a.id).then(() => told.again()); }, go: (change) => void openAsk(a).then(() => { if (change) setTimeout(() => sayNext.current(work), 360); }) }));
   });
   /** What came back and has not been looked at (News.tsx), the last first: opened there, or its work on stage, it is no news any more. */
-  const [backs, setBacks] = useState<NewsItem[]>([]), sayNext = useRef((_: string): void => {}); sayNext.current = (id) => { if (askPage?.id === id) askOver(); };
+  const [backs, setBacks] = useState<NewsItem[]>([]), [calls, setCalls] = useState(0), sayNext = useRef((_: string): void => {}); sayNext.current = (id) => { if (askPage?.id === id) askOver(); };
   useEffect(() => { if (focus && page) setBacks((l) => (l.some((x) => x.on.includes(page.id)) ? l.filter((x) => !x.on.includes(page.id)) : l)); }, [focus && page?.id, backs]);
   useEffect(() => { if (!me?.person) setBacks([]); }, [me?.person]);
   const pending = [...told.list, ...(asks?.mine ?? [])].some((a) => a.state === 'waiting'), apps = useApps(!me?.person ? '' : bringing ? 'comes' : talking ? 'said' : pending ? 'waits' : (askPage && !withHermes) || pageAsk ? 'stage' : ''), theirs = useMemo(() => (apps ? handsOf(apps) : null), [apps]);
@@ -1280,6 +1284,13 @@ export function App(): JSX.Element {
   const reeling = reel !== null && (row !== null || tab === 'lounge') && !closed && reelMags.length > 0, reelWork = reeling ? reelMags.find((m) => m.key === reel) : undefined;
   // With no work on the screen the ground and what lies on it are the Lounge's own again, not the last work's.
   const onStage = staged.current = Boolean(focus || reeling);
+  // A work that plays alone on the screen as long as a view is one they played, from wherever it was opened.
+  const alone = closed ? undefined : focused ? page?.id : reelWork && workOf(reelWork).id;
+  useEffect(() => {
+    if (!alone?.startsWith('pg_')) return;
+    const t = setTimeout(() => { if (!document.hidden) setPlays((r) => ({ ...r, [alone]: Date.now() })); }, VIEWED_AFTER);
+    return () => clearTimeout(t);
+  }, [alone]);
   useEffect(() => { if (onStage) return; const r = document.documentElement; footed.current = false; toned.current = ''; r.style.removeProperty('--tone'); for (const k of ['page', 'foot', 'more']) r.removeAttribute('data-light-' + k); }, [onStage]);
   const framed = Boolean((reeling && viewing && !focused) || framedFocus);
   /** The work that has the reel. */
@@ -1717,7 +1728,7 @@ export function App(): JSX.Element {
   useEffect(() => (inKind ? backCloses(() => toKind(null)) : undefined), [inKind]);
   const savedOnes = [...mine.filter((p) => p.kept), ...lounge.filter((p) => marks.favorite.includes(p.id) && !mine.some((m) => m.id === p.id))];
   /** What an empty Mine begins with, and what of others stands in it (begins.ts). */
-  const from = useMemo(() => leadOf(lounge), [lounge]), played = useMemo(() => playedOf(lounge, read, new Set(mine.map((p) => p.id))), [lounge, read, mine]);
+  const from = useMemo(() => leadOf(lounge), [lounge]), played = useMemo(() => playedOf(lounge, { ...read, ...plays }, new Set(mine.map((p) => p.id))), [lounge, read, plays, mine]);
   const ofOthers = <Rows of={[{ name: 'Played', works: played }, { name: 'Saved', works: savedOnes.slice(0, 9) }]} onOpen={(line, id) => openReel(id, true, line)} />;
   /** Theirs, made from another's: that work opens, and what they would change is said over it. */
   const makeFrom = (p: PageInfo): void => { if (!me?.person) { begin('hello'); return; } setFocused({ line: [p], id: p.id }); askOver(); };
@@ -1885,15 +1896,16 @@ export function App(): JSX.Element {
         {reelBack && <BackTo down title={page!.title} onBack={() => setRailUp(false)} onTurn={(step) => reelHand.current?.go(step)} />}
         {closed && <Shut why={closed} onLounge={toLounge} again={closed === 'unanswered' ? { onTap: askAgain, going: asking } : undefined} signIn={closed === 'private' && me && !me.person ? wayBack(me, sharedPage!) : undefined} />}
       </div>
-      {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
+      {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), played, saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
     {maker && <Maker key={maker} page={maker} onSource={openSource} onMaker={setMaker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={() => { if (fromSet.current === maker) setProfile(true); fromSet.current = null; const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); } setMaker(null); }}
         acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
         onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => setProfile(true)} />
-      <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
-        onSaved={() => { setMenu(false); setIndexed('saved'); }} onOpen={(id) => { const p = savedOnes.find((x) => x.id === id); setMenu(false); if (p) openReel(id, true, savedOnes); }}
+      <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
+        onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
+        onSettings={() => { setMenu(false); setProfile(true); }}
         onLib={(l) => { setMenu(false); openSource(l, false); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
         onFind={() => { flushSync(() => { setMenu(false); setIndexed(tab === 'mine' ? 'mine' : 'all'); }); document.querySelector<HTMLInputElement>('.index-find input')?.focus({ preventScroll: true }); }} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
@@ -2002,8 +2014,8 @@ export function App(): JSX.Element {
       sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
-      onLogout={() => { setProfile(false); void api.out().then(async () => { forgetDrafts(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
-      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onLogout={() => { setProfile(false); void api.out().then(async () => { forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
@@ -2011,7 +2023,7 @@ export function App(): JSX.Element {
       onSignIn={() => { keepPageAsk(pageAsk); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
-    <News list={backs} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
+    <News list={backs} calls={calls} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
   </div>

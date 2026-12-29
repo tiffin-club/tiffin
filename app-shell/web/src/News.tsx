@@ -15,7 +15,7 @@ const bg = (x: NewsItem): CSSProperties => ({ background: x.cover ? `${x.color} 
 const writing = (): boolean => Boolean(document.activeElement?.matches('input, textarea, [contenteditable]'));
 const mouse = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-export function News({ list, quiet, over, to, onLooked }: { list: NewsItem[]; /** A work fills the screen, or something is being said: only the light comes. */ quiet: boolean; /** A work fills the screen: it is pressed before the light is. */ over: boolean; /** The AI the next words go to. */ to?: string | undefined; onLooked: (works: string[]) => void }): JSX.Element | null {
+export function News({ list, calls, quiet, over, to, onLooked }: { list: NewsItem[]; /** One more each time it is asked for from the drawer. */ calls: number; /** A work fills the screen, or something is being said: only the light comes. */ quiet: boolean; /** A work fills the screen: it is pressed before the light is. */ over: boolean; /** The AI the next words go to. */ to?: string | undefined; onLooked: (works: string[]) => void }): JSX.Element | null {
   const [is, setIs] = useState<'peek' | 'lit' | null>(null), [open, setOpen] = useState(false);
   const hem = useRef<HTMLButtonElement>(null), now = useRef({ quiet, over, onLooked }); now.current = { quiet, over, onLooked };
   const x = list[0], key = x ? `${x.work} ${x.say} ${x.said}` : '', c = cloth();
@@ -37,6 +37,7 @@ export function News({ list, quiet, over, to, onLooked }: { list: NewsItem[]; /*
   /** Pulled down by its hem it opens; pushed up, only its light stays. */
   const pull = useRef<{ y: number; h: number; d: number; on: boolean } | null>(null), pulled = useRef(false);
   const opens = (): void => { if (!open && x) setOpen(true); };
+  useEffect(() => { if (calls) opens(); }, [calls]);
   const press = (e: React.MouseEvent): void => {
     if (pulled.current) return;
     // The app's own buttons reach into the thumb's width of the edge: pressed there, they are what is meant.

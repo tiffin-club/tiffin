@@ -39,9 +39,9 @@ describe('the others of its line, to begin from instead', () => {
 });
 
 describe('Played', () => {
-  it('is the works of others they played, the latest first, nine at the most', () => {
+  it('is the works of others they played, the latest first', () => {
     const lounge = Array.from({ length: 12 }, (_, i) => w(`p${i}`)), read = Object.fromEntries(lounge.slice(1).map((p, i) => [p.id, i + 1]));
-    expect(playedOf(lounge, read, new Set(['p11'])).map((p) => p.id)).toEqual(['p10', 'p9', 'p8', 'p7', 'p6', 'p5', 'p4', 'p3', 'p2']);
+    expect(playedOf(lounge, read, new Set(['p11'])).map((p) => p.id)).toEqual(['p10', 'p9', 'p8', 'p7', 'p6', 'p5', 'p4', 'p3', 'p2', 'p1']);
     expect(playedOf(lounge, {}, new Set())).toEqual([]);
   });
 });
