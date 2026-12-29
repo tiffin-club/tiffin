@@ -1,7 +1,10 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchData, revertPage } from '../src/page/bundle.js';
+import { mcp } from '../src/connector/mcp.js';
+import { patchData, publishPage, revertPage } from '../src/page/bundle.js';
 import { shareCopy } from '../src/page/copy.js';
 import { feed } from '../src/page/feed.js';
+import { allowRemix } from '../src/page/remix.js';
 import type { OpenSource } from '../src/page/terms.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
@@ -153,12 +156,14 @@ describe('a version brought back', () => {
     await w.timed(() => revertPage(w.env, 'g_1', id, 1)); await w.rest();
     expect(await told(w, id)).toEqual(['three.js']);
   });
-  it('from before, the version that plays is kept with its list as the next one takes its place', async () => {
+  it('from before stays not known as the next one takes its place: what the page names then may have been said of a change', async () => {
     const { w, id } = await up({ open_source: [D3] });
     w.raw.prepare('UPDATE page_versions SET open_source = NULL WHERE page_id = ?').run(id);
-    await tell(w, id, { html: html('Two'), change_description: 'Two', open_source: [THREE] });
-    await w.timed(() => revertPage(w.env, 'g_1', id, 1)); await w.rest();
-    expect(await told(w, id)).toEqual(['d3']);
+    await waits(w, id, 'Two'); await press(w, id, 'keep');
+    expect(w.raw.prepare('SELECT open_source AS l FROM page_versions WHERE page_id = ? ORDER BY version').all(id)).toEqual([{ l: null }, { l: JSON.stringify([D3]) }]);
+    // Said of the page as it plays, it is that version's from then on.
+    await tell(w, id, { open_source: [OWN] });
+    expect(await told(w, id)).toEqual(['Paper.js']);
   });
   it('of a Lounge copy stands on what its original did as it was shared', async () => {
     const { w, id } = await up({ open_source: [D3], lounge: false }), [copy] = await shareCopy(w.env, 'g_1', id) as [{ id: string }, number];
@@ -190,5 +195,45 @@ describe('a change taken back to its maker alone', () => {
     expect([await told(w, id), await under(w, THREE)]).toEqual([['d3'], []]);
     await press(w, id, 'keep');
     expect([await told(w, id), await under(w, THREE)]).toEqual([['three.js'], [id]]);
+  });
+});
+
+describe('somebody else, who may make a spin-off of it', () => {
+  const BEN = 'b'.repeat(32);
+  /** The maker lets others make spin-offs of the work; Ben's agent asks for it every way it can. All it was answered, as text. */
+  async function ben(w: W, id: string): Promise<(name: string, args: object) => Promise<string>> {
+    w.raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('g_2', 'b@x.example', 'B', '', 1)").run();
+    w.raw.prepare("INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) VALUES (?, 'access', 'g_2', 'c_1', ?)").run(createHash('sha256').update(BEN).digest('hex'), Date.now() + 90 * 86_400_000);
+    await allowRemix(w.db, 'g_1', id, true);
+    // A picture is looked up by its etag (src/page/card.ts), which the stand-in's files have none of.
+    const r2 = (w.env as { R2: R2Bucket }).R2, head = r2.head.bind(r2);
+    r2.head = (async (k: string) => { const h = await head(k); return h && { ...h, etag: k }; }) as never;
+    return async (name, args) => (await w.timed(async () => (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + BEN, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), w.env)).text())).out;
+  }
+  const spun = async (w: W, from: string, title: string): Promise<string[] | string> => {
+    const [out] = (await w.timed(() => publishPage(w.env, 'g_2', { subject: title, title, html: html(title), made_from: from }, fetch, 'app:Claude'))).out as unknown as [{ id?: string; error?: string }]; await w.rest();
+    return out.id ? names(JSON.parse((w.raw.prepare('SELECT open_source AS l FROM page_terms WHERE page_id = ?').get(out.id) as { l: string | null }).l ?? '[]') as OpenSource[]) : out.error!;
+  };
+  it('is told what the version that plays stands on, and nothing of the change that waits', async () => {
+    const { w, id } = await up({ open_source: [D3] }), ask = await ben(w, id);
+    await waits(w, id, 'Two'); await tell(w, id, { open_source: [THREE] });
+    const source = await ask('get_page_source', { id });
+    expect([source.includes(D3.url), source.includes(THREE.url)]).toEqual([true, false]);
+    for (const [name, args] of [['open_page', { page: id }], ['get_page_version', { id }], ['get_page_version', { id, version: 1 }], ['get_page_version', { id, version: 2 }], ['list_page_versions', { id }], ['find_in_lounge', { about: 'Banff' }], ['find_in_lounge', { about: 'three.js' }]] as const) {
+      const said = await ask(name, args); expect(said, name).toContain('"result"'); expect(said, name).not.toContain(THREE.url);
+    }
+    expect(await spun(w, id, 'Snow')).toEqual(['d3']);
+    await press(w, id, 'keep');
+    expect(await ask('get_page_source', { id })).toContain(THREE.url);
+    expect(await spun(w, id, 'Rain')).toEqual(['three.js']);
+  });
+  it('is told nothing of a version its maker took back, by its number either', async () => {
+    const { w, id } = await up({ open_source: [D3] }), ask = await ben(w, id);
+    await tell(w, id, { html: html('Two'), change_description: 'Two', open_source: [THREE] });
+    expect((await w.timed(() => w.web(`/api/pages/${id}/change`, { method: 'POST', body: JSON.stringify({ do: 'only', version: 2, before: 1 }) }))).out.status).toBe(200); await w.rest();
+    for (const args of [{ id }, { id, version: 2 }, { id: id + '@2' }]) expect(await ask('get_page_version', args), JSON.stringify(args)).not.toContain(THREE.url);
+    for (const args of [{ id }, { id: id + '@2' }]) expect(await ask('get_page_source', args), JSON.stringify(args)).not.toContain(THREE.url);
+    // Its maker may start from it; nobody else can.
+    expect([await spun(w, id, 'Snow'), await spun(w, id + '@2', 'Rain')]).toEqual([['d3'], 'BAD_ORIGINAL']);
   });
 });

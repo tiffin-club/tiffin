@@ -61,12 +61,10 @@ const same = (col: 'model' | 'thinking'): string => `SELECT s.${col} FROM page_v
 const STANDS = "COALESCE((SELECT t.open_source FROM page_terms t WHERE t.page_id = COALESCE((SELECT p.copy_of FROM pages p WHERE p.id = ?1), ?1)), '[]')";
 /** Keeps the page as it now stands as its next version, with the change that made it (changes.ts), both or neither. */
 export async function record(db: D1Database, page: string, v: Next, at = Date.now(), change?: Omit<Change, 'at' | 'by'>): Promise<{ version: number; change: number | null }> {
-  // One from before its list was kept with it is given it as the next takes its place.
-  const stood = db.prepare(`UPDATE page_versions SET open_source = ${STANDS} WHERE page_id = ?1 AND open_source IS NULL AND version = (SELECT MAX(version) FROM page_versions WHERE page_id = ?1)`).bind(page);
   const made = db.prepare(`INSERT INTO page_versions (page_id, version, title, subtitle, cover, color, html_sha, sent_sha, data_sha, files, by, via, message, at, model, thinking, open_source)
     SELECT ?1, COALESCE(MAX(version), 0) + 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, (${same('model')}), (${same('thinking')}), ${STANDS} FROM page_versions WHERE page_id = ?1 RETURNING version`)
     .bind(page, v.title, v.subtitle, v.cover, v.color, v.html, v.sent, v.data, JSON.stringify(v.files), v.by, v.via, v.message, at);
-  const [, r, c] = await db.batch<{ version?: number; id?: number }>([stood, made, ...(change ? [changeRow(db, page, { ...change, at, by: v.by }, true)] : [])]);
+  const [r, c] = await db.batch<{ version?: number; id?: number }>([made, ...(change ? [changeRow(db, page, { ...change, at, by: v.by }, true)] : [])]);
   return { version: r?.results?.[0]?.version ?? 0, change: c?.results?.[0]?.id ?? null };
 }
 
