@@ -3566,6 +3566,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk[data-across] { --tk-to: 90deg; }
 /* Opened by its link, the work alone; then the way back and the way to say something; and once those were seen, their marks. */
 .app[data-alone] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-say, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+.app[data-visit][data-game][data-hands] .focus-say:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .app[data-visit] :is(.focus-pause, .focus-hand, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
 .app .visit-door i { gap: 8px; }
 .app .visit-door i > span { display: flex; }
