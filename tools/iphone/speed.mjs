@@ -1,9 +1,9 @@
 // How fast the app answers a hand on an iPhone: the same presses, one after another, in the simulator's own Safari, timed by the app's own clock
 // (app-shell/web/src/pace.ts), which is planted where a build has none. It is the iPhone's browser on a Mac's processor: two builds are held
 // against each other by it, and a real phone's own times are told by the phone (app-shell/src/beat/pace.ts).
-//   node tools/iphone/speed.mjs <name>=<url> [<name>=<url> …] [--rounds 3] [--out dir] [--driver http://127.0.0.1:4444] [--simulator]
+//   node tools/iphone/speed.mjs <name>=<url> [<name>=<url> …] [--rounds 3] [--out dir] [--driver http://127.0.0.1:4444] [--simulator] [--clock pace.js]
 // Each round goes through every build in turn, so what else the machine does falls on all of them alike.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,16 +20,34 @@ export function table(rows) {
 /** The WebDriver a browser is asked by. */
 class Driver {
   constructor(at) { this.at = at; this.id = null; }
-  async ask(method, path, body) {
-    const r = await fetch(this.at + path, { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), v = (await r.json()).value;
+  async ask(method, path, body, ms = 45000) {
+    // A browser that has stopped answering is given up, and the round with it.
+    const r = await fetch(this.at + path, { method, signal: AbortSignal.timeout(ms), headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), v = (await r.json()).value;
     if (v?.error) throw new Error(`${path}: ${v.error}: ${String(v.message).slice(0, 200)}`); return v;
   }
-  async open(caps) { this.id = (await this.ask('POST', '/session', { capabilities: { alwaysMatch: caps } })).sessionId; }
+  async open(caps) { this.id = (await this.ask('POST', '/session', { capabilities: { alwaysMatch: caps } }, 150000)).sessionId; }
   do(method, path, body) { return this.ask(method, `/session/${this.id}${path}`, body); }
   js(script, ...args) { return this.do('POST', '/execute/sync', { script, args }); }
   go(url) { return this.do('POST', '/url', { url }); }
-  close() { return this.ask('DELETE', `/session/${this.id}`).catch(() => undefined); }
+  close() { return this.ask('DELETE', `/session/${this.id}`, undefined, 20000).catch(() => undefined); }
   finger(...actions) { return this.do('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions }] }); }
+}
+
+/** The same questions asked of WebKit by Playwright, on a phone's screen (--webkit): the iPhone's engine without the iPhone, where its simulator does not answer. */
+class Page {
+  constructor(play) { this.play = play; }
+  async open() { this.browser = await this.play.webkit.launch(); this.page = await (await this.browser.newContext({ ...this.play.devices['iPhone 15 Pro'], hasTouch: false })).newPage(); this.page.setDefaultTimeout(45000); }
+  js(script, ...args) { return this.page.evaluate(([s, a]) => new Function(s).apply(null, a), [script, args]); }
+  go(url) { return this.page.goto(url, { waitUntil: 'load', timeout: 60000 }); }
+  async do(method, path) { return path === '/screenshot' ? (await this.page.screenshot()).toString('base64') : undefined; }
+  close() { return this.browser?.close().catch(() => undefined); }
+  async finger(...actions) {
+    for (const a of actions) {
+      if (a.type === 'pause') await sleep(a.duration);
+      else if (a.type === 'pointerDown') await this.page.mouse.down(); else if (a.type === 'pointerUp') await this.page.mouse.up();
+      else { const from = this.last ?? [a.x, a.y], n = a.duration ? 10 : 1; for (let k = 1; k <= n; k++) { await this.page.mouse.move(from[0] + (a.x - from[0]) * k / n, from[1] + (a.y - from[1]) * k / n); if (a.duration) await sleep(a.duration / n); } this.last = [a.x, a.y]; }
+    }
+  }
 }
 
 const AT = `var e = [].concat.apply([], arguments[0].split('|').map(function (q) { return [].slice.call(document.querySelectorAll(q)); })).filter(function (x) { var r = x.getBoundingClientRect(), s = getComputedStyle(x); return r.width > 4 && r.height > 4 && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && r.left + r.width / 2 > 0 && r.left + r.width / 2 < innerWidth && r.top + r.height / 2 > 0 && r.top + r.height / 2 < innerHeight && x.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })[0]; if (!e) return null; var r = e.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];`;
@@ -73,19 +91,21 @@ async function round(d, url, clock, note, shot) {
 async function main(argv) {
   const at = (k, or) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : or), builds = argv.filter((a) => /^[\w-]+=https?:/.test(a)).map((a) => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1).replace(/\/$/, '')]);
   if (!builds.length) { console.log('usage: speed.mjs <name>=<url> [--rounds n] [--out dir] [--driver url] [--simulator]'); return 2; }
-  const app = fileURLToPath(new URL('../../app-shell/', import.meta.url)), { buildSync } = createRequire(app)('esbuild');
-  const clock = buildSync({ entryPoints: [join(app, 'web/src/pace.ts')], bundle: true, write: false, format: 'iife', globalName: 'PACE', target: 'es2022' }).outputFiles[0].text;
+  // The clock as one plain script: given, or made of the app's own file.
+  const made = () => { const app = fileURLToPath(new URL('../../app-shell/', import.meta.url)); return createRequire(app)('esbuild').buildSync({ entryPoints: [join(app, 'web/src/pace.ts')], bundle: true, write: false, format: 'iife', globalName: 'PACE', target: 'es2022' }).outputFiles[0].text; };
+  const clock = at('--clock') ? readFileSync(at('--clock'), 'utf8') : made();
   const out = at('--out', 'speed'), rounds = Number(at('--rounds', 3)), rows = [], notes = []; mkdirSync(out, { recursive: true });
-  const caps = argv.includes('--simulator') ? { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceType': 'iPhone' } : {};
+  const play = argv.includes('--webkit') ? createRequire(join(process.cwd(), 'x.js'))('playwright') : null; let shut = 0;
+  const caps = argv.includes('--simulator') ? { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, ...(at('--device') ? { 'safari:deviceUDID': at('--device') } : { 'safari:deviceType': 'iPhone' }) } : {};
   for (let i = 0; i < rounds; i++) for (const [name, url] of i % 2 ? [...builds].reverse() : builds) {
-    const d = new Driver(at('--driver', 'http://127.0.0.1:4444'));
+    const d = play ? new Page(play) : new Driver(at('--driver', 'http://127.0.0.1:4444'));
     try {
-      await d.open(caps); await d.do('POST', '/timeouts', { pageLoad: 60000, script: 30000 }).catch(() => undefined);
+      const from = Date.now(); await d.open(caps); shut = -1; console.log(`${name} ${i}: open in ${Date.now() - from} ms`); await d.do('POST', '/timeouts', { pageLoad: 60000, script: 30000 }).catch(() => undefined);
       const shot = async (n) => { const png = await d.do('GET', '/screenshot').catch(() => null); if (png) writeFileSync(join(out, `${name}-${i}-${n.replace(/\W+/g, '-')}.png`), Buffer.from(png, 'base64')); };
       await round(d, url, clock, (say, row) => { if (say) { notes.push(`${name} ${i}: ${say}`); console.log(`  - ${name} ${i}: ${say}`); } else { rows.push({ name, round: i, ...row }); console.log(JSON.stringify({ name, round: i, ...row })); } }, shot);
       await shot('end');
-    } catch (e) { notes.push(`${name} ${i}: ${e.message}`); console.log(`  - ${name} ${i}: ${e.message}`); }
-    await d.close(); await sleep(800);
+    } catch (e) { notes.push(`${name} ${i}: ${e.message}`); console.log(`  - ${name} ${i}: ${e.message}`); if (shut >= 0 && ++shut > 2) { console.log('it never opened'); break; } }
+    await d.close(); await sleep(800); writeFileSync(join(out, 'speed.json'), JSON.stringify({ rows, notes }, null, 1));
   }
   const t = table(rows), names = builds.map(([n]) => n), cell = (c) => (c?.n ? `${c.p} / ${c.g} / ${c.s}` : '-');
   const md = [`First frame / longest still / stuck over 50 ms, ms, the middle of ${rounds} rounds`, '', `| | ${names.join(' | ')} |`, `|---|${names.map(() => '---').join('|')}|`, ...t.map((r) => `| ${r.step} | ${names.map((n) => cell(r.by[n])).join(' | ')} |`)].join('\n');
