@@ -4,6 +4,8 @@ import { layOver } from './inplace.js';
 import { nameOf } from './madeby.js';
 import { modelsOf } from './models.js';
 import { Ai } from './Beside.js';
+import { Where } from './Where.js';
+import type { Does, Stand } from './stands.js';
 
 /*
  * A work that has just changed: what it was, one press away and laid over it while it is looked at, what was done and by whom, and who can
@@ -11,7 +13,7 @@ import { Ai } from './Beside.js';
  */
 export interface Came {
   /** The change, by its ask or its name. */ of: string; /** What was, where there is a picture of it. */ picture?: string | undefined; said?: string | undefined; app?: string | undefined; model?: string | undefined; thinking?: string | undefined; at?: number | undefined;
-  /** Whether everyone has it; none for a work that nobody else has at all, which goes to the Lounge or stays. */ up?: boolean; onUp: (up: boolean) => Promise<boolean>;
+  /** Whether everyone has it; none for a new work, which says where it stands to the Lounge instead. */ up?: boolean; stand?: { at: Stand; onDo: (does: Does) => void }; onUp: (up: boolean) => Promise<boolean>;
 }
 
 /** How long it is only theirs, said by the lock alone, before the two are there to choose from. */
@@ -49,7 +51,7 @@ export function Tell({ came, className, over = false }: { came: Came; className:
   }, [over, gone]);
   const to = (yes: boolean): void => { if (going !== null) return; if (yes === came.up) { if (over) leave(); return; } setGoing(yes); shownBefore(came.of); void came.onUp(yes).then((ok) => { if (over && ok) setTimeout(leave, CHOSEN_MS); }).finally(() => setGoing(null)); };
   if (gone) return null;
-  if (came.up === undefined) return <button ref={box as RefObject<HTMLButtonElement>} className={`${className} came-tell tap`} type="button" data-one="" onClick={() => to(true)}>To the Lounge</button>;
+  if (came.stand) return <Where box={box as RefObject<HTMLButtonElement>} className={`${className} came-tell tap`} stand={came.stand.at} onDo={came.stand.onDo} />;
   return <div ref={box as RefObject<HTMLDivElement>} className={`${className} came-tell`} role="group" aria-label="Who can see it" data-open={open ? '' : undefined} data-up={up ? '' : undefined}>
     {open ? <><i /><button type="button" aria-pressed={!up} onClick={() => to(false)}>Only you</button><button type="button" aria-pressed={up} onClick={() => to(true)}>Everyone</button></> : <span role="img" aria-label="Only you"><Lock /></span>}</div>;
 }

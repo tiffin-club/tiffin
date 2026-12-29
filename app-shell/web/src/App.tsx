@@ -105,6 +105,7 @@ import { homeOf } from './leave.js';
 import { arrive, namesPage, type Arrived, type Closed } from './arrive.js';
 import { Shut, type Way } from './Shut.js';
 import { About } from './About.js';
+import { whereSays, type Does, type Stand } from './stands.js';
 import { Beside as BesideWork, type Level, type Reach, type RunOf } from './Beside.js';
 import { Paid } from './Paid.js';
 import { broad } from './Deck.js';
@@ -1460,6 +1461,17 @@ export function App(): JSX.Element {
       setFresh((f) => f + 1);
     });
   };
+  /** Where it stands to the Lounge, for the one button that says it (stands.ts). */
+  const standOf = (p: PageInfo): Stand => { const n = mineNow(p), w = isWaiting(p); return whereSays({ in: isIn(p), waits: w, ...(w && n.goes !== undefined ? { goes: n.goes } : {}), ...(n.rest !== undefined ? { rest: n.rest } : {}), ...(waits[p.id] === undefined && n.asks ? { asks: n.asks } : {}) }); };
+  const whereTo = (p: PageInfo, does: Does): void => {
+    const n = mineNow(p), left = does === 'hold' && n.goes !== undefined ? Math.max(1, n.goes - Date.now()) : does === 'on' ? n.rest : undefined;
+    if (left === undefined) return send(p, does === 'send');
+    // Held on its way, it keeps what it had left; let go on, it goes with that.
+    const put = (to: { goes: number } | { rest: number }): void => setMine((a) => a.map((x) => { if (x.id !== p.id) return x; const { goes: _g, rest: _r, ...is } = x; return { ...is, ...to }; })), hold = does === 'hold';
+    for (const f of [setSent, setWaits]) f(({ [p.id]: _, ...others }) => others);
+    put(hold ? { rest: left } : { goes: Date.now() + left });
+    void api.loungePage(p.id, !hold, true).then((r) => { if (!r) { put(hold ? { goes: Date.now() + left } : { rest: left }); notify({ title: 'That did not go through' }); } setFresh((f) => f + 1); });
+  };
   // A work an agent just put up that goes to the Lounge by itself is told once on a device, with what stops it, and never over a work that
   // plays, nor over the one a link is about to open. One that stays in Mine asks nothing: its mark on the rail says so, and one press sends it.
   const watching = Boolean(focus || wanted.current), [switched, setSwitched] = useState<string | null>(null);
@@ -1467,7 +1479,7 @@ export function App(): JSX.Element {
     if (watching) return;
     const told = new Set((localStorage.getItem(GOES_TOLD) ?? '').split(' ').filter(Boolean)), next = mine.filter((p) => p.goes !== undefined && !told.has(p.id) && p.id !== switched);
     if (next.length) localStorage.setItem(GOES_TOLD, [...told, ...next.map((p) => p.id)].slice(-200).join(' '));
-    for (const p of next.slice(0, 3)) notify({ title: p.title, line: 'Going to the Lounge', color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, goes: p.id, stop: () => send(p, false) });
+    for (const p of next.slice(0, 3)) notify({ title: p.title, line: 'Going to the Lounge', color: p.color, ...(p.cover ? { cover: p.cover } : {}), ms: 8000, goes: p.id, stop: () => whereTo(p, 'hold') });
   }, [mine, watching, switched]);
   // The lists are read again once the next one has gone.
   useEffect(() => {
@@ -1701,7 +1713,7 @@ export function App(): JSX.Element {
     if (upped?.page === p.id) return { ...upped.came, up: true, onUp: () => own(upped.at) };
     const a = cameLast, made = a?.made; if (!a || a.by || !made || made.page !== p.id || made.version === null || made.check || !(newsOf.has(a.id) || a.id === here)) return null;
     const there = isIn(p) || isWaiting(p), go = async (up: boolean): Promise<boolean> => { send(p, up); return true; };
-    if (a.page !== p.id || typeof made.before !== 'number') return there ? null : { of: a.id, ...by(a), picture: askFlip?.picture, onUp: go };
+    if (a.page !== p.id || typeof made.before !== 'number') return { of: a.id, ...by(a), picture: askFlip?.picture, stand: { at: standOf(p), onDo: (does) => whereTo(p, does) }, onUp: go };
     const at = { version: made.version, before: made.before };
     return { of: a.id, ...by(a), picture: askFlip?.picture, up: there, onUp: (up) => (up || sent[p.id] ? go(up) : own(at)) };
   })();
@@ -1781,7 +1793,7 @@ export function App(): JSX.Element {
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
-            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links]}><MineCovers own={mine.filter((p) => !p.kept)} level={levelOf} onReach={(p, all) => reachTo(p, all ? 2 : 0)} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
           </div>

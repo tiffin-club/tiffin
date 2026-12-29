@@ -33,7 +33,7 @@ const shot = async (c, name) => { if (process.env.SHOTS) { await c.page.waitForT
 /** Every control of it a finger can take, none over another, all of it on the stage. */
 const fits = async (v, what) => {
   const bad = await v.locator('body').evaluate(async (s) => {
-    await Promise.all(s.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    await Promise.all(s.getAnimations({ subtree: true }).filter((a) => a.animationName !== 'goes').map((a) => a.finished.catch(() => {})));
     const S = s.getBoundingClientRect(), bs = [...document.querySelectorAll('#under button, #foot button:not(.veil)')].filter((b) => b.offsetParent).map((b) => [b.getAttribute('aria-label'), ((r) => (getComputedStyle(b, '::after').position === 'absolute' ? new DOMRect(r.x, r.y - 8, r.width, r.height + 16) : r))(b.getBoundingClientRect()), !!b.closest('.strip,.faces,.hand')]);
     return bs.flatMap(([n, r, slides], i) => [...(r.width < 43.5 || r.height < 43.5 ? [`${n} is ${r.width}x${r.height}`] : []), ...(!slides && (r.left < S.left - 1 || r.right > S.right + 1 || r.bottom > S.bottom + 1 || r.top < S.top - 1) ? [`${n} is off the stage`] : []),
       ...bs.slice(i + 1).filter(([, q]) => r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1).map(([m]) => `${n} is over ${m}`)]);
@@ -43,6 +43,17 @@ const fits = async (v, what) => {
 
 try {
   await Promise.all([
+    (async () => {
+      // Where a new work stands to the Lounge: one button, as in the app. Held on its way it goes on from there; in the Lounge it says first what it would do.
+      const MIN = 60_000, sent = [], to = { false: { lounge: 'rest', left: 7.5 * MIN, spins: true }, on: { lounge: 'goes', left: 7.5 * MIN, spins: true }, true: { lounge: 'in', spins: true }, out: { lounge: 'out' } }; let inn = false;
+      const at = { ...page('day', DAY, 'w.1', { foot: undefined }), spins: true, lounge: 'goes', left: 7.5 * MIN };
+      const c = await opened({ answers(name, a) { if (name === 'open_page') return { structuredContent: at }; sent.push([a.lounge, a.by_itself]); const r = inn ? to.out : to[a.by_itself ? 'on' : a.lounge]; return { structuredContent: r }; } }), v = c.view, w = v.locator('.whr'), says = async () => (await w.locator('.ww > span').first().textContent());
+      await until('its place', async () => await w.count() === 1); same([await says(), await w.getAttribute('aria-label')], ['Loungein 8 min', 'Goes to the Lounge in 8 min. Hold it'], 'on its way'); await fits(v, 'with where it stands'); await shot(c, 'where-goes');
+      await w.click(); await until('held', async () => await says() === 'Held'); await shot(c, 'where-held'); await w.click(); await until('let go on', async () => await says() === 'Loungein 8 min'); same(sent, [[false, undefined], [true, true]], 'one press each');
+      at.lounge = 'in'; at.stamp = 'w.2'; delete at.left; inn = true; const d = await opened({ answers(name, a) { if (name === 'open_page') return { structuredContent: at }; sent.push([a.lounge, a.by_itself]); return { structuredContent: to.out }; } }), dv = d.view, all = dv.locator('.dots'); await until('the row that is settled', async () => await all.count() > 0); await all.first().click(); const x = dv.locator('.whr');
+      await x.click(); same([await x.getAttribute('aria-label'), sent.length], ['Take out', 2], 'it says first what it would do'); await shot(d, 'where-arm'); await d.page.waitForTimeout(400); await x.click(); await until('taken out', async () => await dv.locator('.whr[data-st=held]').count() === 1); same(sent.at(-1), [false, undefined], 'and does it when pressed again');
+      await c.ctx.close(); await d.ctx.close();
+    })(),
     (async () => {
       // The whole way round: said to another AI of theirs, taken, changed, looked at beside the one before, kept.
       let at = page('day', DAY, 'd.1'), press = 'old', asks = 0;

@@ -2876,15 +2876,34 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
 .pile-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 23px; color: var(--t2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; text-wrap: pretty; }
-.pile-goes { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 52px; max-width: 360px; margin-top: 14px; border-radius: 26px; background: var(--fill); overflow: hidden; }
-.pile-goes > u { position: absolute; inset: 0; background: color-mix(in srgb, currentColor 9%, transparent); transform-origin: 0 50%; animation: pile-goes linear both; }
-.pile-goes > i { position: absolute; left: 6px; top: 6px; bottom: 6px; width: calc(50% - 6px); border-radius: var(--r-full); background: color-mix(in srgb, currentColor 12%, transparent); transition: transform .24s var(--ease); }
-.pile-goes[data-on] > i { transform: translateX(100%); }
-.pile-goes button { position: relative; min-width: 0; height: 100%; padding: 0 8px; font-size: var(--fs-3); text-align: center; white-space: nowrap; opacity: .7; transition: opacity .16s; }
-.pile-goes button:last-child { padding-left: 4px; }
-.pile-goes button[aria-pressed='true'] { opacity: 1; font-weight: 500; }
-.pile-goes em { font-style: normal; font-variant-numeric: tabular-nums; }
-@keyframes pile-goes { from { transform: scaleX(.5); } to { transform: scaleX(1); } }
+.pile-where { display: flex; margin: 14px 0 0; }
+.pile-where .whr { background: var(--fill); }
+/* Where a work stands to the Lounge: a ring that fills while it can still be held, and the mark of what a press does. */
+.whr { position: relative; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 20px 0 14px; border-radius: var(--r-full); color: inherit; font-size: var(--fs-3); font-weight: 500; white-space: nowrap; touch-action: manipulation; transition: transform .16s var(--ease), background-color .18s; }
+.whr:active { transform: scale(.975); }
+.whr b { font-weight: 500; }
+.whr em { margin-left: 6px; font-style: normal; font-weight: 400; font-variant-numeric: tabular-nums; opacity: .78; }
+.ww { display: grid; min-width: 0; justify-items: start; }
+.ww > span { grid-area: 1 / 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: opacity .18s var(--ease), transform .24s var(--ease); }
+.ww > span + span { opacity: 0; transform: translateY(8px); }
+.whr[data-arm] .ww > span { opacity: 0; transform: translateY(-8px); }
+.whr[data-arm] .ww > span + span { opacity: 1; transform: none; }
+.rg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rgt { opacity: .26; transition: opacity .24s; }
+.rgp { transform: rotate(-90deg); transform-origin: 50%; stroke-dasharray: 1 1.2; stroke-dashoffset: calc(1 - var(--q, 0)); transition: opacity .24s; }
+.rg0, .rg1, .rg2, .rg3 { opacity: 0; transform: scale(.6); transform-origin: 50%; transition: opacity .18s var(--ease), transform .24s var(--ease); }
+.rg1, .rg2, .rg3 { fill: currentColor; }
+.rg1 { stroke-width: 1; }
+.rg2 { stroke: none; }
+.rg3 { stroke-width: 1.5; }
+.rg[data-st='goes'] .rg0, .rg[data-st='rest'] .rg1, .rg[data-st='in'] .rg2, .rg[data-st='held'] .rg3 { opacity: 1; transform: none; }
+.rg[data-st='held'] .rg3 { transform: scale(1.2); }
+.rg[data-st='held'] :is(.rgt, .rgp) { opacity: 0; }
+/* Drawn anew every two seconds: ten minutes of a ring is not ten minutes of frames. */
+.rg[data-st='goes']:not([data-still]) .rgp { animation: goes 600s steps(300) var(--dl, 0ms) both; }
+@media (prefers-reduced-motion: reduce) { .whr, .ww > span, .rg * { transition: none; } }
+@keyframes goes { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.beside-line > .rg { width: 18px; height: 18px; margin: 0 1px; }
 .pile-tag { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: var(--fs-2); line-height: 18px; font-weight: 500; }
 @media (min-width: 600px) {
   .lead-play { left: 28px; bottom: 28px; }
@@ -3349,7 +3368,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .came-tell > button[aria-pressed='true'] { opacity: 1; font-weight: 500; }
 .came-tell[data-open] { animation: tell-in .36s var(--ease); }
 @keyframes tell-in { from { clip-path: inset(0 calc(100% - var(--th)) 0 0 round 30px); } to { clip-path: inset(0 0 0 0 round 30px); } }
-button.came-tell { font-weight: 500; text-align: center; }
+.came-tell.whr { display: inline-flex; gap: 10px; padding: 0 18px 0 12px; font-weight: 500; }
+.came-tell.whr .ww { justify-items: center; }
+.came-tell > .ww, .came-tell > .rg { width: auto; height: auto; }
+.came-tell > .rg { width: 24px; height: 24px; }
 .view-was { right: 28px; bottom: calc(var(--foot) + 172px); width: 60px; height: 75px; }
 .view-over { left: var(--card-in); right: var(--card-in); top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + var(--card-low)); border-radius: var(--r-card); }
 .view-tell, .focus-tell { --th: calc(56px * var(--q)); left: var(--rim); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
