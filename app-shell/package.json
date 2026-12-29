@@ -31,6 +31,7 @@
     "e2e:show": "vite build && node tests/show.e2e.mjs",
     "e2e:camera": "node tests/camera.e2e.mjs",
     "e2e:link": "vite build && node tests/link.e2e.mjs",
+    "e2e:ask-keeps": "vite build && node tests/ask-keeps.e2e.mjs",
     "e2e:kept": "vite build && node tests/kept.e2e.mjs",
     "e2e:opens": "vite build && node tests/own-opens.e2e.mjs",
     "e2e:homescreen": "vite build && node tests/homescreen.e2e.mjs",

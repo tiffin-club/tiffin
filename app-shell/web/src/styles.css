@@ -293,7 +293,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
 .say-draws > .say-mark { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .say-draws > .say-mark svg { flex: none; width: 26px; height: 26px; }
-.app [data-lent] { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.app [data-melts] { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .tk .tk-bar[data-draws] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tk-bar[data-draws] > * { opacity: var(--drawn, 0); }
 .app[data-talk] :is(.view-acts, .beside-acts) { transition-duration: 90ms; }
