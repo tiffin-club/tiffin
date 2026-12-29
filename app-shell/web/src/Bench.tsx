@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type PointerEvent, type ReactNode } from 'react';
-import { api, type Cover, type LineNode, type PageInfo } from './api.js';
+import { type Cover, type LineNode, type PageInfo } from './api.js';
 import type { Ask } from './asking.js';
 import { faceOf, shotFor } from './badge.js';
 import { BENCH, type BenchAt } from './bench.js';
@@ -9,9 +9,10 @@ import { Heart, Lock } from './icons.js';
 import { Soft } from './Light.js';
 import { lineOfCover } from './mine-open.js';
 import { behind, lean } from './hand.js';
-import { AT, HANDS, numbersOf, Small, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
+import { AT, Got, HANDS, numbersOf, Small, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
 import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
+import { useVersions } from './versions.js';
 import { Where } from './Where.js';
 
 /*
@@ -34,19 +35,6 @@ const lit = (p: string): ReactNode => (!isPicture(p) ? <i className="bench-flat"
 interface Row { key: string; name: string; when: string; picture?: string; color: string; likes?: number; now?: boolean; go: () => void }
 interface Does2 { onPlay: (c: Cover) => void; onMore: (id: string) => void; onChange: ((c: Cover) => void) | undefined; onVersion: (c: Cover, n: LineNode) => void; onChapter: (c: Cover, id: string) => void; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined }
 
-/** What was asked for already, by the work and when it changed last. */
-const lines = new Map<string, LineNode[]>();
-function useVersions(c: Cover): LineNode[] | undefined {
-  const key = `${c.id}@${c.latest}`, asks = c.own && !(c.count > 1 && !c.lined), [, came] = useState(0);
-  useEffect(() => {
-    if (!asks || lines.has(key)) return;
-    let is = true;
-    const t = window.setTimeout(() => void api.line(c.id, null).then((l) => { if (!l) return; lines.set(key, l.nodes.filter((n) => n.page_id === c.id && n.version !== null).sort((a, b) => b.version! - a.version!)); if (is) came((n) => n + 1); }, () => undefined), BENCH.rest);
-    return () => { is = false; clearTimeout(t); };
-  }, [key, asks]);
-  return asks ? lines.get(key) : undefined;
-}
-
 function Lies({ c, card, p, stand, asked, own, does }: { c: Cover; card: Card; p: PageInfo | undefined; stand: (Stand & { open: boolean }) | undefined; asked: string | undefined; own: PageInfo[]; does: Does2 }): JSX.Element {
   const { versions, spins } = numbersOf(c, own), nodes = useVersions(c), chapters = c.count > 1 && !c.lined ? lineOfCover(c) : undefined, [seen, setSeen] = useState<string | null>(null), rests = useRef(0);
   const own1 = c.cover ? shotFor(c.cover) : c.color;
@@ -66,7 +54,7 @@ function Lies({ c, card, p, stand, asked, own, does }: { c: Cover; card: Card; p
           {asked && <p className="bench-said">{asked}</p>}
           {p && stand && !c.yours && !p.journal && told(stand) ? <p className="pile-where"><Up id={p.id} onSwitch={does.onSwitch} /><Where key={p.id} stand={stand} onDo={(d) => does.onWhere(p, d)} /></p>
             : (stand && !stand.open) || c.yours ? <p className="pile-tag"><Lock />{onlyYours(stand, c.yours)}</p>
-            : p && <button className="bench-got tap" type="button" aria-label={`${p.likes} likes, ${p.comments ?? 0} comments`} onClick={() => does.onMore(c.id)}><Heart size={20} />{p.likes}<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round"><path d="M5 5h14a1.500 1.500 0 0 1 1.500 1.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-7.500L7.500 20v-3.500H5a1.500 1.500 0 0 1-1.500-1.500V6.500A1.500 1.500 0 0 1 5 5z" /></svg>{p.comments ?? 0}</button>}
+            : p && <Got p={p} onMore={does.onMore} />}
         </div>
         <div className="bench-do">{does.onChange && c.own && !p?.journal && <button className="bench-change tap" type="button" onClick={() => does.onChange!(c)}>Change it</button>}<button className="bench-play tap" type="button" aria-label={`Play ${card.name}`} onClick={() => does.onPlay(c)}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>Play</button></div>
       </div>
