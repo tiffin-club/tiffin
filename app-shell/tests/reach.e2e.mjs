@@ -22,6 +22,8 @@ const ACTS = {
   favorite: [async (p) => { await click('.rail [aria-label="More"]')(p); await click('.about [aria-label="Save"]')(p); }, 'Keep it close', null],
   details: [async (p) => { await click('.rail [aria-label="More"]')(p); await click('.about h1 button')(p); }, 'See how it was made', '.more-menu .about'],
   comments: [click('.rail [aria-label^="Comment"]'), 'Say what you think', '.comments'],
+  // Signed out, an AI pressed in the line over the work: signed in, its way to connect stands there at once.
+  connect: [async (p) => { await click('.focus-say.door')(p); await p.locator('textarea[aria-label^="Say what to change"]').fill('Make the sea warmer'); await click('[aria-label^="Connect Claude"].tk-off')(p); }, 'Bring your agent', '.signin.room[aria-label="Bring your agent"]'],
   follow: [async (p) => { await click('.place-maker')(p); await click('.maker-follow')(p); }, 'Follow what comes next', '.maker-follow[aria-pressed="true"]'],
 };
 const LEAVE = { Back: (p) => p.locator('.reach-back').click(), Escape: (p) => p.keyboard.press('Escape'), 'the system\'s back': (p) => p.evaluate(() => history.back()), 'a press on the card': async (p) => { const b = await p.locator('.reach-card').boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 3); } };
@@ -36,6 +38,8 @@ try {
   await post(m, '/auth/test', {}); await post(m, '/api/age', { year: 1990 }); await post(m, '/api/join', {});
   const make = async (title, more = {}) => (await post(m, '/api/pages', { title, subject: title, color: '#23405a', html: `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#23405a;color:#fff"><main>${title}</main></body></html>`, ...more })).id;
   const open = await make('Low tide'), own = await make('Kept by its link'); passes(CWD, [open]);
+  // Its maker lets others make their own of it, so there is something to say to it.
+  execSync(`npx wrangler d1 execute DB --local --command "UPDATE pages SET remix_ok = 1 WHERE id = '${open}'"`, { cwd: CWD, stdio: 'ignore' });
   const key = await m.evaluate(async (id) => (await (await fetch('/api/feed?tab=mine')).json()).pages.find((p) => p.id === id)?.key, own);
   if (!key) throw new Error('the maker is given no link');
   const links = { open: `${BASE}/?p=${open}`, own: `${BASE}/?p=${own}&k=${encodeURIComponent(key)}` };
@@ -58,7 +62,7 @@ try {
 
   // Signed in by it, new to tiffin: back at the work, by its link, with what they pressed done.
   await Promise.all(Object.entries(ACTS).map(([act, [press, line, there]]) => told(act, async () => {
-    const listed = ['save', 'comments', 'follow'].includes(act), ctx = await browser.newContext(phone), p = await opened(ctx, listed ? links.open : links.own);
+    const listed = ['save', 'comments', 'follow', 'connect'].includes(act), ctx = await browser.newContext(phone), p = await opened(ctx, listed ? links.open : links.own);
     await press(p); await p.locator('.reach h1').waitFor({ timeout: 8000 });
     if (await p.locator('.reach h1').innerText() !== line) bad.push(`${act}: it says ${await p.locator('.reach h1').innerText()}`);
     if (await p.locator('.more-menu, .comments, .maker').count()) bad.push(`${act}: something is left under it`);
@@ -69,6 +73,16 @@ try {
     await p.goto(BASE + then); await p.locator('.app[data-focus]').waitFor({ timeout: 20000 });
     if (there) await p.locator(there).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => bad.push(`${act}: signed in, and it is not done`));
     else { await p.waitForTimeout(2500); const has = await p.evaluate(async (save) => (save ? (await (await fetch('/api/feed?tab=mine')).json()).pages : (await (await fetch('/api/marks')).json()).favorite).length, act === 'save'); if (!has) bad.push(`${act}: signed in, and it is not kept`); }
+    if (act === 'connect') {
+      if (process.env.SHOTS) { await p.waitForTimeout(1500); await p.screenshot({ path: `${process.env.SHOTS}/reach-connect-back.png` }); }
+      await p.locator('.signin.room [aria-label="Back to the work"]').click(); await p.locator('.signin.room').waitFor({ state: 'detached' }); if (new URL(p.url()).searchParams.get('p') !== open) bad.push('connect: it is not over the work it was pressed at');
+      await click('.focus-say.door')(p); const kept = await p.locator('textarea[aria-label^="Say what to change"]').inputValue({ timeout: 6000 }); if (kept !== 'Make the sea warmer') bad.push(`connect: what they were writing is ${JSON.stringify(kept)}`);
+      // An AI comes in: the work again, the line open on the same words.
+      await click('[aria-label^="Connect Claude"].tk-off')(p); await p.locator('.signin.room .pair').click(); const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await p.locator('.cl-paste').innerText())?.[0];
+      if (!(await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name: 'Pickle' }) })).ok) bad.push('connect: the code was refused');
+      await p.locator('.signin.room').waitFor({ state: 'detached', timeout: 20000 }); const goes = await p.locator('textarea[aria-label^="Say what to change"]').inputValue({ timeout: 6000 }); if (goes !== 'Make the sea warmer') bad.push(`connect: connected, the line says ${JSON.stringify(goes)}`);
+      if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/reach-connect-on.png` }); }
+    }
     // Once: the same work opened again later does nothing more.
     if (act === 'details') { await p.reload(); await p.locator('.app[data-focus]').waitFor({ timeout: 20000 }); await p.waitForTimeout(1500); if (await p.locator('.more-menu').count()) bad.push('details: it is told again each time'); }
     if (p.broke.length) bad.push(`${act}: ${p.broke.join(' | ')}`);
