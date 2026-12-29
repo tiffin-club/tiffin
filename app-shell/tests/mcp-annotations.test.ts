@@ -77,15 +77,15 @@ describe('every tool says what it may do, listed or on demand', () => {
     expect([t.name, t.annotations.destructiveHint]).toEqual([t.name, want.k === R ? undefined : want.k === D]);
     expect(typeof t.annotations.title).toBe('string');
   };
-  it('lists the core alone: 13 tools where datasets are hidden (owner 12-21; the core, 2026-12-28), none of them a dataset\'s, and publish takes none', async () => {
+  it('lists the core alone: 14 tools where datasets are hidden (owner 12-21; the core, 2026-12-28), none of them a dataset\'s, and publish takes none', async () => {
     const tools = await listed(false, false);
-    expect(tools.length).toBe(13);
+    expect(tools.length).toBe(14);
     expect([...tools.map((t) => t.name)].sort()).toEqual(CORE_TOOLS.filter((n) => n !== 'preview_page').sort());
     expect(tools.filter((t) => t.name.includes('dataset'))).toEqual([]);
     for (const t of tools) expect([t.name, 'datasets' in (t.inputSchema.properties ?? {})]).toEqual([t.name, false]);
   });
-  it('lists 14 with the eyes (preview_page), each held to its kind; the whole catalogue on ask is all 38 (the hooks retired 12-21), each held the same way', async () => {
-    expect((await listed(false)).length).toBe(13);
+  it('lists 15 with the eyes (preview_page), each held to its kind; the whole catalogue on ask is all 38 (the hooks retired 12-21), each held the same way', async () => {
+    expect((await listed(false)).length).toBe(14);
     const tools = await listed(true);
     expect([...tools.map((t) => t.name)].sort()).toEqual([...CORE_TOOLS].sort());
     for (const t of tools) held(t);
@@ -95,6 +95,6 @@ describe('every tool says what it may do, listed or on demand', () => {
     // Without a dataset there is none of its tools in the catalogue either; the core is all it lists.
     const bare = await catalog(false, false);
     expect(bare.filter((t) => t.name.includes('dataset'))).toEqual([]);
-    expect((await listed(false, false)).length).toBe(13);
+    expect((await listed(false, false)).length).toBe(14);
   });
 });
