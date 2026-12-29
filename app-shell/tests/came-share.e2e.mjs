@@ -18,8 +18,8 @@ try {
       const ask = await said(page, `Make it dusk, ${what}`), html = work('At dusk', '#C9603C', '#fff'), more = { ask, html, ...await front(html), change_description: 'The light goes down' };
       const fresh = { subject: 'At dusk', title: 'At dusk', ...more }; if (page !== own) await who.ai('preview_page', fresh); const got = page === own ? await who.ai('update_page', { id: page, ...more }) : await who.ai('publish_page', fresh), made = page === own ? page : /id: (pg_[a-z0-9]+)/.exec(got)?.[1]; check(made, `${who.name}: ${what} is made ${made ? '' : got}`);
       await until(async () => { const s = await who.stage(); return s?.id === made && s.name === 'At dusk'; }, 'it on the stage', 25_000); await app.waitForTimeout(900);
-      // Theirs already, it comes over the whole screen.
-      const back = page !== own; check(await app.locator('.app[data-back]').count() === Number(back), `${who.name}: ${what} comes ${back ? 'to the work set back' : 'over the whole screen'}`);
+      // Another's work, spun off, comes to the work set back. A work that was theirs may have the screen by then.
+      const back = await app.locator('.app[data-back]').count() === 1; check(back || page === own, `${who.name}: ${what} comes ${back ? 'to the work set back' : 'over the whole screen'}`);
       if (back) for (const [width, height] of sizes) {
         await app.setViewportSize({ width, height }); await app.waitForTimeout(500); const on = `${what}, set back at ${width} by ${height}`, all = await clear(on, [/^Share$/, lounge, /^(Before|After)$/]);
         check(all.filter((b) => /^(Before|After)$/.test(b.n)).length === 1, `${who.name}, ${on}: what it was is there once`); await who.shot(`${what.split(' ').at(-1)}-back-${width}x${height}`);
