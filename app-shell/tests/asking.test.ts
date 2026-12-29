@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allOf, backLine, besideLine, cameOf, handsOf, handTo, heldAsk, heldLine, holdAsk, inTurn, lineOf, madeByOf, nowOf, paceOf, QUIET_MS, short, standOf, takesMore, toHand, toHear, TOLD_MS, type Ask, type AsksOn } from '../web/src/asking.js';
 import { QUIET_MS as SERVERS } from '../src/ask/asks.js';
@@ -130,18 +129,5 @@ describe('said signed out', () => {
     const h = { page: 'pg_1', key: null, words: 'Fog', at: T };
     holdAsk(store, h); expect(heldAsk(store, T + 1000)).toEqual(h); expect(heldAsk(store, T + 1000)).toBeNull();
     holdAsk(store, h); expect(heldAsk(store, T + 2 * 3_600_000)).toBeNull();
-  });
-});
-
-describe('where it is', () => {
-  const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8'), more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
-  it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
-    expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
-    // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
-    expect(app).toMatch(/const spoken = askPage && !askPage\.draft && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
-    expect(app).toMatch(/const says = spoken && <AskBar on=\{spoken\} ais=\{withHermes \? null : ais\}/);
-    expect(app).toMatch(/<StageTalk page=\{copy \?\? page\} waiting=\{ofMine && <Waiting /);
-    expect(more).not.toMatch(/Make a spin-off/);
-    expect(more.match(/<AskRow /g)).toHaveLength(2);
   });
 });

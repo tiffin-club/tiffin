@@ -71,6 +71,8 @@ import { aiFor, aisOf, handAt, matesOf, turnOf, wayOf } from './ais.js';
 import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { askMiss, TalkOver, type Went } from './Talk.js';
+import { KeepIt, useGuest } from './Guest.js';
+import { lineKept, keepLine } from './guest.js';
 import { draftOf, forgetDrafts, keepDraft } from './draft.js';
 import { forgetGiven, givenOf, keepGiven } from './given.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
@@ -997,6 +999,12 @@ export function App(): JSX.Element {
     if (a.made.page === page.id) freshOn(page.id, a.ended ?? Date.now()); else turnTo(a.made.page, 1);
   });
   /** Something they said over it is open, or the last of it came to nothing: the talk is opened on that. */
+  /** Somebody with no account: what they would change goes by a line to an AI of theirs, and what it makes plays here (Guest.tsx). */
+  const visitor = useGuest({ on: Boolean(me && !me.person && me.visits), page: askPage, pageKey: askKey, mayAsk: Boolean(asks?.may && asksOf === askPage?.id),
+    onMiss: (why) => notify({ title: why === 'SHUT' ? 'Its maker closed it to new versions' : why === 'RATE_LIMITED' ? 'Try again in a minute' : askMiss(why, null) }), onBack: (why) => notify({ title: 'It came back', line: 'Copy why', ms: 10_000, onTap: () => void copySoon(Promise.resolve(why)) }),
+    onMade: (id, v) => { setSaying(null); if (askPage?.id !== id) turnTo(id, 1); else if (v > 1) freshOn(id, Date.now()); } });
+  // Signed in at this browser, what it made before is theirs.
+  useEffect(() => { if (!me?.person || !lineKept(localStorage)) return; keepLine(localStorage, null); if (!broughtIn) void api.keepAll().then((l) => { if (l.length) setFresh((f) => f + 1); }); }, [me?.person?.email]);
   const goesOn = Boolean(asks && (asks.mine.some((a) => isOpen(a) || (a.state === 'failed' && !a.seen)) || lastOf(asks.mine)?.state === 'failed'));
   sayingNow.current = Boolean(saying);
   const newsOf = useMemo(() => new Set(news ? [news.id] : []), [news]);
@@ -1153,6 +1161,7 @@ export function App(): JSX.Element {
   };
   const sayTo = async (words: string, to: string | null, second: Second | null = null, files: readonly File[] = []): Promise<Went> => {
     if (!askPage) return false;
+    if (visitor.may) return visitor.say(words);
     if (!me?.person) { holdAsk(sessionStorage, { page: askPage.id, key: askKey, words, ...(files.length ? { files: files.length } : {}), at: Date.now() }); keepDraft(askPage.id, words); setSaying(null); if (!reach('ask', askPage)) begin('hello'); return 'held'; }
     const say = (one: string | null): ReturnType<typeof api.ask> => api.ask(askPage.id, words, askKey, one, standing, second?.page ?? null, files);
     let r = await say(to);
@@ -1234,14 +1243,14 @@ export function App(): JSX.Element {
     if (!backAsk || askPage?.id !== backAsk.page || pageAsk) return;
     const { page: id, ...p } = backAsk; setBackAsk(null); setPageAsk({ ...p, id, n: 0, to: null, body: null, at: Date.now() });
   }, [backAsk, askPage?.id]);
-  const spoken = askPage && !askPage.draft && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
+  const spoken = visitor.may ? { may: true, mine: [], beside: [], shown: [] } : askPage && !askPage.draft && asks?.may && (!withHermes || unkept) ? (withHermes ? { ...asks, mine: [], shown: [], beside: [] } : unkept ? asks : { ...asks, held: undefined }) : null, turn = spoken && turnOf(spoken, newsOf, askFlip);
   mayTalkNow.current = mayTalk; sayNow.current = withHermes ? () => talkOver() : () => askOver();
   useEffect(() => { if (ofMine && page && hermes) void extras().then((x) => x.readAhead(page.id, hermes.seats.length > 0)); }, [ofMine, page?.id, hermes === null]);
   // The curtain or the profile laid over Focus ends it; More and the comments are the page's own and keep it.
   // Over the person's own page, where the place has agents, it comes down to talk with Hermes about that page (StageTalk.tsx): Focus stays, playing.
   useEffect(() => { if ((curtain !== 'closed' && !over) || profile) setFocused(null); }, [curtain, profile, over]);
   // The line goes with the work it is over.
-  const mute = !askPage || withHermes || Boolean(asks && asksOf === askPage.id && !asks.may); useEffect(() => { if (saying && mute) setSaying(null); }, [saying, mute]);
+  const mute = !askPage || withHermes || Boolean(asks && asksOf === askPage.id && !asks.may && !visitor.may); useEffect(() => { if (saying && mute) setSaying(null); }, [saying, mute]);
   useEffect(() => { if (talking && !mayTalk && (withHermes || asks || !askPage)) setCurtain('closed'); }, [talking, mayTalk]);
   useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
   // Down over the home too, the system's back folds it, as Escape does.
@@ -1301,7 +1310,7 @@ export function App(): JSX.Element {
   /** They turned to the page as it was: not where theirs is what another's was made from, and they have yet to play that. */
   const atWas = Boolean(turn?.turns && askFlip?.was && !(turn.ask?.by && !turn.ask.seen));
   /** The four faces their AI has before anything is made: it is met in the talk, by the button itself. */
-  const last = spoken && lastOf(spoken.mine), stands = last ? { is: stateOf(last, ais), who: leftOf(last) ? null : last.app ?? last.told?.app ?? last.for ?? aiNow ?? null } : null;
+  const last = spoken && lastOf(spoken.mine), stands = visitor.ask ? { is: 'on' as const, who: visitor.ask.app ?? null } : last ? { is: stateOf(last, ais), who: leftOf(last) ? null : last.app ?? last.told?.app ?? last.for ?? aiNow ?? null } : null;
   const atWork = turn?.is === 'waiting' || turn?.is === 'taken' || turn?.is === 'failed';
   /** It has just changed: the switch and what it was stand for it (Came.tsx), not a line. */
   const cameHere = Boolean(ownPage && askPage && (unkept || upped?.page === askPage.id || (cameLast && !cameLast.by && cameLast.made!.page === askPage.id && !cameLast.made!.check && (newsOf.has(cameLast.id) || cameLast.id === here))));
@@ -1914,6 +1923,7 @@ export function App(): JSX.Element {
         {(p.maker || nth) && <span>{p.maker && <>{p.maker.picture ? <img src={p.maker.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(p.maker.name) }}>{p.maker.name.slice(0, 1)}</i>}{p.maker.name}</>}{nth && <em>{nth.at + 1} / {nth.works.length}</em>}</span>}<Paid by={p.paid} /></button>; })()}
       {/* Over the work alone. Set back, what is the app's stands around it: the line under it has what it was, and the rail its place in the Lounge and Share, which this lay on (12-29). */}
       {cameNow && focus && !backed && !framed && !closed && !paused && !saying && <>{cameNow.picture && <><Over picture={cameNow.picture} on={wasOn} className="focus-over" /><Was key={cameNow.of} picture={cameNow.picture} className="focus-was" on={wasOn} onOn={setWasOn} over={cameNow.of} /></>}<Tell key={`tell ${cameNow.of}`} came={cameNow} className="focus-tell" over /></>}
+      {page?.draft && focus && !backed && !framed && !closed && !paused && !saying && !more && me && !me.person && curtain === 'closed' && <KeepIt page={page} onKeep={fork} />}
       {/* The way to say what to change: their own AIs, joined to the work (Door.tsx), or Hermes, as the curtain comes down (StageTalk.tsx). */}
       {(withHermes ? mayTalk && seated && hears : spoken && atFoot === 'door') && !closed && (withHermes ? <button className="focus-say tap" type="button" aria-label="Say what to change" onClick={() => { setPausedOn(null); talkOver(true); }}><i><Voice size={18} /></i></button> : <Door to={aiNow} ais={ais ?? []} waits={Boolean(!saying && askPage && draftOf(askPage.id))} stands={stands} calls={goesOn} onPress={() => { setPausedOn(null); askOver(); }} onHold={hears ? (y) => { feel('tick'); askOver(null, undefined, true, false, y); } : undefined} />)}
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯: over the work as it happens, and under it once it is set back. */}
@@ -1931,8 +1941,9 @@ export function App(): JSX.Element {
         onConnect={connectAi} onCopied={copied} /> : <Suspense fallback={null}><StageTalk page={copy ?? page} waiting={ofMine && <Waiting k={unkept ?? undefined} gone={undone?.page === page.id && undone.change.change !== unkept?.change ? undone.change : null} flip={askFlip} onKeep={(k) => void keep(k)} onUndo={(k, again) => void undo(k, again)} />} onSpin={ofMine || copy ? undefined : () => spin(page)} behind={copy !== null} awake={talking} hears={hears} hear={hear} onAsked={setOwed} hermes={hermes} onFresh={freshOn} onConnect={() => setProfile('hermes')} onFail={(why = 'That did not go through') => notify({ title: why })}
         onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={theirs} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {noneIn && <OneAgent onBack={() => { wasOut.current = false; setBringing(false); }} />}
-    {saying && askPage && !mute && <TalkOver key={saying.at} mates={mates} onConnect={() => { unsay(); connectAi(); }} page={askPage.id} title={titleParts(askPage.title).name} color={askPage.color} cover={askPage.cover} own={ownPage} full={!framed} on={asks} ais={ais ?? []} to={aiNow} words={saying.words} hears={hears} speak={saying.speak} held={saying.held} room={saying.room} onMiss={(why) => notify({ title: missSaid(why) })} onWhere={(title) => notify({ title })} pageKey={askKey} seen={me?.person ? seenLast.current.filter((x) => x !== askPage.id) : null} bring={saying.bring}
-      onTo={(to) => setSaying((s) => s && { ...s, to })} onSay={sayTo} onMore={sayMore} onStop={(a) => void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })} onGive={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} onCopied={copied} onRefused={(why) => notify({ title: askMiss(why, null) })} onPlay={() => { unsay(); if (framed) playFramed(); }} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
+    {saying && askPage && !mute && <TalkOver key={saying.at} mates={mates} onConnect={() => { unsay(); connectAi(); }} page={askPage.id} title={titleParts(askPage.title).name} color={askPage.color} cover={askPage.cover} own={ownPage} full={!framed} on={visitor.talk ? { may: true, mine: visitor.ask ? [visitor.ask] : [], beside: [], shown: [] } : asks} guest={visitor.talk} ais={ais ?? []} to={aiNow} words={saying.words} hears={hears} speak={saying.speak} held={saying.held} room={saying.room} onMiss={(why) => notify({ title: missSaid(why) })} onWhere={(title) => notify({ title })} pageKey={askKey} seen={me?.person ? seenLast.current.filter((x) => x !== askPage.id) : null} bring={saying.bring}
+      onTo={(to) => setSaying((s) => s && { ...s, to })} onSay={sayTo} onMore={sayMore} onStop={(a) => visitor.ask ? visitor.stop() : void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })} onGive={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} onCopied={copied} onRefused={(why) => notify({ title: askMiss(why, null) })} onPlay={() => { unsay(); if (framed) playFramed(); }} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
+    {visitor.cloth}
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
     {source && <SourceSheet of={source} onClose={() => setSource(null)} />}

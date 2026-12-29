@@ -4,6 +4,7 @@ import { AuthFailure, authorizeUrl, challengeOf, exchangeCode, randomId, verifyI
 import { drop, held, hold, take } from './held.js';
 import { invitePage } from '../connector/consent.js';
 import { audit } from '../admin/audit.js';
+import { visitsOn } from '../carried/visit.js';
 import { byItselfOn, onlyMe } from '../page/byitself.js';
 import { spinsBy } from '../page/door.js';
 import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
@@ -18,7 +19,7 @@ import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
  * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
  * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
  */
-export interface AccountEnv { DB?: D1Database; LOUNGE_BY_ITSELF?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
+export interface AccountEnv { DB?: D1Database; LOUNGE_BY_ITSELF?: string; VISITS?: string; GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; APP_ORIGIN?: string; STAGING_PASS?: string; TEST_KEY?: string; /** The page turn for someone who never chose one, from /admin (src/admin/settings.ts). */ HOUSE_TURN?: string; /** 'hermes' on hermes.tiffin.club, the agent version (wrangler.toml); none on staging. */ PLACE?: string; /** Who may always sign in to a twin with Google: addresses, comma-separated, a Worker secret set by hand (review 12-21, C1). Empty: anyone, as before. Others ask and are approved (invites). */ TWIN_PEOPLE?: string }
 /** `name` is the one shown (their own, else Google's); `googleName` is Google's; `picture` is '' when none is shown. */
 export interface Person { id: string; email: string; name: string; googleName: string; picture: string; topics: string[] }
 
@@ -156,6 +157,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       joining: joining && { name: joining.name, email: joining.email },
       // Not let in yet: whose account it is, and how their ask stands.
       ...(asking ? { asking: { email: asking.email, state: asking.state } } : {}),
+      // Somebody with no account may have a version made here, by a line to an AI of theirs (src/carried/carried.ts).
+      ...(!person && visitsOn(env) ? { visits: true } : {}),
       age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
       // A new account brings an agent before it goes on (owner 2026-12-27, web/src/OneAgent.tsx); the test sign-in's does not.
       ...(more && more.agent_at === null && !person!.email.endsWith('@' + TEST_DOMAIN) ? { needsAgent: true } : {}),
