@@ -61,7 +61,7 @@ const TEXT = /\.(?:m?js|json)$/i, TEXT_BYTES = 3_000_000;
 /** The letters an html says for its tongue to be told by them. */
 const SAYS = 200;
 
-const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
+export const VERSION = (id: string): string => `COALESCE((SELECT MAX(v.version) FROM page_versions v WHERE v.page_id = ${id}), 0)`;
 const LOUNGE = 'COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) IS NOT NULL';
 /** A page that plays. Put together when it is asked: report.ts may be read after this file. */
 const up = (): string => `p.deleted_at IS NULL AND p.disabled_at IS NULL AND NOT EXISTS (${REPORTED_CHILD('p.id')})`;
