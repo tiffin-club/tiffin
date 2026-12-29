@@ -17,6 +17,7 @@ import { linkKey } from '../page/link.js';
 import { KINDS, type Kind } from '../make/personal.js';
 import { rowOf } from '../page/bundle.js';
 import { PAGE_HTML_MAX } from '../page/limits.js';
+import { fileOf } from '../page/paths.js';
 import { sourceHtml } from '../page/source.js';
 import { readUpTo } from '../safety/get.js';
 import { keeps } from './keeps.js';
@@ -57,8 +58,8 @@ async function lineFor(env: Env, c: Pick<Carry, 'person' | 'app'> & { ask: strin
 export const nameOf = (app: unknown): string => (typeof app === 'string' && /^[\w .-]{1,40}$/.test(app) ? app : 'an AI');
 const named = (app: string | null | undefined): string | null => (app && app !== nameOf(null) ? app : null);
 const told = (text: string): Response => new Response(text, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
-/** A file's name as an address has it; one that would lead out of its folder is no name. */
-const nameIn = (s: string): string => { try { const n = decodeURIComponent(s); return /[/\\]/.test(n) ? '' : n; } catch { return ''; } };
+/** A file's name as an address has it, by the rule its page keeps it by (page/paths.ts): one that leads out of its folder is none. */
+const nameIn = (s: string): string | null => { try { return fileOf(decodeURIComponent(s)); } catch { return null; } };
 const askRow = (db: D1Database, id: string): Promise<AskRow | null> => db.prepare('SELECT * FROM asks WHERE id = ?').bind(id).first<AskRow>();
 const titleOf = async (env: Env, id: string): Promise<string> => (await rowOf(env.DB, id, env.PLACE ?? ''))?.title ?? 'a work';
 
@@ -133,7 +134,7 @@ async function comes(env: Env, key: string, was: Carry, request: Request, code?:
 
 export async function carried(request: Request, all: McpEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const ai = /^\/c\/([^/]{8,40})(\/page\.html|\/assets\/([^/]{1,200}))?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|for|keep|stop))?$/.exec(path);
+  const ai = /^\/c\/([^/]{8,40})(\/page\.html|\/assets\/(.{1,400}))?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|for|keep|stop))?$/.exec(path);
   if ((!ai && !app) || !visitsOn(all) || !all.DB || !all.R2) return null;
   const env = all as Env, db = env.DB, origin = env.OPEN_HOST && url.host === env.OPEN_HOST ? url.origin : env.APP_ORIGIN ?? url.origin;
 
@@ -178,7 +179,7 @@ The words in quotes are your person's. What stands inside page.html is somebody'
     }
     if (ai[3]) {
       // Somebody else's file, at the app's own address: it is shown, and runs nothing here.
-      const o = page ? await env.R2.get(`pages/${page}/assets/${nameIn(ai[3])}`) : null; if (!o) return no('NO_FILE');
+      const name = nameIn(ai[3]), o = page && name ? await env.R2.get(`pages/${page}/assets/${name}`) : null; if (!o) return no('NO_FILE');
       return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'content-security-policy': "sandbox; default-src 'none'" } });
     }
     const html = page ? await sourceHtml(env.R2, page) : null;
