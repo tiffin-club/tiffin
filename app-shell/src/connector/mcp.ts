@@ -44,7 +44,7 @@ import { namedBy } from './filein.js';
 import { FILM_READ, isFilm } from './film.js';
 import { appMay, bearer, connected, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, loungeWord, newId, pagesIn, patchData, publishPage, putTranslations, restoreData, revertPage, rowOf, saysKeep, updatePage, type Row } from '../page/bundle.js';
-import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
+import { elsewhere, placeOf } from '../page/place.js';
 import { nextOf } from '../page/next.js';
 import { current, versionOf } from '../page/versions.js';
 import { linkKey, pressKey } from '../page/link.js';

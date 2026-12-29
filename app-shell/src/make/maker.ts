@@ -8,7 +8,7 @@ import { SOUND_NOTE } from '../sound/catalog.js';
 import type { Part } from '../safety/outside.js';
 import type { Step } from '../run/runs.js';
 import { align } from '../track/align.js';
-import { CHARACTERS, CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
+import { CONTRACTS, FRESH, dataFaults, type Character, type Fault } from '../track/character.js';
 import { readSource, sourcesOf, type Fetch, type Source } from '../track/sources.js';
 import { WEATHER_UA } from '../weather/weather.js';
 import { keepTrack } from '../track/track.js';

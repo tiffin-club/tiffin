@@ -434,7 +434,7 @@ async function sighted(m: Making, spec: Spec, html: string): Promise<string> {
 
 /** The page the model made on the house's key: the largest model orders it, the middle one builds to the order, a machine holds it to the order. */
 async function builtToOrder(m: Making): Promise<Made | Said | null> {
-  const { c, material, deciding, shots, st } = m, { env, run, rails, tell } = c;
+  const { c, material, deciding, shots } = m, { env, run, rails, tell } = c;
   // On tiffin's own key the page is made in two: the largest model gives the work order (short, with the research),
   // the middle one builds the page to it (the long output), and the page is held to the order by machine. A person
   // on their own plan, or an order that does not come back whole, is made as one call, as before.
