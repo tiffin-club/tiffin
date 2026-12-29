@@ -107,7 +107,7 @@ function swell(t: number): number { return (1 - (1 + 9 * t) * Math.exp(-9 * t)) 
 export function goes(el: HTMLElement, from: Bounds, to: Bounds, laid: Bounds, way: keyof typeof WAYS, fill: FillMode = 'none'): Animation {
   const N = 24, { ms, on } = WAYS[way], mix = (a: number, b: number, k: number): number => a + (b - a) * k;
   going?.cancel();
-  return going = el.animate(Array.from({ length: N + 1 }, (_, i) => { const k = on(i / N); return { ...growFrom({ x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), w: mix(from.w, to.w, k), h: mix(from.h, to.h, k), r: mix(from.r, to.r, k) }, laid), transformOrigin: '50% 50%' }; }), { duration: ms, fill });
+  return going = el.animate(Array.from({ length: N + 1 }, (_, i) => { const k = on(i / N); return { ...growFrom({ x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), w: mix(from.w, to.w, k), h: mix(from.h, to.h, k), r: mix(from.r, to.r, k) }, laid), transformOrigin: '50% 50%', /* It is cut at its own edge all the way, so its shadow is not seen: not painted either, where it would be at every step. */ boxShadow: 'none' }; }), { duration: ms, fill });
 }
 
 let left: HTMLElement[] = [];
