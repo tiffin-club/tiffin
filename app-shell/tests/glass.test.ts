@@ -16,7 +16,7 @@ describe('the bending glass', () => {
   it('is one skin with one hair of light', () => { expect(FRAG.match(/single hair of light/g)).toHaveLength(1); expect(GL).toEqual({ z: 0, q: 1 }); });
   it('asks only for what is in sight, hears the work\'s frame alone, and gives up on a slow device', () => {
     const ts = read('../web/src/leadglass.ts');
-    expect(ts).toContain("on = f && seen && !slow && !document.hidden ? f : null;");
+    expect(ts).toContain("on = f && seen && !slow && !document.hidden && !lentNow() ? f : null;");
     expect(ts).toContain('e.source !== work.contentWindow');
     expect(ts).toContain('>= 45');
     // One slow stretch while the app and the work are still loading is not a slow device.

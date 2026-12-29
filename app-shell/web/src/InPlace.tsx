@@ -7,6 +7,7 @@ import { Deck } from './Deck.js';
 import { endLent, holds, lentAt } from './lent.js';
 import { atRest, frameName, isBehind } from './kept.js';
 import { FADES_MS, hear, unheard } from './sound/heard.js';
+import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, small } from './moving.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -40,13 +41,17 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const wide = useSyncExternalStore(onWide, () => matchMedia(WIDE).matches);
+  const wide = useSyncExternalStore(onWide, () => matchMedia(WIDE).matches), alone = useSyncExternalStore(onAlone, aloneNow), [left, setLeft] = useState(false);
+  useEffect(() => { setLeft(false); if (!quiet || staged === 0 || !small()) return; const t = window.setTimeout(() => setLeft(true), LEFT_MS); return () => clearTimeout(t); }, [quiet, staged === 0]);
   // Its files are in and its own loader is gone (the bridge's 'settled'): only then does it come in over its picture.
   const [stood, setStood] = useState(false);
   // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads only while it is on
   // screen: turned past before it stood, it gives the line to the work that came.
-  const may = liveOf(staged, quiet, still.current, reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
-  const goes = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
+  const may = liveOf(staged, quiet, still.current, alone || (left && quiet) ? 0 : reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
+  // One beside the screen begins only while the app is still: a page put in as a turn settles or a work opens stops it on a phone (moving.ts).
+  const next = Boolean(may) && !waits && staged > 0 && staged <= upTo && !begun.current, [, goOn] = useState(0);
+  useEffect(() => next && movingNow() ? onceStill(() => goOn((n) => n + 1)) : undefined, [next]);
+  const goes = may && (waits ? stood : begun.current || (staged <= upTo && !(next && movingNow()))) ? may : null;
   // One that was heard is let go only once its sound has gone (src/play/sound.ts): taken away as it sounds, it would be cut.
   const was = useRef(false), [ends, setEnds] = useState(false), run = goes ?? (was.current && voice && !ends ? 'held' : null);
   useEffect(() => { if (goes) { was.current = goes === 'live'; setEnds(false); return; } if (!was.current) return; const t = window.setTimeout(() => { was.current = false; setEnds(true); }, FADES_MS); return () => clearTimeout(t); }, [goes]);

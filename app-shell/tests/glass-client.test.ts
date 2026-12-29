@@ -1,7 +1,7 @@
 // The glass's eye inside a work's frame (src/play/glass.client.js): it does nothing until the app asks, hears only the app,
 // hands over the piece of a canvas behind the glass just after the work drew it, and stops when told.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cardGlassModule, glassModule, painterModule } from '../scripts/build-bridge.mjs';
 
 const src = readFileSync(new URL('../src/play/glass.client.js', import.meta.url), 'utf8');
@@ -28,6 +28,15 @@ describe('the glass inside a work', () => {
     const f = frame(); f.say({ tiffin: 'glass', id: 'a', at: [[20, 700, 132, 64]] }); f.work(); await f.tick();
     expect(f.cuts).toEqual([[40, 1400, 264, 128]]);
     expect(f.sent[0]).toMatchObject({ tiffin: 'glassed', id: 'a', at: [20, 700, 132, 64] });
+  });
+  it('takes a piece thirty times a second at most, and none while the app moves under a finger', async () => {
+    const f = frame(), now = vi.spyOn(performance, 'now'), at = async (ms: number) => { now.mockReturnValue(ms); f.work(); await f.tick(); return f.cuts.length; };
+    f.say({ tiffin: 'glass', id: 'a', at: [[20, 700, 132, 64]] });
+    expect([await at(1000), await at(1016), await at(1033)]).toEqual([1, 1, 2]);
+    f.say({ tiffin: 'ease', on: true }); expect(await at(1100)).toBe(2);
+    // Where it stands now is cut anew all the same: the glass is never empty.
+    f.say({ tiffin: 'glass', id: 'a', at: [[20, 600, 132, 64]] }); expect(await at(1116)).toBe(3);
+    f.say({ tiffin: 'ease', on: false }); expect(await at(1200)).toBe(4); now.mockRestore();
   });
   it('stops when told', async () => { const f = frame(); f.say({ tiffin: 'glass', id: 'a', at: [[20, 700, 132, 64]] }); f.say({ tiffin: 'glass', id: 'a', at: null }); f.work(); await f.tick(); expect(f.cuts).toHaveLength(0); });
   it('takes several boxes, and one asker stopping leaves the other\'s', async () => {

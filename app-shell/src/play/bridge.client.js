@@ -203,11 +203,13 @@
     if (gate()) gated.push([id = -(++gid), f]);
     // Its last frames were long: a breath before the next, or on a phone's one thread nothing of the app's is heard between them (its Back, 12-28).
     else if (cost > LONG) { id = -(++gid); breaths.set(id, 0); LATER(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); }, BREATH); }
+    // The app moves under a finger (web/src/moving.ts): a work that takes much of a frame draws every second one, and the app has the other.
+    else if (easing && cost > HALF) { id = -(++gid); breaths.set(id, RAF(function() { if (breaths.has(id)) breaths.set(id, RAF(function(t) { breaths.delete(id); run(id, f, t); })); })); }
     // One already on its way as the work was held waits with the others.
     else id = RAF(function(t) { run(id, f, t); });
     return id;
   }
-  var cost = 0, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
+  var cost = 0, easing = false, HALF = 5, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
   window.tiffinLater = LATER;
   function run(id, f, t) {
     if (still) return gated.push([id, f]);
@@ -324,6 +326,7 @@
   addEventListener("message", function(e) {
     if (e.source !== parent || !e.data) return;
     if (e.data.tiffin === "still") { inMenu = e.data.on === true; tellHeld(); }
+    else if (e.data.tiffin === "ease") easing = e.data.on === true;
     else if (e.data.tiffin === "away") { unseen = e.data.on === true; tellHeld(); }
     // Out of Focus it is a card's page again, held or not as the card is.
     else if (e.data.tiffin === "inside" && e.data.on !== true) { inMenu = false; tellHeld(); }
