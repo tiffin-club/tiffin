@@ -16,13 +16,13 @@ for (const [at, viewport] of [['phone', { width: 390, height: 844 }], ['web', { 
     await page.goto(`${HOST}/?p=${id}`, { waitUntil: 'domcontentloaded' }).catch(() => {}); await page.waitForTimeout(6000);
     const pl = page.locator('.view-play'); if (await pl.count()) await pl.first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(2500);
     for (const y of [.5, .7]) { await page.mouse.click(viewport.width / 2, viewport.height * y); await page.waitForTimeout(1200); }
-    const peak = async () => { let web = 0, media = 0, last; for (let i = 0; i < 24; i++) { for (const f of page.frames().slice(1)) { const v = await f.evaluate(() => window.heardNow?.()).catch(() => null); if (v) { web = Math.max(web, v.web); media = Math.max(media, v.media); if (v.clocks.length || v.plays.length) last = v; } } await page.waitForTimeout(70); } return { web, media, last }; };
+    const peak = async () => { let web = 0, media = 0; const last = {}; for (let i = 0; i < 24; i++) { for (const f of page.frames().slice(1)) { const v = await f.evaluate(() => window.heardNow?.()).catch(() => null); if (v) { web = Math.max(web, v.web); media = Math.max(media, v.media); last[f.url()] = [...v.clocks, ...v.plays]; } } await page.waitForTimeout(70); } return { web, media, last }; };
     const a = await peak(); if (a.web < .004 && !a.media) { console.log('@@      ' + name, id, 'nothing heard, next', page.frames().length); continue; }
     const hush = (on) => page.evaluate((o) => document.querySelectorAll('iframe').forEach((f) => f.contentWindow.postMessage({ tiffin: 'hush', on: o }, '*')), on);
     await hush(true); await page.waitForTimeout(700); const b = await peak(); await hush(false); await page.waitForTimeout(700); const c = await peak(); done++;
     say(b.web < .003 && !b.media, `${name}, work ${done}: silent while it hears (${a.web.toFixed(3)}/${a.media} to ${b.web.toFixed(3)}/${b.media})`);
     say(c.web >= .004 || c.media > 0, `${name}, work ${done}: heard again (${c.web.toFixed(3)}/${c.media})`);
-    say(JSON.stringify(b.last) !== JSON.stringify(c.last), `${name}, work ${done}: it went on meanwhile`);
+    const mid = Object.entries(b.last).map(([u, v]) => Math.max(0, ...v.map((t, i) => t - (a.last[u]?.[i] ?? t)))); say(Math.max(0, ...mid) > 1, `${name}, work ${done}: it went on while silent (${Math.max(0, ...mid).toFixed(1)} s)`);
   }
   say(done > 0, `${name}: a work that sounds was found`);
   const got = await page.evaluate(async (chrome) => { const all = [...document.querySelectorAll('script[src],link[href]')].map((x) => x.src || x.href).filter((u) => /\/assets\/.*\.js/.test(u)); let ear; for (const u of all) { const m = /ear\.worklet-[\w-]+\.js/.exec(await (await fetch(u)).text()); if (m) ear = '/assets/' + m[0]; } if (!ear) return { ear: null, all };
