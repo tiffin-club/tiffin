@@ -71,7 +71,7 @@ export async function keepers(request: Request, env: KeeperEnv, get: Fetch = fet
   if (!g || g.person !== p?.id) return json({ error: 'STATE_INVALID' }, 400);
   if (url.searchParams.get('error')) return to(g.url, 'CANCELLED');
   const t = await get('https://github.com/login/oauth/access_token', { method: 'POST', headers: { accept: 'application/json', 'user-agent': 'tiffin', 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(8000),
-    body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: url.searchParams.get('code') ?? '', redirect_uri: back, code_verifier: g.verifier }).toString() }).then((r) => r.json() as Promise<{ access_token?: string }>, () => null);
+    body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: url.searchParams.get('code') ?? '', redirect_uri: back, code_verifier: g.verifier }).toString() }).then((r) => r.json() as Promise<{ access_token?: string }>).catch(() => null);
   if (!t?.access_token) return to(g.url, 'GITHUB_DOWN');
   const said = await asksGitHub(t.access_token, g.url, get); if (typeof said === 'string') { if (said === 'NOT_KEEPER') await db.prepare('DELETE FROM open_source_keepers WHERE url = ? AND person_id = ?').bind(sourceKey(g.url), p.id).run(); return to(g.url, said); }
   // One keeper a project: whoever was shown first stays while GitHub's word of them is fresh.

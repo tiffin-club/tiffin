@@ -16,9 +16,9 @@ function world(repo: Repo = { permissions: { admin: true, maintain: true, push: 
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ?, ?, '', 0)").run(p, p + '@x', p);
     raw.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').run(sha(p.padEnd(32, 'x')), p, Date.now() + 1e9);
   }
-  const at = { repo };
+  const at = { repo, down: false };
   const get = async (url: string, init?: RequestInit): Promise<Response> => {
-    asked.push({ url, ...(init ? { init } : {}) }); if (url.endsWith('/access_token')) return Response.json({ access_token: 'gho_x', scope: '' });
+    asked.push({ url, ...(init ? { init } : {}) }); if (at.down) return new Response('<h1>Unicorn</h1>', { status: 503 }); if (url.endsWith('/access_token')) return Response.json({ access_token: 'gho_x', scope: '' });
     if (url.endsWith('/user')) return Response.json({ id: 7, login: 'mina-gh' });
     return Response.json({ id: 42, private: false, ...at.repo }, { status: at.repo.status ?? 200 });
   };
@@ -54,6 +54,8 @@ describe('who keeps an open source project', () => {
     // GitHub's word is 90 days old: nothing of theirs is shown till they are asked again, and then what they said is there.
     w.raw.prepare('UPDATE open_source_keepers SET asked_at = ?').run(Date.now() - KEPT_MS - 1); expect((await w.built()).keeper).toBeUndefined(); expect(await says('mina', 'y')).toBe(403);
     expect(await w.shows('mina')).toBe('ok'); expect((await w.built()).keeper?.says).toBe('Cloth and waves from one thread.');
+    // GitHub answers with a page of its own for being down: said, and what stood before stays.
+    w.at.down = true; expect(await w.shows('mina')).toBe('GITHUB_DOWN'); expect((await w.built()).keeper?.says).toBe('Cloth and waves from one thread.'); w.at.down = false;
     // Asked again, and no longer one: it goes at once.
     w.at.repo = { permissions: { admin: false } }; expect(await w.shows('mina')).toBe('NOT_KEEPER'); expect((await w.built()).keeper).toBeUndefined();
   });
