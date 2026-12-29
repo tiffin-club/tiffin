@@ -50,7 +50,7 @@ describe('spin_off, said apart from who can see it', () => {
 
   it('said yes to for a work that stays in Mine, is told as on in the answer that puts it up', async () => {
     const w = world({ phone: 1000, rest: 1000 }, { VAULT_SECRET: btoa('7'.repeat(32)) }), remix = async (more: object, n: number): Promise<[string | undefined, number]> => {
-      const r = await said(w, 'publish_page', { subject: 'Tides', title: `Tides ${n}`, html: html(`tide ${n}`), personal: [], model: 'claude-opus-5-6', ...more });
+      const r = await said(w, 'publish_page', { subject: 'Tides', title: `Tides ${n}`, html: html(`tide ${n}`), personal: [], model: 'unknown', ...more });
       return [/^remix: .*$/m.exec(r)?.[0], (w.raw.prepare('SELECT remix_ok AS ok FROM pages WHERE id = ?').get(/id: (pg_[a-z0-9]+)/.exec(r)![1]!) as { ok: number }).ok];
     };
     const mine = { keep_in_mine: 'only by the link' }, copy = 'may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off';
@@ -88,7 +88,7 @@ describe('spin_off, said apart from who can see it', () => {
 /** What an agent makes a choice for the person of: a question before, or two buttons to choose between. */
 const ASKS = /Everyone, or Spin-offs too|ask (?:the person|them) (?:first|separately|whether|")|want me to|send (?:it|this) to the lounge\?/i;
 describe('a new work is public by default, and nobody is asked first', () => {
-  const work = (more: object): Record<string, unknown> => ({ subject: 'Tides', title: `Tides ${JSON.stringify(more).length}`, html: html('tide'), model: 'claude-opus-5-6', ...more });
+  const work = (more: object): Record<string, unknown> => ({ subject: 'Tides', title: `Tides ${JSON.stringify(more).length}`, html: html('tide'), model: 'unknown', ...more });
   for (const [where, more] of [['where works go to the Lounge by themselves', { LOUNGE_BY_ITSELF: 'on' }], ['where they do not', {}]] as const) {
     const place = () => world({ phone: 1000, rest: 1000 }, { VAULT_SECRET: btoa('7'.repeat(32)), ...more });
     it(`${where}: the tools an agent reads put no question`, async () => {
