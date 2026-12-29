@@ -3,7 +3,7 @@ import type { PageInfo } from './api.js';
 import { REACH, ReachMark } from './Beside.js';
 import { Check, Down, More as Ellipsis } from './icons.js';
 import { backCloses } from './opener.js';
-import { shareLink } from './share.js';
+import { shareLink, xPost } from './share.js';
 import { titleParts } from './titleparts.js';
 
 /*
@@ -12,6 +12,7 @@ import { titleParts } from './titleparts.js';
 const I = ({ children }: { children: JSX.Element | JSX.Element[] }): JSX.Element => <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
 const Chain = (): JSX.Element => <I><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" /></I>;
 const Say = (): JSX.Element => <I><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></I>;
+const Ex = (): JSX.Element => <I><path d="M4.5 4.5h4L19.5 19.5h-4z" /><path d="M19 4.5l-6.1 6.6M11 13.1L5 19.5" /></I>;
 const Story = (): JSX.Element => <I><rect x="6.5" y="3" width="11" height="18" rx="3" /><path d="M12 9v6M9 12h6" /></I>;
 const Pin = (): JSX.Element => <I><rect x="4" y="4" width="6.5" height="6.5" rx="1.75" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.75" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75" /><path d="M16.75 13.5V20M13.5 16.75H20" /></I>;
 const Mail = (): JSX.Element => <I><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M4.5 7.5l7.5 6 7.5-6" /></I>;
@@ -38,7 +39,7 @@ async function drawn(page: PageInfo, cover: string | undefined): Promise<Blob | 
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }
 
-type Way = 'link' | 'home' | 'msg' | 'story' | 'save' | 'more' | 'mail';
+type Way = 'link' | 'home' | 'x' | 'msg' | 'story' | 'save' | 'more' | 'mail';
 export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onClose }: { page: PageInfo; /** Null until it is known. */ url: string | null; /** Only its maker can open it: its link opens as it goes. */ shut?: boolean; /** Theirs is not told to them elsewhere. */ maker?: PageInfo['maker']; /** Puts it on the Home Screen (homescreen.ts); none where the browser cannot. */ onHome?: () => void; onWent: (how: Way) => void; onFail: (line: string) => void; onClose: () => void }): JSX.Element {
   const of = { ...page, maker: page.maker ?? maker } as PageInfo, name = titleParts(page.title).name, [ok, setOk] = useState<Way | null>(null), card = useRef<Promise<File | null> | null>(null), sheet = useRef<HTMLDivElement>(null), [was] = useState(Boolean(shut)), close = useRef(onClose); close.current = onClose;
   const touch = matchMedia('(hover: none)').matches, sheets = typeof navigator.share === 'function', file = (): Promise<File | null> => (card.current ??= drawn(of, page.cover).then((b) => b && new File([b], `${name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'tiffin'}.png`, { type: 'image/png' }), () => null));
@@ -55,6 +56,7 @@ export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onC
   const go: Record<Way, () => void> = {
     link: () => { void (navigator.clipboard?.writeText(at) ?? Promise.reject()).then(() => went('link'), () => onFail(at)); },
     home: () => onHome?.(),
+    x: () => went('x'),
     msg: () => { location.href = `sms:?&body=${encodeURIComponent(`${name} ${at}`)}`; went('msg'); },
     mail: () => { location.href = `mailto:?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(at)}`; went('mail'); },
     story: () => { if (made) given('story', { files: [made], ...(at && navigator.canShare?.({ files: [made], url: at }) ? { url: at } : {}) }); },
@@ -62,12 +64,16 @@ export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onC
     more: () => { void shareLink(navigator, { title: page.title, url: at }).then((d) => { if (d === 'failed') onFail(at); else if (d !== 'cancelled') went(d === 'copied' ? 'link' : 'more'); }); },
   };
   const story = sheets && (!made || navigator.canShare?.({ files: [made] }));
-  const texts = [['msg', <Say />, 'Messages']], tale = story ? [['story', <Story />, 'Story']] : [];
-  const ways: [Way, JSX.Element, string][] = [['link', <Chain />, 'Copy link'], ...(touch ? [...(onHome ? [['home', <Pin />, 'Home Screen'], ...tale, ...texts] : [...texts, ...tale]), ['save', <Down />, 'Save'], ...(sheets ? [['more', <Ellipsis />, 'More']] : [])] : [['mail', <Mail />, 'Email'], ['save', <Down />, 'Save picture']]) as [Way, JSX.Element, string][]];
+  // The phone's own sheet, behind More, has its messages at the top: they stand here where there is no More, so X makes the row no longer.
+  const ex = ['x', <Ex />, 'X'], texts = [ex, ...(sheets ? [] : [['msg', <Say />, 'Messages']])], tale = story ? [['story', <Story />, 'Story']] : [];
+  const ways: [Way, JSX.Element, string][] = [['link', <Chain />, 'Copy link'], ...(touch ? [...(onHome ? [['home', <Pin />, 'Home Screen'], ...tale, ...texts] : [...texts, ...tale]), ['save', <Down />, 'Save'], ...(sheets ? [['more', <Ellipsis />, 'More']] : [])] : [ex, ['mail', <Mail />, 'Email'], ['save', <Down />, 'Save picture']]) as [Way, JSX.Element, string][]];
   return <><button className="share-veil" type="button" aria-label="Close" tabIndex={-1} onClick={onClose} />
     <div className="share" role="dialog" aria-modal="true" aria-label={`Share ${name}`} ref={sheet} tabIndex={-1}>
       <div className="share-card"><i style={{ background: `${page.color}${page.cover ? ` center / cover url("${page.cover}")` : ''}` }} /><div><span><b>{name}</b>{of.maker && <span>{of.maker.name}</span>}</span><img src="/wordmark.png" alt="tiffin" /></div></div>
       {was && <span className="share-who" role="status"><ReachMark at={shut ? 0 : 1} /><b>{REACH[shut ? 0 : 1]}</b></span>}
-      <div className="share-ways">{ways.map(([w, icon, says]) => <button key={w} type="button" data-ok={ok === w ? '' : undefined} disabled={(w === 'save' || w === 'story') && !made || w !== 'save' && w !== 'home' && !url} onClick={go[w]}><span>{ok === w ? <Check /> : icon}</span><b>{says}</b></button>)}</div>
+      <div className="share-ways">{ways.map(([w, icon, says]) => { const inner = <><span>{ok === w ? <Check /> : icon}</span><b>{says}</b></>; return w === 'x' && url
+        // A link of its own, not a window a script opens: never held back as a popup, and a phone may hand it to the X app.
+        ? <a key={w} href={xPost(name, url)} target="_blank" rel="noopener" data-ok={ok === w ? '' : undefined} onClick={go.x}>{inner}</a>
+        : <button key={w} type="button" data-ok={ok === w ? '' : undefined} disabled={(w === 'save' || w === 'story') && !made || w !== 'save' && w !== 'home' && !url} onClick={go[w]}>{inner}</button>; })}</div>
     </div></>;
 }
