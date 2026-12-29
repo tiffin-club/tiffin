@@ -111,3 +111,5 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/visitor.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node tests/bench.e2e.mjs
+        if: ${{ !cancelled() }}

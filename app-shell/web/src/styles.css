@@ -2988,6 +2988,67 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   [data-size='2'] .olds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 56px 52px; }
 }
 
+/* Mine on a wide window (Bench.tsx): the bench stays, the shelf goes by. */
+/* Its months are not drawn until they are near: what they turn out to measure moves nothing. */
+.mshelves[data-bench]:has(.mbench) { overflow-anchor: none; padding: 0; background: var(--deep); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; overscroll-behavior: contain; }
+:root[data-bench] .header > .mark { translate: none; }
+.mshelf.mbench { height: auto; max-width: none; margin: 0; padding: 0 var(--m); display: grid; grid-template-columns: var(--bw) minmax(0, 1fr); column-gap: 48px; align-items: start; overflow-y: clip; }
+.mbench[data-lone] { grid-template-columns: minmax(0, 1fr); }
+.bench { position: sticky; top: 0; min-width: 0; height: 100dvh; padding-top: 96px; }
+.bench-frame { position: relative; height: var(--fh); border-radius: var(--r-hero); overflow: hidden; box-shadow: 0 24px 64px -16px rgb(0 0 0 / .36); }
+.over, .bench-pic, .bench-flat, .bench-far { position: absolute; inset: 0; width: 100%; height: 100%; }
+.over { animation: fade .26s ease-in-out backwards; }
+.over:first-child { animation: none; }
+.bench-far { object-fit: cover; }
+.bench-pic img { position: absolute; left: 50%; top: 0; height: 100%; translate: -50% 0; -webkit-mask: linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent); mask: linear-gradient(90deg, transparent, #000 32px calc(100% - 32px), transparent); }
+.bench-pic img[data-lies] { left: 0; width: 100%; translate: none; object-fit: cover; -webkit-mask: none; mask: none; }
+.bench-wide { position: absolute; left: 50%; top: 0; height: 100%; translate: -50% 0; display: flex; -webkit-mask: linear-gradient(90deg, transparent, #000 28% 72%, transparent); mask: linear-gradient(90deg, transparent, #000 28% 72%, transparent); }
+.bench-wide canvas { flex: none; height: 100%; width: auto; margin-inline: -.5px; }
+.bench-wide canvas:nth-child(2n+1) { scale: -1 1; }
+.bench-light { position: absolute; z-index: -1; left: -6%; top: 40px; width: 112%; height: calc(var(--fh) + 180px); opacity: .3; pointer-events: none; }
+:root:not([data-look='light']) .bench-light { opacity: .4; }
+.bench-light .over { filter: blur(72px) saturate(1.3); }
+.bench-light canvas { width: 100%; height: 100%; object-fit: cover; }
+.bench-in { animation: bench-in .32s var(--ease) backwards; }
+@keyframes bench-in { from { opacity: 0; transform: translateY(8px); } }
+.bench-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; margin-top: calc(20px * var(--v)); }
+.bench-head { display: flex; align-items: center; gap: 4px; }
+.bench-head h2 { min-width: 0; margin: 0; font-size: var(--fs-19); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; }
+.bench-head .pile-more { display: grid; margin: 0; }
+.bench-said { margin: 2px 0 0; font-size: var(--fs-3); line-height: 22px; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bench-got { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0; font-size: var(--fs-8); color: var(--t2); font-variant-numeric: tabular-nums; }
+.bench-got svg + svg { margin-left: 8px; }
+.bench-do { display: flex; gap: 12px; }
+.bench-do button { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: var(--r-full); font-size: var(--fs-4); font-weight: 500; }
+.bench-play { background: var(--t1); color: var(--deep); }
+.bench-change { box-shadow: inset 0 0 0 1px var(--line); }
+.bench-change:hover { background: var(--card); }
+.bench h3 { margin: calc(20px * var(--v)) 0 8px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; }
+.bench h3 em { margin: 0 20px 0 8px; font-style: normal; color: var(--t2); font-variant-numeric: tabular-nums; }
+.bench-strip { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; scroll-snap-type: x proximity; padding-right: 48px; -webkit-mask: linear-gradient(to left, transparent, #000 48px); mask: linear-gradient(to left, transparent, #000 48px); }
+.bench-row { flex: none; scroll-snap-align: start; display: flex; align-items: center; gap: 12px; width: calc(224px * var(--v)); min-height: 80px; padding: 8px; border-radius: var(--r-m); text-align: left; color: inherit; }
+.bench-row:is([data-now], :hover, :focus-visible) { background: light-dark(var(--card), rgb(255 255 255 / .09)); }
+.bench-row > i { flex: none; width: 48px; aspect-ratio: 4 / 5; border-radius: var(--r-s); background: center / cover var(--card); }
+.bench-row span { min-width: 0; }
+.bench-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--fs-8); line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
+.bench-row small { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.bench-row small svg { margin-left: 8px; }
+.bench-shelf { min-width: 0; padding: 96px 0 120px; }
+.bench-hands { display: grid; grid-template-columns: repeat(var(--cs), minmax(0, 1fr)); gap: calc(28px * var(--v)) 16px; }
+.mbench .bench-hands .pile { position: relative; display: block; min-width: 0; --cw: 74%; --ar: 1 / .98; }
+.mbench .pile-hand { margin: 0; }
+.bench-name { display: block; margin-top: 16px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.bench-is { display: flex; align-items: center; gap: 4px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.bench-is svg { width: 12px; height: 12px; }
+.mbench :is(.pile, [data-tr])[data-on] :is(.pile-front, .old-hand > .pile-front) { box-shadow: 0 0 0 3px var(--deep), 0 0 0 5px var(--t1); }
+.mbench .olds { grid-template-columns: repeat(var(--ds), minmax(0, 1fr)); gap: 16px 14px; margin-right: 0; }
+.mbench .olds.same { margin-top: calc(32px * var(--v)); }
+.mbench .mon { contain-intrinsic-size: auto 240px; margin: 0; padding: calc(40px * var(--v)) 0 0; }
+.mbench .mon h3 { font-weight: 500; font-size: var(--fs-11); line-height: 28px; margin-bottom: 12px; }
+.bench-foot { display: flex; justify-content: space-between; padding-top: 32px; }
+.bench-foot > button { position: static; }
+@media (prefers-reduced-motion: reduce) { .over, .bench-in { animation: none; } }
+
 /* Back over the Index and a maker's page wears the work view's glass. */
 .index-back, .maker-close { background: var(--lg-fill, rgb(var(--ink) / .06)); box-shadow: var(--lg-edge, inset 0 0 0 .75px rgb(var(--ink) / .14)); -webkit-backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); }
 .maker-count > span + svg { margin-left: 12px; }
@@ -3169,6 +3230,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 }
 /* Behind a work on its screen is its own colour alone, whichever list it was opened from. */
 .app[data-view]:has(.player-stage, .reel-over) .cube { opacity: 0; }
+/* A version of it that stands over the work a list plays: what is under it is not seen. */
+.app[data-view]:has(.player-stage) .reel-over { opacity: 0; }
 .view-again { left: var(--rim); width: min(264px, calc(100% - 120px - 2 * var(--rim))); bottom: var(--foot); height: calc(56px * var(--q)); border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; text-align: center; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 
 /* Above the hands of Mine, in their margin. */
