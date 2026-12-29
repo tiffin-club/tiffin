@@ -286,7 +286,6 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: var(--rim); width: calc(100px * var(--q)); height: calc(56px * var(--q)); display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
 /* The way to say what to change (Door.tsx): two of their AIs side by side, or the one and a pen where words wait. While one is at it they breathe. */
 .grows { position: absolute; z-index: 42; overflow: hidden; pointer-events: none; }
-.grows.finds { z-index: 8; }
 .app .grows.door > i { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none; }
 .app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
 .app[data-talk] .grows.door > i { opacity: 0; transition: opacity 200ms var(--ease); }
@@ -2896,11 +2895,11 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Mine's filter (spec: filter, found). */
 .filter-button { position: absolute; z-index: 9; left: 19px; bottom: max(28px, var(--safe-bottom)); width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
 .filter-button:is([aria-expanded='true'], [data-asked]) { background: var(--t1); color: var(--deep); }
-.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(max(28px, var(--safe-bottom)) + 68px); padding: 8px 12px 12px; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); color: var(--t1); opacity: 0; visibility: hidden; transform: scale(.9); transform-origin: calc(50% - 148px) calc(100% + 40px); transition: transform .2s var(--ease), opacity .16s, visibility 0s .2s; }
-.finder[data-on] { opacity: 1; visibility: visible; transform: none; transition: transform .24s var(--ease), opacity .14s, visibility 0s; }
-.finder[data-comes] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; transition: none; }
-.finder[data-comes] > * { animation: fade 200ms var(--ease) 120ms backwards; }
-.filter-button[data-grows] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.finder { position: absolute; z-index: 9; left: 16px; right: 16px; bottom: calc(max(28px, var(--safe-bottom)) + 68px); color: var(--t1); visibility: hidden; }
+.finder:is([data-on], [data-goes]) { visibility: visible; }
+/* Its glass and what is in it are cut to one piece while they are drawn out of the button (tray.ts). */
+.finder-glass { position: absolute; inset: 0; border-radius: 28px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: inset 0 0 0 .75px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .16)), 0 12px 40px -8px rgb(0 0 0 / .28); }
+.finder-in { position: relative; padding: 8px 12px 12px; }
 .tn { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 4px; }
 .tn b { font-size: var(--fs-9); line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .clr { flex: none; min-height: 44px; padding: 0 12px; margin: -4px -12px 0 0; font-size: var(--fs-3); font-weight: 500; color: var(--t2); }
@@ -2947,7 +2946,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 [data-size='2'] .old-hand > * { border-radius: 16px; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .filter-button { left: calc(50% - 172px); top: max(var(--safe-top), 28px); bottom: auto; width: 52px; height: 52px; }
-  .finder { left: calc(50% - 220px); right: auto; width: 440px; top: calc(max(var(--safe-top), 28px) + 64px); bottom: auto; transform-origin: calc(50% - 146px) -38px; }
+  .finder { left: calc(50% - 220px); right: auto; width: 440px; top: calc(max(var(--safe-top), 28px) + 64px); bottom: auto; }
   .hits { justify-content: flex-start; gap: 24px; padding-bottom: 24px; }
   .hits h2 { font-size: var(--fs-17); line-height: 44px; }
   .prt { padding-bottom: 40px; }

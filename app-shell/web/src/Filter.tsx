@@ -2,9 +2,9 @@ import { type CSSProperties, type JSX, type ReactNode, useEffect, useLayoutEffec
 import type { Cover, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
 import { Ai } from './Beside.js';
-import { grow, type Growing, spotOf, trayOf } from './grows.js';
 import { backCloses } from './opener.js';
 import { askedFor, type By, CLEAR, type Fact as Known, factsOf, fits, type Group, KINDS, modelsIn, monthOf, nameOfWay, NAMES, ordered, type Sifted, toggled, works } from './sift.js';
+import { TRAY, trayKeys } from './tray.js';
 
 type Fact = Known<Cover>;
 const Sign = ({ d }: { d: ReactNode }): JSX.Element => <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
@@ -38,15 +38,18 @@ export function useSift(covers: readonly Cover[], own: readonly PageInfo[]): Sif
 /** The button at the foot (beside the bar on a wide screen) and the tray it opens: the works stay in sight and answer at once. */
 export function Filter({ sift: { f, set, size, setSize, facts, found }, away: gone = false }: { sift: Sift; /** A work stands over Mine: Escape and back are its own. */ away?: boolean }): JSX.Element | null {
   const [on, setOn] = useState(false), [way, setWay] = useState<Way>('by'), tiles = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), dealt = useRef(way), asked = found !== null;
-  // The button's own glass draws out into the tray, and back into the button as it is put away.
-  const glass = useRef<Growing | null>(null), stood = useRef(on);
+  // The tray is drawn out of its button, and goes back into it; asked for again on the way, it turns round where it is.
+  const runs = useRef<Animation[]>([]), stood = useRef(on);
   useLayoutEffect(() => {
     const b = button.current, t = box.current; if (stood.current === on || !b || !t) return; stood.current = on;
-    glass.current?.drop(); t.removeAttribute('data-comes'); b.removeAttribute('data-grows');
-    const host = b.offsetParent, tray = { ...trayOf(t), round: 28 }, g = on ? grow(b, tray, { ms: 320, look: t, host, name: 'finds', ease: 'cubic-bezier(.2, .8, .2, 1)' }) : grow(t, spotOf(b), { ms: 240, look: t, host, name: 'finds', ease: 'cubic-bezier(.4, 0, .2, 1)', from: tray }); if (!g) return;
-    glass.current = g; (on ? t : b).setAttribute(on ? 'data-comes' : 'data-grows', '');
-    void g.done.then((yes) => { if (!yes) return; t.removeAttribute('data-comes'); b.removeAttribute('data-grows'); g.drop(on ? 80 : 0); if (glass.current === g) glass.current = null; });
+    const was = runs.current[0], at = was ? Number(was.currentTime) : on ? 0 : TRAY.ms; runs.current.forEach((r) => r.cancel()); runs.current = []; t.removeAttribute('data-goes');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !t.animate) return;
+    const of = (e: Element): { x: number; y: number; w: number; h: number } => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, keys = trayKeys(of(t), of(b));
+    t.setAttribute('data-goes', '');
+    const all = ([[t, keys.box], [t.children[0]!, keys.glass], [t.children[1]!, keys.words]] as [Element, Keyframe[]][]).map(([e, k]) => { const r = e.animate(k, { duration: TRAY.ms, fill: 'both' }); r.currentTime = at; r.playbackRate = on ? 1 : -TRAY.ms / TRAY.back; return r; });
+    runs.current = all; all[0]!.onfinish = () => { all.forEach((r) => r.cancel()); if (runs.current === all) runs.current = []; t.removeAttribute('data-goes'); };
   }, [on]);
+  useEffect(() => () => runs.current.forEach((r) => r.cancel()), []);
   // Escape and back put away the tray first, then what it found.
   useEffect(() => (on ? backCloses(() => setOn(false)) : undefined), [on]);
   useEffect(() => (asked ? backCloses(() => set(CLEAR)) : undefined), [asked]);
@@ -71,7 +74,8 @@ export function Filter({ sift: { f, set, size, setSize, facts, found }, away: go
   const has: Record<Way, boolean> = { by: f.by !== 'new', made: f.made.length > 0, see: f.need.length + f.see.length > 0, has: f.has.length > 0, size: false };
   return <>
     <div className="finder" role="dialog" aria-label="Filter" data-on={on ? '' : undefined} inert={!on} ref={box}>
-      <div className="tn"><b role="status">{works(left.length)}</b>{asked && <button className="clr tap" type="button" onClick={() => set(CLEAR)}>Clear</button>}</div>
+      <i className="finder-glass" aria-hidden="true" />
+      <div className="finder-in"><div className="tn"><b role="status">{works(left.length)}</b>{asked && <button className="clr tap" type="button" onClick={() => set(CLEAR)}>Clear</button>}</div>
       <div className="ts" ref={tiles}>
         {way === 'by' && (['new', 'loved', 'played', 'spun', 'long'] as const).map(order)}
         {way === 'made' && modelsIn(facts).map((v) => pick('made', v))}
@@ -79,7 +83,7 @@ export function Filter({ sift: { f, set, size, setSize, facts, found }, away: go
         {way === 'has' && KINDS.map((v) => pick('has', v))}
         {way === 'size' && ([0, 1, 2] as const).map((v) => { const c = [4, 2, 1][v]!; return <button key={v} className="tl tap" type="button" aria-pressed={size === v} onClick={() => setSize(v)}><span className="tl-im gz" style={{ '--c': c } as CSSProperties}>{Array.from({ length: c * c }, (_, i) => first[i]).map((x, i) => <i key={x?.c.tr ?? i} style={x && face(x.c)} />)}</span><b>{['Small', 'Medium', 'Large'][v]}</b></button>; })}
       </div>
-      <div className="tb" role="group" aria-label="Find by">{ASKS.map(([w, name]) => <button key={w} className="tap" type="button" aria-pressed={way === w} data-has={has[w] ? '' : undefined} onClick={() => setWay(w)}>{name}</button>)}</div>
+      <div className="tb" role="group" aria-label="Find by">{ASKS.map(([w, name]) => <button key={w} className="tap" type="button" aria-pressed={way === w} data-has={has[w] ? '' : undefined} onClick={() => setWay(w)}>{name}</button>)}</div></div>
     </div>
     <button className="filter-button tap" ref={button} type="button" aria-label="Filter" aria-expanded={on} data-asked={asked ? '' : undefined} onClick={() => setOn((v) => !v)}>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{on ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M7 12h10M10 17h4" />}</svg>

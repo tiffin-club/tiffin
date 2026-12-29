@@ -8,8 +8,6 @@ export const GROWS = 'cubic-bezier(.37, 0, .63, 1)';
 export interface Growing { /** It stands where it was going. */ done: Promise<boolean>; /** What is left of the way, in ms. */ left: () => number; back: () => void; /** Away at once, or over so many ms. */ drop: (ms?: number) => void }
 
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Where a tray stands once it is up: it is drawn small until then. */
-export const trayOf = (e: HTMLElement): Omit<Spot, 'round'> => { const was = e.style.transform, now = e.style.transition; e.style.transition = 'none'; e.style.transform = 'none'; const r = e.getBoundingClientRect(); e.style.transform = was; e.style.transition = now; return { left: r.left, top: r.top, width: r.width, height: r.height }; };
 const roundOf = (e: Element, r: DOMRect): number => Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.height / 2, r.width / 2);
 /** Where a mark stands now, as it is seen. */
 export const spotOf = (e: Element, of: Element = e): Spot => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, round: /%$/.test(getComputedStyle(of).borderTopLeftRadius) ? Math.min(r.width, r.height) / 2 : roundOf(of, r) }; };

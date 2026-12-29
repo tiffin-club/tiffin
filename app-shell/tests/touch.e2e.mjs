@@ -15,9 +15,9 @@ try {
   // ---- Mine's foot.
   await b.goto(t.BASE + '/'); await b.locator('.tabs button', { hasText: 'Mine' }).click(); await bar(); await b.locator('.filter-button').waitFor(); await b.waitForTimeout(1200);
   const y = await b.evaluate(() => ['.filter-button', '.tabs', '.ix'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.bottom]; })); check(new Set(y.map(String)).size === 1 && y[0][1] === 844 - 34, `the filter, the tabs and the Index on one line, on the home bar ${JSON.stringify(y)}`); await who.shot('foot');
-  await b.evaluate(() => { window.__w = []; (function f() { const e = document.querySelector('.finds'); if (e) window.__w.push(Math.round(e.getBoundingClientRect().width)); requestAnimationFrame(f); })(); });
+  await b.evaluate(() => { window.__w = []; (function f() { const e = document.querySelector('.finder[data-goes] > .finder-glass'); if (e) window.__w.push(Math.round(e.getBoundingClientRect().width)); requestAnimationFrame(f); })(); });
   await b.locator('.filter-button').click(); await b.waitForTimeout(110); await who.shot('filter-grows'); await b.waitForTimeout(600); const w = await b.evaluate(() => window.__w.splice(0)); check(w[0] < 120 && w.at(-1) >= 350 && w.every((x, i) => !i || x >= w[i - 1]), `the button's glass draws out into the tray ${w.join(' ')}`); await who.shot('filter');
-  await b.locator('.filter-button').click(); await b.waitForTimeout(500); const w2 = await b.evaluate(() => window.__w.splice(0)); check(w2[0] > 300 && w2.at(-1) < 90 && !(await b.locator('.finds').count()), `and back into it ${w2.join(' ')}`);
+  await b.locator('.filter-button').click(); await b.waitForTimeout(500); const w2 = await b.evaluate(() => window.__w.splice(0)); check(w2[0] > 300 && w2.at(-1) < 90 && !(await b.locator('.finder[data-goes]').count()), `and back into it ${w2.join(' ')}`);
   // ---- A work with one version, opened from Mine.
   await b.locator('.pile-hand').first().click(); await b.locator('.view-play').waitFor(); await b.waitForTimeout(1500); check(await b.evaluate(() => getComputedStyle(document.querySelector('.cube')).opacity) === '0', 'nothing of Mine shows behind it'); await who.shot('from-mine');
   // ---- Held.
