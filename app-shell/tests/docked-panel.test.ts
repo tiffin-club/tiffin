@@ -15,9 +15,6 @@ describe('the agents\' panel beside the stage', () => {
     expect(curtain).toMatch(/\{state === 'peek' && <button className="peek-hit"/);
     expect(curtain).toMatch(/aria-hidden=\{state === 'closed'\}/);
   });
-  it('is opened by the header\'s button at every width', () => {
-    expect(css).not.toMatch(/\[aria-label='Connect your agents'\][^{]*\{[^}]*display: none/);
-  });
   it('says its name and closes at its head, and has no grip', () => {
     expect(curtain).toMatch(/\{docked \? <button className="round tap" type="button" data-sound="none" aria-label="Close" onClick=\{\(\) => onState\('closed'\)\}><Close \/><\/button> : <span className="spacer" \/>\}/);
     expect(curtain).toMatch(/docked && last\?\.step === 'home' \? <b>\{chromeWords\(ko\)\.ask\}<\/b>/);

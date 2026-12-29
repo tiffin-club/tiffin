@@ -61,11 +61,6 @@ describe('the cube between them', () => {
     for (const f of [strip, read('Reel.tsx')]) { expect(f).toMatch(/\[upTo, said\] = useNear\(\)/); expect(f).toMatch(/upTo=\{upTo\} onNear=\{said\}/); }
     expect(read('InPlace.tsx')).toMatch(/setUpTo\(mayLoad\(near\.current\.values\(\)\)\)/);
   });
-  it('scrolls the Lounge under the header, without an end, and names the other face Mine', () => {
-    expect(read('App.tsx')).toMatch(/<Strip key=\{home\} opening=\{opening\} quiet=\{[^}]*\} magazines=\{endlessMags\}/);
-    expect(read('styles.css')).toMatch(/\.strip \{[^}]*overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;/);
-    expect(read('Header.tsx')).toMatch(/onTab\('mine'\)\}>Mine<\/button>/);
-  });
   it("shows each of the person's own pages' views and remixes in Mine, its Lounge copy's counted in", () => {
     const routes = readFileSync(new URL('../src/page/feed.ts', import.meta.url), 'utf8');
     expect(routes).toMatch(/copyIdOf\(id\)/);

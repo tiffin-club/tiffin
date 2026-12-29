@@ -170,7 +170,7 @@ async function run(W, H, look) {
   if ((await plays()).at !== 0) fail('Home did not lead to the first work');
 
   // Index: every work by its picture, narrowed by what is typed; Back leads to the grid again.
-  await app.locator('.ix').click(); await sleep(500);
+  await app.locator('.menu').click(); await sleep(500); await app.locator('.drawer-find').click(); await sleep(500);
   const all = await app.locator('.index-grid li').count();
   if (!all) fail('Index shows no work');
   await app.locator('.index-find input').fill('zzz-no-such-work'); if (await app.locator('.index-grid li').count()) fail('Find did not narrow the index');

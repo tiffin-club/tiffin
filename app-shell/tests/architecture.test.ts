@@ -22,7 +22,7 @@ const PAIRS = [
 ];
 /** What the screens share with the server: plain functions and tables that reach no binding. */
 const SHARED = [
-  'ask/proposed', 'connector/marks', 'page/repo', 'play/painter.gen',
+  'ask/proposed', 'connector/marks', 'page/kinds', 'page/repo', 'play/painter.gen',
   'sound/bridge', 'sound/catalog', 'sound/synth', 'tongue/key', 'tongue/which',
 ];
 

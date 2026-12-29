@@ -17,7 +17,7 @@
     "tests/given.test.ts",
     "tests/hearing.test.ts",
     "tests/homescreen-app.test.ts",
-    "tests/press.test.ts",
+    "tests/press.test.ts", "tests/drawer.test.ts",
     "tests/kept.test.ts",
     "tests/line-strip.test.ts",
     "tests/lineway.test.ts",

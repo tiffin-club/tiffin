@@ -127,6 +127,7 @@ export const Upright = (): JSX.Element => <I><rect x="7" y="4" width="10" height
 export const Wide = (): JSX.Element => <I><rect x="4" y="7" width="16" height="10" rx="2.5" /></I>;
 /** Every work at once. */
 export const Grid = (): JSX.Element => <I><rect x="4.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="4.5" y="13.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="13.5" width="6" height="6" rx="1.5" /></I>;
+export const Menu = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M5 9h14M5 15h9" /></I>;
 
 export const Lock = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
 /* The work screen on a wide screen (Beside.tsx). */

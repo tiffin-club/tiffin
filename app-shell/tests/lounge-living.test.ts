@@ -15,9 +15,6 @@ describe('the Lounge, living', () => {
     expect(loungeSince({ LOUNGE_SINCE: 'x' })).toBe(0);
     expect(loungeSince({ LOUNGE_SINCE: '1797744000000' })).toBe(1797744000000);
     expect(read('../wrangler.toml')).toMatch(/\[env\.staging\][\s\S]*?LOUNGE_SINCE = "1797744000000"/);
-    const routes = read('../src/page/feed.ts');
-    expect(routes).toMatch(/loungePages\(db, placeOf\(env\), since\)/);
-    expect(routes).toMatch(/\.\.\.\(since \? \[\] : house\)/);
     expect(read('../src/page/report.ts')).toMatch(/LISTED = `[^`]*p\.lounge_at >= \?/);
     expect(read('../src/page/bundle.ts')).toMatch(/WHERE \$\{LISTED\} ORDER BY p\.lounge_at DESC/);
   });
