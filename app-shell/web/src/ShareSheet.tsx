@@ -3,6 +3,8 @@ import type { PageInfo } from './api.js';
 import { REACH, ReachMark } from './Beside.js';
 import { Check, Down, More as Ellipsis } from './icons.js';
 import { backCloses } from './opener.js';
+import { useDragToClose } from './drag-close.js';
+import { useFalls } from './falls.js';
 import { shareLink, xPost } from './share.js';
 import { titleParts } from './titleparts.js';
 
@@ -41,12 +43,13 @@ async function drawn(page: PageInfo, cover: string | undefined): Promise<Blob | 
 
 type Way = 'link' | 'home' | 'x' | 'msg' | 'story' | 'save' | 'more' | 'mail';
 export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onClose }: { page: PageInfo; /** Null until it is known. */ url: string | null; /** Only its maker can open it: its link opens as it goes. */ shut?: boolean; /** Theirs is not told to them elsewhere. */ maker?: PageInfo['maker']; /** Puts it on the Home Screen (homescreen.ts); none where the browser cannot. */ onHome?: () => void; onWent: (how: Way) => void; onFail: (line: string) => void; onClose: () => void }): JSX.Element {
-  const of = { ...page, maker: page.maker ?? maker } as PageInfo, name = titleParts(page.title).name, [ok, setOk] = useState<Way | null>(null), card = useRef<Promise<File | null> | null>(null), sheet = useRef<HTMLDivElement>(null), [was] = useState(Boolean(shut)), close = useRef(onClose); close.current = onClose;
+  const of = { ...page, maker: page.maker ?? maker } as PageInfo, name = titleParts(page.title).name, [ok, setOk] = useState<Way | null>(null), card = useRef<Promise<File | null> | null>(null), sheet = useRef<HTMLDivElement>(null), none = useRef<HTMLElement>(null), [was] = useState(Boolean(shut)), close = useRef(onClose); close.current = onClose;
   const touch = matchMedia('(hover: none)').matches, sheets = typeof navigator.share === 'function', file = (): Promise<File | null> => (card.current ??= drawn(of, page.cover).then((b) => b && new File([b], `${name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'tiffin'}.png`, { type: 'image/png' }), () => null));
   // The picture is made as the sheet comes up: a phone hears a share only in the press itself.
   const [made, setMade] = useState<File | null>(null);
   useEffect(() => { let is = true; void file().then((f) => { if (is) setMade(f); }); return () => { is = false; }; }, []);
   useEffect(() => backCloses(() => close.current()), []);
+  useDragToClose(sheet, none, () => close.current()); useFalls(sheet, 320);
   // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
   useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus(); }; }, []);
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);

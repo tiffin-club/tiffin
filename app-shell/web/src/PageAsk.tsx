@@ -1,6 +1,7 @@
 import { useEffect, useRef, type JSX } from 'react';
 import { Face } from './AskTalk.js';
 import { nameOf } from './madeby.js';
+import { useFalls } from './falls.js';
 import { backCloses } from './opener.js';
 import { STANDS_MS } from './PhoneAsk.js';
 
@@ -26,6 +27,7 @@ export function PageAsk({ words, label, status, ai, gone, others, sending, error
   // It stands anew when what its button does is another thing, or another's.
   const is = `${status} ${ai} ${gone}`, stood = useRef({ is: '', since: 0 }); if (stood.current.is !== is) stood.current = { is, since: performance.now() };
   const press = (f: () => void) => (): void => { if (standing(stood.current.since, performance.now())) f(); };
+  useFalls(sheet);
   useEffect(() => { const was = document.activeElement; sheet.current?.focus({ preventScroll: true }); return () => { if (was instanceof HTMLElement) was.focus({ preventScroll: true }); }; }, []);
   useEffect(() => backCloses(() => cancel.current()), []);
   const busy = useRef(sending); busy.current = sending;

@@ -1253,6 +1253,9 @@ body[data-player-full] { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil, .more-menu[data-details] > * { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
 .comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--card); color: var(--t1); animation: sheet-up 640ms var(--sheet, var(--ease)) both; overscroll-behavior: contain; }
+/* A sheet on its way out (falls.ts): a likeness of it, that nothing presses. */
+[data-falls] { animation: none !important; pointer-events: none !important; }
+[data-falls] * { animation: none !important; transition: none !important; }
 :root[data-shell='screen'] .comments { position: absolute; }
 /* Dragged down (sheet.ts): it follows the finger by translate alone, selects and presses nothing, and settles on Vaul's curve. */
 .comments[data-drag] { user-select: none; -webkit-user-select: none; animation: none; }
@@ -1272,6 +1275,8 @@ body[data-player-full] { overflow: hidden; }
 .comments[data-under] { --in: 20px; width: 100%; }
 @media (min-width: 600px) { .comments[data-under] { --in: max(32px, 50% - 320px); } }
 .comments[data-under] .c-list { padding: 0 var(--in) 12px; }
+/* Taken up by its handle (raise.ts) the sheet is laid out whole and stands low; the line to write on stays at its foot. */
+.comments[data-under] .c-compose { position: relative; background: var(--card); }
 .comments[data-under] .c-compose { padding-inline: var(--in); padding-top: 12px; padding-bottom: max(24px, calc(var(--safe-bottom) + 6px)); }
 .comments[data-under][data-keys] .c-compose { padding-bottom: 12px; }
 .c-grip { flex: none; height: 32px; margin-top: 0; display: block; position: relative; touch-action: none; }

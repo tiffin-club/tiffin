@@ -6,6 +6,8 @@ import { lift } from './keyboard.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
 import { useDragToClose } from './drag-close.js';
+import { useFalls } from './falls.js';
+import { useRaise } from './raise.js';
 import { draftOf, keepDraft, saidOf } from './draft.js';
 
 /*
@@ -31,7 +33,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const [draft, setDraft] = useState(() => drafts.get(page.id) ?? draftOf(saidOf(page.id)));
   useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); keepDraft(saidOf(page.id), draft); }, [draft]);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
-  const field = useRef<HTMLInputElement>(null), [tall, setTall] = useState(false), from = useRef(0);
+  const field = useRef<HTMLInputElement>(null), [tall, setTall] = useState(false);
   const panel = useRef<HTMLElement>(null);
   // The ⋮ menu of one comment, and a report armed in it (two taps, report.ts).
   const [menu, setMenu] = useState<string | null>(null);
@@ -40,6 +42,8 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const list = useRef<HTMLDivElement>(null);
   // Down with the finger to close, as the grip says (sheet.ts); the × and Escape stay.
   useDragToClose(panel, list, onClose, docked);
+  useFalls(panel, undefined, !docked);
+  const grip = useRaise(panel, tall, setTall, () => field.current?.blur());
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
   useEffect(() => { setArmed(false); }, [menu]);
@@ -158,7 +162,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
     {!docked && <button className={under ? 'veil under tap' : 'veil tap'} type="button" aria-label={under ? 'Back to the work' : 'Close'} onClick={onClose} />}
     {under && <button className="c-work" type="button" aria-label="Back to the work" data-on={tall ? '' : undefined} tabIndex={tall ? 0 : -1} aria-hidden={!tall} style={{ background: `${page.color} center / cover${page.cover ? ` url("${page.cover}")` : ''}` }} onClick={onClose} />}
     <section ref={panel} className="comments" role={docked ? 'complementary' : 'dialog'} aria-label="Comments" data-docked={docked ? '' : undefined} data-bare={bare ? '' : undefined} data-under={under ? '' : undefined} data-tall={under && tall ? '' : undefined}>
-      {under ? <button className="c-grip" type="button" aria-label={tall ? 'Comments, lower' : 'Comments, higher'} onPointerDown={(e) => { from.current = e.clientY; }} onPointerMove={(e) => { if (from.current - e.clientY > 24) { from.current = -Infinity; setTall(true); } }} onClick={() => { if (from.current === -Infinity) return; if (tall) field.current?.blur(); setTall(!tall); }}><i className="sheet-grip" aria-hidden="true" /></button> : !docked && <i className="sheet-grip" aria-hidden="true" />}
+      {under ? <button className="c-grip" type="button" aria-label={tall ? 'Comments, lower' : 'Comments, higher'} {...grip}><i className="sheet-grip" aria-hidden="true" /></button> : !docked && <i className="sheet-grip" aria-hidden="true" />}
       {!bare && !under && <div className="c-head"><b>Comments</b><span>{thread && thread.count > 0 ? thread.count : ''}</span>
         <button className="tap c-x" type="button" aria-label="Close" onClick={onClose}><Close /></button></div>}
       {docked && !bare && <p className="c-of">{page.title}</p>}
