@@ -1,3 +1,5 @@
+import { SPRINGS, way, type Way } from './motion.js';
+
 /**
  * The faces of one cube (owner 2026-12-20, final): the Lounge on the front, the person's Profile ('mine') on the face to
  * its right, as the pill reads left to right. Switching turns the cube a quarter about its vertical axis. Restored from
@@ -38,6 +40,16 @@ export function cubeMs(dist: number, v: number | undefined, w: number): number {
  */
 export const cubeTransform = (rest: boolean, deg: number): string => (rest ? 'none' : `translateZ(-50cqw) rotateY(${deg}deg)`);
 export const faceTransform = (rest: boolean, on: boolean, slot: Slot): string => (rest && on ? 'none' : `rotateY(${faceAngle(slot)}deg) translateZ(50cqw)`);
+/** How light a face is with the cube at an angle: whole where it faces the person, .6 a quarter away. */
+export const SIDE = .6;
+export const lightOf = (slot: Slot, deg: number): number => 1 - (1 - SIDE) * clamp(Math.abs(deg + faceAngle(slot)) / 90, 0, 1);
+
+/** The cube on its way to an angle: from where it is at the speed it has, if it was going already. */
+export interface Turn { way: Way; since: number; to: number }
+export const turnTo = (to: number, was: Turn | null, stood: number, now: number): Turn => {
+  const t = was ? now - was.since : 0;
+  return { way: way(was ? was.way.at(t) : stood, to, SPRINGS.cube, was ? was.way.speed(t) : 0), since: now, to };
+};
 /** A face loads its pages when it is on, or while the cube turns; at rest, the face turned away holds no page off screen. */
 export const framesOn = (on: boolean, rest: boolean): boolean => on || !rest;
 
