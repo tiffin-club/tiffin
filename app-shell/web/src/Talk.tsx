@@ -8,7 +8,8 @@ import { draftOf, keepDraft, MOST } from './draft.js';
 import { givenOf, keepGiven } from './given.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
 import { Face, Faces, first } from './Faces.js';
-import { Said, Yours, type GuestTalk } from './Guest.js';
+import { Who } from './Beside.js';
+import { Others, Said, Yours, type GuestTalk } from './Guest.js';
 import { sayDraws, sayGoes } from './grows.js';
 import { layOver } from './inplace.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
@@ -73,7 +74,9 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const state = going || !last ? 'told' : stateOf(last, ais), app = (going && !(last && isOpen(last)) ? to : last?.app ?? last?.told?.app ?? last?.for ?? to) ?? ais[0]?.name ?? null, who = app && nameOf(app), open = last && isOpen(last) && !going;
   /** Who the next words go to: over what is open, the AI that has it, until they turn to another. */
   const [turned, setTurned] = useState(false), aim = open && over && !turned ? app : to;
-  const grown = mode === 'type' ? (tall - 1) * 24 + (files.length || second ? 72 : 0) : 0, z = talkAt(size[0], size[1], { mode, room: over, full, keys, grown });
+  const grown = mode === 'type' ? (tall - 1) * 24 + (files.length || second ? 72 : 0) : 0, z = talkAt(size[0], size[1], { mode, room: over, full, keys, grown, rows: guest && (mode === 'type' || mode === 'yours') ? guest.others.length + (mode === 'yours' ? 1 : 0) : undefined }), shift = z.across ? Math.round((z.x - (z.big ? 40 : 8) - size[0]) / 2) : 0;
+  // The work stands in the middle of what the column leaves it.
+  useEffect(() => { const s = document.documentElement.style; if (shift) s.setProperty('--tk-shift', `${shift}px`); else s.removeProperty('--tk-shift'); return () => { s.removeProperty('--tk-shift'); }; }, [shift]);
 
   // On the keys. Where the window itself shrinks to them (a Home Screen app), the work keeps the height it had, under them: it is not laid out anew.
   useEffect(() => {
@@ -187,7 +190,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
   const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), asks = Boolean((pass && to) || undo || chips.length || noticed || pairs);
   const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
-  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-asks={asks && !row && !called ? '' : undefined} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
+  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-asks={asks && !row && !called ? '' : undefined} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-across={z.across ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />
     {voice.sheet}
@@ -210,7 +213,8 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     {(mode === 'speak' || mode === 'sure') && <>
       <p className="tk-words" dir="auto" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>
       <button className="tk-cancel tap" type="button" aria-label="Do not send" data-on={hold === 'back' ? '' : undefined} onClick={back}><Close /></button></>}
-    {mode === 'yours' && guest?.said && <Said words={guest.said} onEdit={() => { setText(guest.said!); setMode('type'); }} />}
+    {guest && z.across && mode !== 'room' && <div className="tk-of"><h2 dir="auto">{title}</h2>{guest.of.maker && <span><Who name={guest.of.maker.name} picture={guest.of.maker.picture} />{guest.of.maker.name}</span>}{guest.of.subtitle && <p dir="auto">{guest.of.subtitle}</p>}</div>}
+    {guest && (mode === 'yours' || (mode === 'type' && guest.others.length > 0 && !(keys && size[1] - keys < 420))) && <div className="tk-lines" role="group" aria-label="What people would change">{mode === 'yours' && guest.said && <Said words={guest.said} onEdit={() => { setText(guest.said!); setMode('type'); }} />}<Others of={guest.others} /></div>}
     {mode === 'type' && !guest && (row && others?.length ? <div className="tk-picks tk-row"><Seconds list={others} onPick={put} /></div> : <>
       <Faces wide={z.w} called={called ? at : null} onKeep={keep} faces={[...(called ? called.ais : first(mates ?? ais, aim)).map((a) => ({ key: a.name, name: a.name, says: 'says' in a ? mateSays(a as Mate) : nameOf(a.name), on: a.name === aim, noticed: Boolean(a.noticed), pick: () => turnTo(a.name, called ? called.rest : text) })),
         ...(called ? [] : off.map((l) => ({ key: l.id, name: l.name, says: `Connect ${l.name}`, off: true, pick: onConnect })))]} />

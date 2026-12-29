@@ -3,6 +3,7 @@ import { gateFaults } from './gate.js';
 import { lookAt, machineFaults, oneLine, smokeAt, type Look } from './critic.js';
 import { keepable, stopsOf, verdictOf, type Gates } from './verdict.js';
 import { orderFaults, type Spec } from './order.js';
+import { roomFor, type MembershipEnv } from '../membership/tier.js';
 import { looksADay, spendLook } from './held.js';
 import { cachedLook, keepLook, lookKey } from './looks.js';
 import type { MeterEnv } from './meter.js';
@@ -57,6 +58,7 @@ export const playedBy = (_by: string): Hold => 'block';
  */
 const UNSEEN = {
   person: 'kept without being played first: this person\'s pages were played as often as they may be in one day',
+  month: 'kept without being played first: this person\'s works were played as often as they may be this month, or weigh more together than they may. It plays by its link; its check, and the Lounge, wait until there is room',
   silent: 'kept without being played first: tiffin\'s own browser gave no answer for it (it has no GPU, so a heavy 3D work can be too slow for it and quick on a phone). tiffin tries it again by itself, and page_status says how it went',
 };
 const OPEN_IT = '; nothing is known to be wrong with it, so change nothing for this: ask the person to open it on their phone and see that it plays';
@@ -76,13 +78,14 @@ export interface Played { /** What the look and the text show of slop on a page 
  * 2. an upload looked at before (the same html and files, src/make/looks.ts) reuses that look and spends none;
  * 3. the phone is played first, alone, and the other screens only when it plays (src/make/critic.ts LookAsk).
  */
-export async function played(env: CSideEnv & MeterEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person, ask: { /** Already counted in the person's day: another try at the same page. */ paid?: boolean; /** Told what the phone saw where it plays, before the other screens are played. */ phone?: (p: Played) => void } = {}): Promise<Played> {
+export async function played(env: CSideEnv & MeterEnv & MembershipEnv, person: string, html: string, files: readonly LookFile[], box = 'publish-' + person, ask: { /** Already counted in the person's day: another try at the same page. */ paid?: boolean; /** Told what the phone saw where it plays, before the other screens are played. */ phone?: (p: Played) => void } = {}): Promise<Played> {
   const unlooked = verdictOf({ html, look: null });
   if (!env.CSIDE) return { faults: [], looked: false, gates: unlooked, devices: devicesOf(null) };
   if (unlooked.g1 === 'fail' || unlooked.g2 === 'fail') return { faults: unlooked.says.map((says): Fault => ({ code: 'LOOK', at: 'phone', says })), looked: false, gates: unlooked, devices: devicesOf(null) };
   const hash = await lookKey(html, files);
   const before = await cachedLook(env.DB, hash);
   if (before) return { ...before, reused: true };
+  if (!ask.paid && !(await roomFor(env, person))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.month + OPEN_IT, over: true, devices: devicesOf(null) };
   if (env.DB && !ask.paid && !(await spendLook(env.DB, person, looksADay(env)))) return { faults: [], looked: false, gates: unlooked, unseen: UNSEEN.person + OPEN_IT, over: true, devices: devicesOf(null) };
   // Where the whole look did not answer, the smoke plays it once for what is never kept (src/make/critic.ts smokeAt).
   const look: Look | null = await lookAt(env, box, html, files, { rest: (phone) => keepable(verdictOf({ html, look: phone }), phone), phone: (phone) => ask.phone?.(judged(html, files, phone)) }) ?? await smokeAt(env, box, html, files);

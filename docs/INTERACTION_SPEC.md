@@ -52,6 +52,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    it is the field again, and the field's place is *Make yours* with three AIs. One press copies the line, hangs the cloth with where to paste it, and opens that AI 1.32 s later, only if the copy went
    through. The same line is copied for as long as it lives; past its time the press makes a new one. When their AI takes it the cloth goes up and the talk is there; after 20 s *Add the file* is under it. Their version
    plays in place of the work, and only then is there *Sign in to keep it*: a sign-in keeps it in one step.
+   Opened by its link the work is alone on the screen, with every touch. After two touches (a mouse: 160 px over it is one) and 0.5 s of rest the way back, the ⋯ and the pen come, the pen with the faces of the two most
+   liked who said something; a touch makes them marks, and after 3.6 s they stay marks. Tab brings them at once. In a wide window the words have a column at the right and the work moves to the middle of the rest.
+   Over a version of theirs the work it came from is beside it: held (or pressed by a key), it is seen in its place.
 3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work

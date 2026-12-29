@@ -7,7 +7,7 @@ import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from '.
 /*
  * A change an app sends to a page someone else can reach lands by itself once its check passes (2026-12-28, opt-out as
  * a new work's way to the Lounge is, src/page/byitself.ts): the person is not asked to approve every fix. It waits for
- * their yes (Everyone, CONTEXT.md) only where the person asked to look at this change first, or where the change
+ * their yes (Everyone, CONTEXT.md) only where the person asked to look at this change first, or at every change (`changesWait`), or where the change
  * brings something of somebody's own — what its agent said in `personal`, and what tiffin reads in it that the work did
  * not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *
@@ -33,6 +33,10 @@ export async function needsWord(env: Env, p: Row & { link_gen: number }, by: str
   if (!by.startsWith('app:') || !(await reached(env.DB, p))) return false;
   return hold;
 }
+
+/** Whether every change an app sends to a work of theirs waits for their yes: their own word, once for all of them (`hold` says it of one). */
+export const changesWait = async (db: D1Database, person: string): Promise<boolean> => (await db.prepare('SELECT changes_wait FROM people WHERE id = ?').bind(person).first<{ changes_wait: number }>())?.changes_wait === 1;
+export const setChangesWait = async (db: D1Database, person: string, on: boolean): Promise<void> => { await db.prepare('UPDATE people SET changes_wait = ? WHERE id = ?').bind(on ? 1 : 0, person).run(); };
 
 /** A change that waits, as its owner is told of it: what it says, whose it is, and what it is seen against (a version, or the change under it). */
 export interface Kept { change: string; said?: string; app?: string; /** What its maker said made it, and at which level; when it came; and its front, where it has one of its own. */ model?: string; thinking?: string; at?: number; picture?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }

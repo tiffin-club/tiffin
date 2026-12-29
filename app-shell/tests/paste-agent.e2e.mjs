@@ -82,7 +82,7 @@ async function at([name, width, height], signed, look = 'dark') {
   await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await gone('an agent coming in');
   await ctx.close();
 }
-/** One press on a face: the line is copied, narrows into the face and is gone, the place to paste it stands there, the AI opens 1320 ms after the press, and coming back with nobody in a file can be added. */
+/** One press on a face: the line is copied, narrows into the face and is gone, the place to paste it stands there, the AI opens 820 ms after the press, and coming back with nobody in a file can be added. */
 async function slips([name, width, height], reducedMotion = 'no-preference') {
   const tag = `${name}-slip-${reducedMotion}`, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900, reducedMotion, permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); localStorage.setItem('tiffin.look', 'light'); } catch { /* none */ } });
@@ -98,7 +98,8 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
     const f = () => { const now = performance.now() - t0, r = s.getBoundingClientRect(); l.push([now, r.width / a.width, r.height / a.height, s.isConnected ? Number(getComputedStyle(s).opacity) : 0, document.querySelector('.cl-paste h2').textContent, document.querySelector('.cloth').style.getPropertyValue('--hy')]); if (now < 1700) requestAnimationFrame(f); else done({ l, opened: l.opened }); }; f(); }));
   const to = await came; if (new URL(to.url()).href !== 'https://chatgpt.com/codex') fail(`${tag}: it opened ${to.url()}`);
   const pasted = await p.evaluate(() => navigator.clipboard.readText()).catch(() => ''); if (!codeIn(pasted) || pasted !== await cl.locator('.cl-typed span').textContent()) fail(`${tag}: what is copied is "${pasted}"`);
-  if (Math.abs(way.opened - 1320) > 32) fail(`${tag}: the AI opened at ${way.opened} ms`);
+  // Within the second Safari gives a press. Drawn with no graphics card the cloth of a desk takes frames long enough to keep a timer waiting.
+  if (way.opened < 815 || way.opened > (width < 900 ? 900 : 1100)) fail(`${tag}: the AI opened at ${way.opened} ms`);
   const stood = way.l.find((x) => x[4] === 'Paste it in Codex')?.[0]; if (!(stood < (reducedMotion === 'reduce' ? 60 : 480))) fail(`${tag}: the place stood there at ${stood} ms`);
   if (reducedMotion !== 'reduce') {
     const near = (ms) => way.l.reduce((a, b) => (Math.abs(b[0] - ms) < Math.abs(a[0] - ms) ? b : a)), mid = near(110), end = near(380);

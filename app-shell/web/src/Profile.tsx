@@ -122,6 +122,7 @@ export function Profile(p: ProfileProps): JSX.Element {
             {p.me.onlyMe !== undefined && <Turn label="To the Lounge" was={!p.me.onlyMe} set={(on) => api.onlyMe(!on)} onChanged={p.onChanged} onSay={p.onSay} />}
             {p.me.spins !== undefined && <Turn label="Spin-offs" was={p.me.spins} set={api.spins} onChanged={p.onChanged} onSay={p.onSay} />}
             <SpinAll onSay={p.onSay} />
+            {p.me.changesWait !== undefined && <><h2>Changes to your works</h2><Turn label="Wait for my yes" was={p.me.changesWait} set={api.changesWait} onChanged={p.onChanged} onSay={p.onSay} /></>}
           </> : (p.me.google || p.me.test) && <div className="pf-group">
             {p.me.google && <Row icon={<GoogleG />} label="Continue with Google" chevron={false} onClick={() => location.assign('/auth/google/start')} />}
             {p.me.test && <Row label="Continue as a test person" chevron={false} onClick={p.onTest} />}
