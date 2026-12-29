@@ -23,6 +23,8 @@ export const DATA = 'data';
  * in a list gave up checking for a page it had already sent). No file of a page can have it either.
  */
 export const LINK = 'link';
+/** The name `file` takes for what the page says line by line, and its words in other tongues (src/tongue/sent.ts). */
+export const TRANSLATIONS = 'translations';
 
 type Env = LinkEnv & { DB: D1Database; R2: R2Bucket };
 export interface Source {
@@ -47,7 +49,7 @@ export const readable = (type: string | null): boolean => !!type && (/^text\//.t
 export const wholeOf = (whole: string): { text: string; from: number; to: number; of: number } => ({ text: whole, from: 0, to: whole.length, of: whole.length });
 
 /** From `offset`, what one answer carries, never cut between the two halves of one character; null past the end. */
-function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
+export function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
   if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return null;
   let to = Math.min(whole.length, offset + PIECE);
   if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;

@@ -78,11 +78,12 @@ describe('get_model_guide and kind guide', () => {
 });
 
 describe('the translation platform fact', () => {
-  it('is one line in /mcp/skill, /llms.txt and get_model_guide: who translates a work, and what stands as it was written', () => {
+  it('is one line in /mcp/skill, /llms.txt and get_model_guide: what opens a work in its viewer\'s language, and what stands as it was written', () => {
     for (const text of [skillText(AT), openText(AT), modelGuide().said]) {
       expect(text).toContain(TRANSLATION_FACT);
       expect(text).toMatch(/a viewer's own browser may translate its DOM text/);
-      expect(text).toMatch(/text in pictures or drawn once, and what is under/);
+      expect(text).toMatch(/opens in its viewer's language, in every browser, where translations holds its lines in it/);
+      expect(text).toMatch(/text in pictures, and what is under/);
       expect(text).toMatch(/\[translate="no"\] or \.notranslate, stays as written/);
     }
     expect(modelGuide().translation).toBe(TRANSLATION_FACT);

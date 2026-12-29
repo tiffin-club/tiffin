@@ -122,7 +122,10 @@ up themself.
 _Avoid_: inbox, saved items
 
 **Translation**:
-A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
+A work's words as somebody reads them in their own tongue. The agent that made the work sends them with it, or after (`translations` on publish_page and update_page, src/tongue/sent.ts): the work's own lines, and what each is in another tongue. tiffin keeps them beside the work and puts them over its own as it plays, so one link opens in its viewer's tongue at once, in every browser, and tiffin asks no model for it. They pass the checks the work's own words pass.
+A tongue is shown while no more than one line in five has no words in it: below that the work plays as it was written, whole. They follow it line by line as it changes, a number in a line being a place, and come back with an earlier version; the agent is told the lines that have none.
+Its first screen, which stands in its place until it has drawn, is shot with those words over it too (src/tongue/front.ts): as they are sent, or as the first person opens it in that tongue. It is its cover for who reads that tongue, in the Lounge and on its link, with its name in the tab. A picture its maker chose is one for all, and so is what another site shows of the link.
+A tongue nobody sent is the viewer's own browser's to translate.
 A work in a frame is out of its reach, so as it plays it tells the app its lines, and what the browser makes of them is put over its own (web/src/translator.ts).
 A browser does it in one of two ways, and a work takes the one that is there first. Its title and its one line follow too.
 One is its translation of the page, which Chrome offers as a page opens, or does at once where the person has chosen that. A browser goes by the tongue a page says it is in as it is parsed,
@@ -131,8 +134,7 @@ The browser's maker is sent them, as with any page the person has it translate; 
 The other is a translator of its own on the device (Chrome's and Edge's `Translator`), with nothing sent anywhere. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
 Firefox reads into the frame by itself, and translates the page with its own button once the page says its tongue. A browser with none of these, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
-Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
-Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
+Where `TRANSLATES` is on (set nowhere now), tiffin makes what its maker did not send, beside the work, once for everyone who opens it:
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
@@ -198,7 +200,9 @@ _Avoid_: widget, artifact, chart (it is any of these)
 **Sound**:
 A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
 tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
-(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In an AI app's chat it starts silent, and
+(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In the app the one work on
+the screen is heard, from the first touch anywhere in the app, in the Lounge as in the whole screen, and one switch turns them all off
+(web/src/sound/heard.ts, owner 2026-12-28). In an AI app's chat it starts silent, and
 the card's one button turns it on (owner 2026-12-28): the platform's to do, so a page carries nothing for it. A connected agent is told so
 (SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
 started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
