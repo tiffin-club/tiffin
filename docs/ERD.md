@@ -86,6 +86,7 @@ erDiagram
   page_prints ||--o{ page_print_keys : "found by"
   pages ||--o| page_terms : "what its upload said"
   pages ||--o{ page_open_sources : "stands on"
+  people ||--o{ open_source_keepers : "keeps"
   pages ||--o| starter_pages : "picked as a template"
   tiffins ||--o{ handoffs : "sent a person to its store"
   forks ||--o{ handoffs : "the tap came through"
@@ -141,6 +142,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `page_print_keys` | `h`, `print_id` | the first values of a print's sample, by which near prints are found |
 | `page_terms` | `page_id`, `commerce`, `provenance`, `for_whom`, `at`, `repo`, `open_source`, `slides`, `slides_at`, `slides_ok` | what an upload said of a page beside the page (src/page/terms.ts): what it sells (`commerce`, JSON) and whose work and money is in it (`provenance`, JSON), both said in its Details; `for_whom`: the brief it was made to, read back by its owner's own agent alone and never shown; `repo`: the GitHub repository it is built from (src/page/repo.ts), linked in its Details and told to the AI of whoever goes on from it; `open_source`: the open source it stands on (JSON, `[{name, url, license?}]`), named in its Details and carried on to its spin-offs; `slides`: how many slides it has and their size (JSON, `{count, width, height}`, src/page/slides.ts), carried on too; `slides_at`: the page's `updated_at` they were last shot for, and `slides_ok` whether each opened by its number then, which is when it is shown as slides |
 | `page_open_sources` | `page_id`, `url`, `name`, `license`, `pos`, `at` | one open source project a page stands on, by its address in lower case (src/page/opensource.ts): the same list as `page_terms.open_source`, normalised so a page is found by what it is built with (the reverse index; `url` is indexed); `name` as its maker called it, `license` as the work states it (NULL where not said), `pos` its place in the list; a spin-off keeps its original's list, merged by address |
+| `open_source_keepers` | `url`, `person_id`, `github_id`, `login`, `repo_id`, `says`, `at`, `asked_at` | who keeps an open source project (src/page/keeper.ts): the person GitHub said administers or maintains the repository, one a project; `url` as in `page_open_sources`, `github_id` and `login` their account there, `repo_id` the repository's number, `says` what they say of it, `at` since when, `asked_at` when GitHub last said so: past 90 days it is not shown |
 | `starter_pages` | `page_id`, `rank`, `at` | a page someone at tiffin picked as a template (src/page/remix.ts): Profile → Templates lists the first eight that are up and whose maker allows spin-offs (`pages.remix_ok`), by `rank` |
 | `alignment` | `id`, `track_id`, `who`, `text`, `page_id`, `state`, `made_at` | a line between the curator and the person about one tiffin |
 | `marks` | `page_id`, `person_id`, `kind`, `at` | a like, favorite or report |

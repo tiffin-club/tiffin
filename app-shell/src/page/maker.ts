@@ -3,6 +3,7 @@ import { HELD } from './report.js';
 import { paidFor } from './terms.js';
 import { slidesFor } from './slides.js';
 import { sourceKey } from './opensource.js';
+import { keeperOf, type Keeper } from './keeper.js';
 import { shownName, shownPicture } from '../account/shown.js';
 import { LOOP_FILE } from './shots.js';
 
@@ -74,14 +75,15 @@ export async function followedOf(db: D1Database, person: string, ids: string[]):
 }
 
 /** What stands on one open source project in the Lounge: the project by the name most of them call it, and its works, the latest first. */
-export interface Built { url: string; name: string; pages: { id: string; title: string; color: string; subtitle?: string; cover?: string; paid?: string; tr: string; tiffin: string; maker?: { name: string; picture: string } }[] }
+export interface Built { url: string; name: string; /** Who keeps it, shown on GitHub (keeper.ts). */ keeper?: Keeper; /** The work that leads: the keeper's own latest, or the most loved. */ lead?: string; pages: { id: string; title: string; color: string; subtitle?: string; cover?: string; paid?: string; tr: string; tiffin: string; maker?: { name: string; picture: string } }[] }
 
-export async function builtWith(db: D1Database, url: string, place = '', since = 0): Promise<Built> {
+export async function builtWith(db: D1Database, url: string, place = '', since = 0, asker: string | null = null): Promise<Built> {
   const key = sourceKey(url);
-  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, p.color, p.cover, p.track_id AS tr, t.subject, s.name, ${shownName('a')} AS maker, ${shownPicture('a')} AS picture FROM page_open_sources s JOIN pages p ON COALESCE(p.copy_of, p.id) = s.page_id JOIN tracks t ON t.id = p.track_id LEFT JOIN people a ON a.id = p.made_by
+  const rows = (await db.prepare(`SELECT p.id, p.title, p.subtitle, p.color, p.cover, p.track_id AS tr, t.subject, s.name, p.made_by, (SELECT COUNT(*) FROM marks m WHERE m.page_id IN (p.id, p.copy_of) AND m.kind = 'like') AS likes, ${shownName('a')} AS maker, ${shownPicture('a')} AS picture FROM page_open_sources s JOIN pages p ON COALESCE(p.copy_of, p.id) = s.page_id JOIN tracks t ON t.id = p.track_id LEFT JOIN people a ON a.id = p.made_by
       WHERE s.url = ? AND p.lounge_at IS NOT NULL AND p.lounge_at >= ? AND p.place = ? AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.take_of IS NULL AND p.id NOT IN (${HELD}) ORDER BY p.lounge_at DESC LIMIT 60`)
-    .bind(key, since, place).all<{ id: string; title: string; subtitle: string | null; color: string; cover: string | null; tr: string; subject: string; name: string; maker: string | null; picture: string | null }>()).results;
+    .bind(key, since, place).all<{ id: string; title: string; subtitle: string | null; color: string; cover: string | null; tr: string; subject: string; name: string; made_by: string | null; likes: number; maker: string | null; picture: string | null }>()).results;
+  const kept = await keeperOf(db, url, asker), lead = rows.find((r) => kept && r.made_by === kept.person) ?? [...rows].sort((a, b) => b.likes - a.likes)[0];
   const said = new Map<string, number>(); for (const r of rows) said.set(r.name, (said.get(r.name) ?? 0) + 1);
   const paid = await paidFor(db, await groupsOf(db, rows.map((r) => r.id))), slid = await slidesFor(db, rows.map((r) => r.id));
-  return { url, name: [...said].sort((a, b) => b[1] - a[1])[0]?.[0] ?? key.split('/').at(-1)!, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), tr: r.tr, tiffin: r.subject, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.maker ? { maker: { name: r.maker, picture: r.picture ?? '' } } : {}) })) };
+  return { url, name: [...said].sort((a, b) => b[1] - a[1])[0]?.[0] ?? key.split('/').at(-1)!, ...(kept ? { keeper: kept.told } : {}), ...(lead ? { lead: lead.id } : {}), pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), tr: r.tr, tiffin: r.subject, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.maker ? { maker: { name: r.maker, picture: r.picture ?? '' } } : {}) })) };
 }

@@ -65,7 +65,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/built' && request.method === 'GET') {
     const of = url.searchParams.get('url') ?? '';
     if (!env.DB || of.length > 500 || !/^https:\/\/\S+$/.test(of)) return json({ error: 'NOT_FOUND' }, 404);
-    return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env)));
+    return json(await builtWith(near(request, env.DB), of, placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null));
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
   if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {

@@ -39,6 +39,7 @@ import { siblingsOf, twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
 import { carried } from './carried/carried.js';
 import { openCall } from './carried/open.js';
+import { keepers } from './page/keeper.js';
 import type { TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
@@ -139,7 +140,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     }
     if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
     const plays = url.pathname.startsWith('/play/');
-    const answered = (url.pathname === '/mcp/ask' ? await openCall(request, env, env.APP_ORIGIN ?? url.origin) : null) ?? (await carried(request, env)) ?? (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
+    const answered = (url.pathname === '/mcp/ask' ? await openCall(request, env, env.APP_ORIGIN ?? url.origin) : null) ?? (await carried(request, env)) ?? (await keepers(request, env)) ?? (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
       ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await given(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
