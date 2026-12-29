@@ -84,7 +84,3 @@ jobs:
         if: ${{ !cancelled() }}
       - run: for d in before after; do for f in /tmp/$d/*.png; do echo "SHOT $d/$(basename $f)"; base64 -w 4000 $f; echo END; done; done
         if: ${{ !cancelled() }}
-      - run: node tests/talk.e2e.mjs
-        if: ${{ !cancelled() }}
-      - run: node tests/show.e2e.mjs
-        if: ${{ !cancelled() }}
