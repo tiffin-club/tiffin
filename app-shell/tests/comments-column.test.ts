@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { draftOf, keepDraft, saidOf } from '../web/src/draft.js';
 
 /*
  * Owner 12-22, on a computer signed in: "뭔가 챗이라든지 뭔가 댓글이라든지 뭔가 그런 것들이 더 들어가야 되는데", and of the panel that stood open:
@@ -16,7 +17,14 @@ describe('the comments beside the stage', () => {
     expect(app).toMatch(/const turnColumn = \(\): void => \{ setCurtain\('closed'\); setColumn\(\(c\) => \(c \? false : 'read'\)\); \};/);
   });
   it('keep what was begun when the works turn, and a new release waits for it', () => {
-    expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? ''\)/);
+    expect(src).toMatch(/useState\(\(\) => drafts\.get\(page\.id\) \?\? draftOf\(saidOf\(page\.id\)\)\)/);
     expect(app).toMatch(/calm\.current && !drafting\(\)\) location\.reload\(\)/);
+  });
+  it('keep it on the device too, apart from what is said to change the work', () => {
+    const kept = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } });
+    keepDraft('pg_aaaaaaaaaaaa', 'Make it blue'); keepDraft(saidOf('pg_aaaaaaaaaaaa'), 'Lovely');
+    expect([draftOf('pg_aaaaaaaaaaaa'), draftOf(saidOf('pg_aaaaaaaaaaaa'))]).toEqual(['Make it blue', 'Lovely']);
+    keepDraft(saidOf('pg_aaaaaaaaaaaa'), ''); expect([draftOf('pg_aaaaaaaaaaaa'), draftOf(saidOf('pg_aaaaaaaaaaaa'))]).toEqual(['Make it blue', '']);
+    expect(src).toMatch(/keepDraft\(saidOf\(page\.id\), draft\)/); vi.unstubAllGlobals();
   });
 });

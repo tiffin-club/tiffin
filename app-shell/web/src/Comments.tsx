@@ -6,6 +6,7 @@ import { lift } from './keyboard.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
 import { useDragToClose } from './drag-close.js';
+import { draftOf, keepDraft, saidOf } from './draft.js';
 
 /*
  * What people say under a Lounge page: each by its face, its name, its words, how many love it, and Reply; replies under the one
@@ -17,7 +18,7 @@ const Face = ({ name, picture, size }: { name: string; picture: string; size: nu
   ? <img className="c-face" style={{ width: size, height: size }} src={picture} alt="" referrerPolicy="no-referrer" />
   : <span className="c-face" style={{ width: size, height: size, fontSize: size * .42, background: tintOf(name), color: '#fff' }}>{name.charAt(0).toUpperCase()}</span>;
 
-/** What was begun and not sent, by page: turning to the next work and back finds it, and a new release waits for it. */
+/** What was begun and not sent, by page: turning to the next work and back finds it, and a new release waits for it. Loaded anew, it is on the device (draft.ts). */
 const drafts = new Map<string, string>();
 export const drafting = (): boolean => drafts.size > 0;
 /** Beside the stage: how long a work stays on it before its comments are asked for, and how often they are asked again. */
@@ -27,8 +28,8 @@ const RESTS = 250, AGAIN = 20_000;
 export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false, under = false }: { /** Under the work in its frame on a phone: the frame gives way, and the handle takes it up over it. */ under?: boolean; /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
   const [thread, setThread] = useState<Thread | null>(null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
-  const [draft, setDraft] = useState(() => drafts.get(page.id) ?? '');
-  useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); }, [draft]);
+  const [draft, setDraft] = useState(() => drafts.get(page.id) ?? draftOf(saidOf(page.id)));
+  useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); keepDraft(saidOf(page.id), draft); }, [draft]);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
   const field = useRef<HTMLInputElement>(null), [tall, setTall] = useState(false), from = useRef(0);
   const panel = useRef<HTMLElement>(null);

@@ -21,5 +21,7 @@ export function keepDraft(page: string, words: string, now = Date.now()): void {
   if (!next.length && !was.length) return;
   try { localStorage.setItem(AT, JSON.stringify(next)); here = null; } catch { here = next; }
 }
+/** A comment begun on it is a draft of its own (Comments.tsx). */
+export const saidOf = (page: string): string => `said ${page}`;
 /** Signed out, or their data deleted: the next one at this device does not read it. */
 export function forgetDrafts(): void { here = null; try { localStorage.removeItem(AT); } catch { /* It kept none. */ } }
