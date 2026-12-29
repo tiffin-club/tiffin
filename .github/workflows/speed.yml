@@ -49,7 +49,7 @@ jobs:
           for c in $BUILDS; do
             sha=$(git rev-parse --verify -q "origin/$c" || git rev-parse "$c"); n=$(echo "$c" | tr -c 'A-Za-z0-9\n' '-')
             git worktree add -q "$RUNNER_TEMP/w-$n" "$sha"; ln -s "$PWD/app-shell/node_modules" "$RUNNER_TEMP/w-$n/app-shell/node_modules"
-            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$n" >/dev/null)
+            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$n" >/dev/null && npx esbuild src/play/bridge.ts --bundle --format=esm --outfile="$GITHUB_WORKSPACE/built/$n.play.mjs" --log-level=error)
             names="$names $n"
           done
           node -e 'require("./app-shell/node_modules/esbuild").buildSync({ entryPoints: ["app-shell/web/src/pace.ts"], bundle: true, format: "iife", globalName: "PACE", target: "es2022", outfile: "built/pace.js" })'

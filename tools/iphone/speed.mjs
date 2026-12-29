@@ -12,6 +12,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 /** Each thing done, in each build: the middle and the worst of what was timed. */
+/** A work's page with the three scripts tiffin puts in it (the bridge, the camera, the glass) taken from another build. */
+export function swapped(html, its) {
+  const three = (h) => { const mark = h.indexOf('tiffin:"ready"'); if (mark < 0) return null; const from = h.lastIndexOf('<script>', mark); let to = mark; for (let i = 0; i < 3; i++) to = h.indexOf('</script>', to) + 9; return [from, to]; };
+  const was = three(html), now = three(its);
+  return was && now ? html.slice(0, was[0]) + its.slice(...now) + html.slice(was[1]) : html;
+}
 export function table(rows) {
   const keys = [...new Set(rows.map((r) => r.step))], names = [...new Set(rows.map((r) => r.name))];
   return keys.map((step) => ({ step, by: Object.fromEntries(names.map((name) => { const of = rows.filter((r) => r.step === step && r.name === name); return [name, { n: of.length, ...Object.fromEntries(['p', 'g', 's', 'd'].map((k) => [k, median(of.map((r) => r[k]))])), worst: of.length ? Math.max(...of.map((r) => r.g)) : null }]; })) }));
