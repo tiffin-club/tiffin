@@ -1,4 +1,4 @@
-# Temporary: speaking over a work, in the whole app on its real worker. Never merged.
+# Temporary: speaking over a work, in the whole app on its real worker, before its merge. Never merged.
 name: ask-shots
 on:
   push:
