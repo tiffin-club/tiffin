@@ -256,10 +256,13 @@ describe('one open source project, and the Lounge works that stand on it', () =>
     const put = async (name: string, url: string, at: number): Promise<unknown> => set(w, await w.put('ana', { open_source: [{ name, url }] }), `lounge_at = ${at}`);
     await put('Michroma (Google Fonts)', FONTS, 1); await put('Song Myung (Google Fonts)', FONTS, 2);
     await put('MuJoCo', 'https://github.com/google-deepmind/mujoco', 3);
-    for (const [i, name] of ['VCSL', 'VCSL', 'Strings'].entries()) await put(name, 'https://github.com/sgossner/vcsl', 4 + i);
+    for (const [i, name] of ['VCSL', 'Versilian Community Sample Library', 'Versilian Community Sample Library', 'Versilian (VCSL)'].entries()) await put(name, 'https://github.com/sgossner/VCSL', 4 + i);
     expect((await ask(w.env, FONTS)).body.name).toBe('google/fonts');
     expect((await ask(w.env, 'https://github.com/google-deepmind/mujoco')).body.name).toBe('MuJoCo');
-    expect((await ask(w.env, 'https://github.com/sgossner/vcsl')).body.name).toBe('VCSL');
+    // Half of them agree.
+    expect((await ask(w.env, 'https://github.com/sgossner/VCSL')).body.name).toBe('Versilian Community Sample Library');
+    await put('Barlow', 'https://github.com/jpt/Barlow', 8); await put('Barlow Condensed', 'https://github.com/jpt/Barlow', 9);
+    expect((await ask(w.env, 'https://github.com/jpt/Barlow')).body.name).toBe('jpt/Barlow');
   });
   it('says how many there are where the list is cut short', async () => {
     const w = await world(), id = await w.put('ana', { open_source: [D3] });
