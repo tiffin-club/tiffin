@@ -1,3 +1,4 @@
+import type { Carried, CarriedLine } from './guest.js';
 import type { Drawer } from '../../src/page/kinds.js';
 import type { Kind } from '../../src/page/kinds.js';
 import type { Feat } from './rank.js';
@@ -68,6 +69,7 @@ export interface Me {
   test: boolean;
   /** The page turn for someone who never chose one (the `turn_default` setting). */
   houseTurn?: string;
+  /** Nobody is signed in, and a version can be made here all the same (guest.ts). */ visits?: boolean;
   /** hermes.tiffin.club, the agent version: Hermes and what only agents use are shown. */
   agents?: boolean;
 }
@@ -286,6 +288,15 @@ export const api = {
   /** Its owner stops the page's link, or gives a new one: the key of the live link, or null once stopped. */
   /** Its link: a new one in its place, closed, open where it was closed, or only what it will be once it opens. */
   link: (page: string, to: 'new' | 'stop' | 'open' | 'next'): Promise<{ key: string | null } | null> => post<{ key: string | null }>(`/api/pages/${page}/link`, to === 'new' ? {} : { [to]: true }).catch(() => null),
+  /** What somebody with no account would change, for an AI of theirs (guest.ts): the line to paste; a new one; whom it was given; let go; what became of it; and the file their AI gave them. */
+  carry: (page: string, key: string | null, words: string) => post<CarriedLine | { error: string }>('/api/carried', { page, words, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  carryAgain: (ask: string, app: string | null) => post<CarriedLine | { error: string }>('/api/carried/again', { ask, ...(app ? { app } : {}) }).catch(() => ({ error: 'OFFLINE' })),
+  carryFor: (ask: string, app: string): Promise<unknown> => post('/api/carried/for', { ask, app }).catch(() => null),
+  carryStop: (ask: string): Promise<unknown> => post('/api/carried/stop', { ask }).catch(() => null),
+  carried: async (): Promise<Carried[] | null> => { const r = await fetch('/api/carried', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { asks: Carried[] }).asks : null; },
+  carryFile: async (ask: string, file: File): Promise<{ ok: true } | { error: string; problems?: string; fix?: string }> => { const r = await fetch('/api/carried/file?ask=' + encodeURIComponent(ask), { method: 'POST', credentials: 'same-origin', headers: { 'x-tiffin': '1', 'content-type': 'text/html' }, body: file }).catch(() => null); return r ? await r.json().catch(() => ({ error: 'NOT_SENT' })) as { ok: true } | { error: string; problems?: string; fix?: string } : { error: 'NOT_SENT' }; },
+  /** What this browser made before it was signed in, all of it. */
+  keepAll: () => post<{ kept: string[] }>('/api/carried/keep', {}).then((r) => r.kept ?? [], () => []),
   /** A draft made theirs: by the key its address held, or by this browser's own cookie. */
   keep: (page: string, key: string | null) => post<{ kept: string[] } | { error: string }>('/api/carried/keep', { page, ...(key ? { k: key } : {}) }).then((r): { page: string } | { error: string } => ('error' in r ? r : { page }), () => ({ error: 'OFFLINE' })),
   fork: (page: string, key: string | null = null) => post<{ page: string } | { error: string }>('/api/fork', { id: page, ...(key ? { k: key } : {}) }).catch(() => ({ error: 'OFFLINE' })),

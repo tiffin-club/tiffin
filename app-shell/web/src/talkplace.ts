@@ -6,7 +6,8 @@ import { seatOf, sideOf } from './sidework.js';
  * comes over the work, and what was said, turn by turn. No DOM.
  */
 
-export type TalkMode = 'type' | 'speak' | 'sure' | 'room';
+/** `yours`: somebody with no account has said it, and what is left is to have it made (Guest.tsx). */
+export type TalkMode = 'type' | 'speak' | 'sure' | 'room' | 'yours';
 export interface TalkAt { mode: TalkMode; /** The talk stands behind what is said now. */ room: boolean; /** The work has the whole screen. */ full: boolean; /** How high the keys stand, 0 with none. */ keys: number; /** How much higher than one line the field is. */ grown?: number }
 export interface TalkPlace {
   side: boolean; big: boolean; /** From the edge; the round button; what stands at the foot. */ e: number; b: number; h: number;
@@ -18,12 +19,12 @@ export function talkAt(W: number, H: number, t: TalkAt): TalkPlace {
   const up = t.grown ?? 0, side = sideOf(W, H), small = W < 600, big = side && W >= 1200, type = t.mode === 'type', keys = type ? t.keys : 0;
   if (!side) {
     const e = small ? 16 : 24, tall = keys ? 60 : 64, y = keys ? H - keys - 10 - 60 : H - 24 - 64, at = (y - up) / H, rw = Math.min(600, W - 56), rx = Math.max(28, (W - 600) / 2);
-    const over = t.mode === 'room' || (type && t.room && !keys), ground: [number, number] = over ? [.33, .53] : type && t.room ? [-.3, .1] : type ? [at - .26, at - .06] : [at - .66, at - .26];
+    const over = t.mode === 'room' || (type && t.room && !keys), ground: [number, number] = over ? [.33, .53] : type && t.room ? [-.3, .1]  : type ? [at - .26, at - .06] : t.mode === 'yours' ? [(y - 332) / H, (y - 66) / H] : [at - .66, at - .26];
     return { side, big, e, b: 48, h: 56, x: e, w: W - 2 * e, tall, low: keys ? keys + 10 : null, rx, rw, top: type && t.room && keys ? null : Math.round(H * (small ? .505 : .55)), ground };
   }
   const z = seatOf(W, H), ch = H - 2 * (big ? 50 : 40), half = Math.round((H - Math.round(ch * .81)) / 2), talk = t.mode === 'room' || t.room;
   const wide = t.full && !talk, x = wide ? W / 2 - 280 : z.x, w = wide ? 560 : z.w, low = keys ? keys + 10 : talk ? half : wide ? 28 : z.h - 32, at = (H - low - 64 - up) / H;
-  return { side, big, e: z.e, b: z.b, h: z.h, x, w, tall: keys ? 60 : 64, low, rx: z.x, rw: z.w, top: half, ground: talk ? [-.6, .2] : type ? [at - .26, at - .06] : [at - .66, at - .26] };
+  return { side, big, e: z.e, b: z.b, h: z.h, x, w, tall: keys ? 60 : 64, low, rx: z.x, rw: z.w, top: half, ground: talk ? [-.6, .2] : type ? [at - .26, at - .06] : t.mode === 'yours' ? [at - .37, at - .08] : [at - .66, at - .26] };
 }
 
 /** How the talk stands: told and not taken, on it, asking back, not picked up, gone quiet, done, not made, or stopped. */

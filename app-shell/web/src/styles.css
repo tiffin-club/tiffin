@@ -3527,6 +3527,40 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .cl-paste[data-gives] .cl-ai:not([data-at]) { opacity: .5; }
 /* The place the line is pasted in, as it looks there: the AI's face in its own field, the word that comes up when it is held, and the line lying in it. */
 .cl-paste[data-to] .cl-body { gap: 24px; }
+/* Somebody with no account (Guest.tsx): what they said over the glass, the one thing left in it, and what stands over a version of theirs that is nobody's yet. */
+.tk-said { left: calc(var(--x) + 8px); width: calc(var(--w) - 16px); bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--tall) + 16px)); display: flex; align-items: center; gap: 12px; min-height: 56px; animation: tk-said 380ms var(--ease) backwards; }
+@keyframes tk-said { from { opacity: 0; transform: translateY(24px); } }
+.tk-said .who { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-full); background: rgb(from var(--on) r g b / .14); }
+.tk-said .who svg { width: 20px; height: 20px; }
+.tk-said button { flex: 1; min-width: 0; min-height: 44px; text-align: left; font-size: var(--fs-9); line-height: 24px; }
+.tk-said button span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.tk-lock { flex: none; width: 44px; height: 44px; display: grid; place-items: center end; }
+.tk-yours { display: flex; align-items: center; gap: 4px; height: var(--tall); padding: 0 8px 0 0; animation: fade 280ms 60ms var(--ease) backwards; }
+.tk-yours button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); transition: transform 160ms var(--ease); }
+.tk-yours button:active { transform: scale(.94); }
+.tk-yours button:first-child { flex: 1; min-width: 0; height: 100%; display: block; padding-left: 24px; text-align: left; font-size: var(--fs-9); font-weight: 500; }
+.tk-yours button:first-child:active { transform: none; }
+.tk-line > textarea:first-child { margin-left: 16px; }
+.tk-line > textarea::placeholder { color: currentColor; opacity: .72; }
+.tk-bar[data-gone] { visibility: hidden; }
+.keepit { position: fixed; z-index: 10; left: 20px; bottom: var(--foot); width: min(480px, 100vw - 40px); display: grid; gap: 16px; color: #fff; pointer-events: none; animation: fade 360ms 120ms var(--ease) backwards; }
+.keepit[data-ink='dark'] { color: #161614; }
+.keepit > i { position: absolute; z-index: -1; left: -20px; bottom: calc(-1 * var(--foot)); width: 100vw; height: calc(100% + var(--foot) + 200px); background: linear-gradient(transparent, rgb(from var(--ground) r g b / .5) 38%, rgb(from var(--ground) r g b / .94) 72%, var(--ground)); }
+.keepit h2 { margin: 0; font-size: var(--fs-19); line-height: 40px; font-weight: 500; letter-spacing: -.01em; }
+.keepit button { height: 56px; margin-right: 68px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: #fff; color: #161614; pointer-events: auto; transition: transform 160ms var(--ease); }
+.keepit[data-ink='dark'] button { background: #161614; color: #fff; }
+.keepit button:active { transform: scale(.98); }
+.app:has(.keepit):not([data-back]) .focus-say { right: 20px; width: 56px; height: 56px; translate: none; scale: 1; opacity: 1; }
+.app:has(.keepit) .focus-say i { width: 56px; height: 56px; opacity: 1; }
+.app:has(.keepit) :is(.focus-pause, .focus-hand, .reel-name) { opacity: 0; pointer-events: none; }
+@media (min-width: 900px) { .app:has(.keepit):not([data-back]) .focus-say { right: calc(100vw - 448px); } .keepit { left: 48px; width: 400px; gap: 20px; } .keepit > i { left: -48px; } .keepit h2 { font-size: var(--fs-10); line-height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .tk-said, .tk-yours, .keepit { animation: none; } }
+.cl-typed > span[data-whole] { max-height: none; -webkit-mask: none; mask: none; }
+.cl-code[data-of] { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 0; }
+.cl-code[data-of] > i { grid-row: 1 / 3; width: 40px; height: 50px; border-radius: 8px; background: center / cover; }
+.cl-code[data-of] b { align-self: end; font: inherit; font-weight: 500; font-size: var(--fs-9); line-height: 22px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.cl-code[data-of] span { align-self: start; }
+.cl-row:has([data-of]) { padding-left: 12px; }
 .cl-field { position: relative; margin-top: 36px; width: 100%; min-height: 112px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 12px; align-items: end; padding: 16px; border-radius: 28px; background: rgb(0 0 0 / .5); text-align: left; transition: transform 160ms var(--ease); }
 :root[data-look='light'] .cl-field { background: rgb(255 255 255 / .86); }
 .cl-field:active { transform: scale(.985); }

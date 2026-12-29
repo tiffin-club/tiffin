@@ -10,7 +10,8 @@ import { Ai } from './Beside.js';
 import { copySoon } from './copy-soon.js';
 import { Face } from './Faces.js';
 import { feel } from './feel.js';
-import { Back, Up } from './icons.js';
+import { firstOf } from './guest.js';
+import { Back, Key, Up } from './icons.js';
 import { backCloses } from './opener.js';
 import { SLIP, slipFrames } from './slip.js';
 import { ACCEPT, PutUp } from './upload.js';
@@ -26,13 +27,13 @@ import { ACCEPT, PutUp } from './upload.js';
 /** What a pairing line lets an agent do (src/connector/pair.ts PAIRED), said before it is handed over. */
 export const PAIRS = ['pages:create', 'pages:edit', 'comments'];
 const LIVES = 300, LOOKS = 4000, SAID = 2400, SENT = 4000, LEAVES = 1700;
-interface Line { text: string; until: number }
+export interface Line { text: string; until: number }
 let kept: Line | null = null;
 const alive = (l: Line | null): l is Line => l !== null && Date.now() < l.until;
 /** The line as it is laid out: what it says, its addresses told apart, and its code under it. */
 export function lineParts(text: string): { say: [string, boolean][]; name: string; code: string } {
   const n = text.lastIndexOf('\n'), tail = n < 0 ? '' : text.slice(n + 1), at = tail.lastIndexOf(': ');
-  const say = (at < 0 ? text : text.slice(0, n)).split(/(https?:\S+?(?=[.]? |[.]?$))/g).filter(Boolean).map((t): [string, boolean] => [t, /^https?:/.test(t)]);
+  const say = (at < 0 ? text : text.slice(0, n)).split(/(https?:\S+?(?=[.]? |[.]?\n|[.]?$))/g).filter(Boolean).map((t): [string, boolean] => [t, /^https?:/.test(t)]);
   return { say, name: at < 0 ? '' : tail.slice(0, at), code: at < 0 ? '' : tail.slice(at + 2) };
 }
 const I = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
@@ -83,23 +84,26 @@ export function PasteAgent({ on = true, onPaired, children }: {
     </button>
     <div className="pair-said" role="status">{failed ? SAYS.no : ''}</div>
     {children}
-    {line && <OnCloth line={line} copied={copied} onHand={hand} onPaired={onPaired} onClose={() => { setLine(null); setCopied(null); button.current?.focus({ preventScroll: true }); }} />}
+    {line && <OnCloth line={line} copied={copied} onHand={hand} waits={api.pairWaits} onPaired={() => { if (kept === line) kept = null; onPaired?.(); }} onClose={() => { setLine(null); setCopied(null); button.current?.focus({ preventScroll: true }); }} />}
   </div>;
 }
 
+/** What is carried over with the line, where it is more than a code: what they would change, and the work's own picture. */
+export interface Carries { words: string; cover?: string; color: string; name: string }
 /** The line, on the cloth. */
-function OnCloth({ line, copied, onHand, onPaired, onClose }: { line: Line; copied: { ok: boolean } | null; onHand: () => void; onPaired?: () => void; onClose: () => void }): JSX.Element {
+export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, onPaired, onClose }: { line: Line; copied: { ok: boolean } | null; /** Whether it still waits for an AI, and which one came. */ waits: () => Promise<{ waits: boolean; by?: string } | null>;
+  of?: Carries; /** The AI that was pressed before the cloth came down: it comes on the place, and opens once the line is copied. */ first?: Goes | null; onHand: () => void; /** The line goes to this one. */ onTo?: (g: Goes) => void; /** The file an AI made and could not send. */ onFile?: (f: File) => void; onPaired?: () => void; onClose: () => void }): JSX.Element {
   const [left, setLeft] = useState(Math.max(0, Math.ceil((line.until - Date.now()) / 1000))), [said, setSaid] = useState<keyof typeof SAYS | null>(null);
   /** The AI that is in, by the name it gave; '' for one that gave none. */
   const [came, setCame] = useState<string | null>(null);
   /** The place the line is pasted in, shown; where it is being sent; whether all of it is read; and whether they came back with nobody in. */
-  const [to, setTo] = useState<Goes | null>(null), [gives, setGives] = useState<Goes | null>(null), [open, setOpen] = useState(false), [late, setLate] = useState(false);
-  const put = useContext(PutUp), file = useRef<HTMLInputElement>(null), went = useRef(false), at = useRef(to), look = useRef<() => Promise<boolean>>(async () => false);
+  const [to, setTo] = useState<Goes | null>(first ?? null), [gives, setGives] = useState<Goes | null>(null), [open, setOpen] = useState(false), [late, setLate] = useState(false);
+  const up1 = useContext(PutUp), put = onFile ?? up1, file = useRef<HTMLInputElement>(null), went = useRef(false), at = useRef(to), look = useRef<() => Promise<boolean>>(async () => false);
   /** The height the cloth is on its way through, and where the pressed face stood before the place was shown. */
   const tall = useRef<number | null>(null), was = useRef<{ h: number; face: DOMRect | null }>({ h: 0, face: null });
-  const box = useRef<HTMLDivElement>(null), paired = useRef(onPaired), close = useRef(onClose), hung = useRef<Hung | null>(null), gone = useRef(false);
+  const box = useRef<HTMLDivElement>(null), paired = useRef(onPaired), asked = useRef(waits), close = useRef(onClose), hung = useRef<Hung | null>(null), gone = useRef(false);
   const slip = useRef<HTMLDivElement>(null), fold = useRef<HTMLDivElement>(null), later = useRef<number[]>([]), run = useRef(0);
-  paired.current = onPaired; close.current = onClose; at.current = to;
+  paired.current = onPaired; asked.current = waits; close.current = onClose; at.current = to;
   const c = cloth();
   /** What is under it is not reached by a key while it hangs there. */
   const still = (on: boolean): void => { document.querySelector('.app')?.toggleAttribute('inert', on); };
@@ -142,10 +146,10 @@ function OnCloth({ line, copied, onHand, onPaired, onClose }: { line: Line; copi
   /** A face is pressed: the line is copied within the press, goes into the face, the place it is pasted in stands there, and the AI opens. */
   const send = (g: Goes): void => {
     if (gives || left === 0) return;
-    let no = false; void copySoon(Promise.resolve(line.text)).then((ok) => { if (gone.current) return; if (ok) setSaid('copied'); else { no = true; later.current.forEach(clearTimeout); later.current = []; if (at.current) turn(null); setGives(null); slip.current?.getAnimations?.().forEach((x) => x.cancel()); requestAnimationFrame(refused); } });
+    const got = copySoon(Promise.resolve(line.text)); onTo?.(g); void got.then((ok) => { if (gone.current) return; if (ok) setSaid('copied'); else unsent(); });
     if (open) reads(false);
     const s = slip.current, f = box.current?.querySelector<HTMLElement>(`[data-goes="${g.id}"] > span`), after = (ms: number, then: () => void): void => { later.current.push(window.setTimeout(then, ms)); };
-    after(SLIP.ms + SLIP.hold, () => { if (!no) opens(g); });
+    after(SLIP.ms + SLIP.hold, () => void got.then((ok) => { if (ok && at.current === g && !gone.current) opens(g); }));
     if (calm() || !s?.animate || !f) { turn(g); return; }
     const r = s.getBoundingClientRect(), q = f.getBoundingClientRect();
     setGives(g); s.animate(slipFrames(q.left + q.width / 2 - r.left - r.width / 2, q.top + q.height / 2 - r.top - r.height / 2), { duration: SLIP.ms, easing: 'linear', fill: 'forwards' });
@@ -154,9 +158,14 @@ function OnCloth({ line, copied, onHand, onPaired, onClose }: { line: Line; copi
   };
   /** Pressed again at the place, it is copied anew and only goes. */
   const goes = (g: Goes): void => { void copySoon(Promise.resolve(line.text)).then((ok) => { if (!gone.current) setSaid(ok ? 'copied' : 'no'); }); opens(g); };
+  /** Not copied, so nothing opens: they are back at the choice, with all of the line there. */
+  const unsent = (): void => { later.current.forEach(clearTimeout); later.current = []; if (at.current) turn(null); setGives(null); slip.current?.getAnimations?.().forEach((x) => x.cancel()); requestAnimationFrame(refused); };
+  // Pressed before the cloth was there: its AI opens as long after as from here, and not before the line is copied.
+  const came0 = useRef(performance.now()), goes0 = useRef(first ?? null);
+  useEffect(() => { const g = goes0.current; if (!g || !copied) return; goes0.current = null; if (!copied.ok) return; later.current.push(window.setTimeout(() => { if (at.current === g && !gone.current) opens(g); }, Math.max(0, SLIP.ms + SLIP.hold - (performance.now() - came0.current)))); }, [copied]);
   // Nothing was copied: it says so, and all of the line is there to be chosen by hand.
   const refused = (): void => { setSaid('no'); if (!fold.current?.offsetHeight) reads(true); };
-  useEffect(() => { if (copied?.ok) setSaid('copied'); else if (copied) refused(); }, [copied]);
+  useEffect(() => { if (copied?.ok) setSaid('copied'); else if (copied) { if (at.current) unsent(); else refused(); } }, [copied]);
   // What a copy came to is said for a moment.
   useEffect(() => { if (!said) return; const t = window.setTimeout(() => setSaid(null), to ? SENT : SAID); return () => clearTimeout(t); }, [said, copied, to]);
   useEffect(() => {
@@ -168,9 +177,9 @@ function OnCloth({ line, copied, onHand, onPaired, onClose }: { line: Line; copi
     let leave = 0;
     /** Whether it still waits for an agent. */
     look.current = async () => {
-      const w = await api.pairWaits(); if (!live || Date.now() >= line.until) return false;
+      const w = await asked.current(); if (!live || Date.now() >= line.until) return false;
       if (w?.waits !== false) return w?.waits === true;
-      if (kept === line) kept = null; live = false; clearInterval(looks); clearInterval(t); later.current.forEach(clearTimeout); setCame(w.by ?? ''); paired.current?.(); leave = window.setTimeout(() => up(), LEAVES); return false;
+      live = false; clearInterval(looks); clearInterval(t); later.current.forEach(clearTimeout); setCame(w.by ?? ''); paired.current?.(); leave = window.setTimeout(() => up(), LEAVES); return false;
     };
     const looks = window.setInterval(() => { if (document.visibilityState === 'visible' && Date.now() < line.until) void look.current(); }, LOOKS);
     // Back from the AI with nobody in: it may have made a file and not have been able to send it.
@@ -182,20 +191,20 @@ function OnCloth({ line, copied, onHand, onPaired, onClose }: { line: Line; copi
   const ring = <button className="cl-copy" type="button" aria-label={asks} onClick={onHand}><svg className="cl-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" /><circle cx="24" cy="24" r="22.5" pathLength={LIVES} strokeDasharray={`${left} ${LIVES}`} /></svg>{old ? AGAIN : said === 'copied' ? DONE : COPY}</button>;
   return createPortal(<>
     <button className="cloth-veil" type="button" aria-hidden="true" tabIndex={-1} onClick={() => up()} />
-    {createPortal(<div className="cl-paste" role="dialog" aria-label="Paste to any agent" tabIndex={-1} ref={box} data-old={old || undefined} data-to={to ? '' : undefined} data-gives={gives ? '' : undefined} data-came={came === null ? undefined : ''}>
+    {createPortal(<div className="cl-paste" role="dialog" aria-label={of ? `Make your version of ${of.name}` : 'Paste to any agent'} tabIndex={-1} ref={box} data-old={old || undefined} data-to={to ? '' : undefined} data-gives={gives ? '' : undefined} data-came={came === null ? undefined : ''}>
       <button className="tap cl-back" type="button" aria-label="Back" onClick={() => (to ? turn(null) : up())}><Back /></button>
       {to ? <div className="cl-body" key="place"><h2>{`Paste it in ${to.name}`}</h2>
-        <button className="cl-field" type="button" disabled={old} aria-label={`Open ${to.name} and paste`} onClick={() => goes(to)}><Ai app={to.wears} /><span className="cl-typed"><span>{line.text}</span><u /></span><i><Up /></i><em aria-hidden="true">Paste</em></button>
+        <button className="cl-field" type="button" disabled={old} aria-label={`Open ${to.name} and paste`} onClick={() => goes(to)}><Ai app={to.wears} /><span className="cl-typed"><span data-whole={of ? '' : undefined}>{of ? firstOf(line.text) : line.text}</span><u /></span><i><Up /></i><em aria-hidden="true">Paste</em></button>
         <div className="cl-acts"><button className="cl-goes" type="button" disabled={old} onClick={() => goes(to)}>{`Open ${to.name}`}</button>
           {late && put && <button className="cl-add" type="button" onClick={() => file.current?.click()}>Add the file</button>}{ring}</div>
-        <input ref={file} type="file" hidden accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && put) { put(f); up(); } }} /></div>
+        <input ref={file} type="file" hidden accept={of ? '.html,.htm,text/html' : ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && put) { put(f); up(); } }} /></div>
       : <div className="cl-body" key="choice"><h2>Open and paste</h2>
       <div className="cl-six">{GOES.map((g, i) => <button key={g.id} className="cl-ai" type="button" data-goes={g.id} data-large={i < 2 || undefined} data-at={gives === g || undefined} style={{ '--i': i } as CSSProperties} onClick={() => send(g)}>
         <span><Ai app={g.wears} />{g.types && <u>{TYPES}</u>}</span><b>{g.name}</b></button>)}</div>
       <div className="cl-slip" ref={slip}>
-        <div className="cl-fold" ref={fold} aria-hidden={!open}><p className="cl-line">{say.map(([t, b], i) => (b ? <b key={i}>{t}</b> : t))}<span>{`\n${name}: ${code}`}</span></p></div>
+        <div className="cl-fold" ref={fold} aria-hidden={!open}><p className="cl-line">{say.map(([t, b], i) => (b ? <b key={i}>{t}</b> : t))}{name && <span>{`\n${name}: ${code}`}</span>}</p></div>
         <div className="cl-row">
-          <button className="cl-code" type="button" aria-expanded={open} aria-label="Read the message" onClick={() => reads(!open)}><b>{code}</b><span>{old ? 'Expired' : said ? SAYS[said] : <time aria-label={`${left} seconds left`}>{clock(left)}</time>}{FOLD}</span></button>
+          <button className="cl-code" type="button" aria-expanded={open} aria-label="Read the message" data-of={of ? '' : undefined} onClick={() => reads(!open)}>{of && <i style={{ backgroundColor: of.color, ...(of.cover ? { backgroundImage: `url("${of.cover}")` } : {}) }} />}<b>{of ? `“${of.words}”` : code}</b><span>{of && <Key />}{old ? 'Expired' : said ? SAYS[said] : <time aria-label={`${left} seconds left`}>{clock(left)}</time>}{FOLD}</span></button>
           {ring}
         </div>
       </div></div>}

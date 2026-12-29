@@ -1,3 +1,5 @@
+import { keepLine } from './guest.js';
+
 /*
  * A draft somebody's AI put up (src/carried/open.ts) opens by an address that holds the key it is kept by. The key is taken out of the
  * address into this browser as it opens, so that the address sent on, by the browser's own Share too, hands the work to nobody. DOM-free.
@@ -32,4 +34,4 @@ export function pressedKeep(store: Store, page: string, now = Date.now()): boole
   return now - its[3] < PRESSED_MS;
 }
 /** Signed out, or their data deleted: the next one at this device keeps nothing of theirs. */
-export function forgetKeys(): void { try { localStorage.removeItem(AT); } catch { /* It kept none. */ } }
+export function forgetKeys(): void { try { localStorage.removeItem(AT); keepLine(localStorage, null); } catch { /* It kept none. */ } }
