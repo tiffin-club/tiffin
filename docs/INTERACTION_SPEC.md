@@ -218,8 +218,9 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 
 - **1:1 tracking**: a sheet, card or page follows the finger, and settles with the speed it was let go at.
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
-  height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags; the ease is
-  `cubic-bezier(.32, .72, 0, 1)` over 500 ms or less.
+  height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags. It comes up, goes back
+  and leaves on one spring that does not go over (`motion.ts` `SPRINGS.sheet`, 640 ms), on from the speed of the hand; caught on
+  its way, it stays where it is caught.
 - **The app's opening** (`opening/open.ts`, `cuts.ts`, `land.ts`): on a device that knows the Lounge, and back from signing in, the
   objets stand one after another on one spot, never three changes in a second, the eye going along sideways through every cut,
   until the first work's picture is there; seen for .3 s at least, then the picture stands in the last one's place and opens into the
