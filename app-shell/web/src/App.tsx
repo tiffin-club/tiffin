@@ -72,7 +72,8 @@ import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { askMiss, TalkOver, type Went } from './Talk.js';
 import { KeepIt, useGuest, useDoor, VisitDoor } from './Guest.js';
-import { lineKept, keepLine } from './guest.js';
+import { DOOR, lineKept, keepLine } from './guest.js';
+import { lookHad } from './firstlook.js';
 import { draftOf, forgetDrafts, keepDraft } from './draft.js';
 import { forgetGiven, givenOf, keepGiven } from './given.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
@@ -632,7 +633,7 @@ export function App(): JSX.Element {
     if (!p || !me || me.person || !(me.google || me.test)) return false;
     const to = wayTo(act, p.id, p.key ?? (p.id === sharedPage ? sharedKey : null));
     setCurtain('closed'); setMore(false); setSaid(false); holdReach(sessionStorage, p.id, act);
-    void bringReach().then((m) => setSigning({ Page: m.default, at: { page: p, act, to } }), () => begin('hello'));
+    void bringReach().then((m) => setSigning({ Page: m.default, at: { page: p.draft && !p.cover && lookHad(p.id) ? { ...p, cover: lookHad(p.id)! } : p, act, to } }), () => begin('hello'));
     return true;
   };
   /** Left, nothing is done for them later; what they had said is in the line again (draft.ts). */
@@ -844,9 +845,9 @@ export function App(): JSX.Element {
   const [games, setGames] = useState<ReadonlySet<string>>(new Set());
   /** The work in Focus is a game: it says so, or its category does. The app's marks keep off its controls (Pages.tsx clearFoot), and are away while it is in the hands. */
   const game = Boolean(focus && page && !closed && (games.has(page.id) || page.feat?.cat === 'games'));
-  /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago. Nothing of the app's shows then, or takes a press. */
+  /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago (for a visitor, guest.ts DOOR). Nothing of the app's shows then, or takes a press. */
   const [hands, setHands] = useState(false), lifted = useRef(0);
-  const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), HANDS_OFF); };
+  const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), visitor.may ? DOOR.rest : HANDS_OFF); };
   useEffect(() => () => { clearTimeout(lifted.current); setHands(false); }, [focus, page?.id]);
   useEffect(() => { setAround((a) => (focus && a === 'called' ? 'called' : focus && !came.current && !(reel !== null && matchMedia('(max-width: 599px)').matches) ? 'told' : null)); return () => { if (focus) came.current = false; }; }, [focus]);
   // Turned on from the work the link brought, the marks come as for anyone.
