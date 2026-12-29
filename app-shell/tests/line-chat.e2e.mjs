@@ -15,13 +15,16 @@ const pics = PICS && existsSync(PICS) ? readdirSync(PICS).sort().map((f) => read
 const html = (is, n = 0) => withBridge(`<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body data-is="${is}" style="margin:0;height:100vh;background:#223 url(${HOME}/pic/${n}) center/cover"><button id="b" style="margin:24px;width:88px;height:48px">0</button><script>var n=0;b.onclick=function(){b.textContent=++n}</script></body></html>`);
 
 const step = (page_id, version, title, col, r, more = {}) => ({ page_id, version, handle: version ? `${page_id}@${version}` : page_id, title, at: Date.UTC(2026, 11, 20 + col), current: false, changed: null, made_from: null, open: true, col, row: r, picture: `${HOME}/pic/${(col + r) % 5}`, ...(version ? { by: 'app:Claude' } : {}), ...more });
-const A = 'pg_00000000000a', B = 'pg_00000000000b', C = 'pg_00000000000c', D = 'pg_00000000000d';
+const A = 'pg_00000000000a', B = 'pg_00000000000b', C = 'pg_00000000000c', D = 'pg_00000000000d', E = 'pg_00000000000e', F = 'pg_00000000000f';
 const own = { at: `${A}@3`, more: 0, nodes: [
   step(A, 1, 'Harbour', 0, 0), step(A, 2, 'Harbour', 1, 0, { changed: 'The tide comes in' }), step(A, 3, 'Harbour', 2, 0, { changed: 'A lighthouse that turns with the hour', current: true }),
   step(B, 1, 'Harbour at night', 2, 1, { made_from: `${A}@2` }), step(B, 2, 'Harbour at night', 3, 1, { changed: 'The moon has a path', current: true }),
   step(C, null, 'Harbour under snow', 3, 2, { made_from: `${A}@3`, maker: 'mina', current: true, open: undefined }) ] };
 const lounge = { at: C, more: 0, nodes: [step(C, null, 'Harbour under snow', 0, 0, { maker: 'mina', current: true }), step(D, null, 'Snow, for two', 1, 1, { maker: 'theo', current: true, made_from: C })] };
 const mine = { [A]: { title: 'Harbour', html: html('a', 2), stamp: 'a.1', version: 3, line: own }, [B]: { title: 'Harbour at night', html: html('b', 3), stamp: 'b.1', version: 2, line: { ...own, at: `${B}@2` } } };
+/** Theirs, made from a work they came to by its link: alone in its line, which names that one. */
+const linked = { at: `${E}@1`, more: 0, from: { id: F, title: 'Harbour at noon' }, nodes: [step(E, 1, 'Harbour at dusk', 0, 0, { made_from: F, changed: 'The sun goes down', current: true })] };
+mine[E] = { title: 'Harbour at dusk', html: html('e', 2), stamp: 'e.1', version: 1, line: linked };
 const open = { [C]: { page: C, html: html('c', 4), data: null, line: lounge }, [D]: { page: D, html: html('d', 1), data: null, line: { ...lounge, at: D } } };
 
 const browser = await chromium.launch();
@@ -121,6 +124,14 @@ try {
       await v.getByRole('button', { name: 'Back', exact: true }).click(); same(await v.locator('.line').count(), 0, 'a finger closes it'); await v.getByRole('button', { name: 'Versions and spin-offs' }).click();
       await v.getByRole('button', { name: 'Spin off from here' }).click();
       await until('to take', async () => (await v.locator('.off').textContent()) === `Make me a spin-off of tiffin ${A}@3, as a new private page`);
+      await c.page.context().close();
+    })(),
+    (async () => {
+      const c = await opened(card, { page: E, title: 'Harbour at dusk' }, {}, { width: 390, height: 844 }), v = c.view;
+      await until('the page playing', async () => (await is(v)) === 'e');
+      await spread(v); await fits(v, 'made by a link'); await shot(c, 'line-linked');
+      same([await v.locator('.step').count(), await v.locator('.told span').textContent()], [1, 'The sun goes down\nMade from Harbour at noon'], 'what it was made from, by name');
+      await v.locator('.step[aria-checked=true]').press('ArrowLeft'); same(await v.locator('.step[aria-checked=true]').count(), 1, 'nowhere to go from there');
       await c.page.context().close();
     })(),
   ]);
