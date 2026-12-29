@@ -80,8 +80,8 @@ no tools can call nothing, so it is never a tool. `tools/mcp-doctor` asks the sa
 _Avoid_: diagnostics, health check
 
 **Chapter**:
-One page of a tiffin, in the order its pages were uploaded: a tiffin is one subject's magazine, and its pages are its
-chapters, which keep coming. The Lounge scrolls up and down, a card for each tiffin, and nothing turns sideways; a
+One page of a tiffin, in the order its pages were uploaded, a Lounge copy where the page it was copied from stands
+(`madeAt`, `src/page/copy.ts`): a tiffin is one subject's magazine, and its pages are its chapters, which keep coming. The Lounge scrolls up and down, a card for each tiffin, and nothing turns sideways; a
 tiffin's chapters are turned once inside it.
 In Focus its **place** stands at the foot, with the rail: the work's name, its tiffin and where it is in it (16/40), a button
 each way, and a tap that lays the tiffin out. Playing from Mine, a turn past a tiffin's end goes into the one beside it, where
