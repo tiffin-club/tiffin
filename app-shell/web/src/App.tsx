@@ -1398,7 +1398,8 @@ export function App(): JSX.Element {
   /** On the Home Screen (homescreen.ts): theirs opens there by their sign-in, so its link stays as it is. The sheet's own place in the history is the one the work's document takes: closed first, its way back would undo the opening. */
   const putHome = (p: PageInfo): void => {
     const how = pin(p.id, addressOf(p.id, 'page', ownOf(p) ? null : p.key ?? (p.id === sharedPage ? sharedKey : null)));
-    if (how === 'opened') return addEventListener('pageshow', () => setSharing(null), { once: true });
+    // Kept whole by the browser and come back to, this document is where a back landed: the sheet over it closes as for any back (opener.ts).
+    if (how === 'opened') return addEventListener('pageshow', () => dispatchEvent(new PopStateEvent('popstate', { state: history.state })), { once: true });
     setSharing(null); if (how === 'here') toHome(p);
   };
   /** It went: the button they shared it from says so for a moment, and a link that plays it as it was before says that. */

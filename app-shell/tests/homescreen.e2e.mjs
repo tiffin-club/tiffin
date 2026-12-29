@@ -13,6 +13,8 @@ async function phone(at, { iphone = true, there = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', ...(iphone ? { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1' } : {}) });
   let loads = 0;
   if (iphone) await ctx.addInitScript((on) => Object.defineProperty(Navigator.prototype, 'standalone', { configurable: true, get: () => on }), there);
+  // The ways a phone's sheet has: headless, the browser has no share of its own.
+  await ctx.addInitScript(() => { Navigator.prototype.share = async () => {}; Navigator.prototype.canShare = () => true; });
   await ctx.route(BASE + '/**', async (r) => {
     const u = new URL(r.request().url()), p = u.pathname;
     if (p === '/' && r.request().isNavigationRequest()) loads++;
@@ -32,7 +34,7 @@ async function phone(at, { iphone = true, there = false } = {}) {
   return { on, way, says, share, loads: () => loads, at: () => on.evaluate(() => location.pathname + location.search), shot: (n) => (process.env.SHOTS ? on.screenshot({ path: `${process.env.SHOTS}/home-${n}.png` }) : null), done: () => ctx.close() };
 }
 try {
-  const [link, lounge, offered, icon] = await Promise.all([phone(`/?p=${JAR}`), phone('/'), phone(`/?p=${JAR}`, { iphone: false }), phone(`/?p=${JAR}`, { there: true })]);
+  const [link, lounge, inside, offered, icon] = await Promise.all([phone(`/?p=${JAR}`), phone('/'), phone('/'), phone(`/?p=${JAR}`, { iphone: false }), phone(`/?p=${JAR}`, { there: true })]);
   await link.share(); await link.shot('sheet'); await link.way.click(); await link.says.waitFor(); await link.on.waitForTimeout(500); await link.shot('says');
   check(link.loads() === 1, 'opened by its link, the document is the work\'s: it says at once where the browser puts it there');
 
@@ -40,10 +42,15 @@ try {
   await lounge.share(); check(lounge.loads() === 1 && !(await lounge.at()).includes('p='), 'come to from the Lounge, the document is still tiffin\'s');
   await lounge.way.click(); await lounge.says.waitFor({ timeout: 15000 }); await lounge.shot('opened');
   check(lounge.loads() === 2 && await lounge.at() === `/?p=${JAR}`, 'one press opens the work\'s own, and it says the same');
-  await lounge.on.reload(); await lounge.on.waitForTimeout(3000);
-  check(await lounge.says.count() === 0, 'said once: loaded again it says nothing');
   await lounge.on.goBack(); await lounge.on.waitForTimeout(3000);
   check(!(await lounge.at()).includes('p=') && await lounge.on.locator('.share').count() === 0, 'and back is where they came from, the sheet closed');
+
+  const cdp = await inside.on.context().newCDPSession(inside.on), touch = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [{ x: 195, y: 250 }]); await inside.on.waitForTimeout(1000); await touch('touchEnd', []); await inside.on.waitForTimeout(2500);
+  check(await inside.at() === `/?p=${JAR}` && inside.loads() === 1, 'entered in the app itself, the address is the work\'s and the document still is not');
+  await inside.share(); await inside.way.click(); await inside.says.waitFor({ timeout: 15000 });
+  check(inside.loads() === 2 && await inside.at() === `/?p=${JAR}`, 'the same address is opened anew');
+  await inside.on.reload(); await inside.on.waitForTimeout(3000); check(await inside.says.count() === 0, 'said once: loaded again it says nothing');
 
   await offered.share(); check(await offered.way.count() === 0, 'a browser that cannot has no such way');
   await offered.on.keyboard.press('Escape');
@@ -52,6 +59,6 @@ try {
   check(await offered.on.evaluate(() => window.asked) === 1 && offered.loads() === 1, 'one that offers it itself is asked by the one press');
 
   await icon.share(); check(await icon.way.count() === 0, 'nor has an app that is on the Home Screen already');
-  await Promise.all([link, lounge, offered, icon].map((x) => x.done()));
+  await Promise.all([link, lounge, inside, offered, icon].map((x) => x.done()));
   console.log('homescreen: ok');
 } finally { await browser.close(); }
