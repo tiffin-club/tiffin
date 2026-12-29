@@ -21,6 +21,7 @@ try {
     const [m, bar] = await app.evaluate(() => ['.menu', '.tabs'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); }));
     if (name === 'phone') check(m.join() === '71,760,52,56' && bar.join() === '71,760,248,56', `phone: the button is the first place of the bar ${m} | ${bar}`);
     else check(m[2] === m[3] && m[1] === bar[1] && m[2] === (app.viewportSize().width < 1200 ? 48 : 56), `desk: the button is round and on the line of the bar ${m} | ${bar}`);
+    const ground = await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on]')).backgroundColor);
     const top = await app.locator('.header .end > *').evaluateAll((l) => l.filter((e) => e.getClientRects().length).map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(Math.min(r.width, r.height)), e.getAttribute('href')]; }));
     check(top.map((t) => t[0]).join() === (name === 'phone' ? 'You' : 'tiffin on GitHub,You') && top.every((t) => t[1] >= 44), `${name}: at the top right ${JSON.stringify(top)}`);
     const at = () => app.evaluate(() => { const l = document.querySelector('.strip'); return [l.scrollTop, document.querySelector('.work .card').dataset.page]; });
@@ -50,6 +51,7 @@ try {
     const next = await app.evaluate(() => document.querySelector('.reel [data-page][data-on], .reel [data-at] [data-page]')?.dataset.page ?? null); if (next) check(of('games').includes(next), `${name}: the next work is of the kind`);
     for (let i = 0; i < 3 && await app.locator('.app[data-focus], .app[data-reel], .app[data-view]').count(); i++) { await app.keyboard.press('Escape'); await wait(900); }
     check(await app.locator('.kind-name').count() === 1, `${name}: back from it, the kind is still there`);
+    check((await app.evaluate(() => getComputedStyle(document.querySelector('.face[data-on]')).backgroundColor)) === ground, `${name}: and the ground is the Lounge's own, not the work's`);
     if (name === 'phone') await app.goBack(); else await app.locator('.kind-back').click();
     await wait(900); check(await app.locator('.kind-name').count() === 0 && (await works()).length > 5, `${name}: back again, all of the Lounge`);
     await open.click(); await wait(500); await box.locator('[data-kind=vfx]').click(); await wait(900); await app.locator('.tabs button', { hasText: 'Lounge' }).click(); await wait(700); check(await app.locator('.kind-name').count() === 0, `${name}: the Lounge pressed again is all of it`);
