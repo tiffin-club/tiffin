@@ -1527,7 +1527,7 @@ export function App(): JSX.Element {
     void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(async ([all, one]) => {
       if (asWritten() !== was) return;
       if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
-      const read = [...all, ...(one && !one.own ? [one.page] : [])], front = all.find((x) => x.id === p?.id)?.cover;
+      const read = [...all, ...(one && !one.own ? [one.page] : [])], front = (all.find((x) => x.id === p?.id) ?? one?.page)?.cover;
       nameBy(read.map(({ cover: _c, ...x }) => x));
       await pictured(front && shotFor(front));
       if (asWritten() === was) nameBy(read);
