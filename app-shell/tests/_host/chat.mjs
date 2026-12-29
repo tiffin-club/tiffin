@@ -53,6 +53,6 @@ export async function chat(ctx, view, gives) {
   await page.goto(HOST + '/');
   await page.evaluate(run, { modes: ['inline', 'fullscreen'], maxHeight: 800, ...gives });
   await page.evaluate((src) => { document.getElementById('v').src = src; }, BOX + '/v/view');
-  await page.frameLocator('#v').locator('#row li, iframe').first().waitFor({ state: 'attached' });
+  await page.frameLocator('#v').locator('#row li, iframe, [data-kept] #go').first().waitFor({ state: 'attached' });
   return { page, view: page.frameLocator('#v'), ask: (method, params) => page.evaluate(([m, p]) => window.ask(m, p), [method, params]), said: (method) => page.evaluate((k) => window.said.filter((m) => m.method === k).map((m) => m.params), method) };
 }

@@ -17,7 +17,8 @@ Added 2026-12-29. The same Worker as `staging.tiffin.club`, told apart by its ho
 that finds a sign-in announced anywhere on a host starts one, so this host announces none: `GET /` says how in words, `POST /` takes a
 work's html, `/mcp` takes it by a connector with no sign-in, `/c/<code>` is a line or a work's next version, and every
 other address is a 404. What goes up is a draft (CONTEXT.md, Visit): it is opened and kept on the app's own
-host, by the address the answer gives. `wrangler deploy --env staging` attaches the name. Hermes and production have none.
+host, by the address the answer gives. In an app that shows a view, `/mcp` plays it in the message on tiffin's card, its files from the app's
+host, with Save opening that address. `wrangler deploy --env staging` attaches the name. Hermes and production have none.
 
 ## hermes.tiffin.club
 

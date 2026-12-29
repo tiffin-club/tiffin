@@ -122,6 +122,9 @@ jobs:
       # Put up by an AI with no account, on the host that is for that, and saved by its person (src/carried/open.ts).
       - name: A work put up with no account is kept by Save
         run: node tests/open-host.e2e.mjs
+      # The same work in the message of the chat it was made in, on tiffin's card, with Save on it (src/connector/card.ts).
+      - name: A work put up with no account plays in its chat
+        run: node tests/open-card.e2e.mjs
       # The gates that judge every upload judge the five pages they are held to as they should (tools/smoke/gate.mjs).
       - name: The gates judge as they should
         if: env.TARGET == 'production'
