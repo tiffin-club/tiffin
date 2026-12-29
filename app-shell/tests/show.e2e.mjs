@@ -27,8 +27,8 @@ try {
   await ana.press('Show Ben'); await ana.app.getByText('Shown to Ben', { exact: true }).first().waitFor({ timeout: 6000 }); await ana.shot('r3-shown');
   check(true, 'one press where it came shows it to him, and says what went');
   await ben.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await ben.app.getByText('Ana: Snow on the harbour, and quieter', { exact: true }).last().waitFor({ timeout: 12_000 }); await ben.app.locator('.tabs [data-fresh]').waitFor({ timeout: 4000 }); await ben.shot('r1-told');
-  check(true, 'he is told who said what, wherever he is, and Mine carries a mark');
+  await ben.app.locator('.nw-hem', { hasText: 'Ana made one from yours' }).waitFor({ timeout: 12_000 }); await ben.app.locator('.tabs [data-fresh]').waitFor({ timeout: 4000 }); await ben.shot('r1-told');
+  check(true, 'he is told whose it is, wherever he is, and Mine carries a mark');
   await ben.app.goto(BASE + '/'); await ben.app.locator('.tabs').getByRole('button', { name: /^Mine/ }).click(); await ben.app.waitForTimeout(900); await ben.shot('r2-mine');
   const card = ben.app.locator('.mshelves .cover', { has: ben.app.getByText('Received', { exact: true }) }); check(await card.locator('.cover-new').count() === 1, 'in Mine it lies in Received, marked as new');
   await ben.play(harbour); await ben.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ben.onWork() === 0, 'a dot on the ⋯ tells him, and nothing stands over his work'); await ben.back(); await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'what she made, said under his own work'); await ben.shot('r3-over-his');
@@ -47,8 +47,8 @@ try {
   await ben.say('Keep the snow, light one lamp');
   const lamp = await make(ben, snow, 'Snow and a lamp', '#25364A', '#F6C667', 'One lamp in the snow');
   await until(async () => (await ben.stage())?.id === lamp, 'his answer'); await until(async () => await ben.says() === 'One lamp in the snow', 'what changed'); await ben.shot('r6-answer'); await ben.press('Show Ana'); await ben.app.getByText('Shown to Ana', { exact: true }).first().waitFor({ timeout: 6000 });
-  await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); const back = ana.app.getByText('Ben: Keep the snow, light one lamp', { exact: true }).last(); await back.waitFor({ timeout: 12_000 }); await ana.shot('r5-answered');
-  await back.click(); await until(async () => (await ana.stage())?.id === lamp, 'his answer on her stage'); await until(async () => await ana.says() === 'Ben: One lamp in the snow', 'who made it'); await ana.shot('r6-his-answer');
+  await ana.app.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); const back = ana.app.locator('.nw-hem', { hasText: 'Ben made one from yours' }); await back.waitFor({ timeout: 12_000 }); await ana.shot('r5-answered');
+  await back.click(); await ana.app.getByRole('button', { name: 'Play Snow and a lamp' }).click(); await until(async () => (await ana.stage())?.id === lamp, 'his answer on her stage'); await until(async () => await ana.says() === 'Ben: One lamp in the snow', 'who made it'); await ana.shot('r6-his-answer');
   await ana.press('Before'); await until(async () => (await ana.stage())?.id === snow, 'hers beside it'); check(true, 'his answer comes back to her the same way, made from hers');
   check((await ben.stage()).id === lamp && (await ben.j(`/api/pages/${harbour}/asks`)).mine.length === 0, 'and his own work is as it was');
 

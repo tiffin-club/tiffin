@@ -79,13 +79,13 @@ describe('the code handed in', () => {
     expect((await w.call(((await (await w.renew(t)).json()) as Pair).access_token, 'my_tiffins')).status).toBe(200);
   });
   it('is seen to be taken by the screen that shows it, the same agent coming again too', async () => {
-    const w = await world(), waits = async (p = 'A') => ((await (await w.go('/api/connectors/pair', 'GET', w.as(p))).json()) as { waits: boolean }).waits;
+    const w = await world(), waits = async (p = 'A') => ((await (await w.go('/api/connectors/pair', 'GET', w.as(p))).json()) as { waits: boolean; by?: string });
     expect((await w.go('/api/connectors/pair', 'GET', w.as(null))).status).toBe(401);
     for (let i = 0; i < 2; i++) {
       const c = await w.code();
-      expect([await waits(), await waits('B')]).toEqual([true, false]);
+      expect([await waits(), await waits('B')]).toEqual([{ waits: true }, { waits: false }]);
       await w.swap(c, 'Pickle');
-      expect(await waits()).toBe(false);
+      expect([await waits(), await waits('B')]).toEqual([{ waits: false, by: 'Pickle' }, { waits: false }]);
     }
   });
   it('taken twice at once, is given to one', async () => {

@@ -9,7 +9,7 @@ import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
 /*
  * An AI with no account and no connection puts a work up, and its person makes it theirs by the address it is given
- * (src/carried/open.ts). Three keys, each good for one thing: the address's keeps, the frame's plays, the code sends. All works here are made up.
+ * (src/carried/open.ts). Three keys: the address's keeps, the frame's plays, the code sends, and is told the address again. All works here are made up.
  */
 beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
@@ -106,6 +106,43 @@ describe('a work put up with no account', () => {
   });
 });
 
+describe('in the message of the chat it was made in', () => {
+  const opened = async (w: W, ask: string, more: object = {}) => (await tool(w, 'open_page', { ask, ...more })).result as { isError?: boolean; structuredContent?: { html?: string; keep?: string; stamp?: string; same?: string; kept?: boolean; url?: string; draft?: boolean } };
+  it('plays by its code, holds no key where the page can read it, and says where Save goes', async () => {
+    const w = place(), s = (await tool(w, 'publish_page', { html: html('Night'), title: 'Night' })).result.structuredContent!; await w.rest();
+    const o = (await opened(w, s.ask)).structuredContent!; expect([o.keep, o.draft, o.url, o.html!.includes('Night'), /keep\.|make\.example/.test(o.html!)]).toEqual([s.keep, true, '', true, false]);
+    expect(Object.keys(o).filter((k) => ['spins', 'lounge', 'foot', 'counts', 'line', 'controls', 'picture'].includes(k))).toEqual([]);
+    expect((await opened(w, s.ask, { have: o.stamp })).structuredContent).toEqual({ same: o.stamp, draft: true, keep: s.keep });
+    expect([(await opened(w, 'nonsense')).isError, (await opened(w, '', { page: s.page })).isError]).toEqual([true, true]);
+  });
+  it('is told the same address at each version, by request and by tool', async () => {
+    const w = place(), u = await up(w), was = new URL(u.k ? `${ORIGIN}/?p=${u.page}&k=${u.k}` : ORIGIN).href;
+    expect([(await open(w, `/c/${u.code}`, html('Dawn'))).j.keep, (await open(w, `/c/${u.code}`, html('Dawn'))).j.keep]).toEqual([was, was]); await w.rest();
+    const s = (await tool(w, 'publish_page', { ask: u.code, html: html('Noon') })).result.structuredContent!; expect([s.page, s.keep, s.ask]).toEqual([u.page, was, u.code]);
+    expect((await opened(w, u.code)).structuredContent!.html).toContain('Noon');
+  });
+  it('is no way into it once somebody has it, nor to one that may not play', async () => {
+    const w = place(), u = await up(w), v = await up(w, html('Dawn')), me = await signed(w, 'g_2'), key = (await read(await w.web(`/api/pages/${v.page}?k=${v.k}`, {}, null))).j.key;
+    await app(w, '/api/carried/keep', { page: u.page, k: u.k }, me); expect((await opened(w, u.code)).structuredContent).toEqual({ kept: true, url: `${ORIGIN}/?p=${u.page}` });
+    await reports(new Request(ORIGIN + '/api/report', { method: 'POST', headers: { 'x-tiffin': '1', cookie: me }, body: JSON.stringify({ page: v.page, reason: 'child', k: key }) }), w.env);
+    expect((await opened(w, v.code)).isError).toBe(true);
+  });
+  it('sent by a line, plays with its files, and is never told where it is kept: that is the browser\'s it was asked in', async () => {
+    const w = place(), PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', body = html('<img src="assets/a.png" alt="">');
+    const of = (await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: body, assets: [{ name: 'a.png', base64: PNG }] })).out.structuredContent!.page as string; await w.rest(); w.raw.prepare('UPDATE pages SET lounge_at = 1, remix_ok = 1 WHERE id = ?').run(of);
+    const code = (await app(w, '/api/carried', { page: of, words: 'At night', app: 'ChatGPT' })).j.code as string, sent = (await tool(w, 'publish_page', { ask: code, html: body.replace('<img', '<b>night</b><img') })).result; await w.rest();
+    expect([sent.isError, sent.structuredContent!.keep, sent.content![0]!.text.includes('keep.')]).toEqual([undefined, undefined, false]);
+    const o = (await opened(w, code)).structuredContent!, src = /src="([^"]*assets\/a\.png)"/.exec(o.html!)![1]!; expect([o.keep, src.startsWith(ORIGIN + '/play/' + sent.structuredContent!.page)]).toEqual([undefined, true]);
+    expect(await seen(w, src.slice(ORIGIN.length))).toBe(200);
+  });
+  it('the app is given the view, with its files at the app\'s own origin', async () => {
+    const w = place(), t = (await rpc(w, 'tools/list')).result.tools as unknown as { name: string; _meta: Record<string, unknown> & { ui?: { resourceUri?: string; visibility?: string[] } } }[], uri = t[0]!._meta.ui!.resourceUri!;
+    const at = async (u: unknown) => ((await rpc(w, 'resources/read', { uri: u })).result as unknown as { contents: { mimeType: string; text: string; _meta: { ui: { csp: { connectDomains: string[] } } } }[] }).contents[0]!;
+    expect([(await at(uri)).mimeType, (await at(t[0]!._meta['openai/outputTemplate'])).mimeType, (await at(uri))._meta.ui.csp.connectDomains]).toEqual(['text/html;profile=mcp-app', 'text/html+skybridge', [ORIGIN]]);
+    expect([t[0]!._meta.securitySchemes, t.find((x) => x.name === 'open_page')!._meta.ui]).toEqual([[{ type: 'noauth' }], { visibility: ['app'] }]);
+  });
+});
+
 describe('the host it is put up at', () => {
   it('is these addresses and no other, and tells of no sign-in', async () => {
     const w = place(), at = (path: string, init?: RequestInit): Promise<Response> => core.fetch!(new Request(OPEN + path, init) as never, w.env, { waitUntil: () => undefined, passThroughOnException: () => undefined } as never) as Promise<Response>;
@@ -115,11 +152,15 @@ describe('the host it is put up at', () => {
     expect((await core.fetch!(new Request(ORIGIN + '/mcp', { method: 'POST', body: '{}' }) as never, w.env, { waitUntil: () => undefined } as never) as Response).status).toBe(401);
   });
   it('takes a work by its connector, and hands on the address and the code for the next', async () => {
-    const w = place(); expect((await rpc(w, 'tools/list')).result.tools!.map((t) => t.name)).toEqual(['publish_page', 'take_ask', 'get_page_source']);
+    const w = place(); expect((await rpc(w, 'tools/list')).result.tools!.map((t) => t.name)).toEqual(['publish_page', 'take_ask', 'get_page_source', 'open_page']);
     const a = (await tool(w, 'publish_page', { html: html('Night'), title: 'Night', app: 'ChatGPT' })).result, s = a.structuredContent!; expect([a.isError, a.content![0]!.text.includes(s.keep)]).toEqual([undefined, true]); await w.rest();
     expect((await tool(w, 'publish_page', { ask: s.ask, html: html('Dawn'), change_description: 'At dawn' })).result.isError).toBeUndefined();
     expect((await tool(w, 'get_page_source', { ask: s.ask })).result.content![0]!.text).toContain('Dawn');
     expect((await tool(w, 'publish_page', { ask: 'nonsense', html: html() })).result.isError).toBe(true);
+    const up = (await tool(w, 'publish_page', { ask: s.ask, edits: [{ find: '<title>', put: '<title>A ' }] })).result; expect([up.isError, up.structuredContent!.keep]).toEqual([undefined, s.keep]);
+    expect((await tool(w, 'get_page_source', { id: s.ask, find: ['<title>'] })).result.content![0]!.text).toContain('<title>A ');
+    // Nothing sent, or edits of nothing: nothing is up.
+    const n = w.count('pages'); for (const none of [{}, { title: 'Night' }, { edits: [{ find: 'a', put: 'b' }] }]) expect((await tool(w, 'publish_page', none)).result.isError).toBe(true); expect(w.count('pages')).toBe(n);
     const made = w.raw.prepare('SELECT title, made_app FROM pages WHERE id = ?').get(s.page); expect(made).toMatchObject({ title: 'Night' });
   });
   it('is staging\'s alone, and only where a visit may be', async () => {

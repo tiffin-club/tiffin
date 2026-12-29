@@ -180,7 +180,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     going.current = home;
     if (slot.offsetTop < el.scrollTop + headOf(el) || slot.offsetTop + slot.offsetHeight > el.scrollTop + el.clientHeight) slot.scrollIntoView({ block: 'center' });
     if (still.current || !sheet.current) { done(); return; }
-    const at = laidAt(sheet.current), way = goes(sheet.current, left.current ?? at, boundsOf(slot), at, 'back', 'forwards'); drifts(way, (t) => 1 - WAYS.back.on(t)); void way.finished.catch(() => undefined).then(done);
+    const at = laidAt(sheet.current), way = goes(sheet.current, left.current ?? at, boundsOf(slot), at, 'back', 'forwards'); drifts(way, (t) => 1 - WAYS.back.on(t), true); void way.finished.catch(() => undefined).then(done);
   }, [home, count]);
   useEffect(() => (held ? undefined : stageKeys()), [held]);
   const work = (m: Magazine<PageInfo>, i: number): JSX.Element => {

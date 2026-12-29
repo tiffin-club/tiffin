@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { carried } from '../src/carried/carried.js';
 import { NAMES, visitsDue } from '../src/carried/keeps.js';
+import { takePair } from '../src/connector/pair.js';
 import { coverMissing } from '../src/page/covers.js';
 import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
@@ -17,7 +18,7 @@ const DAY = 86_400_000, VAULT = btoa(String.fromCharCode(...new Uint8Array(32).f
 type W = ReturnType<typeof world>;
 const place = (more: object = {}): W => world({ phone: 1000, rest: 1000 }, { VISITS: 'on', LOUNGE_BY_ITSELF: 'on', VAULT_SECRET: VAULT, ...more });
 /** The maker's work in the Lounge, open to versions. */
-const work = async (w: W): Promise<string> => { const { out } = await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: html() }); await w.rest(); const id = out.structuredContent!.page as string; w.raw.prepare('UPDATE pages SET lounge_at = 1, remix_ok = 1 WHERE id = ?').run(id); return id; };
+const work = async (w: W, of = html()): Promise<string> => { const { out } = await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: of }); await w.rest(); const id = out.structuredContent!.page as string; w.raw.prepare('UPDATE pages SET lounge_at = 1, remix_ok = 1 WHERE id = ?').run(id); return id; };
 const ask = (w: W, path: string, init: RequestInit & { headers?: Record<string, string> } = {}) => w.timed(async () => { const r = (await carried(new Request(ORIGIN + path, { ...init, headers: { 'x-tiffin': '1', ...init.headers } }), w.env))!; const t = await r.text(); return { s: r.status, j: (() => { try { return JSON.parse(t) as Record<string, never>; } catch { return {}; } })() as Record<string, unknown>, cookie: r.headers.get('set-cookie')?.split(';')[0] ?? '' }; }).then((x) => x.out);
 /** A visit that asked, and what its AI sent: the browser's cookie and the page. */
 const visited = async (w: W, page: string, sent = html('Night')): Promise<{ cookie: string; made: string; code: string }> => {
@@ -86,5 +87,36 @@ describe('a visit', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     expect(toml.split(/^\[env\.(\w+)\]$/m).map((x, i, all) => (/VISITS = "on"/.test(x) ? all[i - 1] ?? '' : null)).filter((x) => x !== null)).toEqual(['staging', 'hermes']);
     const w = place({ VISITS: undefined }); expect([await carried(new Request(ORIGIN + '/api/carried'), w.env), await carried(new Request(ORIGIN + '/c/2222-2222-2222'), w.env)]).toEqual([null, null]);
+  });
+  it('has a line an AI may answer by tiffin\'s tools, connected to whoever it is: the draft is the visit\'s, and nothing of the account is touched', async () => {
+    const w = place(), of = await work(w), a = await ask(w, '/api/carried', { method: 'POST', body: JSON.stringify({ page: of, words: 'At night', app: 'ChatGPT' }) }), code = a.j.code as string, n = w.count('pages');
+    expect(a.j.line).toMatch(/take_ask/);
+    const said = (await w.call('take_ask', { id: code })).out.content![0]!.text!; expect([said.includes('"At night"'), said.includes(`get_page_source with id ${code}`), said.includes('curl')]).toEqual([true, true, false]);
+    expect((await w.call('get_page_source', { id: `${ORIGIN}/c/${code}` })).out.content![0]!.text).toContain('<html');
+    const up = (await w.call('publish_page', { ask: code, html: html('Night'), title: 'Night' })).out; await w.rest();
+    const id = up.structuredContent!.page as string; expect([up.isError, page(w, id)!.made_by.slice(0, 2), page(w, id)!.link_gen, w.count('pages') - n]).toEqual([undefined, 'v_', -1, 1]);
+    // Sent by update_page, as an app that knows its own page's id would: the same work a version on.
+    expect((await w.call('update_page', { id, ask: code, html: html('Dawn'), change_description: 'At dawn' })).out.structuredContent).toMatchObject({ page: id }); expect(w.count('pages') - n).toBe(1);
+    expect(JSON.stringify((await w.call('open_page', { page: id, ask: code })).out)).toContain('Dawn'); expect((await w.call('open_page', { page: id })).out.isError).toBe(true);
+    expect((await w.call('take_ask', { id: 'ABCD-EFGH-JKLM' })).out.isError).toBe(true);
+  });
+  it('has a code the pairing address knows for what it is: told where it goes, and counted as no guess', async () => {
+    const w = place(), of = await work(w), a = await ask(w, '/api/carried', { method: 'POST', body: JSON.stringify({ page: of, words: 'At night', app: 'Codex' }) }), code = a.j.code as string;
+    const pair = async (c: string) => (await takePair(new Request(ORIGIN + '/oauth/pair', { method: 'POST', body: JSON.stringify({ code: c, client_name: 'Codex' }) }), w.db, null, ORIGIN)).json() as Promise<Record<string, string>>;
+    const said = await pair(code); expect([said.reason, said.error_description!.includes(`${ORIGIN}/c/${code}`), w.count('pair_misses'), said.access_token]).toEqual(['ONE_WORK', true, 0, undefined]);
+    await ask(w, '/api/carried/stop', { method: 'POST', body: JSON.stringify({ ask: a.j.ask }), headers: { cookie: a.cookie } }); expect([(await pair(code)).reason, w.count('pair_misses')]).toEqual(['UNKNOWN', 1]);
+  });
+  it('has a long work an AI reads in parts by its code, and changes by what changes alone', async () => {
+    const w = place(), long = html('Day').replace('</body>', `<!--${'long '.repeat(20_000)}--><b id="sky">blue</b></body>`), of = await work(w, long), a = await ask(w, '/api/carried', { method: 'POST', body: JSON.stringify({ page: of, words: 'At night', app: 'ChatGPT' }) }), code = a.j.code as string;
+    const said = async (tool: string, args: Record<string, unknown>) => { const r = (await w.call(tool, args)).out; return { bad: r.isError ?? false, text: r.content!.map((c) => c.text).join('\n'), page: r.structuredContent?.page }; };
+    const first = await said('get_page_source', { id: code }); expect([first.text.length < 45_000, /call again with offset 40000/.test(first.text), first.text.includes('id="sky"')]).toEqual([true, true, false]);
+    expect((await said('get_page_source', { id: code, offset: 80_000 })).text).toContain('the end'); expect((await said('get_page_source', { id: code, offset: 9_000_000 })).bad).toBe(true);
+    const part = await said('get_page_source', { id: code, find: ['id="sky"', 'moon'] }); expect([part.text.length < 2000, part.text.includes('<b id="sky">blue</b>'), part.text.includes('Not there: "moon"')]).toEqual([true, true, true]);
+    // What it cannot place changes nothing, and spends nothing.
+    for (const edits of [[{ find: 'id="moon"', put: '' }], [{ find: 'long ', put: '' }], [], [{ find: 'blue', put: 'x', file: 'app.js' }]]) expect((await said('publish_page', { ask: code, edits })).bad).toBe(true);
+    expect((await said('publish_page', { ask: code, edits: [{ find: 'blue</b>', put: 'black</b>' }], html: long })).bad).toBe(true); expect(w.count('pages')).toBe(1);
+    const up = await said('publish_page', { ask: code, edits: [{ find: 'blue</b>', put: 'black</b>' }], title: 'Night' }); expect([up.bad, page(w, up.page as string)!.made_by.slice(0, 2)]).toEqual([false, 'v_']);
+    // The next is put into the version of theirs, not into the work it came from.
+    expect((await said('update_page', { id: up.page, ask: code, edits: [{ find: 'black</b>', put: 'black, with stars</b>' }] })).page).toBe(up.page); expect((await said('get_page_source', { id: code, find: ['id="sky"'] })).text).toContain('black, with stars');
   });
 });

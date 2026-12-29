@@ -7,8 +7,9 @@ import { CARD_GLASS } from '../play/cardglass.gen.js';
 import { filesAt, pictureKey, type LinkEnv } from '../page/link.js';
 import { spunOf, type Line } from '../page/line.js';
 import { spinsAt } from '../page/door.js';
-import { standsOf, type Stands } from '../page/byitself.js';
+import { goesOn, standsOf, type Stands } from '../page/byitself.js';
 import { SEEN } from '../../web/src/seen-in.js';
+import { ARM_MS, FIRST_MS, RING, TEN, WORDS } from '../../web/src/stands.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 import { idsOf, madeFrom } from '../page/copy.js';
@@ -35,10 +36,10 @@ import { standsOn, type OpenSource } from '../page/terms.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v17.html';
-export const APP_URI = 'ui://tiffin/page-app-v17.html';
+export const CARD_URI = 'ui://tiffin/page-v18.html';
+export const APP_URI = 'ui://tiffin/page-app-v18.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v17.html', 'ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v17.html', 'ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
@@ -51,7 +52,8 @@ export const APP_MIME = 'text/html;profile=mcp-app';
  * place: the new page loads over the old one, which goes once it is there. A page made from it comes up there too, and the card goes back
  * to its own when they leave. It answers the bridge as the app does (Pages.tsx answer): load from what open_page gave, action through
  * page_action. It asks for no more height than the app gives, and gives way in steps (`fit`). It starts silent, with one button for its
- * sound (view.ts STAGE). Shut, it says only that the page is its maker's.
+ * sound (view.ts STAGE). Shut, it says only that the page is its maker's. A work put up with nobody signed in (src/carried/open.ts) stands
+ * on it the same way, asked for by its code, with Save in the place of the way to tiffin until somebody has it.
  */
 const CARD = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -88,7 +90,7 @@ html[data-mode=fullscreen]{--b:var(--bottom,0px)}
 #bar .what[data-has]{width:52px}#bar .what[data-has] svg{width:24px;height:24px}#bar .what[data-has=play] svg{width:22px;height:22px}
 #go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
 #back{left:calc(14px + var(--left,0px));top:calc(14px + var(--top,0px))}
-html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
+html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']):not([data-save]):not([data-kept]) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
 html[data-over] #back{z-index:3;color:#fff;background:rgba(20,20,22,.56)}html[data-over]:not([data-mode=fullscreen]) #under{display:none}html[data-over] #stage>:is(#bar,#go,#say,.glass){display:none}
 #under{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-radius:0 0 24px 24px;background:var(--floor);padding:16px 0 14px}
 html[data-mode=fullscreen]:not([data-tell]) #under{display:none}
@@ -116,8 +118,15 @@ button:disabled{opacity:.5}
 .set>i{flex:none;width:48px;height:28px;padding:3px;border-radius:999px;background:var(--line);transition:background-color .2s var(--ease)}
 .set>i::after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
 .set[aria-checked=true]>i{background:#2f9e5f}.set[aria-checked=true]>i::after{transform:translateX(20px)}
-.set>svg{width:22px;height:22px;color:var(--soft)}
-#lounge .on{transform:rotate(-90deg);transform-origin:12px 12px;stroke-dasharray:1;stroke-dashoffset:1;animation:goes 600s linear forwards}@keyframes goes{to{stroke-dashoffset:0}}
+.whr{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 20px 0 14px;border-radius:26px;font-size:15px;font-weight:500;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--line);transition:transform .16s var(--ease)}.whr:active{transform:scale(.975)}
+.whr b{font-weight:500}.whr em{font-style:normal;font-weight:400;font-variant-numeric:tabular-nums;margin-left:6px;opacity:.78}
+.ww{display:grid;min-width:0;justify-items:start}.ww>span{grid-area:1/1;max-width:100%;overflow:hidden;text-overflow:ellipsis;transition:opacity .18s var(--ease),transform .24s var(--ease)}.ww>span+span{opacity:0;transform:translateY(8px)}
+.whr[data-arm] .ww>span{opacity:0;transform:translateY(-8px)}.whr[data-arm] .ww>span+span{opacity:1;transform:none}
+.rg{flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rgt{opacity:.26}
+.rgp{transform:rotate(-90deg);transform-origin:50%;stroke-dasharray:1 1.2;stroke-dashoffset:calc(1 - var(--q,0))}
+.rg0,.rg1,.rg2,.rg3{opacity:0;transform:scale(.6);transform-origin:50%;transition:opacity .18s var(--ease),transform .24s var(--ease)}.rg1,.rg2,.rg3{fill:currentColor}.rg1{stroke-width:1}.rg2{stroke:none}.rg3{stroke-width:1.5}
+.rg[data-st=goes] .rg0,.rg[data-st=rest] .rg1,.rg[data-st=in] .rg2,.rg[data-st=held] .rg3{opacity:1;transform:none}.rg[data-st=held] .rg3{transform:scale(1.2)}.rg[data-st=held] :is(.rgt,.rgp){opacity:0}
+.rg[data-st=goes]:not([data-still]) .rgp{animation:goes 600s steps(300) var(--dl,0ms) both}@keyframes goes{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .looked{display:flex;gap:6px;color:var(--soft);font-style:normal}.looked>i{position:relative;display:grid}.looked svg{width:18px;height:18px}
 .looked [data-has=unchecked] svg{stroke-dasharray:2.4 2.8;opacity:.6}
 .looked [data-has=fix]::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#f0a63c}
@@ -162,6 +171,8 @@ html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html:is([data-held
 /* Paused where no line stands under the work, the word for the next change stands beside the way to tiffin. */
 html[data-held] #say{left:auto;right:calc(76px + var(--right,0px));bottom:calc(14px + var(--b,0px));padding:0 20px}
 #say .face{width:24px;height:24px}#say[data-word]::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#f0a63c}
+/* A work put up with nobody signed in is kept from here, playing or not; kept since, and not here any more, there is the way to it alone. */
+html[data-save] #go{width:104px!important}html[data-save] #go span{display:inline!important}html[data-save] #go svg,html[data-kept] :is(#bar,#enter,#still){display:none!important}
 /* An app with no room beside the chat: the work, its name and the line. */
 html[data-inn] .chg:not([data-asks]),html[data-inn] .hand{display:none}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
@@ -180,7 +191,7 @@ ${HOST}  /**
   function fit() {
     var asks = function (yes) { root.toggleAttribute('data-held', yes && inside && paused && !over); };
     if (mode === 'fullscreen') { root.removeAttribute('data-fit'); asks(true); glass.draw(); return; }
-    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : Math.min(w, 480), h = 1;
+    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : root.hasAttribute('data-kept') ? 80 : Math.min(w, 480), h = 1;
     if (id) for (var k = !plays ? 0 : line.hidden ? 4 : under.querySelector('.two,.way') ? 1 : 3, least = [240, 200, 200, 180, 0]; k < 5; k++) {
       root.setAttribute('data-fit', k); var u = k === 4 ? 0 : under.offsetHeight; h = pic + u;
       if (!room || h <= room) break;
@@ -204,11 +215,18 @@ ${ASK}  /** Whether the app has room beside the chat; one that has not said so i
 ${DRAW}  function fills(d) { var s = mark(d); s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none'); return s; }
   function bold(d, w) { var s = mark(d); s.setAttribute('stroke-width', w); return s; }
   var bar = el('div'), playB = press('what on-glass', 'Play', '', function () { if (!inside) into(); else { paused = !paused; begun(); draw(); } });
-  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
+  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.keep || page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
   bar.id = 'bar'; goB.id = 'go'; backB.id = 'back'; sayB.id = 'say'; goB.append(mark('M8 16L17 7M9.5 7H17v7.5')); bar.append(playB); stage.append(bar, goB, backB, sayB);
   var glass = tiffinGlass(stage, function () { return Array.prototype.filter.call(stage.querySelectorAll('.on-glass'), function (b) { return b.offsetWidth; }); }, function () { var t = root.getAttribute('data-theme'); return t ? t === 'light' : matchMedia('(prefers-color-scheme: light)').matches; }, function (b, d) { b.toggleAttribute('data-dark', d); });
 ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
-  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
+  function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && p.kept) return kept_(of, p); if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
+  /** A work put up with nobody signed in, and kept by somebody since: what plays here plays on, and the button is the way to it. */
+  function kept_(of, p) {
+    var had = page && page.id === of && page.html;
+    if (!had) { page = { id: of, title: came0, url: p.url, mine: {}, stamp: '' }; root.setAttribute('data-kept', ''); }
+    page.url = p.url; page.keep = ''; rest(); draw();
+    if (!had) throw p; return { same: page.stamp };
+  }
   /** The page is there. In the person's hands it plays; at rest it waits behind its picture, held a moment after its first frame, and one with no picture plays on. */
   var holds = 0;
   function begun() {
@@ -232,21 +250,38 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   still.onerror = function () { still.hidden = true; glass.picture(''); if (frame && frame.className === 'on') begun(); };
 
   /** Where a work of theirs that goes to the Lounge by itself stands, and until when. */
-  function standAt(of, o) { stands[of] = o.lounge ? { lounge: o.lounge, at: Date.now() + (o.left || 0), kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000); }
+  function standAt(of, o) {
+    // Asked again and the same, it stands as it is drawn: what a press has said of it stays.
+    var was = stands[of], at = o.lounge === 'goes' ? Date.now() + (o.left || 0) : 0; if (was && was.lounge === o.lounge && Math.abs(was.at - at) < 3000) at = was.at;
+    stands[of] = o.lounge ? { lounge: o.lounge, left: o.lounge === 'rest' ? o.left || 0 : 0, at: at, kinds: o.kinds || [] } : null; clearTimeout(goes); if (o.lounge === 'goes') goes = setTimeout(function () { if (page && page.id === of) look(); }, (o.left || 0) + 5000);
+  }
   /** One thing they can turn on or off, with what stands before it. */
   function row(name, label, on, does, small, first) {
     var t = el('span', '', label), b = press('set', label, t, does); b.id = name; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', String(on));
     if (small) t.append(el('small', '', small)); if (first) b.prepend(first); b.append(el('i')); return b;
   }
   function again(name) { draw(); var n = document.getElementById(name); if (n) n.focus({ preventScroll: true }); }
-  /** Its place in the Lounge: a new one goes by itself unless it is turned off, and the ring fills until it does. */
+  /** Its place in the Lounge, one button as in the app (web/src/stands.ts): a new one goes by itself unless it is held, and the ring fills until it does. */
   function loungeRow() {
-    var of = page.id, s = !theirs[of] && stands[of], ring = null; if (!s) return null;
-    if (s.lounge === 'goes') { ring = mark(''); ring.innerHTML = '<circle cx="12" cy="12" r="10" opacity=".28"/><circle class="on" cx="12" cy="12" r="10" pathLength="1" style="animation-delay:' + Math.min(0, s.at - Date.now() - 600000) + 'ms"/>'; }
-    var on = s.lounge !== 'asks' && s.lounge !== 'out', b = row('lounge', 'To the Lounge', on, function () {
+    var of = page.id, s = !theirs[of] && stands[of]; if (!s) return null;
+    var st = s.lounge === 'asks' || s.lounge === 'out' ? 'held' : s.lounge === 'waits' ? 'goes' : s.lounge, w = WORDS[st], left = Math.max(0, Math.min(TEN, s.left)), timed = s.lounge === 'goes';
+    if (timed) left = Math.max(0, Math.min(TEN, s.at - Date.now()));
+    var more = function () { return timed ? 'in ' + Math.max(1, Math.ceil((s.at - Date.now()) / 60000)) + ' min' : s.lounge === 'asks' ? s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : ''; };
+    var ring = mark(''), b = el('button', 'whr'), words = el('span', 'ww'), one = el('span', '', ''), two = el('span', '', st === 'in' || st === 'held' ? w[2] : ''), em = el('em', '', more()), armed = 0;
+    ring.setAttribute('class', 'rg'); ring.setAttribute('data-st', st); if (st === 'goes' && !timed) ring.setAttribute('data-still', ''); ring.innerHTML = RING;
+    ring.style.setProperty('--q', String(st === 'goes' && !timed ? 0 : st === 'goes' || st === 'rest' ? 1 - left / TEN : 1)); ring.style.setProperty('--dl', Math.round(left - TEN) + 'ms');
+    one.append(el('b', '', w[0])); if (em.textContent) one.append(em); two.setAttribute('aria-hidden', 'true'); words.append(one, two); b.append(ring, words); b.type = 'button'; b.id = 'lounge'; b.setAttribute('data-st', st);
+    var name = function () { b.setAttribute('aria-label', w[1] + (em.textContent ? (st === 'goes' ? ' ' : ', ') + em.textContent : '') + '. ' + w[2]); }; name();
+    if (timed) b.again = function () { em.textContent = more(); name(); };
+    b.onclick = function () {
+      // In the Lounge, or held, it says first what it would do, and does it when pressed again.
+      if (st === 'in' || st === 'held') {
+        if (!armed) { armed = Date.now(); b.setAttribute('data-arm', ''); b.setAttribute('aria-label', w[2]); setTimeout(function () { armed = 0; b.removeAttribute('data-arm'); name(); }, ${ARM_MS}); return; }
+        if (Date.now() - armed <= ${FIRST_MS}) return;
+      }
       b.disabled = true;
-      tool('page_action', { page: of, lounge: !on }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } again('lounge'); }, function () { again('lounge'); });
-    }, s.lounge === 'asks' ? s.kinds.slice(0, 3).map(function (k, i) { return i ? SEEN[k][0].toLowerCase() + SEEN[k].slice(1) : SEEN[k]; }).join(', ') : '', ring);
+      tool('page_action', st === 'rest' ? { page: of, lounge: true, by_itself: true } : { page: of, lounge: st === 'held' }).then(function (r) { var o = got(r); if (o && o.lounge) { standAt(of, o); spins[of] = o.spins; } again('lounge'); }, function () { again('lounge'); });
+    };
     return b;
   }
   /** Whether others may make spin-offs of a page of theirs in the Lounge. */
@@ -258,7 +293,9 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
       tool('page_action', { page: of, spins: !on }).then(function (r) { var o = got(r); if (!o || o.spins !== !on) { spins[of] = on; again('spins'); } }, function () { spins[of] = on; again('spins'); });
     });
   }
-  var SEEN = ${JSON.stringify(SEEN)};
+  var SEEN = ${JSON.stringify(SEEN)}, WORDS = ${JSON.stringify(WORDS)}, RING = ${JSON.stringify(RING)}, TEN = ${TEN};
+  // The minutes it says go by themselves.
+  setInterval(function () { var b = document.getElementById('lounge'); if (b && b.again) b.again(); }, 5000);
   function own() { return !theirs[page.id]; }
   function open() { return !!(theirs[page.id] && theirs[page.id].open); }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
@@ -280,6 +317,8 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (!id) return;
     var title = page ? page.title : came0 || '';
     root.toggleAttribute('data-in', inside); root.toggleAttribute('data-inn', ready && !roomy());
+    var goes_ = page && page.keep ? 'Save' : 'Open in tiffin'; root.toggleAttribute('data-save', Boolean(page && page.keep)); goB.hidden = Boolean(page && !page.keep && !page.url);
+    if (goB.firstChild.textContent !== goes_) { goB.firstChild.textContent = goes_; goB.setAttribute('aria-label', goes_); }
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + title);
     var has = inside ? paused ? 'play' : 'pause' : '';
     part(playB, has, function () {
@@ -303,7 +342,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (!page) return;
     root.toggleAttribute('data-over', !!over);
     var f = footOf(), vs = versions(), now = was || page.version, at = vs.find(function (n) { return String(n.version) === String(now); }), pend = own() && f && f.change, held = f && !was && (f.change || f.is !== 'idle' && f.is !== 'done');
-    var l = f && f.look && !was && (owed(f.look) || glance) ? f.look : null, lr = loungeRow(), sr = spinRow(), settled = lr && stands[page.id].lounge !== 'asks' && stands[page.id].lounge !== 'goes' && stands[page.id].lounge !== 'waits', rest = (settled ? 1 : 0) + (sr ? 1 : 0) + (page.line ? 1 : 0);
+    var l = f && f.look && !was && (owed(f.look) || glance) ? f.look : null, lr = loungeRow(), sr = spinRow(), settled = lr && stands[page.id].lounge !== 'asks' && stands[page.id].lounge !== 'goes' && stands[page.id].lounge !== 'rest' && stands[page.id].lounge !== 'waits', rest = (settled ? 1 : 0) + (sr ? 1 : 0) + (page.line ? 1 : 0);
     var who1 = held && f.by ? f.by : was || !own() ? null : (f && f.by) || null, by = at && at.by && at.by !== 'person' ? at.by.replace('app:', '') : null;
     if (!who1 && own() && by) who1 = (f && f.ais.find(function (a) { return a.name === by; })) || { name: by, say: by };
     if (!own()) who1 = { name: '', say: page.by || theirs[page.id].maker || '?' };
@@ -424,6 +463,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   function now() {
     var at = page.id + (page.version ? '@' + page.version : '');
     if (!inside) return over ? 'The person is looking at the line of ' + at + ', at ' + step.handle + '.' : 'The person has stopped watching ' + at + '.';
+    if (page.draft) return 'The person is watching ' + at + ', the work you put up for them. What they say next is most likely about it: publish_page with ask ' + codes[page.id] + ' and the whole new html changes it, and the change comes up where they are watching.';
     return 'The person is watching ' + at + (own() ? ', a page of their own.' : ', a work in the Lounge.') + atLine() + ' What they say next is most likely about it: what they would change, keep, or bring together with another. '
       + (own() ? 'update_page changes it, and the change comes up where they are watching: theirs alone until they press Everyone on it there or in tiffin. ' : '')
       + (own() || open() ? 'publish_page with made_from ' + (over && step.open ? step.handle : at) + ' makes another from it, which comes up there too, and leaves this one as it is.' : "A page of their own that carries what they said is yours to make, from this one's idea.");
@@ -457,7 +497,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   var came0 = '';
   function show(o) {
     if (!o || typeof o.page !== 'string' || o.page === home) return;
-    home = id = o.page; came0 = o.title || ''; stage.hidden = false; draw();
+    home = id = o.page; came0 = o.title || ''; if (o.ask && /^\\w{4}-\\w{4}-\\w{4}$/.test(o.ask)) codes[id] = o.ask; stage.hidden = false; draw();
     if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
@@ -526,7 +566,7 @@ export interface Door extends Stands { spins?: boolean; /** What stands at its f
 /** What the Lounge counts of a page of theirs: hearts, what people said, views, and every spin-off of it that is in the Lounge; `spun`, the works that came of it and of those in turn, and `at` how many by version. */
 export interface Counts { likes: number; comments: number; views: number; spin_offs: number; spun: number; at: Record<number, number> }
 /** What the person can press on the card here, by the words they read: Everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
-export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, or not going. */ to_the_lounge?: 'in' | 'waits' | 'goes' | 'asks' | 'out' }
+export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, held on its way, or not going. */ to_the_lounge?: 'in' | 'rest' | 'waits' | 'goes' | 'asks' | 'out' }
 export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its picture as it stands. */ picture?: string; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 /** A page's counts, read beside the card's own; never one of the page's own views, as in the app (views.ts). */
@@ -580,14 +620,14 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */
-export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown } & Parameters<typeof onFoot>[3], place: string, chat?: Chat): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | Awaited<ReturnType<typeof onFoot>> | null> {
+export async function pageAction(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, person: string, id: unknown, args: { set?: unknown; spins?: unknown; lounge?: unknown; /** With `lounge` true: held on its way, it goes on with what it had left. */ by_itself?: unknown } & Parameters<typeof onFoot>[3], place: string, chat?: Chat): Promise<{ mine: Record<string, unknown> } | { spins: boolean } | Door | Awaited<ReturnType<typeof onFoot>> | null> {
   const db = env.DB, row = typeof id === 'string' ? await ownRow(db, id, person, place) : null;
   if (!row) return null;
   if (chat && (args.keep !== undefined || args.undo !== undefined || args.ask !== undefined || args.hide !== undefined)) return onFoot(env, person, (await rowOf(db, row.id, place))!, args, place, chat);
   if (typeof args.spins === 'boolean') return (await allowRemix(db, person, row.id, args.spins)) ? { spins: args.spins } : null;
   // Only a work that was to go by itself, or was kept back, has its place in the Lounge on the card (byitself.ts).
   if (typeof args.lounge === 'boolean') {
-    const was = await standsOf(db, row.id), went = was.lounge ? await loungeWord(env, person, row.id, args.lounge, 'press') : null;
+    const on = args.lounge === true && args.by_itself === true, was = on ? {} : await standsOf(db, row.id), went = on ? await goesOn(env, row.id).then((left) => (left === null ? null : {})) : was.lounge ? await loungeWord(env, person, row.id, args.lounge, 'press') : null;
     if (!went || 'error' in went) return null;
     const [spins, stands] = await Promise.all([spinsAt(db, row.id), standsOf(db, row.id)]);
     return { ...(spins === null ? {} : { spins }), ...stands };

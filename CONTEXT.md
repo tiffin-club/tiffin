@@ -520,9 +520,11 @@ ends the one before. What comes is a draft: it plays in the browser they asked i
 and is told to nobody, its original's maker too; their AI may send it anew as they ask for more. Signed in there and **kept** by one press, all of it
 is theirs in one step: it has its Link, goes on as a new work of theirs does, and the line is over. Not kept in seven days from
 the last they said, it is erased whole. Somebody signed in pastes the same line, and what comes of it is theirs at once.
+Pasted into an app that is connected to tiffin, the code in it does the same by tiffin's own tools, and touches nothing of the account
+that app is connected to (src/carried/bycode.ts).
 An AI told only "put this on tiffin" makes one with no line and no account, on a host of its own (src/carried/open.ts). It answers with
-an address for its person, which plays the draft and holds the key it is kept by, and a code that sends its next version and keeps
-nothing. Opened, the key goes out of the address into that browser (web/src/tokeep.ts); **Save** there makes the draft theirs. Whoever
+an address for its person, which plays the draft and holds the key it is kept by, and a code that sends its next version and is told
+that address again. In a chat that shows a view, it plays in the message, with **Save** on it (src/connector/card.ts). Opened, the key goes out of the address into that browser (web/src/tokeep.ts); **Save** there makes the draft theirs. Whoever
 saves it first has it, and the next one is told so.
 _Avoid_: guest, trial, anonymous user, temporary account
 

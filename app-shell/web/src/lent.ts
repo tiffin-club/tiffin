@@ -26,9 +26,12 @@ export function endLent(): void {
 /** The work's frame that has the reel's screen: its own, or the one lent to it. */
 export const reelFrame = (): HTMLIFrameElement | null => (document.querySelector('.reel .leaf[data-rel="0"] .card-hole') ? lentFrame() : document.querySelector<HTMLIFrameElement>('.reel .leaf[data-rel="0"] iframe'));
 
-/** On its way between the grid's card and the reel the work stays laid out as the card has it: 0, seen from its top as there; 1, its middle in the middle. */
-let drift: { way: Animation; on: (t: number) => number } | null = null;
-export const drifts = (way: Animation, on: (t: number) => number): void => { drift = { way, on }; };
+/**
+ * On its way between the grid's card and the reel the work stays laid out as the place it leaves has it: 0, seen from its top as in the card; 1, its
+ * middle in the middle. Laid out anew it draws itself anew, whole, and on a phone nothing else moves meanwhile: that is for when it is there.
+ */
+let drift: { way: Animation; on: (t: number) => number; /** Home into its card: its size as it leaves, for the reel is laid out as the whole screen from the press on. */ was: { w: number; h: number } | null } | null = null;
+export const drifts = (way: Animation, on: (t: number) => number, home = false): void => { const s = home ? lentFrame()?.style : null, w = parseFloat(s?.width ?? ''), h = parseFloat(s?.height ?? ''); drift = { way, on, was: w && h ? { w, h } : null }; };
 const drifted = (): number | null => { const t = drift?.way.effect?.getComputedTiming().progress; if (typeof t !== 'number') { drift = null; return null; } return drift!.on(t); };
 
 let last = '';
@@ -49,7 +52,7 @@ export function follow(): void {
   let [a, m] = at(own[0]!, own[1]!), [n, d] = at(own[2]!, own[3]!); const slot = hole.closest<HTMLElement>('.slot');
   // What is seen of it: of the reel, and of its own place in it as that grows.
   const e = seenOf(reel, b), v = slot ? seenOf(slot, slot.getBoundingClientRect()) : e, t = { l: Math.max(e.l, v.l), t: Math.max(e.t, v.t), r: Math.min(e.r, v.r), b: Math.min(e.b, v.b), round: Math.max(e.round, v.round) };
-  const k0 = Math.atan2(m, a) || lent.far ? null : drifted(), v0 = (n: string): number => parseFloat(lent!.slot.style.getPropertyValue(n)), card = k0 !== null && v0('--fw') && v0('--fh') ? { w: v0('--fw'), h: v0('--fh') } : null;
+  const k0 = Math.atan2(m, a) || lent.far ? null : drifted(), v0 = (n: string): number => parseFloat(lent!.slot.style.getPropertyValue(n)), card = k0 === null ? null : drift?.was ?? (v0('--fw') && v0('--fh') ? { w: v0('--fw'), h: v0('--fh') } : null);
   if (card) {
     const s0 = Math.max((t.r - t.l) / card.w, (t.b - t.t) / card.h); w = card.w; h = card.h; a = d = s0; m = n = 0;
     mx = (t.l + t.r) / 2; my = t.t + (t.b - t.t - h * s0) / 2 * k0! + h * s0 / 2;

@@ -24,8 +24,8 @@ const show = (p: Props = {}): Promise<void> => act(async () => root.render(creat
 const tap = (): Promise<void> => act(async () => { box.querySelector('.pair')!.click(); await vi.advanceTimersByTimeAsync(0); });
 const pass = (ms: number): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const page = (): El => (globalThis as unknown as { document: El }).document;
-const line = (): string | undefined => { const l = page().querySelector('.cl-line')?.textContent; return l ? `${l}\n${page().querySelector('.cl-code span')!.textContent}: ${page().querySelector('.cl-code b')!.textContent}` : undefined; };
-const says = (): string => page().querySelector('.cl-copy')!.textContent!, status = (): string => box.querySelector('[role=status]')!.textContent!;
+const line = (): string | undefined => page().querySelector('.cl-line')?.textContent ?? undefined;
+const says = (): string => page().querySelector('.cl-paste [role=status]')!.textContent!, status = (): string => box.querySelector('[role=status]')!.textContent!;
 
 // Each on another day: a line is kept while it lives.
 let day = 0;
@@ -37,6 +37,7 @@ beforeEach(async () => {
   // The timers are the test's own, wherever the component reaches for them.
   const w = new Proxy(window, { get: (t, k) => (/^(set|clear)(Timeout|Interval)$/.test(String(k)) ? Reflect.get(globalThis, k) : Reflect.get(t, k)) });
   vi.stubGlobal('window', w); vi.stubGlobal('document', document); vi.stubGlobal('HTMLElement', window.HTMLElement); vi.stubGlobal('HTMLIFrameElement', class {});
+  vi.stubGlobal('requestAnimationFrame', () => 0); vi.stubGlobal('cancelAnimationFrame', () => undefined); vi.stubGlobal('innerHeight', 844); vi.stubGlobal('matchMedia', () => ({ matches: true }));
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   // A browser that refuses the copy: the line on screen is all an agent has.
   vi.stubGlobal('navigator', { userAgent: 'test', clipboard: { writeText: async () => { throw new Error('refused'); } } });
@@ -44,7 +45,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string, o?: RequestInit) => {
     if (path !== '/api/connectors/pair') throw new Error('not expected: ' + path);
     calls.push(o?.method ?? 'GET');
-    return o?.method === 'POST' ? answer() : Response.json({ waits: waiting });
+    return o?.method === 'POST' ? answer() : Response.json({ waits: waiting, ...(waiting ? {} : { by: 'Pickle' }) });
   }));
   PasteAgent = ((await import(/* @vite-ignore */ new URL('../web/src/PasteAgent.tsx', import.meta.url).href)) as { PasteAgent: typeof PasteAgent }).PasteAgent;
   const { createRoot } = await import('react-dom/client');
@@ -63,9 +64,15 @@ describe('paste to any agent', () => {
   it('shows the whole line where the copy is refused, says so on its button for a moment, and counts its five minutes down', async () => {
     await show(); await tap();
     expect(line()).toBe(LINE); expect(says()).toBe('Not copied'); expect(box.querySelector('#dial')).not.toBeNull();
-    expect(page().querySelector('time')!.textContent).toBe('5:00');
-    await pass(3000); expect(says()).toBe('Copy');
+    await pass(3000); expect(says()).toBe(''); expect(page().querySelector('time')!.textContent).toBe('4:57');
     await pass(58_000); expect(page().querySelector('time')!.textContent).toBe('3:59');
+  });
+  it('goes to the AI that is pressed: the line is copied, that AI opens in a tab of its own, and the title says where to paste', async () => {
+    const copies: string[] = [], opened: string[] = []; vi.stubGlobal('navigator', { userAgent: 'test', clipboard: { writeText: async (t: string) => { copies.push(t); } } });
+    (globalThis as unknown as { window: { open: unknown } }).window.open = (to: string) => { opened.push(to); return {}; };
+    await show(); await tap(); const title = (): string => page().querySelector('.cl-paste h2')!.textContent!; expect(title()).toBe('Open and paste');
+    await act(async () => { page().querySelector('[data-goes=codex]')!.click(); await vi.advanceTimersByTimeAsync(0); });
+    expect([title(), opened, copies]).toEqual(['Paste in Codex', ['https://chatgpt.com/codex'], [LINE, LINE]]); expect(made()).toBe(1);
   });
   it('closed and opened again it is the same line: a new code would end the one already pasted', async () => {
     await show(); await tap();
@@ -77,7 +84,7 @@ describe('paste to any agent', () => {
     await show({ onPaired }); await tap();
     await pass(4000); expect(line()).toBe(LINE); expect(onPaired).not.toHaveBeenCalled();
     waiting = false; await pass(4000);
-    expect(onPaired).toHaveBeenCalledTimes(1); expect(says()).toBe('Connected');
+    expect(onPaired).toHaveBeenCalledTimes(1); expect(says()).toBe('Pickle is here');
     await pass(1700); expect(line()).toBeUndefined();
     const n = asked(); await pass(20_000); expect(asked()).toBe(n);
     waiting = true; await tap(); expect(made()).toBe(2); expect(line()).toBe(LINE);
@@ -87,9 +94,9 @@ describe('paste to any agent', () => {
     await show({ onPaired }); await tap(); await pass(299_000); waiting = false;
     // The phone slept through the end: the server's "no longer waits" is about the time, not an agent.
     vi.setSystemTime(Date.now() + 60_000); await pass(8000);
-    expect(onPaired).not.toHaveBeenCalled(); expect(says()).toBe('New code');
+    expect(onPaired).not.toHaveBeenCalled(); expect(says()).toBe('Expired');
     waiting = true; await act(async () => { page().querySelector('.cl-copy')!.click(); await vi.advanceTimersByTimeAsync(0); });
-    expect(made()).toBe(2); expect(page().querySelector('time')!.textContent).toBe('5:00');
+    expect(made()).toBe(2); await pass(3000); expect(page().querySelector('time')!.textContent).toBe('4:57');
   });
   it('folded away it goes and lets go of every timer, though it stays mounted', async () => {
     await show({ on: true }); await tap(); expect(vi.getTimerCount()).toBeGreaterThan(0);

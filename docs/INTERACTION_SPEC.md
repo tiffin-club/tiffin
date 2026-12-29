@@ -54,8 +54,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
 **Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`
-top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
-pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
+top right (48 on a phone, 56 from 600 px), the hand in the bottom left corner with Pause beside it (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
+pressed again, back to where it was pressed; it stands on the work's own screen too, left of Play, and there takes the work to the whole screen and into the hands in one press. Paused, it stays in its corner and goes on in the hands;
+Play and From the start stand after it, so that no press meant for the hand starts the work over (owner 12-29). A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
 name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
 A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
 

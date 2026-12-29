@@ -20,7 +20,7 @@ import { PAGE_HTML_MAX } from '../page/limits.js';
 import { sourceHtml } from '../page/source.js';
 import { readUpTo } from '../safety/get.js';
 import { keeps } from './keeps.js';
-import { isVisit, renews, visitOf, visits, visitsOn, VISIT_S } from './visit.js';
+import { isVisit, keepAt, renews, visitOf, visits, visitsOn, VISIT_S } from './visit.js';
 
 /** How long a line waits to be taken, how long its AI may be at it once it is, and how long what came of it is told. */
 const TAKE_S = 5 * 60, WORK_S = 24 * 3600, TOLD_S = 7 * 86_400;
@@ -50,7 +50,7 @@ async function lineFor(env: Env, c: Pick<Carry, 'person' | 'app'> & { ask: strin
   const db = env.DB, was = await held<string>(db, 'carries:' + c.ask); if (was) await drop(db, was);
   const code = newCode(), key = 'carry:' + await sha(code), until = Date.now() + TAKE_S * 1000;
   await hold(db, key, { ...c, until } satisfies Carry, TOLD_S); await hold(db, 'carries:' + c.ask, key, TOLD_S);
-  return { code: shown(code), until, line: `I was watching "${title}" on tiffin. What I would change: ${words}\nMake me that version. The work and how to send it back: ${env.APP_ORIGIN}/c/${shown(code)}\nIf you cannot open that address, make nothing and only tell me so. If you can open it and cannot send, give me the whole new html file and I will put it on tiffin myself.` };
+  return { code: shown(code), until, line: `I was watching "${title}" on tiffin. What I would change: ${words}\nMake me that version. The work and how to send it back: ${env.APP_ORIGIN}/c/${shown(code)}\nIf you have tiffin's tools, take_ask with the code in that address does the same. If you can do neither, make nothing and only tell me so. If you can open it and cannot send, give me the whole new html file and I will put it on tiffin myself.` };
 }
 /** What an AI is called, as it says or as its person picked it. */
 export const nameOf = (app: unknown): string => (typeof app === 'string' && /^[\w .-]{1,40}$/.test(app) ? app : 'an AI');
@@ -81,7 +81,7 @@ export async function sentIn(request: Request, most = PAGE_HTML_MAX * 2): Promis
   } catch { return { html: raw, personal: [] }; }
 }
 /** What a line sends, by its AI or by the person's own hand: the app's own gate. The first is the ask's work; the next, while it is a draft, is that work a version on. */
-async function comes(env: Env, key: string, was: Carry, request: Request): Promise<Response> {
+async function comes(env: Env, key: string, was: Carry, request: Request, code?: string): Promise<Response> {
   const db = env.DB, sent = await sentIn(request); if (!sent) return no('TOO_BIG');
   const { html, said, personal } = sent;
   const day = new Date().toISOString().slice(0, 10), n = await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind(key, day).first<{ n: number }>();
@@ -91,8 +91,10 @@ async function comes(env: Env, key: string, was: Carry, request: Request): Promi
   if (!got.meta.changes) return no('BUSY');
   try {
     const c = await held<Carry>(db, key), h = await sha(html); if (!c) return no('UNKNOWN');
-    const ok = (more: object = {}): Response => json({ ok: true, ...more, plays: 'in the tab your person came from', ...(isVisit(c.person) ? { next: 'Tell them it plays there, and is theirs once they press Keep. While it is not kept, send it again to the same address as often as they ask for more.' } : {}) });
-    if (c.made?.sha === h) return ok({ again: true });
+    const ok = async (page: string, more: object = {}): Promise<Response> => json({ ok: true, page, ...more,
+      ...(c.ask === null && code ? { keep: await keepAt(env.APP_ORIGIN ?? '', page, code), next: 'It plays at the address in keep, whole, where Save makes it theirs. While it is not saved, send it again to the same address as often as they ask for more.' }
+        : { plays: 'in the tab your person came from', ...(isVisit(c.person) ? { next: 'Tell them it plays there, and is theirs once they press Save. While it is not saved, send it again to the same address as often as they ask for more.' } : {}) }) });
+    if (c.made?.sha === h) return ok(c.made.page, { again: true });
     if (c.made && !isVisit(c.person)) return no('USED');
     // A draft is read by the gate, and played by tiffin's own browser once it is kept.
     const as = isVisit(c.person) ? { ...env, CSIDE: undefined } : env, call = async (tool: 'publish_page' | 'update_page', args: object): Promise<Sent> => await pageCall(as, c.person, 'app:' + c.app, tool, { html, ...args }, fetch, undefined, false) as Sent;
@@ -117,7 +119,7 @@ async function comes(env: Env, key: string, was: Carry, request: Request): Promi
     const all = [...new Set([...c.personal ?? [], ...personal])], until = Date.now() + (c.ask === null ? VISIT_S : WORK_S) * 1000;
     await db.prepare("UPDATE held SET value = json_set(value, '$.taken', json('true'), '$.made', json(?2), '$.personal', json(?3), '$.until', MAX(json_extract(value, '$.until'), ?4)), expires_at = MAX(expires_at, ?4) WHERE key = ?1").bind(key, JSON.stringify({ sha: h, page: r.structuredContent.page }), JSON.stringify(all), until).run();
     if (isVisit(c.person)) await renews(db, c.person);
-    return ok();
+    return ok(r.structuredContent.page);
   } catch (e) {
     // Signed in and kept as it was going up: it goes into the account, sent once more.
     if ((await held<Carry>(db, key))?.person !== was.person) return no('BUSY');
@@ -137,7 +139,7 @@ export async function carried(request: Request, all: McpEnv): Promise<Response |
     const key = 'carry:' + await sha(code), c = await held<Carry>(db, key); if (!c) return no('UNKNOWN');
     if (c.made && !isVisit(c.person) && method !== 'POST') return no('USED');
     if (c.until < Date.now()) return no('EXPIRED');
-    if (method === 'POST') return comes(env, key, c, request);
+    if (method === 'POST') return comes(env, key, c, request, code);
     if (method !== 'GET' && method !== 'HEAD') return new Response('GET or POST', { status: 405, headers: { allow: 'GET, HEAD, POST' } });
     const a = c.ask === null ? null : await askRow(db, c.ask); if (c.ask !== null && !a) return no('UNKNOWN');
     const here = `${origin}/c/${shown(code)}`;

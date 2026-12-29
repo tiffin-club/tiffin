@@ -236,13 +236,13 @@ describe('the card in the chat', () => {
   it('says where the work stands each time it asks, and takes its press', async () => {
     const w = place(), { id } = await put(w, { personal: [] }), open = async () => (await w.timed(() => openPage(w.env, 'g_1', id, ORIGIN, ''))).out;
     expect(await open()).toMatchObject({ lounge: 'goes', left: expect.any(Number) as number, spins: true });
-    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: false }, ''))).out).toEqual({ lounge: 'out' });
+    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: false }, ''))).out).toEqual({ lounge: 'rest', left: expect.any(Number) as number, spins: true });
     expect((await w.timed(() => pageAction(w.env as never, 'someone', id, { lounge: true }, ''))).out).toBeNull();
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toEqual({ lounge: 'in', spins: true });
     // One that was never to go by itself has no such button.
     const other = (await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] })).id;
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', other, { lounge: true }, ''))).out).toBeNull();
-    expect([isIn(w, other), cards(ORIGIN)[0]!.text.includes("tool('page_action', { page: of, lounge: !on })")]).toEqual([false, true]);
+    expect([isIn(w, other), cards(ORIGIN)[0]!.text.includes("{ page: of, lounge: st === 'held' })")]).toEqual([false, true]);
   });
 });
 

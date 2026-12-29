@@ -56,7 +56,7 @@ export const DRAW = `  function mark(d) {
  * be heard (src/play/sound.ts says how the page is kept silent, and when it has). Out of sight, with the tab away, or as another work
  * is played, it is silent again, and waits for that button. A view that takes this has `bar`, whose first is `.what`, draws `soundButton` after it, and has `others`, the chat's other works.
  */
-export const STAGE = `  var loud = false, sounds = false, rang = null, counted = 0;
+export const STAGE = `  var loud = false, sounds = false, rang = null, counted = 0, codes = {};
   function soundMark() { return mark('M4.5 9.5v5H8l4.5 3.8V5.7L8 9.5z' + (loud ? 'M15.6 9.2a4 4 0 0 1 0 5.6M18.3 6.6a7.6 7.6 0 0 1 0 10.8' : 'M16 9.6l4.8 4.8M20.8 9.6L16 14.4')); }
   function soundButton() {
     if (!sounds || rang !== id) return '';
@@ -78,6 +78,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null, counted =
   /** A page of the person's own, asked for by what is shown of it already: nothing comes back where nothing changed. */
   function mine(of) {
     var args = page && page.id === of && page.stamp ? { page: of, have: page.stamp } : { page: of };
+    if (codes[of]) args.ask = codes[of];
     // Its counts are asked for once a minute, and never bring the page again.
     if (args.have && Date.now() - counted > 60000) args.n = true;
     if (!args.have || args.n) counted = Date.now();
@@ -109,7 +110,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null, counted =
     if (over) closeLine();
     if (again && page.id !== of) sayOut();
     if (rang !== of) { sound(false); sounds = false; rang = of; }
-    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot, picture: p.picture, counts: p.counts };
+    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot, picture: p.picture, counts: p.counts, keep: p.keep, draft: p.draft };
     mount(p.html); shown(again); footNow(p.foot);
   }
   function mount(html) {
