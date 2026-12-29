@@ -619,6 +619,10 @@ With a mouse a card plays its page once it rests there, over its own picture, sm
 (`web/src/plays.ts`); none for a person who asked for less motion or less data.
 A tiffin laid out stands its chapters and the others of its group (of all Mine, where it is in none) at one size, a line between the
 two (`web/src/shelves.ts` `aroundOf`, `kinOf`).
+With nothing of theirs in it yet, Mine begins with a work of the Lounge anyone may make a spin-off of, the one most was made from, with
+those behind it and **Make yours** on it: a press opens that work and takes what they would change. Under it, or beside it on a wide
+screen, stand **Played**, the works of others they played, the latest first, and what they saved; a row with nothing in it is not there.
+Beside a first work that stands alone they stand as well (`web/src/begins.ts`, `web/src/Begins.tsx`).
 _Avoid_: On demand, my feed, hero, banner
 
 **Group**:
