@@ -128,6 +128,8 @@ export function lightOn(picture: string | undefined, w: number, h: number, x: nu
 }
 /** The clearest colour of a picture, asked for once. */
 const grounds = new Map<string, Ground>();
+/** The one it has already, at once: what stands on it has its colour from the first frame. */
+export const groundHad = (picture: string | undefined): Ground | null => (picture && grounds.get(picture)) || null;
 export function groundFrom(picture: string | undefined, color: string): Promise<Ground> {
   const plain = (): Ground => { const m = /^#?([0-9a-f]{6})$/i.exec(color); return standsOn(m ? [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16)) : [60, 60, 60]); };
   if (!picture) return Promise.resolve(plain());
