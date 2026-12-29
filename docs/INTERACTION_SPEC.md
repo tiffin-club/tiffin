@@ -212,7 +212,7 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **A card whose picture is late** (`late.ts`, `opening/waits.ts`): in the Lounge, in Mine and on a maker's page, .3 s after it is seen, one of
   the objets stands small in it, on a plain wall under what lies on the card. It does what it is for, and again every 5 s; four
   move at a time. The picture comes in its place and opens over the card in .46 s. It takes no press, and Play plays all the
-  while. A picture that is there in .3 s shows nothing of this. Less motion: it stands still, and the picture comes through.
+  while. Under a work that has the screen nothing of it is drawn. A picture that is there in .3 s shows nothing of this. Less motion: it stands still, and the picture comes through.
 - **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
   goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the

@@ -46,6 +46,9 @@ describe('only where the wait is a wait', () => {
     expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live:is\(\[data-drawn\], \[data-focus\]\)\) > \.waits \{ opacity: 0;/);
     expect(src('src/opening/waits.ts')).toMatch(/setAttribute\('aria-hidden', 'true'\)/);
   });
+  it('draws nothing under a work that has the screen', () => {
+    expect(src('src/opening/waits.ts')).toMatch(/\|\| o\.box\.closest\(UNDER\)\) continue;/);
+  });
   it('gives the graphics back once none waits, and draws nothing a machine cannot', () => {
     const waits = src('src/opening/waits.ts');
     expect(waits).toMatch(/if \(!all\.size\) lost\(\);/);
@@ -61,6 +64,11 @@ describe('where the app opens, the wait goes on in the card', () => {
     expect(open).toMatch(/adopt\(S, cv, have, still\)/);
     // Not over a work that already draws there, nor where nothing may move.
     expect(open).toMatch(/calm \|\| still \|\| !face \|\| !url \|\| come\(url\) \|\| plays\(\)\) return false;/);
+  });
+  it('a picture that comes while it is on its way waits for it to stand, then opens', () => {
+    const waits = src('src/opening/waits.ts');
+    expect(waits).toMatch(/if \(hidden\) \{ came = true; return; \}/);
+    expect(waits).toMatch(/if \(came\) one\.come\(\);/);
   });
   it('the other cards show theirs from when the floor gives way, not before', () => {
     expect(src('src/opening/open.ts')).toMatch(/lend\(\); document\.documentElement\.dataset\.open = 'over';/);

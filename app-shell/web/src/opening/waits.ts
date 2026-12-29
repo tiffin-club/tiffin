@@ -16,6 +16,9 @@ interface One { box: HTMLElement; pen: CanvasRenderingContext2D; kind: (typeof R
 /** A card's own, and how it is left. */
 export interface Wait { /** Where it stands in the card, in the card's own points. */ at: Spot; /** Its picture has come. */ come: () => void; stop: () => void; /** It is let be seen, where it was held back for the one that is on its way there (open.ts). */ show: () => void }
 
+/** What stands under a work that has the screen, or in a place that is not turned to, is not seen. */
+const UNDER = '[inert], [data-lends], .app[data-focus] .cube';
+
 const all = new Set<One>(), by = new WeakMap<HTMLElement, Wait>();
 let sheet = document.createElement('canvas'), have = new Map<string, Made>(), S: Studio | null = null, never = false, raf = 0, last = 0, slow = 0, still = false, nth = -1, idle = 0;
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,7 +33,7 @@ export const lend = (): void => { lent = true; };
 export function adopt(s: Studio | null, on: HTMLCanvasElement, made: Map<string, Made>, slowly: boolean): void {
   lent = false;
   if (!s || S) { s?.end(); return; }
-  S = s; sheet = on; have = made; slow = -1; still = slowly; if (!all.size) rest();
+  S = s; sheet = on; have = made; slow = -1; still = slowly; on.width = on.height = 1; if (!all.size) rest();
   on.addEventListener('webglcontextlost', () => { if (sheet === on) { S = null; have = new Map(); } });
 }
 /** There is something to draw with, or there will be. */
@@ -60,7 +63,7 @@ function frame(now: number): void {
   let n = 0;
   for (const o of all) {
     if (!o.box.isConnected) { all.delete(o); continue; }
-    if (!o.seen() || o.pen.canvas.style.visibility) continue;
+    if (!o.seen() || o.pen.canvas.style.visibility || o.box.closest(UNDER)) continue;
     if (still || calm()) { if (o.drawn) continue; } else {
       const { busy } = waiting(o.t + dt);
       if ((busy || !o.drawn) && ++n > AT_ONCE) continue;
@@ -86,9 +89,12 @@ export function stand(face: HTMLElement, seen: () => boolean, held?: number): Wa
   const o: One = { box, pen: cv.getContext('2d')!, kind: ROUND[n % ROUND.length]!, look: Math.floor(n / ROUND.length), at, q, t: held === undefined ? 0 : 1, drawn: false, seen };
   all.add(o); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   const stop = (): void => { all.delete(o); by.delete(face); box.remove(); };
+  // Its picture came while the one that is to stand here was still on its way: it stands first, then opens.
+  let hidden = held !== undefined, came = false;
   const one: Wait = {
-    at, stop, show: () => { if (S) { draw(o); cv.style.visibility = ''; } else stop(); },
+    at, stop, show: () => { hidden = false; if (S) { draw(o); cv.style.visibility = ''; if (came) one.come(); } else stop(); },
     come: () => {
+      if (hidden) { came = true; return; }
       if (!all.delete(o)) return;
       const over = (ms: number): void => { box.animate({ opacity: [1, 0] }, { duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(stop, stop); };
       // It has only just come, or nothing may move: the picture comes through.

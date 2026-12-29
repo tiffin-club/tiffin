@@ -2,8 +2,8 @@ import { come, pictureIn } from './opening/land.js';
 
 /*
  * A card in the Lounge, in Mine or on a maker's page whose picture is really late has an objet of the sign-in stand in it until it
- * comes (opening/waits.ts); its code is asked for only then. A picture that is there, or comes soon, is only there. Nothing is
- * said, and nothing about the card changes: what stands in it takes no press.
+ * comes (opening/waits.ts); its code is asked for only then, or is there already from the app's opening. A picture that is there,
+ * or comes soon, is only there. Nothing is said, and nothing about the card changes: what stands in it takes no press.
  */
 /** A picture that has not come so long after its card was seen is late (ms). */
 export const LATE_MS = 300;

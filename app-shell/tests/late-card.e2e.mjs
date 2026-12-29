@@ -39,6 +39,11 @@ async function open(look, late) {
     const say = WebGL2RenderingContext.prototype.getParameter, ask = HTMLCanvasElement.prototype.getContext;
     WebGL2RenderingContext.prototype.getParameter = function (k) { const v = say.call(this, k); return typeof v === 'string' && /swiftshader/i.test(v) ? 'A graphics card' : v; };
     HTMLCanvasElement.prototype.getContext = function (t, o) { return ask.call(this, t, o && { ...o, failIfMajorPerformanceCaveat: false }); };
+    // How long a picture takes is not waited out: a machine too slow to move them has them stand still.
+    WebGL2RenderingContext.prototype.readPixels = () => undefined;
+    // How often anything is drawn into a card.
+    const put = CanvasRenderingContext2D.prototype.drawImage; window.put = 0;
+    CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas.parentElement?.className === 'waits') window.put++; return put.apply(this, a); };
   }, look);
   const app = await ctx.newPage(); app.setDefaultTimeout(8000); app.on('pageerror', (e) => faults.push(`${look}: ${String(e.stack ?? e).slice(0, 300)}`));
   await app.goto(BASE + '/?at=lounge');
@@ -59,23 +64,31 @@ async function run(look) {
   if ((await standing(quick.app, 'body')).length) fail('something stands in a card whose picture is there');
   await quick.ctx.close();
 
-  for (const place of ['.strip', '.mine']) {
-    const { ctx, app, come } = await open(look, true), name = place === '.strip' ? 'the Lounge' : 'Mine';
+  await Promise.all(['.strip', '.lounge', '.mine'].map(async (place) => {
+    const { ctx, app, come } = await open(look, true), name = place === '.mine' ? 'Mine' : 'the Lounge';
     await app.waitForSelector('.work .card');
     if (place === '.mine') await app.locator('.tabs').getByRole('button', { name: 'Mine' }).click();
     const q = place === '.mine' ? '.pile-front' : '.strip';
     const found = await app.waitForSelector(q + ' .waits', { timeout: 6000 }).catch(() => null);
-    if (!found) { fail(`in ${name}, nothing stands in a card whose picture is late`); await shot(app, `${look}-${q}-none`); await ctx.close(); continue; }
+    if (!found) { fail(`in ${name}, nothing stands in a card whose picture is late`); await shot(app, `${look}-${q}-none`); await ctx.close(); return; }
     await sleep(2500); await shot(app, `${look}${q}-waits`);
     const on = await standing(app, q);
     if (!on.some((w) => w.drawn)) fail(`in ${name}, what stands there is not drawn`);
     if (on.some((w) => w.pressed)) fail(`in ${name}, it takes the press meant for the card`);
+    // It moves again every 5 s where it is seen, and not under the work that plays over it.
+    if (place === '.strip') {
+      const puts = async (ms) => { const n = await app.evaluate(() => window.put); await sleep(ms); return await app.evaluate(() => window.put) - n; };
+      await app.waitForFunction((n) => window.put > n, await app.evaluate(() => window.put), { timeout: 20000 }).catch(() => fail('it never does again what it is for'));
+      await app.locator('.lead-play').first().tap(); await sleep(1500);
+      const under = await puts(5600); await shot(app, `${look}${q}-under`); if (under) fail(`${under} are drawn under the work that plays over them`);
+      come(); await ctx.close(); return;
+    }
     come(); await sleep(250); await shot(app, `${look}${q}-comes`);
     await app.waitForFunction((s) => !document.querySelector(s + ' .waits'), q, { timeout: 4000 }).catch(() => fail(`in ${name}, it stays after the picture came`));
     await shot(app, `${look}${q}-came`); await ctx.close();
-  }
+  }));
 }
-await Promise.all([run('dark'), run('light')]);
+await run('dark'); await run('light');
 await browser.close();
 if (faults.length) { console.error(faults.join('\n')); process.exit(1); }
 console.log('late-card ok: one of the objets stands in a card until its late picture comes, in the Lounge and in Mine');

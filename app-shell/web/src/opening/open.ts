@@ -72,14 +72,13 @@ function start(box: Opening): void {
     const { n, since } = cutAt(T), kind = ROUND[(nth + n) % ROUND.length]!, o = one(n), a = spot(), t0 = performance.now(), ways = ['pointerdown', 'keydown', 'wheel'] as const;
     const wait = stand(face, () => { const r = face.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }, nth + n);
     if (!wait) return false;
-    let here = false; const i = new Image(); i.src = url;
-    void i.decode().catch(() => undefined).then(() => { here = true; if (left) wait.come(); });
+    const i = new Image(); i.src = url; void i.decode().catch(() => undefined).then(wait.come);
     removeEventListener('resize', fit); box.style.pointerEvents = 'none';
     const clear = floorOf(box), from = lin(dark ? '#111112' : '#f6f6f4'), to = lin(dark ? '#1c1c1e' : '#ffffff');
     const end = (): void => {
       if (left) return;
       for (const w of ways) removeEventListener(w, end, true);
-      away(); wait.show(); if (here) wait.come();
+      away(); wait.show();
     };
     for (const w of ways) addEventListener(w, end, { capture: true, passive: true });
     const step = (): void => {
