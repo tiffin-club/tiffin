@@ -14,6 +14,7 @@ import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
 import { countsFor } from './counts.js';
+import { heardOf } from './heard.js';
 import { stewardsAsked, stewardsOf } from './steward.js';
 import { drawerOf, sourcesFor } from './drawer.js';
 import { isKind, kindsOf, type Kind } from './kinds.js';
@@ -73,6 +74,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const db = near(request, env.DB), asker = (await personOf(request, env.DB))?.id ?? null, [built, by] = await Promise.all([builtWith(db, of, placeOf(env), loungeSince(env), asker), stewardsOf(db, of, placeOf(env), loungeSince(env), undefined, asker)]);
     return json(by.length ? { ...built, stewards: by } : stewardsAsked(env) ? { ...built, asks: true } : built);
   }
+  if (path === '/api/library/heard') return heardOf(request, env, loungeSince(env));
   // What the drawer opens into: the kinds that hold a work, and whose pages stand under them (src/page/drawer.ts).
   if (path === '/api/drawer' && request.method === 'GET') {
     if (!env.DB) return json({ kinds: [], libs: [], people: [] });

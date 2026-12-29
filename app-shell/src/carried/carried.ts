@@ -15,7 +15,8 @@ import { pageCall, type McpEnv } from '../connector/mcp.js';
 import { sha } from '../connector/oauth.js';
 import { linkKey } from '../page/link.js';
 import { KINDS, type Kind } from '../make/personal.js';
-import { rowOf } from '../page/bundle.js';
+import { loungeSince, rowOf } from '../page/bundle.js';
+import { heardBy } from '../page/heard.js';
 import { PAGE_HTML_MAX } from '../page/limits.js';
 import { fileOf } from '../page/paths.js';
 import { sourceHtml } from '../page/source.js';
@@ -141,7 +142,8 @@ export async function carried(request: Request, all: McpEnv): Promise<Response |
   // The AI's side: the code is all it holds.
   if (ai) {
     const code = codeIn(ai[1]!.replace(/%[0-9A-F]{2}/gi, '-')); if (!code) return no('MISCOPIED');
-    const key = 'carry:' + await sha(code), c = await held<Carry>(db, key); if (!c) return no('UNKNOWN');
+    const key = 'carry:' + await sha(code), c = await held<Carry>(db, key);
+    if (!c) { const r = method === 'POST' || ai[2] ? null : await heardBy(db, env, code, loungeSince(env), method === 'GET'); return !r ? no('UNKNOWN') : r === 'EXPIRED' ? no('EXPIRED') : told(r); }
     if (c.made && !isVisit(c.person) && method !== 'POST') return no('USED');
     if (c.until < Date.now()) return no('EXPIRED');
     if (method === 'POST') return comes(env, key, c, request, code);

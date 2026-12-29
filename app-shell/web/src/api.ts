@@ -348,6 +348,10 @@ export const api = {
   pair: (/** The open source project its first work is made with. */ on?: string) => post<{ code: string; expires_at: number; prompt: string }>('/api/connectors/pair', on ? { on } : {}),
   /** Where on GitHub somebody says that a project is theirs to run (src/page/steward.ts). */
   steward: (url: string) => post<{ go: string }>('/api/library/steward', { url }),
+  /** What people said of the works a project of theirs is in, a line that gives all of it to an AI, and whether one has yet to read it (src/page/heard.ts). */
+  heard: async (url: string): Promise<{ id: string; text: string; name: string; picture: string; page: string; title: string }[]> => { const r = await fetch(`/api/library/heard?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { said: [] }).said : []; },
+  heardLine: (url: string) => post<{ line: string; until: number }>('/api/library/heard', { url }),
+  heardWaits: async (url: string): Promise<{ waits: boolean } | null> => { const r = await fetch(`/api/library/heard?waits=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { waits: boolean } : null; },
   stewardSays: (url: string, words: string) => post<{ words: string }>('/api/library/steward', { url, words }),
   /** Whether that line still waits; null, not told. */
   pairWaits: async (): Promise<{ waits: boolean; by?: string } | null> => { const r = await fetch('/api/connectors/pair', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { waits: boolean; by?: string } : null; },

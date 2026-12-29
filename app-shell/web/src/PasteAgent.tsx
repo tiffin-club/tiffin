@@ -104,7 +104,7 @@ export function MakeFirst({ url, out }: { url: string; /** Signed out: the way i
 }
 
 /** What is carried over with the line, where it is more than a code: what they would change, and the work's own picture. */
-export interface Carries { words: string; cover?: string; color: string; name: string }
+export interface Carries { words: string; cover?: string; color: string; name: string; /** What it is for, where it is no version of a work. */ label?: string }
 /** The line, on the cloth. */
 export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, onPaired, onClose }: { line: Line; copied: { ok: boolean } | null; /** Whether it still waits for an AI, and which one came. */ waits: () => Promise<{ waits: boolean; by?: string } | null>;
   of?: Carries; /** The AI that was pressed before the cloth came down: it comes on the place, and opens once the line is copied. */ first?: Goes | null; onHand: () => void; /** The line goes to this one. */ onTo?: (g: Goes) => void; /** The file an AI made and could not send. */ onFile?: (f: File) => void; onPaired?: () => void; onClose: () => void }): JSX.Element {
@@ -209,7 +209,7 @@ export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, 
   const ring = <button className="cl-copy" type="button" aria-label={asks} onClick={onHand}><svg className="cl-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" /><circle cx="24" cy="24" r="22.5" pathLength={LIVES} strokeDasharray={`${left} ${LIVES}`} /></svg>{old ? AGAIN : said === 'copied' ? DONE : COPY}</button>;
   return createPortal(<>
     <button className="cloth-veil" type="button" aria-hidden="true" tabIndex={-1} onClick={() => up()} />
-    {createPortal(<div className="cl-paste" role="dialog" aria-label={of ? `Make your version of ${of.name}` : 'Paste to any agent'} tabIndex={-1} ref={box} data-old={old || undefined} data-to={to ? '' : undefined} data-gives={gives ? '' : undefined} data-came={came === null ? undefined : ''}>
+    {createPortal(<div className="cl-paste" role="dialog" aria-label={of ? of.label ?? `Make your version of ${of.name}` : 'Paste to any agent'} tabIndex={-1} ref={box} data-old={old || undefined} data-to={to ? '' : undefined} data-gives={gives ? '' : undefined} data-came={came === null ? undefined : ''}>
       <button className="tap cl-back" type="button" aria-label="Back" onClick={() => (to ? turn(null) : up())}><Back /></button>
       {to ? <div className="cl-body" key="place"><h2>{`Paste it in ${to.name}`}</h2>
         <button className="cl-field" type="button" disabled={old} aria-label={`Open ${to.name} and paste`} onClick={() => goes(to)}><Ai app={to.wears} /><span className="cl-typed"><span data-whole={of ? '' : undefined}>{of ? firstOf(line.text) : line.text}</span><u /></span><i><Up /></i><em aria-hidden="true">Paste</em></button>

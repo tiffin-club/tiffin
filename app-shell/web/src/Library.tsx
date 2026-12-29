@@ -4,6 +4,7 @@ import { MakeFirst } from './PasteAgent.js';
 import { api, type Built, type PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { DeckFace } from './Deck.js';
+import { Heard } from './Heard.js';
 import { Back, Bubble, Check, GitHub, Heart, LeadMore, LeadPlay, Out } from './icons.js';
 import { tintOf } from './initial.js';
 import { rowsOf, spreadOf, type Room } from './library-rows.js';
@@ -78,6 +79,7 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
     {b === null ? <p className="maker-none">This page is not open.</p> : b && !lead ? <><Stage /><section className="lib-none">{head}<div className="lib-acts"><MakeFirst url={url} out={out} />{yours}</div></section></> : b && lead && <>
       {b.makers.length > 1 && <button className="lib-hands tap" type="button" aria-label="Who made them" aria-expanded={list} onClick={() => setList(true)}>{b.makers.slice(0, wide ? 4 : 2).map((m) => <Face key={m.page} p={m} />)}</button>}
       <section className="lib-cover">{wide ? <><div className="lib-side">{head}{words(lead)}</div>{pic(lead)}</> : <>{head}{pic(lead)}{words(lead)}</>}</section>
+      {run.some((s) => s.me) && <Heard url={url} name={b.name} works={works} onOpen={(id) => onOpen(works, id)} />}
       {room === 'small' ? spreadOf(rest).map((s) => <section key={s.of[0]!.id} className="lib-set" data-as={s.as}>{s.of.map(slot)}</section>)
         : rowsOf(rest, room).map((r) => <section key={r[0]!.id} className="lib-row" data-few={r.length < 3 ? '' : undefined} style={{ '--n': r.length } as CSSProperties}>{r.map(slot)}</section>)}
       <footer className="lib-end">{hub(`${owner}/${repo}`, `${repo} by ${owner}, on GitHub`)}{yours}</footer>
