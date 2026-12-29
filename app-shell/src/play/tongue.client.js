@@ -578,7 +578,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
       // A line that breaks only between its words has none to break at in Japanese or Chinese; a long word goes on to the next
       // line. A line of Korean breaks between its words, and no line of Japanese begins with a small letter or a long mark.
       const own = new CSSStyleSheet();
-      own.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : 'body,body *{word-break:normal!important;line-break:strict}'));
+      own.replaceSync('body *{overflow-wrap:break-word}' + (SPACED ? to === 'ko' ? 'body *{word-break:keep-all}' : '' : `body,body *{word-break:normal!important;${to === 'ja' ? 'word-break:auto-phrase!important;' : ''}line-break:strict}`));
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, own];
       css = own;
       // Japanese and Chinese have their characters from the device (src/play/fonts.ts), from when there are any here.

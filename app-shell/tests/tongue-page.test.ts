@@ -238,6 +238,9 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<p style="width:112px;font:20px sans-serif">A very long word</p>', 'document.querySelector("p").scrollWidth<=112', ko)).toBe(true);
     // No line of Japanese begins with a long mark or a small letter.
     expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '海のアート' } })).toEqual(['海の', 'アート']);
+    // Nor is a word of Japanese broken inside, as long as it has room on a line of its own.
+    expect(await played('<p style="width:104px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '新年を数える' } })).toEqual(['新年を', '数える']);
+    expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', 'document.querySelector("p").scrollWidth<=62', { to: 'ja', words: { Tour: 'オートパンニング' } })).toBe(true);
     // How the page itself breaks a line stays.
     expect(await played('<p style="word-break:break-all">Walk slowly by the sea</p>', 'getComputedStyle(document.querySelector("p")).wordBreak', ko)).toBe('break-all');
   });
