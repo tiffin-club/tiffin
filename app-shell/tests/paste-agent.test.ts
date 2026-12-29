@@ -73,7 +73,7 @@ describe('paste to any agent', () => {
     await show(); await tap(); const title = (): string => page().querySelector('.cl-paste h2')!.textContent!; expect(title()).toBe('Open and paste');
     await act(async () => { page().querySelector('[data-goes=codex]')!.click(); await vi.advanceTimersByTimeAsync(0); });
     expect([title(), opened, copies]).toEqual(['Paste it in Codex', [], [LINE, LINE]]); expect(page().querySelector('.cl-typed')!.textContent).toBe(LINE);
-    await pass(1319); expect(opened).toEqual([]); await pass(1); expect(opened).toEqual(['https://chatgpt.com/codex']); expect(made()).toBe(1);
+    await pass(819); expect(opened).toEqual([]); await pass(1); expect(opened).toEqual(['https://chatgpt.com/codex']); expect(made()).toBe(1);
     // Its own button only goes, at once; Back is the choice again, and what was on its way goes no more.
     await act(async () => { page().querySelector('.cl-goes')!.click(); }); expect(opened).toHaveLength(2);
     await act(async () => { page().querySelector('.cl-back')!.click(); }); expect(title()).toBe('Open and paste');
