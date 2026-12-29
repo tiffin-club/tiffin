@@ -45,7 +45,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches), [upTo, said] = useNear(), at = useRef(start);
   // Out of its card, and the keys are its own from the first.
   useLayoutEffect(() => {
-    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; drifts(goes(box.current, from, at, at, way), WAYS[way].on); dresses(way, way === 'open' ? '.view-more, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
+    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; drifts(goes(box.current, from, at, at, way), WAYS[way].on); dresses(way, way === 'open' ? '.view-more, .view-hand, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
     box.current?.querySelector<HTMLElement>('.leaves')?.focus({ preventScroll: true });
   }, []);
   // A key nobody has is the reel's: the work that had the keyboard may have turned away with it.

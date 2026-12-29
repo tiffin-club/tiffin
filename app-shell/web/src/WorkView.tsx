@@ -1,10 +1,10 @@
 /**
  * The work screen: the work plays in its own frame (styles.css, data-view) and around it stand who made it, what they said of it, and
- * what a person can do with it. The AI's button is Focus's own (App.tsx). A press on the work, or Play, gives it the whole screen.
+ * what a person can do with it. The AI's button is Focus's own (App.tsx). A press on the work, or Play, gives it the whole screen; the hand, the whole screen and the work itself.
  */
 import { useLayoutEffect, useRef, type JSX } from 'react';
 import { leaves } from './sidework.js';
-import { Back, Bubble, Check, Heart, More, LeadPlay, Share } from './icons.js';
+import { Back, Bubble, Check, Heart, More, LeadPlay, Share, TouchHand } from './icons.js';
 import { tintOf } from './initial.js';
 import { titleParts } from './titleparts.js';
 import type { PageInfo } from './api.js';
@@ -14,18 +14,19 @@ import { Did, Over, Tell, Was, type Came } from './Came.js';
 
 const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(who.name) }}>{who.name.slice(0, 1)}</i>);
 
-export function WorkView({ page, said, liked, onLike, talk, onBack, onMore, onPlay, onMaker, onRestore, onShare, shared = false, came, was = false, onWas }: {
+export function WorkView({ page, said, liked, onLike, talk, onBack, onMore, onPlay, onTouch, onMaker, onRestore, onShare, shared = false, came, was = false, onWas }: {
   page: PageInfo; /** Its maker's words, or what an earlier version of it was asked. */ said?: string; liked: boolean; onLike: () => void; talk?: { count: number; onOpen: () => void };
-  onBack: () => void; onMore: () => void; onPlay: () => void; onMaker?: () => void; /** An earlier version of their own: it is the work again. */ onRestore?: () => void; onShare?: () => void; shared?: boolean;
+  onBack: () => void; onMore: () => void; onPlay: () => void; /** Into the work with the hands, in one press. */ onTouch: () => void; onMaker?: () => void; /** An earlier version of their own: it is the work again. */ onRestore?: () => void; onShare?: () => void; shared?: boolean;
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), name = titleParts(page.title).name;
   const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.view-play, .view-acts'); }, []);
+  useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.view-hand, .view-play, .view-acts'); }, []);
   return <div className="view" ref={root}>
     <button className="view-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button>
     <div className="view-head"><h1>{name}</h1>{(page.maker || page.paid) && <span className="view-by">{page.maker && <button type="button" onClick={onMaker}><Face who={page.maker} />{page.maker.name}</button>}<Paid by={page.paid} /></span>}</div>
     <button className="view-more tap" type="button" aria-label="More" onClick={onMore}><More /></button>
+    <button className="view-hand tap" type="button" aria-label="Touch the work" onClick={onTouch}><TouchHand /></button>
     <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
     <Sound className="view-sound" />
     {came?.picture && <><Over picture={came.picture} on={was} className="view-over" /><Was key={came.of} picture={came.picture} className="view-was" on={was} onOn={onWas} /></>}

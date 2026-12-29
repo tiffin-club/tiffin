@@ -243,7 +243,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app:is([data-focus], [data-reel], [data-view]) .header { translate: 0 -12px; }
 /* The way back at the top right, where a full-screen view keeps its close (owner 12-19). */
 /* Out of Focus, bottom left (owner 12-20: "왼쪽 하단으로"): under the thumb, clear of the rail on the right and of the home bar. */
-/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, Pause and the hand at the foot, on a
+/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, the hand and Pause at the foot, on a
    plain glass. After a while they draw down to 28 (App.tsx `small`); where they were still takes the press. */
 :root { --q: 1; }
 .app { --foot: max(24px, calc(var(--safe-bottom) + 6px)); --head-y: max(var(--safe-top), 12px); }
@@ -272,7 +272,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-chrome='off'] .rail, .app[data-focus]:not([data-back]) .rail { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 240ms var(--ease), visibility 0s linear 240ms; }
 /* The ⋯ just where the rail keeps its own (owner 12-23, 12-26): a press on it sets the work back, and the rail rises out of it. Gone once that is there. */
 .focus-more { top: var(--head-y); right: var(--rim); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
-.focus-hand { bottom: var(--foot); left: calc(var(--rim) + 28px + 56px * var(--q)); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+.focus-hand { bottom: var(--foot); left: var(--rim); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
 .focus-hand[aria-pressed='true'] i { background: #fff; color: #161614; }
 /* The one switch for what works sound like (Sound.tsx): beside the ⋯, and at the right foot of a card that plays. */
 .sound:not(.held) { position: absolute; z-index: 3; width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); touch-action: manipulation; }
@@ -280,7 +280,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .card-sound { right: 6px; bottom: 6px; scale: .84; }
 .slot[data-lead] > .card-sound { right: 20px; bottom: calc(20px + 32px * var(--q) - 24px); scale: none; }
 .sound.view-sound { right: 28px; bottom: calc(var(--foot) + 148px + 32px * var(--q)); }
-.sound.beside-sound { left: calc(var(--e) + 128px * var(--q) + 12px); top: calc(var(--foot-y) + var(--h) / 2 - 24px); }
+.sound.beside-sound { left: calc(var(--e) + var(--h) + 128px * var(--q) + 24px); top: calc(var(--foot-y) + var(--h) / 2 - 24px); }
 .focus-sound { top: var(--head-y); right: calc(var(--rim) + 48px * var(--q) + 8px); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: var(--rim); width: calc(100px * var(--q)); height: calc(56px * var(--q)); display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
@@ -412,7 +412,8 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 
 /* The pause menu's button (Pause.tsx), where a game keeps it: the top right corner, beside the work once it is
    set back. */
-.focus-pause { bottom: var(--foot); left: var(--rim); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+/* Beside the hand, which has the corner over every work. */
+.focus-pause { bottom: var(--foot); left: calc(var(--rim) + 16px + 56px * var(--q)); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
 
 
 /* The work set back, its rail has More; the pause stands where More did. */
@@ -424,22 +425,22 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @media not ((min-width: 1200px) and (min-aspect-ratio: 1001/1000)) {
   .app[data-small]:not([data-back]) .focus-more { translate: calc(2px + var(--rim)) 0; scale: .5833; }
   .app[data-small]:not([data-back]) .focus-sound { translate: calc(22px + var(--rim)) 0; scale: .5833; }
-  .app[data-small]:not([data-back]) .focus-pause { translate: calc(-6px - var(--rim)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
+  .app[data-small]:not([data-back]) .focus-pause { translate: calc(-8px - 14px * var(--q)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
   .app[data-small]:not([data-back]) .focus-say { width: 56px; translate: calc(6px + var(--rim)) calc(-1 * var(--foot-up, 0px)); scale: .5; }
   .app[data-small]:not([data-back]) .focus-more::after { inset: -17px 0 -17px -48px; }
   .app[data-small]:not([data-back]) .focus-sound::after { inset: -17px 0 -17px -28px; }
   .app[data-small]:not([data-back]) .focus-sound + .focus-more::after { inset: -17px 0 -17px -14px; }
-  .app[data-small]:not([data-back]) .focus-pause::after { inset: -28px -72px -28px 0; }
+  .app[data-small]:not([data-back]) .focus-pause::after { inset: -28px -72px -28px -12px; }
 }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) {
   .app[data-small]:not([data-back]) .focus-more { translate: 46px 0; scale: .5; }
   .app[data-small]:not([data-back]) .focus-sound { translate: 74px 0; scale: .5; }
-  .app[data-small]:not([data-back]) .focus-pause { translate: -48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
+  .app[data-small]:not([data-back]) .focus-pause { translate: -24px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
   .app[data-small]:not([data-back]) .focus-say { width: 60px; translate: 48px calc(-1 * var(--foot-up, 0px)); scale: .4667; }
   .app[data-small]:not([data-back]) .focus-more::after { inset: -28px 0 -28px -120px; }
   .app[data-small]:not([data-back]) .focus-sound::after { inset: -28px 0 -28px -32px; }
   .app[data-small]:not([data-back]) .focus-sound + .focus-more::after { inset: -28px 0 -28px -16px; }
-  .app[data-small]:not([data-back]) .focus-pause::after { inset: -34px -137px -34px 0; }
+  .app[data-small]:not([data-back]) .focus-pause::after { inset: -34px -86px -34px -13px; }
   .app[data-small]:not([data-back]) .focus-more i svg { width: 32px; height: 32px; }
   .app[data-small]:not([data-back]) .focus-pause i svg { width: 34px; height: 34px; }
 }
@@ -462,7 +463,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .reel-name::before { content: ''; position: absolute; z-index: -1; left: -24px; right: -24px; bottom: calc(-1 * var(--foot) - 72px); height: 320px; pointer-events: none; background: linear-gradient(rgb(var(--shade) / 0), rgb(var(--shade) / .04) 12%, rgb(var(--shade) / .15) 28%, rgb(var(--shade) / .35) 48%, rgb(var(--shade) / .55) 68%, rgb(var(--shade) / .68)); }
 /* A hand on the work: no words over it. */
 .app:not([data-back]):has(.focus-hand[aria-pressed='true']) .place { opacity: 0; pointer-events: none; transition: none; }
-@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-sound { right: 104px; width: 56px; height: 56px; } .focus-pause { left: 40px; width: 60px; height: 60px; } .focus-hand { left: 128px; width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .reel-name { left: 48px; right: 48px; bottom: calc(var(--foot) + 76px); } .reel-name::before { left: -48px; right: -48px; bottom: calc(-1 * var(--foot) - 76px); } .reel-name b { font-size: var(--fs-12); line-height: 32px; } .focus-exit { left: 40px; width: 56px; height: 56px; } .focus-more { right: 40px; width: 56px; height: 56px; } .focus-sound { right: 104px; width: 56px; height: 56px; } .focus-pause { left: 116px; width: 60px; height: 60px; } .focus-hand { width: 60px; height: 60px; } .focus-say { right: 40px; width: 116px; height: 60px; } }
 @keyframes name-away { to { opacity: 0; visibility: hidden; } }
 /* On its side (useLie.ts): the frame as wide as the screen is high, a quarter turn; the buttons keep their corners and turn where they stand. */
 .app[data-lie] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { inset: auto; left: calc((var(--sw) - var(--sh)) / 2); top: calc((var(--sh) - var(--sw)) / 2); width: var(--sh); height: var(--sw); rotate: 90deg; }
@@ -476,29 +477,32 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-lie='1'] .focus-exit { top: var(--la); right: 12px; }
 .app[data-lie='1'] .focus-more { bottom: var(--lz); right: 12px; }
 .app[data-lie='1'] .focus-sound { bottom: calc(var(--lz) + 56px); right: 12px; --lx: 14px; --ly: 34px; }
-.app[data-lie='1'] .focus-pause { top: var(--la); left: 12px; }
-.app[data-lie='1'] .focus-hand { top: calc(var(--la) + 60px); left: 12px; }
+.app[data-lie='1'] .focus-pause { top: calc(var(--la) + 60px); left: 12px; }
+.app[data-lie='1'] .focus-hand { top: var(--la); left: 12px; }
 .app[data-lie='1'] .focus-say { bottom: var(--lz); left: 12px; }
 .app[data-lie='-1'] .focus-exit { bottom: var(--lz); left: 12px; }
 .app[data-lie='-1'] .focus-more { top: var(--la); left: 12px; }
 .app[data-lie='-1'] .focus-sound { top: calc(var(--la) + 56px); left: 12px; --lx: -14px; --ly: -34px; }
-.app[data-lie='-1'] .focus-pause { bottom: var(--lz); right: 12px; }
-.app[data-lie='-1'] .focus-hand { bottom: calc(var(--lz) + 60px); right: 12px; }
+.app[data-lie='-1'] .focus-pause { bottom: calc(var(--lz) + 60px); right: 12px; }
+.app[data-lie='-1'] .focus-hand { bottom: var(--lz); right: 12px; }
 .app[data-lie='-1'] .focus-say { top: var(--la); right: 12px; }
 .app[data-lie][data-small] :is(.focus-more, .focus-sound, .focus-pause, .focus-say) { scale: .5833 !important; translate: var(--lx) var(--ly) !important; }
-.app[data-lie='1'] .focus-more, .app[data-lie='-1'] :is(.focus-pause, .focus-say) { --lx: 14px; }
-.app[data-lie='1'] :is(.focus-pause, .focus-say), .app[data-lie='-1'] .focus-more { --lx: -14px; }
-.app[data-lie='1'] .focus-pause, .app[data-lie='-1'] :is(.focus-more, .focus-say) { --ly: -14px; }
-.app[data-lie='1'] :is(.focus-more, .focus-say), .app[data-lie='-1'] .focus-pause { --ly: 14px; }
+.app[data-lie='1'] .focus-more, .app[data-lie='-1'] .focus-say { --lx: 14px; }
+.app[data-lie='1'] .focus-say, .app[data-lie='-1'] .focus-more { --lx: -14px; }
+.app[data-lie] .focus-pause { --lx: 0px; }
+.app[data-lie='-1'] :is(.focus-more, .focus-say) { --ly: -14px; }
+.app[data-lie='1'] .focus-pause { --ly: -10px; }
+.app[data-lie='1'] :is(.focus-more, .focus-say) { --ly: 14px; }
+.app[data-lie='-1'] .focus-pause { --ly: 10px; }
 .app[data-lie] .focus-say i > :not(:first-child), .app[data-lie] .door i :is(svg, .dots):not(:first-child) { display: none; }
-.app[data-lie='1'] .pause-play { inset: var(--la) auto auto 12px; width: 56px; height: 56px; }
-.app[data-lie='1'] .pause-again { inset: calc(var(--la) + 68px) auto auto 16px; width: 48px; height: 48px; }
+.app[data-lie='1'] .pause-play { inset: calc(var(--la) + 60px) auto auto 8px; width: 56px; height: 56px; }
+.app[data-lie='1'] .pause-again { inset: calc(var(--la) + 128px) auto auto 12px; width: 48px; height: 48px; }
 .app[data-lie='1'] .pause-leave { inset: var(--la) 12px auto auto; width: 48px; height: 48px; }
 .app[data-lie='-1'] .pause-leave { inset: auto auto var(--lz) 12px; width: 48px; height: 48px; }
-.app[data-lie='1'] .pause-camera { inset: calc(var(--la) + 128px) auto auto 16px; width: 48px; height: 48px; }
-.app[data-lie='-1'] .pause-camera { inset: auto 16px calc(var(--lz) + 128px) auto; width: 48px; height: 48px; }
-.app[data-lie='-1'] .pause-play { inset: auto 12px var(--lz) auto; width: 56px; height: 56px; }
-.app[data-lie='-1'] .pause-again { inset: auto 16px calc(var(--lz) + 68px) auto; width: 48px; height: 48px; }
+.app[data-lie='1'] .pause-camera { inset: calc(var(--la) + 188px) auto auto 12px; width: 48px; height: 48px; }
+.app[data-lie='-1'] .pause-camera { inset: auto 12px calc(var(--lz) + 188px) auto; width: 48px; height: 48px; }
+.app[data-lie='-1'] .pause-play { inset: auto 8px calc(var(--lz) + 60px) auto; width: 56px; height: 56px; }
+.app[data-lie='-1'] .pause-again { inset: auto 12px calc(var(--lz) + 128px) auto; width: 48px; height: 48px; }
 .app[data-lie] .reel-name { --ls: max(20px, var(--safe-top)); left: 76px; right: auto; bottom: calc(var(--sh) - var(--ls)); width: calc(var(--sh) - 160px); transform-origin: 0 100%; rotate: 90deg; }
 .app[data-lie='-1'] .reel-name { left: calc(var(--sw) - 76px); bottom: max(20px, var(--safe-bottom)); rotate: -90deg; }
 .app[data-lie] .reel-name::before { left: -80px; right: -160px; bottom: -76px; height: 200px; }
@@ -596,9 +600,9 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @keyframes may-up { from { transform: translateY(110%); } }
 @keyframes may-in { from { transform: scale(.96); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .phone-lit, .may, .may-veil { animation: none; transition: none; } }
-:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .focus-hand, .reel-name, .focus-pause, .focus-sound, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
-/* More and the AI stand over the veil as they stood. */
-.app:has(.pause:not([data-under])) :is(.focus-more, .focus-say) { z-index: 21; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; scale: 1; translate: none; }
+:root:has(.more-menu) .focus-pause, .app:has(.pause) :is(.rail, .place, .focus-exit, .reel-name, .focus-pause, .focus-sound, .focus-ask), .app:has(.pause[data-under]) .focus-hand { opacity: 0 !important; pointer-events: none !important; }
+/* More, the AI and the hand stand over the veil as they stood: Play and From the start stand after the hand, never where it was. */
+.app:has(.pause:not([data-under])) :is(.focus-more, .focus-say, .focus-hand) { z-index: 21; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; scale: 1; translate: none; }
 /* What a work proposed with tiffin.ask() (PageAsk.tsx), on the sheet its other asks stand on: whom it goes to, the words whole, and one press. */
 .pf-sheet.page-ask { outline: none; gap: 16px; max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 16px); overflow-y: auto; overscroll-behavior: contain; touch-action: manipulation; }
 .page-ask-to { flex: none; align-self: center; width: 48px; height: 48px; display: grid; border-radius: var(--r-full); }
@@ -633,13 +637,13 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .pause button:active i { scale: .97; transition-duration: 90ms; }
 .pause button i svg { width: 24px; height: 24px; }
 .pause-play i svg { width: 28%; height: 28%; }
-.app:has(.pause) :is(.focus-more, .focus-say) i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
-:root[data-look='light'] .app:has(.pause) :is(.focus-more, .focus-say) i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
-.pause-play { left: calc(var(--rim) - 4px); bottom: calc(var(--foot) - 4px); width: calc(64px * var(--q)); height: calc(64px * var(--q)); }
-.pause-again { left: calc(var(--rim) + 28px + 56px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
-.pause-camera { left: calc(var(--rim) + 44px + 112px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+.app:has(.pause) :is(.focus-more, .focus-say, .focus-hand) i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
+:root[data-look='light'] .app:has(.pause) :is(.focus-more, .focus-say, .focus-hand) i { color: #161614 !important; background: rgb(255 255 255 / .62) !important; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07) !important; }
+.pause-play { left: calc(var(--rim) + 16px + 52px * var(--q)); bottom: calc(var(--foot) - 4px); width: calc(64px * var(--q)); height: calc(64px * var(--q)); }
+.pause-again { left: calc(var(--rim) + 32px + 112px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
+.pause-camera { left: calc(var(--rim) + 48px + 168px * var(--q)); bottom: var(--foot); width: calc(56px * var(--q)); height: calc(56px * var(--q)); }
 .pause-leave { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
-@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .pause-play { left: 38px; bottom: calc(var(--foot) - 2px); } .pause-again { left: calc(68px + 60px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-camera { left: calc(84px + 120px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-leave { left: 40px; width: calc(56px * var(--q)); height: calc(56px * var(--q)); } }
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .pause-play { left: calc(56px + 58px * var(--q)); bottom: calc(var(--foot) - 2px); } .pause-again { left: calc(72px + 120px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-camera { left: calc(88px + 180px * var(--q)); width: calc(60px * var(--q)); height: calc(60px * var(--q)); } .pause-leave { left: 40px; width: calc(56px * var(--q)); height: calc(56px * var(--q)); } }
 .pause[data-under] { opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease), visibility 0s linear 200ms; }
 /* The camera (Camera.tsx): the picture whole and clear, a way back where Focus keeps ✕, and four keys at the foot. All of it goes while a hand is on the picture. */
 .camera { position: absolute; inset: 0; z-index: 21; overscroll-behavior: contain; user-select: none; -webkit-user-select: none; }
@@ -1255,7 +1259,7 @@ body[data-player-full] { overflow: hidden; }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
 /* Under the work in its frame (a phone's work screen): the frame gives way to 245 px, and the handle takes the words up to its top. */
 .app[data-view][data-said] :is(.reel, .player-stage) { bottom: auto; height: round(29dvh, 1px); }
-.app[data-view][data-said] :is(.view-said, .view-foot, .focus-say, .view-play, .view-sound) { opacity: 0; pointer-events: none; }
+.app[data-view][data-said] :is(.view-said, .view-foot, .focus-say, .view-hand, .view-play, .view-sound) { opacity: 0; pointer-events: none; }
 .veil.under { top: calc(var(--head-y, max(var(--safe-top), 12px)) + 60px); background: none; animation: none; }
 .comments[data-under] { --top: calc(max(var(--safe-top), 12px) + 72px + round(29dvh, 1px)); top: var(--top); height: auto; border-radius: var(--r-card) var(--r-card) 0 0; }
 .comments[data-under][data-tall] { --top: calc(max(var(--safe-top), 12px) + 60px); }
@@ -2521,7 +2525,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 :root[data-look='light'] .app[data-view] .reel { --cast: .16; }
 /* A turn under way: only the work and the ways round it are looked at. */
 .app[data-view]:has(.reel .leaves[data-turning]) :is(.view-head, .view-said), .app[data-side]:has(.reel .leaves[data-turning]) .beside-words { opacity: .18; transition: opacity .16s; }
-.app:has(.reel .leaves[data-turning]) :is(.view-play, .view-sound, .beside-play, .beside-sound) { opacity: 0; pointer-events: none; }
+.app:has(.reel .leaves[data-turning]) :is(.view-hand, .view-play, .view-sound, .beside-hand, .beside-play, .beside-sound) { opacity: 0; pointer-events: none; }
 .app[data-view] :is(.held, .focus-ask, .reel-name, .rail, .place, .phone-lit) { display: none; }
 .app[data-view] .focus-say i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; }
 .app[data-view] .focus-say { border-radius: var(--r-full); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); opacity: 1; visibility: visible; pointer-events: auto; scale: 1; translate: none; z-index: 13; }
@@ -2538,7 +2542,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .view-head h1 { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); font-weight: 500; line-height: 20px; }
 .view-head button { display: flex; align-items: center; gap: 8px; height: 24px; font-size: var(--fs-2); line-height: 18px; color: var(--t1); }
 .view-head :is(img, i) { width: 18px; height: 18px; border-radius: var(--r-full); display: grid; place-items: center; object-fit: cover; background: var(--raised); font: 600 var(--fs-1)/1 var(--font); color: #fff; }
-.view-play { left: 28px; bottom: calc(var(--foot) + 172px); width: calc(128px * var(--q)); height: calc(64px * var(--q)); display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; line-height: 22px; color: #fff; background: rgb(64 64 66 / calc(.42 + .57 * var(--z, 0))); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .4), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+/* The hand has the corner here too, as over the whole screen, and is as plain: it is read over a pale work and a dark one. */
+.view-hand { left: 28px; bottom: calc(var(--foot) + 172px); width: calc(64px * var(--q)); height: calc(64px * var(--q)); display: grid; place-items: center; border-radius: var(--r-full); color: #fff; background: rgb(34 34 36 / .68); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
+:root[data-look='light'] .view-hand { color: #161614; background: rgb(255 255 255 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
+.view-play { left: calc(40px + 64px * var(--q)); bottom: calc(var(--foot) + 172px); width: calc(128px * var(--q)); height: calc(64px * var(--q)); display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; line-height: 22px; color: #fff; background: rgb(64 64 66 / calc(.42 + .57 * var(--z, 0))); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .4), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
 :root[data-look='light'] .view-play { background: rgb(190 188 186 / .3); }
 .view-said { left: 28px; right: 28px; top: calc(100% - var(--foot) - 140px); margin: 0; font-size: var(--fs-3); line-height: 23px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
 .view-acts { left: var(--rim); bottom: var(--foot); width: calc(196px * var(--q)); height: calc(56px * var(--q)); display: flex; padding: 0 6px; border-radius: var(--r-full); }
@@ -2566,12 +2573,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-work i { animation: fade 200ms var(--ease); }
 .beside-ground { top: 0; bottom: 0; left: calc(var(--w0) - 1px); right: 0; background: var(--ground); }
 .beside-press { top: 0; bottom: 0; left: 0; width: var(--w0); }
-.beside > :is(.beside-back, .beside-play, .beside-acts, .beside-talk, .beside-again) { border-radius: var(--r-full); background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 238 / .62), 0 3px 12px rgb(0 0 0 / .2); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
-.beside > :is(.beside-back, .beside-play) { background: rgb(64 64 66 / calc(.42 + .57 * var(--z, 0))); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .34), 0 1px 10px rgb(0 0 0 / .12); -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); color: #fff; }
-:root[data-look='light'] .beside > :is(.beside-back, .beside-play) { background: rgb(255 255 255 / .24); }
+.beside > :is(.beside-back, .beside-hand, .beside-play, .beside-acts, .beside-talk, .beside-again) { border-radius: var(--r-full); background: var(--glass); box-shadow: inset 0 0 0 1px rgb(255 252 238 / .62), 0 3px 12px rgb(0 0 0 / .2); -webkit-backdrop-filter: brightness(1.03); backdrop-filter: brightness(1.03); }
+.beside > :is(.beside-back, .beside-hand, .beside-play) { background: rgb(64 64 66 / calc(.42 + .57 * var(--z, 0))); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .34), 0 1px 10px rgb(0 0 0 / .12); -webkit-backdrop-filter: blur(4px) saturate(1.3); backdrop-filter: blur(4px) saturate(1.3); color: #fff; }
+:root[data-look='light'] .beside > :is(.beside-back, .beside-hand, .beside-play) { background: rgb(255 255 255 / .24); }
 .beside-back { left: var(--e); top: 28px; width: var(--b); height: var(--b); display: grid; place-items: center; }
 .beside-back svg { width: 24px; height: 24px; }
-.beside-play { left: var(--e); top: var(--foot-y); width: calc(128px * var(--q)); height: var(--h); display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-3); font-weight: 500; line-height: 22px; }
+.beside-hand { left: var(--e); top: var(--foot-y); width: var(--h); height: var(--h); display: grid; place-items: center; }
+.beside-play { left: calc(var(--e) + var(--h) + 12px); top: var(--foot-y); width: calc(128px * var(--q)); height: var(--h); display: flex; align-items: center; justify-content: center; gap: 4px; font-size: var(--fs-3); font-weight: 500; line-height: 22px; }
 .beside-words { left: var(--x); width: var(--wide); transition: opacity .3s .12s; }
 .beside-words h1 { margin: 0; font-size: var(--fs-15); font-weight: 500; line-height: 44px; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: break-word; word-break: keep-all; }
 .beside[data-big] .beside-words h1:not([data-long]) { font-size: var(--fs-13); line-height: 52px; }
@@ -2974,7 +2982,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Back over the Index and a maker's page wears the work view's glass. */
 .index-back, .maker-close { background: var(--lg-fill, rgb(var(--ink) / .06)); box-shadow: var(--lg-edge, inset 0 0 0 .75px rgb(var(--ink) / .14)); -webkit-backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); backdrop-filter: var(--lg-filter, blur(8px) saturate(1.8)); }
 .maker-count > span + svg { margin-left: 12px; }
-@media (min-width: 600px) and (not ((min-width: 700px) and (min-aspect-ratio: 1001/1000))) { .view-play { left: 40px; bottom: calc(var(--foot) + 184px); } .sound.view-sound { right: 40px; bottom: calc(var(--foot) + 160px + 32px * var(--q)); } .view-said { left: 36px; right: 36px; top: calc(100% - var(--foot) - 152px); } }
+@media (min-width: 600px) and (not ((min-width: 700px) and (min-aspect-ratio: 1001/1000))) { .view-hand, .view-play { bottom: calc(var(--foot) + 184px); } .view-hand { left: 40px; } .view-play { left: calc(52px + 64px * var(--q)); } .sound.view-sound { right: 40px; bottom: calc(var(--foot) + 160px + 32px * var(--q)); } .view-said { left: 36px; right: 36px; top: calc(100% - var(--foot) - 152px); } }
 @media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) { .view-head button { opacity: .82; } }
 .pile-name .cover-new { display: inline-block; margin-right: 4px; vertical-align: middle; }
 .pile-ai { display: flex; align-items: center; gap: 4px; }
@@ -3164,7 +3172,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  */
 @property --tk-a { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @property --tk-y { syntax: '<percentage>'; inherits: true; initial-value: 140%; }
-.app[data-talk] :is(.view > *, .rail, .place, .focus-exit, .focus-hand, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .focus-turn, .reel-ways, .phone-lit, .beside-play, .beside-sound, .beside-back, .beside-acts, .beside-talk, .beside-again), .app:is([data-talk='room'], [data-talk='speak']) .beside-words { opacity: 0 !important; pointer-events: none !important; }
+.app[data-talk] :is(.view > *, .rail, .place, .focus-exit, .focus-hand, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .focus-turn, .reel-ways, .phone-lit, .beside-hand, .beside-play, .beside-sound, .beside-back, .beside-acts, .beside-talk, .beside-again), .app:is([data-talk='room'], [data-talk='speak']) .beside-words { opacity: 0 !important; pointer-events: none !important; }
 .app[data-talk='type'] .beside-say { opacity: 0; visibility: hidden; }
 .app[data-talk] .beside-press { pointer-events: none; }
 .tk { position: fixed; z-index: 41; inset: 0; overflow: clip; color: var(--on); pointer-events: none; --glass: rgb(255 255 255 / .09); --tint: rgb(255 255 255 / .32); transition: --tk-a 420ms var(--ease), --tk-y 420ms var(--ease), --ground 420ms var(--ease); }
@@ -3362,9 +3370,10 @@ button.came-tell { font-weight: 500; text-align: center; }
 .focus-was { position: absolute; z-index: 11; right: var(--rim); bottom: calc(var(--foot) + 72px); width: 60px; height: 75px; }
 .focus-over { position: absolute; z-index: 10; inset: 0; }
 .focus-over span { top: calc(var(--head-y) + 60px); }
-.focus-tell { position: absolute; z-index: 11; left: calc(var(--rim) + 68px); }
+/* Over the hand and Pause on a phone, after them on a wide screen. */
+.focus-tell { position: absolute; z-index: 11; bottom: calc(var(--foot) + 12px + 56px * var(--q)); }
 .focus-tell:is([data-open], [data-one]) { width: min(240px, calc(100% - 180px - 2 * var(--rim))); }
-@media (min-width: 1000px) and (min-height: 600px) { .focus-tell { --th: 60px; left: 112px; bottom: 28px; width: 60px; height: 60px; } .focus-was { right: 40px; bottom: 108px; width: 76px; height: 95px; } .focus-over span { top: 44px; } }
+@media (min-width: 1000px) and (min-height: 600px) { .focus-tell { --th: 60px; left: 192px; bottom: 28px; width: 60px; height: 60px; } .focus-was { right: 40px; bottom: 108px; width: 76px; height: 95px; } .focus-over span { top: 44px; } }
 .app[data-talk] .came-tell, .app[data-talk] .came-was, .scene[data-under] :is(.focus-tell, .focus-was) { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .came-was, .came-tell[data-open] { animation: none; } .came-tell > i, .came-over, .came-was { transition: none; } }
 
@@ -3574,7 +3583,6 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .deck, .deck-arrow svg { transition: none; } }
 /* Slides over the whole screen have the way back, what they are, the hand and the AI; Pause is a page's. Beside them, not on them (Deck.tsx). */
 .app:has(.reel .leaf[data-rel="0"] .deck[data-plays]) .focus-pause { display: none; }
-.app:has(.reel .leaf[data-rel="0"] .deck[data-plays]):not([data-lie]) .focus-hand { left: var(--rim); }
 .app[data-beside]:not([data-back]) :is(.focus-exit, .focus-more, .focus-sound, .focus-say) { width: 48px !important; height: 48px; inset: auto; translate: none; }
 .app[data-beside]:not([data-back]) .focus-exit { left: calc(var(--dx) - 24px); top: calc(var(--dy) - 24px); }
 .app[data-beside]:not([data-back]) .focus-more { right: calc(var(--dx) - 24px); top: calc(var(--dy) - 24px); }
