@@ -52,9 +52,11 @@ describe('the look', () => {
   });
   it('gives the browser time for a 3D page on a box that starts cold, and a look that runs over is no look', async () => {
     // Measured 2026-12-19 with the box's own server and the phone look: the heaviest 3D page took 92 s at 0.5 vCPU
-    // (standard-1) and up to 65 s at 2 vCPU. The box may wait up to 30 s to start (cside/src/index.ts), inside the same clock.
-    expect(fs.readFileSync(new URL('../../cside/wrangler.toml', import.meta.url), 'utf8')).toMatch(/^instance_type = "standard-3"$/m);
+    // (standard-1) and up to 65 s at 2 vCPU (standard-3). One vCPU (standard-2) is the least that still fits the clock
+    // with the 30 s a box may wait to start: standard-1 does not (92 + 30 > CSIDE_MS).
+    expect(fs.readFileSync(new URL('../../cside/wrangler.toml', import.meta.url), 'utf8')).toMatch(/^instance_type = "standard-2"$/m);
     expect(CSIDE_MS).toBeGreaterThanOrEqual(65_000 + 30_000);
+    expect(CSIDE_MS).toBeLessThan(92_000 + 30_000);
     expect(LOOK_BUDGET_MS).toBeGreaterThanOrEqual(2 * CSIDE_MS);
     let signal: AbortSignal | undefined;
     const CSIDE = { fetch: async (_u: string, init: RequestInit) => { signal = init.signal ?? undefined; throw new DOMException('timed out', 'TimeoutError'); } } as unknown as Fetcher;
