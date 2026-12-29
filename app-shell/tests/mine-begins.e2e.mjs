@@ -24,5 +24,6 @@ try {
   const p = ben.app; await p.setViewportSize({ width: 390, height: 844 }); await ben.j('/api/pages', 'POST', { title: 'My first tide', subject: 'My first tide', color: '#0b2a3c', html: work('My first tide', '#0b2a3c', '#fff') });
   await p.goto(t.BASE + '/'); await p.getByRole('button', { name: 'Mine', exact: true }).first().click(); await p.locator('.pile[data-hero] .pile-play', { hasText: 'Play' }).waitFor();
   check(await p.locator('.beg-make').count() === 0 && await p.locator('section[aria-label="Played"]').count() === 1, 'a first work of their own stands in its place, with Played under it');
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.locator('.bench-frame').waitFor(); await p.waitForTimeout(700); check(await p.locator('.bench-shelf section[aria-label="Played"] button').count() === 1, 'wide, it lies on the bench, and Played stands in the shelf'); await ben.shot('bench-one');
   check(ben.errors.length === 0, `no error of its own ${ben.errors.join(' ')}`);
 } finally { await t.done(); }
