@@ -90,7 +90,7 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -1584,6 +1584,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         const card = await cardOf(store, id, row.cover);
         return card ? new Response(card, { headers: { 'content-type': 'image/jpeg', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
           : new Response(null, { status: 302, headers: { location: `/play/${id}/assets/${row.cover}${url.search}`, 'cache-control': 'no-store' } });
+      }
+      // Its icon on a Home Screen (homescreen.ts); where it cannot be made, tiffin's.
+      if (file === ICON_FILE) {
+        const icon = row.cover ? await iconOf(store, id, row.cover) : null;
+        return icon ? new Response(icon, { headers: { 'content-type': 'image/png', 'cache-control': open ? 'public, max-age=86400' : 'private, max-age=600', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'cross-origin' } })
+          : new Response(null, { status: 302, headers: { location: '/icon-512.png', 'cache-control': 'no-store' } });
       }
       // Its moving cover (loop.ts), at an address of its own for each one made.
       if (file === LOOP_FILE) {
