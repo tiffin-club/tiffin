@@ -97,6 +97,7 @@ _Avoid_: genre, label, topic
 **Link**:
 The address that plays a page for anyone who holds it, with no sign-in. It lives until its owner stops it; its owner can
 also make a new one, which stops the old.
+Put on a phone's Home Screen, it opens that page, by the page's own name and the middle of its cover (`src/page/home.ts`).
 _Avoid_: share URL, invite
 
 **Kept, not sold**:

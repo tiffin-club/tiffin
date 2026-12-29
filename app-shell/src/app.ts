@@ -34,8 +34,9 @@ import { shellCsp, SHELL_PERMISSIONS } from './shell.js';
 // production, which sets neither, carries it dark; staging sets the day and hold.
 import { hear } from './hear/hear.js';
 import { tv, tvCors, tvPreflight } from './tv/tv.js';
-import { PAGE, sharedShell } from './page/share.js';
-import { canSee, secretMissing } from './page/link.js';
+import { PAGE, pageRow, sharedShell } from './page/share.js';
+import { APP, workManifest } from './page/home.js';
+import { canSee, linkKey, secretMissing } from './page/link.js';
 import { siblingsOf, twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
 import type { TalkEnv } from './model/talk.js';
@@ -70,9 +71,7 @@ import { tuned } from './admin/settings.js';
  * tiffin-app on app.tiffin.club: the app page (built from web/ into dist/, served as static files), the pages it
  * plays, and what the app asks for.
  */
-const MANIFEST = JSON.stringify({ name: 'tiffin', short_name: 'tiffin', description: 'A social feed you can touch', start_url: '/', display: 'standalone', background_color: '#111112', theme_color: '#111112', lang: 'en', share_target: SHARE_TARGET,
-  // The icon on a home screen: the mark on the app's own dark, small enough to sit inside a maskable icon's circle.
-  icons: ['192', '512'].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))) });
+const MANIFEST = JSON.stringify({ ...APP, share_target: SHARE_TARGET });
 const MARKS = new Set(['/wordmark.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/hermes.png', '/look.js']);
 
 /** The hardening every public tiffin worker carries. Pages are framed by the app, so they skip the framing deny. */
@@ -136,7 +135,12 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/api/admin') {
       return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
     }
-    if (url.pathname === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'public, max-age=300', ...PUBLIC } });
+    if (url.pathname === '/manifest.webmanifest') {
+      const type = 'application/manifest+json; charset=utf-8', p = url.searchParams.get('p'), k = url.searchParams.get('k');
+      if (!env.DB || !p || !PAGE.test(p)) return new Response(MANIFEST, { headers: { 'content-type': type, 'cache-control': 'public, max-age=300', ...PUBLIC } });
+      const row = await pageRow(env.DB, p, placeOf(env)), sees = row && await canSee(env, row, (await personOf(request, env.DB))?.id ?? null, k);
+      return new Response(JSON.stringify(workManifest(p, sees ? row : null, k)), { headers: { 'content-type': type, 'cache-control': 'private, no-cache', ...PUBLIC } });
+    }
     const plays = url.pathname.startsWith('/play/');
     const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
@@ -174,7 +178,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
     // A link to one page names that page where it is sent (src/page/share.ts); its body is no longer the file's, nor its tag.
     let named = id ? await sharedShell(await shell.clone().text(), env.DB, id, env.APP_ORIGIN ?? url.origin, env.PLACE ?? '',
       async (row) => canSee(env, row, await viewerOf(), k), k,
-      async (row) => (link && readsIt(row, await viewerOf(), k) ? link(row) : null)) : null;
+      async (row) => (link && readsIt(row, await viewerOf(), k) ? link(row) : null),
+      async (row) => k ?? (row.lounge_at === null && await viewerOf() === row.made_by ? linkKey(env, row.id, row.link_gen) : null)) : null;
     if (!named) { const tongue = await (home ?? lounge()); if (tongue) named = saying(await shell.clone().text(), tongue); }
     if (!named) return shell;
     const h = new Headers(shell.headers);

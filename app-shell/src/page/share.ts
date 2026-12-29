@@ -7,6 +7,7 @@
 import { CARD_FILE, CARD_H, CARD_W } from './card.js';
 import { COVER_NAME } from './covers.js';
 import { DARK_NAME } from './shots.js';
+import { asWork } from './home.js';
 import { saying, type Told } from '../tongue/shown.js';
 
 export const PAGE = /^pg_[a-z0-9]{12,32}$/;
@@ -23,10 +24,14 @@ export const passing = (on?: string): string => `<span class="passing"${on && in
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** The page a link names, as its address says it. */
+export interface PageRow { id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }
+export const pageRow = (db: D1Database, id: string, place: string): Promise<PageRow | null> => db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<PageRow>();
+
 /** The shell with the tags of the page its link names, or null when it names none that is kept. */
-export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** What it is to its viewer in their tongue, and the one it is in where their browser may translate it (src/tongue/shown.ts). */ tells: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Told | null> = async () => null): Promise<string | null> {
+export async function sharedShell(html: string, db: D1Database | undefined, id: string | null, origin: string, place = '', sees: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number }) => Promise<boolean> = async () => false, key: string | null = null, /** What it is to its viewer in their tongue, and the one it is in where their browser may translate it (src/tongue/shown.ts). */ tells: (row: { id: string; made_by: string; lounge_at: number | null; link_gen: number; title: string; subtitle: string | null }) => Promise<Told | null> = async () => null, /** The key it opens by from a Home Screen (home.ts): the one in its address, or for its maker its live link's. */ opener: (row: PageRow) => Promise<string | null> = async () => key): Promise<string | null> {
   if (!db || !id || !PAGE.test(id) || !html.includes('</head>')) return null;
-  const r = await db.prepare('SELECT id, made_by, link_gen, COALESCE(lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = pages.take_of)) AS lounge_at, title, subtitle, cover, color, updated_at FROM pages WHERE id = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(id, place).first<{ id: string; made_by: string; link_gen: number; lounge_at: number | null; title: string; subtitle: string | null; cover: string | null; color?: string | null; updated_at: number }>();
+  const r = await pageRow(db, id, place);
   // Named only to whom the page plays for (src/page/link.ts): the Lounge, its owner, a shared link's key.
   if (!r || !(await sees(r))) return null;
   // A private page's front is opened by the same key as its link (src/page/link.ts: its files follow the page).
@@ -68,5 +73,6 @@ export async function sharedShell(html: string, db: D1Database | undefined, id: 
   }
   // The tab, the history and what a browser's own Share sends carry the work's name (web/src/stand.ts titleOf keeps it as the person goes on).
   html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${esc(told?.title ?? r.title)} · tiffin</title>`);
+  html = asWork(html, r, told?.title ?? r.title, await opener(r), esc);
   return saying(html, told?.says ?? null).replace(SHELL_TAGS, '').replace('</head>', lines.join('\n') + '\n</head>');
 }

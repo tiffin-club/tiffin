@@ -37,7 +37,7 @@ const faced = async (images: ImagesBinding, cover: ArrayBuffer): Promise<ArrayBu
   (await images.input(new Response(cover).body as ReadableStream<Uint8Array>).transform(FACE).output({ format: 'image/jpeg', quality: 80 })).response().arrayBuffer();
 
 /** A picture made of a cover the first time it is asked for, and kept under `file` until the cover is another; null where none can be made. */
-async function madeOf(env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: string, cover: string, file: string, make: typeof drawn): Promise<ArrayBuffer | null> {
+async function madeOf(env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: string, cover: string, file: string, make: typeof drawn, type = 'image/jpeg'): Promise<ArrayBuffer | null> {
   const at = `pages/${id}/${file}`, from = `pages/${id}/assets/${cover}`;
   const [kept, now] = await Promise.all([env.R2.get(at), env.R2.head(from)]);
   if (!now) return null;
@@ -47,13 +47,20 @@ async function madeOf(env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: string,
     const o = await env.R2.get(from);
     if (!o) return null;
     const made = await make(env.IMAGES, await o.arrayBuffer());
-    await env.R2.put(at, made, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { of: o.etag } });
+    await env.R2.put(at, made, { httpMetadata: { contentType: type }, customMetadata: { of: o.etag } });
     return made;
   } catch (e) {
     console.error(JSON.stringify({ level: 'error', event: 'card.failed', page: id, error: String(e).slice(0, 200) }));
     return null;
   }
 }
+
+/** The work on a Home Screen (home.ts): the middle of its cover, square; a phone cuts its corners. A PNG, which every one of them takes. */
+export const ICON_FILE = '~icon.png', ICON = 512;
+const icon = async (images: ImagesBinding, cover: ArrayBuffer): Promise<ArrayBuffer> =>
+  (await images.input(new Response(cover).body as ReadableStream<Uint8Array>).transform({ width: ICON, height: ICON, fit: 'cover' }).output({ format: 'image/png' })).response().arrayBuffer();
+/** Null where there is none to be made, and tiffin's mark stands for it. */
+export const iconPng = (env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: string, cover: string): Promise<ArrayBuffer | null> => madeOf(env, id, cover, ICON_FILE, icon, 'image/png');
 
 /** The card of a page whose files the asker may have; null where there is none to be made, and its cover stands for it. */
 export const cardOf = (env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: string, cover: string): Promise<ArrayBuffer | null> => madeOf(env, id, cover, CARD_FILE, drawn);
