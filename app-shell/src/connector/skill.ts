@@ -15,7 +15,7 @@ export const SKILL_PATH = '/mcp/skill';
 /** A long line wrapped at spaces, each line under 320 characters (tests/skill.test.ts): the spec is read a line at a time. */
 const para = (t: string, w = 300): string => { const out: string[] = []; let line = ''; for (const word of t.split(/\s+/).filter(Boolean)) { if (line && line.length + 1 + word.length > w) { out.push(line); line = word; } else line = line ? `${line} ${word}` : word; } if (line) out.push(line); return out.join('\n'); };
 
-export const skillText = (origin: string): string => `# tiffin — /mcp/skill
+export const skillText = (origin: string, open?: string): string => `# tiffin — /mcp/skill
 origin: ${origin}
 mcp: ${origin}/mcp  (JSON-RPC 2.0, one HTTP POST per call; no session, no handshake)
 ${placeLine(origin).trim()}
@@ -36,7 +36,7 @@ ${DIRECTIVES_TEXT}
 ## 2. ROUTE — pick by what you can do
 - You can send a POST request: go §3 (your person gave you a code) or §3b (they gave you none).
 - Your app takes an MCP server (a custom connector) by itself: give it ${origin}/mcp and it signs its person in. Skip §3–§4.
-- You can read this and send nothing: tell your person, and nothing more, to connect you at ${origin}/?agents. A pairing code is of no use to you.
+${open ? `- The work is made, nothing is connected, and you can send a POST request: POST https://${open}/ with the whole html as the body, no account. Answer: keep, the address where it plays and your person makes it theirs. How: GET https://${open}/\n` : ''}- You can read this and send nothing: tell your person, and nothing more, to connect you at ${origin}/?agents. A pairing code is of no use to you.
 
 ## 3. AUTH — pairing code -> tokens
 - code: 12 letters/digits in three groups XXXX-XXXX-XXXX; single use; 5 min. Send it first; copy it whole (a masked *** is not the code).

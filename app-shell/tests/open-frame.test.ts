@@ -3,6 +3,7 @@ import { BEST, FRAME } from '../src/connector/frame.js';
 import { BEGIN, PHILOSOPHY } from '../src/connector/grammar.js';
 import { DIRECTIVES } from '../src/connector/directives.js';
 import { openText } from '../src/connector/open.js';
+import { skillText } from '../src/connector/skill.js';
 import { SOUND_DIRECTIVE, TTS_DIRECTIVE } from '../src/make/audio.js';
 import { ENDING_DIRECTIVE } from '../src/make/ending.js';
 import { VIEWPORTS, WIDE, WIDE_NAME } from '../src/make/critic.js';
@@ -80,6 +81,10 @@ describe('the frame, readable with no tool and no sign-in', () => {
     expect(text).toMatch(/set_page_data/);
     expect(text).toContain(`${at}/mcp`);
     expect(text).toMatch(/zip with index\.html at its top/);
+  });
+  it('says where a work goes up with no account, only where there is such a place', async () => {
+    const open = 'make-staging.tiffin.club', line = `POST https://${open}/ with the whole html`;
+    expect([openText(at, open).includes(line), skillText(at, open).includes(line), openText(at).includes(open), skillText(at).includes('no account')]).toEqual([true, true, false, false]);
   });
   it('is where the connector\'s own address sends a reader, while an MCP client is answered as before', async () => {
     const reader = await go('/mcp', { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' });

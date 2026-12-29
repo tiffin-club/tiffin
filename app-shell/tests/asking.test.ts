@@ -138,7 +138,7 @@ describe('where it is', () => {
   it('is on the stage and in the menus, wherever Hermes is not at hand; and nothing copies a work before something is said to it', () => {
     expect(app).toMatch(/\{says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">/);
     // Where Hermes is, their own page is asked after for one thing: a change of it to keep, which the talk with Hermes shows too.
-    expect(app).toMatch(/const spoken = askPage && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
+    expect(app).toMatch(/const spoken = askPage && !askPage\.draft && asks\?\.may && \(!withHermes \|\| unkept\) \?/);
     expect(app).toMatch(/const says = spoken && <AskBar on=\{spoken\} ais=\{withHermes \? null : ais\}/);
     expect(app).toMatch(/<StageTalk page=\{copy \?\? page\} waiting=\{ofMine && <Waiting /);
     expect(more).not.toMatch(/Make a spin-off/);

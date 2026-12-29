@@ -4,6 +4,7 @@ import { cardLook } from '../badge.js';
 import { Back, GoogleG } from '../icons.js';
 import { backCloses } from '../opener.js';
 import { cover } from './cover.js';
+import { Preview } from '../Preview.js';
 import { titleParts } from '../titleparts.js';
 import { BOX, NAME } from './name.js';
 import { LINE, type Act } from './reach.js';
@@ -70,7 +71,8 @@ export default function Reach({ page, act, way, onTest, onClose }: { page: PageI
   const said = titleParts(page.title).name;
   return <section ref={room} className="signin reach" role="dialog" aria-modal="true" aria-label="Sign in" tabIndex={-1} data-leaving={leaving ? '' : undefined} onKeyDown={(e) => e.stopPropagation()}>
     <div ref={stand} className="reach-stand"><div ref={card} className="reach-card">
-      <i style={cardLook(page)} />
+      {/* A draft has no picture yet: the work itself plays in its card. */}
+      <i style={cardLook(page)}>{page.draft && <Preview p={page} />}</i>
       <div><span><b>{said}</b>{page.maker && <small>{page.maker.name}</small>}</span>
         <svg ref={name} viewBox={`${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}`} fill="currentColor" role="img" aria-label="tiffin"><path d={NAME} /></svg></div>
     </div></div>

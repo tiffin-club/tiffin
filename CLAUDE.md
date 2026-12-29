@@ -54,6 +54,7 @@ to the owner instead of writing it here.
 | `www.tiffin.club` | `tiffin-web` | 301 → apex |
 | `app.tiffin.club` | `tiffin-app` | PWA shell origin (login / SW / play) |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot |
+| `make-staging.tiffin.club` | `tiffin-staging` | Where an AI puts a work up with nobody signed in (`app-shell/src/carried/open.ts`) |
 | `hermes.tiffin.club` | `tiffin-hermes` | Owner's Hermes space on staging data, released with staging; the agent version, with what is asked for it alone |
 
 Deploy:

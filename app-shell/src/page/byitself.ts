@@ -96,10 +96,10 @@ export async function begin(env: ByItselfEnv, id: string, auto: 'goes' | 'asks' 
   if (auto === 'goes') await env.LOOKS?.send({ go: id }, { delaySeconds: WAIT_MS / 1000 }).catch(() => undefined);
 }
 
-/** A work made before its maker had an account (src/carried/visit.ts), as it becomes theirs: read as it stands, and on its way as a new one of theirs. */
-export async function joins(env: ByItselfEnv, id: string, person: string, now = Date.now()): Promise<void> {
+/** A work made before its maker had an account (src/carried/visit.ts), as it becomes theirs: read as it stands with what its agent said is in it, and on its way as a new one of theirs. */
+export async function joins(env: ByItselfEnv, id: string, person: string, said: readonly Kind[] = [], now = Date.now()): Promise<void> {
   if (await onlyMe(env.DB!, person)) return;
-  const work = await workAt(env, id), kinds = work ? personalIn(work) : kindsOf(['own']);
+  const work = await workAt(env, id), kinds = work ? kindsOf([...said, ...personalIn(work)]) : kindsOf(['own']);
   await begin(env, id, kinds.length ? 'asks' : 'goes', kinds, now);
 }
 

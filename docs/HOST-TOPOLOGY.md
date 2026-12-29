@@ -8,7 +8,16 @@ Accepted 2026-12-08.
 | `www.tiffin.club` | `tiffin-web` | **301 →** `https://tiffin.club/...` | redirect |
 | `app.tiffin.club` | `tiffin-app` | PWA app shell origin (login/SW/play) | `x-tiffin-surface: app-shell` |
 | `staging.tiffin.club` | `tiffin-staging` | Staging twin slot | `x-tiffin-surface: staging-slot` |
+| `make-staging.tiffin.club` | `tiffin-staging` | Where an AI puts a work up with nobody signed in; nothing of the app is on it | — |
 | `hermes.tiffin.club` | `tiffin-hermes` | Owner's space on the staging twin, the agent on their own Hermes; released with staging | — |
+
+## make-staging.tiffin.club
+
+Added 2026-12-29. The same Worker as `staging.tiffin.club`, told apart by its host (`OPEN_HOST`, `app-shell/src/carried/open.ts`). An app
+that finds a sign-in announced anywhere on a host starts one, so this host announces none: `GET /` says how in words, `POST /` takes a
+work's html, `/mcp` takes it by a connector with no sign-in, `/c/<code>` is a line or a work's next version, and every
+other address is a 404. What goes up is a draft (CONTEXT.md, Visit): it is opened and kept on the app's own
+host, by the address the answer gives. `wrangler deploy --env staging` attaches the name. Hermes and production have none.
 
 ## hermes.tiffin.club
 

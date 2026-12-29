@@ -19,7 +19,7 @@ describe('a page a link names, that no feed brought', () => {
     expect(app).toMatch(/if \('page' in a\) \{ named\.current = \{ page: a\.page, own: a\.own \}; setClosed\(null\); \}/);
   });
   it('a person\'s page is talked about while it is in the Lounge, and nowhere else (owner 12-22)', () => {
-    expect(app).toMatch(/const commentable = page && \(page\.id\.startsWith\('pg_'\) \? inLounge : /);
+    expect(app).toMatch(/const commentable = page && !page\.draft && \(page\.id\.startsWith\('pg_'\) \? inLounge : /);
   });
   it('a link to a page that is gone says so, instead of landing on another page without a word', () => {
     expect(app).toMatch(/else \{ notify\(\{ title: 'That page is gone' \}\); lift\.current\?\.now\(\); \}/);
@@ -34,7 +34,7 @@ describe('a shared link carries the page\'s key', () => {
     expect(linkOf('https://x', { id: 'pg_a' })).toBe('https://x/?p=pg_a');
     expect(addressOf('pg_a', 'page', 'abc.def')).toBe('/?p=pg_a&k=abc.def');
     expect(linkedOf('pg_a', { look: { tiffin: 'Sea', color: '#123', title: 'Tide' } }, 'abc.def')?.page.key).toBe('abc.def');
-    expect(app).toMatch(/arrive\(sharedPage, sharedKey\)/);
+    expect(app).toMatch(/arrive\(sharedPage, toKeep\.key \?\? sharedKey\)/);
     expect(readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8')).toMatch(/playSrc\(p\.id, p\.key, now, versionOf\(p\)\)/);
   });
 });
