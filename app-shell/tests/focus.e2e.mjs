@@ -31,7 +31,7 @@ const fixtures = async (ctx) => {
 };
 /** The Lounge's card playing in the grid; the work the reel stands on (Reel.tsx), its page playing in place (InPlace.tsx); and the page in Focus: that work's own frame grown into it, or Focus's. */
 const GRID = '.face[data-face="lounge"][data-on] .work[data-plays] .card-live[data-drawn]', LEAF = '.reel .leaf[data-rel="0"] ';
-const LIVE = LEAF + '.card-live', FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]';
+const LIVE = `:is(${LEAF}.card-live:not(.card-hole), .card-live[data-lent="0"])`, FOCUSED = '.player-stage iframe[aria-hidden="false"], .card-live[data-focus]';
 /** A page and its finger: real touches, by the browser's own input. */
 const hand = async (ctx, p) => {
   const cdp = await ctx.newCDPSession(p);

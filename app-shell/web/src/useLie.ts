@@ -17,17 +17,31 @@ export function useLie({ full, card, may, onFull, onCard }: { /** The work has t
   useEffect(() => { const a = document.querySelector<HTMLElement>('.app'); if (!a) return; const ro = new ResizeObserver(() => { a.style.setProperty('--sw', `${a.clientWidth}px`); a.style.setProperty('--sh', `${a.clientHeight}px`); }); ro.observe(a); return () => ro.disconnect(); }, []);
   const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches, small = (): number => innerWidth / innerHeight;
   const pose = (k: number, to: Lie): Keyframe => ({ rotate: `${(laid + (to - laid) * k) * 90}deg`, scale: String(1 - k * (1 - small())) });
+  /** Out of its card, `k` of the way to the whole screen: the card grows, and the work turns inside it and always fills it. */
+  const grown = (k: number, to: Lie, box: HTMLElement): [Keyframe, Keyframe] => {
+    const w = box.offsetWidth, h = box.offsetHeight, x = box.offsetLeft + w / 2, y = box.offsetTop + h / 2, W = w + (innerWidth - w) * k, H = h + (innerHeight - h) * k, a = Math.PI / 2 * k, s = Math.max((W * Math.cos(a) + H * Math.sin(a)) / w, (W * Math.sin(a) + H * Math.cos(a)) / h);
+    return [{ transform: `translate(${(innerWidth / 2 - x) * k}px, ${(innerHeight / 2 - y) * k}px) scale(${W / w}, ${H / h})` }, { transform: `scale(${w / W}, ${h / H}) rotate(${to * 90 * k}deg) scale(${s})` }];
+  };
+  const boxOf = (f: HTMLElement): HTMLElement | null => f.closest('.reel, .player-stage');
   const lean = (k: number, to: Lie): void => {
     at.current = k; const f = frameOf(), a = document.querySelector<HTMLElement>('.app'); if (!f || busy.current) return;
-    a?.setAttribute('data-lean', ''); const p = pose(k, to); f.style.setProperty('rotate', String(p.rotate)); f.style.setProperty('scale', String(p.scale)); (f as HTMLElement & { leans?: Lie }).leans = to;
+    a?.setAttribute('data-lean', ''); (f as HTMLElement & { leans?: Lie }).leans = to;
+    const box = card ? boxOf(f) : null; if (box) { const [b, i] = grown(k, to, box); box.style.transform = String(b.transform); f.style.transform = String(i.transform); return; }
+    const p = pose(k, to); f.style.setProperty('rotate', String(p.rotate)); f.style.setProperty('scale', String(p.scale));
   };
   const settle = async (to: Lie | null): Promise<void> => {
     const f = frameOf() as (HTMLElement & { leans?: Lie }) | null, a = document.querySelector<HTMLElement>('.app'), k = at.current, go = to ?? f?.leans ?? 0; at.current = 0;
-    const rests = (): void => { a?.removeAttribute('data-lean'); f?.style.removeProperty('rotate'); f?.style.removeProperty('scale'); };
+    const rests = (): void => { a?.removeAttribute('data-lean'); for (const e of [f, f && boxOf(f)]) for (const s of ['rotate', 'scale', 'transform']) e?.style.removeProperty(s); };
     const put = (): void => { if (to === null) return; const down = to !== 0, up = !down && low.current; flushSync(() => { setLie(to); if (down && card) { low.current = true; onFull(); } else if (down) low.current = false; if (up) { low.current = false; onCard(); } }); };
     if (busy.current) return; if (!f || still()) { rests(); put(); return; }
     busy.current = true; a?.setAttribute('data-lean', '');
+    const far = low.current && !card && to === 0, ease = 'cubic-bezier(.32, .72, 0, 1)', both = (f1: HTMLElement, k0: number, k1: number, lean: Lie, ms: number): Animation[] => {
+      const box = boxOf(f1); if (!box) return []; const steps = Array.from({ length: 13 }, (_, i) => grown(k0 + (k1 - k0) * i / 12, lean, box)), how = { duration: ms, easing: ease, fill: 'forwards' } as const;
+      return [box.animate(steps.map(([b]) => b), how), f1.animate(steps.map(([, i]) => i), how)];
+    };
     try {
+      if (card) { const all = both(f, k, to === null ? 0 : 1, go, to === null ? 240 : 480 * (1 - k * .5)); await Promise.all(all.map((x) => x.finished)); put(); rests(); all.forEach((x) => x.cancel()); return; }
+      if (far) { const was = laid; put(); rests(); a?.setAttribute('data-lean', ''); const f1 = frameOf(), all = f1 ? both(f1, 1, 0, was, 480) : []; await Promise.all(all.map((x) => x.finished)); all.forEach((x) => x.cancel()); a?.removeAttribute('data-lean'); return; }
       await f.animate([pose(k, go), pose(to === null ? 0 : 1, go)], { duration: 200, easing: 'cubic-bezier(.3, 0, .6, 1)', fill: 'forwards' }).finished.then((x) => { put(); rests(); x.cancel(); });
       if (to !== null) frameOf()?.animate([{ scale: String(small()) }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(.32, .72, 0, 1)' });
     } catch { rests(); put(); } finally { busy.current = false; }

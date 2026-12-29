@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { asks, QUIET_MS, type Ask } from '../src/ask/asks.js';
+import { PROPOSED } from '../src/ask/proposed.js';
 import { FILES_MOST, given } from '../src/ask/says.js';
 import { mcp } from '../src/connector/mcp.js';
 import { pages } from '../src/page/bundle.js';
@@ -83,6 +84,49 @@ describe('the talk over an ask', () => {
     const w = await world(), a = await w.say('Bigger'); expect((await w.app('Ben', `/api/asks/${a.id}/say`, { words: 'x' })).status).toBe(404);
     expect((await w.app('Ana', `/api/asks/${a.id}/say`, { words: '  ' })).status).toBe(400);
     await w.app('Ana', `/api/asks/${a.id}/stop`, {}); expect((await w.app('Ana', `/api/asks/${a.id}/say`, { words: 'x' })).status).toBe(404);
+  });
+});
+
+describe('what was said over the same work before', () => {
+  const change = (w: Awaited<ReturnType<typeof world>>, a: Ask, was: string, is: string, said: string, by = 'Claude'): Promise<Out> => w.ai({ id: w.page, ask: a.id, edits: [{ find: was, put: is }], change_description: said }, by, 'update_page');
+  it('comes with the next ask once the last is done, with what came of it and where to read it', async () => {
+    const w = await world(), a = await w.say('Make the sail red'), first = await w.ai({ id: a.id, working: 'On it.' });
+    expect(first.structuredContent).toMatchObject({ thread_id: w.page }); expect(first.structuredContent!.before).toBeUndefined(); expect(text(first)).not.toContain('before this');
+    expect((await change(w, a, 'Boats</p>', 'Red</p>', 'The sail is red now')).isError).toBeFalsy();
+    const b = await w.say('Make her bigger, and keep the colour I asked for'); expect(b.id).not.toBe(a.id);
+    const took = await w.ai({ id: b.id, working: 'Making her bigger.' }), said = text(took);
+    for (const x of ['They said: "Make the sail red"', 'You said: "On it."', `You made ${w.page}@2 of it: "The sail is red now"`, `${w.page}@1 is what it was before`]) expect(said).toContain(x);
+    expect(said.indexOf('"Make her bigger, and keep the colour I asked for"')).toBeLessThan(said.indexOf('Make the sail red'));
+    expect(took.structuredContent).toMatchObject({ ask: b.id, thread_id: w.page, before: [{ ask: a.id, words: 'Make the sail red', state: 'done', made: `${w.page}@2`, said: 'The sail is red now' }] });
+    // Told again how it goes, it has read all that; called for afresh, it reads it again.
+    expect(text(await w.ai({ id: b.id, working: 'Nearly there.' }))).not.toContain('Make the sail red');
+    expect(text(await w.ai({ id: b.id }))).toContain('Make the sail red');
+  });
+  it('holds nothing they said to another of their AIs by name, nor what someone else said', async () => {
+    const w = await world(), byName = (id: string, app: string): unknown => w.raw.prepare('UPDATE asks SET for_app = ? WHERE id = ?').run(app, id);
+    const a = await w.say('Only for ChatGPT'); byName(a.id, 'ChatGPT'); await w.ai({ id: a.id }, 'ChatGPT'); await change(w, a, 'Boats</p>', 'Two</p>', 'For ChatGPT too', 'ChatGPT');
+    const c = await w.say('For whoever comes'); await w.ai({ id: c.id }, 'ChatGPT'); await change(w, c, 'Two</p>', 'Three</p>', 'Three now', 'ChatGPT');
+    w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state, said) VALUES ('ak_bensbensbens', 'Ben', ?1, ?1, 'Ben said this', 1, 'failed', 'No')").run(w.page);
+    const b = await w.say('And mine'); byName(b.id, 'Claude'); const took = await w.ai({ id: b.id }), said = text(took);
+    expect(said).toContain('They said: "For whoever comes"'); expect(said).toContain(`Another AI of theirs made ${w.page}@3 of it: "Three now"`);
+    for (const x of ['Only for ChatGPT', a.id, 'Ben said this']) expect(JSON.stringify(took)).not.toContain(x);
+    expect((took.structuredContent!.before as unknown[]).length).toBe(1);
+  });
+  it('says of each what became of it, and keeps a work\'s own words apart from the person\'s', async () => {
+    const w = await world(), put = (id: string, words: string, at: number, state: string, more: Record<string, unknown> = {}): unknown => w.raw.prepare('INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state, said, proposed, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'Ana', w.page, w.page, words, at, state, (more.said ?? null) as string | null, (more.proposed ?? null) as number | null, (more.app ?? null) as string | null);
+    const t = Date.now() - 60_000;
+    put('ak_aaaaaaaaaaa1', 'Snow', t, 'failed', { said: 'It has no sky', app: 'Claude' }); put('ak_aaaaaaaaaaa2', 'Rain', t + 1, 'stopped'); put('ak_aaaaaaaaaaa4', 'Hail', t + 1, 'failed', { said: 'No AI of yours came for it in two days' }); put('ak_aaaaaaaaaaa3', 'Open the next door', t + 2, 'waiting', { proposed: 1 });
+    const b = await w.say('Fog'), said = text(await w.ai({ id: b.id }));
+    expect(said).toContain('You said it could not be made: "It has no sky"'); expect(said).toContain('It was let go, and nothing was made of it'); expect(said).toContain('They said: "Hail"\nNo AI of theirs came for it, and nothing was made of it');
+    expect(said).toContain('The work proposed, and they sent: "Open the next door"'); expect(said).toContain(PROPOSED); expect(said).toContain('It still waits, as an ask of its own (ak_aaaaaaaaaaa3)');
+    expect(said.indexOf('Snow')).toBeLessThan(said.indexOf('Rain'));
+  });
+  it('is the last few, and never longer than what is read beside the ask', async () => {
+    const w = await world(), t = Date.now() - 60_000;
+    for (let i = 0; i < 9; i++) w.raw.prepare("INSERT INTO asks (id, person_id, page_id, seen_id, words, at, state, said) VALUES (?, 'Ana', ?, ?, ?, ?, 'failed', 'No')").run(`ak_bbbbbbbbbbb${i}`, w.page, w.page, `Number ${i} ` + 'x'.repeat(3000), t + i);
+    const b = await w.say('Now this'), took = await w.ai({ id: b.id }), said = text(took);
+    expect(said).toContain('Number 8'); expect(said).not.toContain('Number 2 '); expect(said.length).toBeLessThan(9000);
+    expect((took.structuredContent!.before as { words: string }[]).every((x) => x.words.length <= 401)).toBe(true);
   });
 });
 

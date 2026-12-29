@@ -7,7 +7,7 @@ import { handleOf } from './node.js';
 import { HELD } from './report.js';
 import { COPIED, openTo } from './remix.js';
 import { mergeOpenSource } from './opensource.js';
-import { keepTerms, shownTerms } from './terms.js';
+import { carriedFrom, keepTerms, shownTerms } from './terms.js';
 import { filesStamp, latest, shaOf, stampOf, versionOf, versionsOf } from './versions.js';
 
 /*
@@ -66,7 +66,7 @@ export async function joinsLine(env: Env, person: string, page: string, said: un
     ]);
     // The open source it stands on joins its own: the list of the page it was made from, under the list it already has.
     if (from) {
-      const list = mergeOpenSource((await shownTerms(env.DB, from.id)).openSource ?? [], (await shownTerms(env.DB, id)).openSource ?? []);
+      const list = mergeOpenSource(await carriedFrom(env.DB, from), (await shownTerms(env.DB, id)).openSource ?? []);
       if (list.length) await keepTerms(env.DB, id, { open_source: list }, Date.now());
     }
     return from && (await env.DB.prepare('SELECT message FROM page_versions WHERE page_id = ? ORDER BY version LIMIT 1').bind(id).first<{ message: string | null }>())?.message || null;

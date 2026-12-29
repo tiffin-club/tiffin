@@ -33,8 +33,19 @@ export interface PageInfo { /** A work of slides (src/page/slides.ts): how many,
 export interface Remark { /** The agent that wrote it for them. */ app?: string; id: string; name: string; picture: string; text: string; at: number; mine: boolean; likes: number; liked: boolean; disliked: boolean; maker: boolean; hearted: boolean; reported: boolean }
 export interface Thread { count: number; /** Whether the asker made this page's tiffin: they heart and remove. */ owner: boolean; items: (Remark & { replies: Remark[] })[] }
 
+/** How long the first screen waits for an answer before it asks once more. */
+const AGAIN = 4000;
+/** A read the first screen waits for: asked for once more where no answer has come, and whichever comes first is taken. */
+async function sure(path: string): Promise<Response> {
+  const read = (): Promise<Response> => fetch(path, { credentials: 'same-origin' }), first = read();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = await Promise.race([first.then(() => false, () => false), new Promise<boolean>((ok) => { timer = setTimeout(ok, AGAIN, true); })]);
+  clearTimeout(timer);
+  return late ? Promise.any([first, read()]) : first;
+}
+
 export async function feed(tab: 'lounge' | 'mine' | 'like' | 'favorite' = 'lounge'): Promise<PageInfo[]> {
-  const hl = tongueNow(), r = await fetch('/api/feed?tab=' + tab + (hl ? '&hl=' + hl : ''), { credentials: 'same-origin' });
+  const hl = tongueNow(), r = await sure('/api/feed?tab=' + tab + (hl ? '&hl=' + hl : ''));
   if (!r.ok) throw new Error('feed ' + r.status);
   // What is left until a work goes, by this device's own clock from here on.
   const now = Date.now();
@@ -209,7 +220,7 @@ export const api = {
   },
   /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
   publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
-  me: async (): Promise<Me> => (await fetch('/api/me', { credentials: 'same-origin' })).json() as Promise<Me>,
+  me: async (): Promise<Me> => (await sure('/api/me')).json() as Promise<Me>,
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
@@ -286,10 +297,10 @@ export const api = {
   /** Said over an ask that is open: the AI that has it is told, and it waits for it again. */
   say: (id: string, words: string, files: readonly File[] = []): Promise<{ ask?: Ask; error?: string }> => said(`/api/asks/${id}/say`, { words }, files),
   /** A page's own tiffin.ask(), confirmed by the person (PageAsk.tsx): the same route and headers as ask, with the server's own error codes. */
-  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string, /** The work's one-time ticket for the words it proposed (src/ask/ticket.ts). */ ticket?: string, /** The work's own name for the control the person pressed (tiffin.ask words, {label}). */ label?: string): Promise<{ ask?: Ask; error?: string }> => {
+  pageAsk: async (page: string, words: string, key: string | null, /** The AI the sheet showed, and no other. */ to: string, /** The work's one-time ticket for the words it proposed (src/ask/ticket.ts). */ ticket?: string, /** The work's own name for the control the person pressed (tiffin.ask words, {label}). */ label?: string): Promise<{ ask?: Ask; /** An AI it may go to hears it now. */ heard?: boolean; error?: string }> => {
     try {
       const r = await fetch(`/api/pages/${page}/asks${key ? '?k=' + encodeURIComponent(key) : ''}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1', 'x-tiffin-window': WIN }, body: JSON.stringify({ words, to, proposed: true, ...(ticket ? { ticket } : {}), ...(label ? { label } : {}) }), signal: AbortSignal.timeout(15_000) });
-      const body = await r.json().catch(() => ({})) as { ask?: Ask; error?: string };
+      const body = await r.json().catch(() => ({})) as { ask?: Ask; heard?: boolean; error?: string };
       // A server that failed is not the person being offline: it is said as tiffin's own trouble, and 401 is the way in.
       return r.ok ? body : { error: body.error ?? (r.status === 401 ? 'SIGN_IN' : r.status >= 500 ? 'SERVER' : 'REFUSED') };
     } catch { return { error: 'OFFLINE' }; }
@@ -378,10 +389,12 @@ export async function chaptersOf(tr: string): Promise<Sheet | null> {
   const r = await fetch(`/api/tiffins/${encodeURIComponent(tr)}/chapters`, { credentials: 'same-origin' }).catch(() => null);
   return r?.ok ? (await r.json()) as Sheet : null;
 }
-export async function mineTiffins(): Promise<Cover[]> {
+/** None where they could not be read: what is shown stays. */
+export async function coversNow(): Promise<Cover[] | null> {
   const r = await fetch('/api/mine/tiffins', { credentials: 'same-origin' }).catch(() => null);
-  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : [];
+  return r?.ok ? ((await r.json()) as { tiffins: Cover[] }).tiffins : null;
 }
+export const mineTiffins = async (): Promise<Cover[]> => (await coversNow()) ?? [];
 export async function saveTiffin(tr: string, on: boolean): Promise<boolean> {
   return (await fetch(`/api/tiffins/${encodeURIComponent(tr)}/save`, { method: on ? 'POST' : 'DELETE', credentials: 'same-origin', headers: { 'x-tiffin': '1' } }).catch(() => null))?.ok ?? false;
 }

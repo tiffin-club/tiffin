@@ -80,7 +80,7 @@ try {
   a = await at(); await slide([195, a.bottom + 14], [195, a.bottom - 90]); a = await is('a pull up did not close it', (w) => w?.mini); await p.waitForTimeout(500);
   // Pulled further down it has the whole screen; from there a pull either way brings it back to the curtain.
   const whole = () => p.evaluate(() => document.body.hasAttribute('data-player-full'));
-  await p.evaluate(() => { const e = document.querySelector('.pcurtain'); e.requestFullscreen = e.webkitRequestFullscreen = null; });
+  await p.evaluate(() => { const e = document.documentElement; e.requestFullscreen = e.webkitRequestFullscreen = null; });
   a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(700); a = await at();
   await touch('touchStart', 195, a.bottom + 14); for (let i = 1; i <= 8; i++) { await touch('touchMove', 195, a.bottom + 14 + i * 14); await p.waitForTimeout(16); } await p.waitForTimeout(200); await shot('6-pulled'); await touch('touchEnd'); await p.waitForTimeout(700);
   if (!(await whole())) fail('a pull down did not give it the whole screen'); await shot('7-whole'); if (!(await at()).same) fail('the clip was loaded again on its way to the whole screen');

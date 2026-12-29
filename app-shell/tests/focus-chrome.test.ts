@@ -91,6 +91,12 @@ describe('in Focus the rail is away until that tap, and ✕ only fades', () => {
     expect(css).toMatch(/\.held\[data-on\], \.focus-hand \{ opacity: 1; visibility: visible; pointer-events: auto;/);
     expect(css).not.toMatch(/\.app\[data-chrome='off'\][^{}]*\.focus-exit[^{}]*\{[^}]*pointer-events: none/);
   });
+  // Owner 12-28: drawn down to 28 px at half its strength it was lost over a red title, and in the work's hands it was not there.
+  it('and Back is never drawn down, moved or faded with the rest', () => {
+    for (const rule of css.match(/[^{}]*data-small[^{}]*\{[^}]*\}/g)!) expect(rule.slice(0, rule.indexOf('{')).replace(/:not\([^)]*\)/g, '')).not.toContain('.focus-exit');
+    expect(css).not.toMatch(/\.app\[data-reel\]\[data-focus\][^{}]*\.focus-exit[^{}]*\{ opacity: 0/);
+    expect(css).toMatch(/\.focus-exit \{ top: var\(--head-y\); left: max\(var\(--rim\), env\(safe-area-inset-left, 0px\)\);/);
+  });
   it('lets no shade of the curtain fall on the work while it is folded away', () => {
     expect(css).toMatch(/\.curtain\[data-state='closed'\] \.curtain-body \{ box-shadow: none; \}/);
   });

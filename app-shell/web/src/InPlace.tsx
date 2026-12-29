@@ -1,9 +1,11 @@
-import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import type { PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, isComing, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
-import { safeQuery } from './safe.js';
+import { GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
+import { endLent, holds, lentAt } from './lent.js';
+import { APP_FRAME, FADES_MS, hear, unheard } from './sound/heard.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { laidEdges } from './gestures.js';
 
@@ -18,12 +20,22 @@ export function useNear(): [number, (card: unknown, at: { staged: number; stands
 
 /**
  * A Lounge card's page, in place (M1, inplace.ts): under the card's name and over its poster, untouchable (the card keeps
- * every press: a tap its rail, a slow press Focus), muted (no autoplay allowed), shown once its first frame is drawn. Held
+ * every press: a tap its rail, a slow press Focus), heard as the one on screen (sound/heard.ts), shown once its first frame is drawn. Held
  * while it waits as the next one, or while something covers the Lounge; gone, poster only, once it is far. Its asks for data
  * are refused as off stage, as a neighbour's are in Focus (Pages.tsx). Once it has played on screen it is offered to Focus,
  * which takes this same frame over (inplace.ts `take`): then Focus answers it, and it goes on where it was.
  */
-export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false }: { /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
+/** The reel's place for a work whose frame the grid's card lends (lent.ts): it says how far it is, and the frame is laid here. */
+export function Hole({ p, onNear, onStage }: { p: PageInfo; onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void; onStage?: (id: string) => void }): JSX.Element {
+  const staged = useContext(Staged), card = useRef({}), el = useRef<HTMLElement>(null);
+  useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
+  useEffect(() => { onNear?.(card.current, { staged, stands: true }); lentAt(staged); }, [staged, onNear]);
+  useLayoutEffect(() => { holds(el.current); return () => { holds(null); lentAt(2); }; }, []);
+  useEffect(() => () => onNear?.(card.current, null), [onNear]);
+  return <i ref={el} className="card-live card-hole" data-drawn="" aria-hidden="true" />;
+}
+
+export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, slides = false, lends = false, voice = false }: { /** A place of the Lounge: the one on screen is heard (sound/heard.ts). */ voice?: boolean; /** Its frame is in the reel now (lent.ts). */ lends?: boolean; /** It may stand as slides here (Deck.tsx). */ slides?: boolean; /** It has a front and a back, and which it shows (the bridge's 'face'). */ onFace?: (id: string, back: boolean) => void; /** Over the whole screen (Reel.tsx): the colour at its top, as it says it. */ onTone?: (c: string) => void; p: PageInfo; quiet: boolean; /** This work is the one on stage: the comments beside it are its own (App.tsx). */ onStage?: (id: string) => void; /** How far from the screen a page may begin to load (inplace.ts mayLoad). */ upTo?: number; /** How far this card is and whether it stands, or has nothing to load; null once it is gone. */ onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void }): JSX.Element | null {
   const staged = useContext(Staged);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
   const still = useRef(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -33,9 +45,14 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads only while it is on
   // screen: turned past before it stood, it gives the line to the work that came.
   const may = liveOf(staged, quiet, still.current, reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
-  const run = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
+  const goes = may && (waits ? stood : begun.current || staged <= upTo) ? may : null;
+  // One that was heard is let go only once its sound has gone (src/play/sound.ts): taken away as it sounds, it would be cut.
+  const was = useRef(false), [ends, setEnds] = useState(false), run = goes ?? (was.current && voice && !ends ? 'held' : null);
+  useEffect(() => { if (goes) { was.current = goes === 'live'; setEnds(false); return; } if (!was.current) return; const t = window.setTimeout(() => { was.current = false; setEnds(true); }, FADES_MS); return () => clearTimeout(t); }, [goes]);
   useEffect(() => { begun.current = run !== null; }, [run]);
   const frame = useRef<HTMLIFrameElement>(null);
+  // Turned far from: the frame goes, and the reel's leaf for it loads its own if it is come back to.
+  useEffect(() => { if (lends && !run) endLent(); }, [lends, run]);
   const [drawn, setDrawn] = useState(false), [top, setTop] = useState<string | null>(null);
   // From the work's own colour, until the page says what it is at the top.
   useEffect(() => { if (staged === 0 && !quiet) onTone?.(top ?? p.color); }, [staged, quiet, top]);
@@ -52,7 +69,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const [warm, setWarm] = useState(false);
   useEffect(() => { if (!run) { setDrawn(false); setStood(false); setShown(false); setWarm(false); } else if (stood && run === 'live') setShown(true); }, [run, stood]);
   useEffect(() => { if (!run || !stood || warm || quiet) return; const t = window.setTimeout(() => setWarm(true), WARM_MS); return () => clearTimeout(t); }, [run, stood, warm, quiet]);
-  const stands = run === 'held' && (quiet || shown || warm);
+  const rests = useSyncExternalStore(onTake, restNow), stands = run === 'held' ? quiet || shown || warm : run === 'live' && rests;
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
   // The tongue it is asked for in. One that plays in it is turned where it stands, and is loaded anew only as it asks for it; of
@@ -64,9 +81,11 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''}`;
   useEffect(() => () => { setDrawn(false); setStood(false); setShown(false); setWarm(false); setLoaded(false); setGaveWay(false); }, [version]);
   useEffect(() => { const f = run && (shown || (drawn && run === 'live') || mine) ? frame.current : null; if (!f) return; offer(p.id, f); return () => withdraw(p.id, f); }, [p.id, run, shown, drawn, mine]);
+  // Off the stage it makes no sound from the start, and stands once it has drawn (the bridge's 'away' and 'pause').
+  const hold = (f: HTMLIFrameElement | null): void => { for (const m of [{ tiffin: 'away', on: run !== 'live' }, { tiffin: 'pause', on: stands, sings: run === 'live' }]) f?.contentWindow?.postMessage(m, '*'); };
   // Read as the effect runs, not as the card was drawn: Focus takes the frame in its layout effect, in the same commit that
   // quiets this card, and a pause sent after that would hold the page Focus just set playing.
-  useEffect(() => { if (takenFrame() !== frame.current) frame.current?.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }, [run, mine, stands]);
+  useEffect(() => { if (takenFrame() !== frame.current) hold(frame.current); }, [run, mine, stands]);
   useEffect(() => {
     if (!run) return;
     const on = (e: MessageEvent): void => {
@@ -83,23 +102,25 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
     addEventListener('message', on);
     return () => removeEventListener('message', on);
   }, [run, p.id, staged]);
-  // Nothing of the app's lies over the card: the page keeps clear of the device's own edges alone, from its first frame
+  // Little of the app's lies over the card: the page keeps clear of the device's own edges, and of what is laid right on it (inplace.ts layOver), from its first frame
   // (?tfsafe=), and is told them again back from Focus (which told it its own marks, Pages.tsx) and when the screen turns.
-  const [box] = useState(() => safeQuery(deviceInsets()));
+  const [box] = useState(() => safeQuery(deviceInsets())), laid = useSyncExternalStore(onTake, laidNow);
   useEffect(() => {
     const f = frame.current;
     if (staged !== 0 || !shown || mine || !f) return;
-    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(deviceInsets(), lieNow(f))) }, '*'); };
+    const clear = (): Safe => { const r = (lends ? f : f.parentElement ?? f).getBoundingClientRect(); return boxOf(laidIn(r), r.width, r.height, deviceInsets()); };
+    const tell = (): void => { if (takenFrame() !== f) f.contentWindow?.postMessage({ tiffin: 'safe', ...(slides && p.slides ? { top: 0, right: 0, bottom: 0, left: 0 } : laidEdges(clear(), lieNow(f))) }, '*'); };
     tell();
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
     if (f.parentElement) ro?.observe(f.parentElement); ro?.observe(f);
     return () => ro?.disconnect();
-  }, [staged, shown, mine, quiet]);
+  }, [staged, shown, mine, quiet, laid, lends]);
+  useEffect(() => { const f = frame.current; if (!voice || mine || run !== 'live' || !f) return; hear(f); return () => unheard(f); }, [voice, mine, run, version]);
   if (!run) return null;
   // A new version is a new frame. An address changed in place is a step in the browser's own history, and the step back that
   // leaves Focus undid it: the card said the new version and showed the one before (12-22).
   const s = slides && p.slides, src = playSrc(p.id, p.key, s ? undefined : box, versionOf(p), undefined, hl.current);
-  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} className="card-live" src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="fullscreen" loading="eager"
-    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (takenFrame() !== e.currentTarget) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: stands }, '*'); }} />;
+  const page = (at: string): JSX.Element => <iframe key={version} ref={frame} name={APP_FRAME} className="card-live" data-lent={lends ? staged : undefined} src={at} title={mine ? p.title : ''} aria-hidden={mine ? undefined : 'true'} tabIndex={mine ? 0 : -1} sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" loading="eager"
+    data-drawn={stood && (run === 'live' || shown || mine) ? '' : undefined} data-focus={mine ? '' : undefined} onLoad={(e) => { setLoaded(true); if (voice && !mine && run === 'live') hear(e.currentTarget, true); if (takenFrame() !== e.currentTarget) hold(e.currentTarget); }} />;
   return s ? <Deck p={p} s={s} staged={staged} quiet={quiet && !mine} frame={frame} src={src} lit={stood} taken={mine}>{page}</Deck> : page(src);
 }

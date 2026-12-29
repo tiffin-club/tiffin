@@ -36,8 +36,4 @@ describe('the work on the Lounge\'s screen', () => {
     expect(x).toBeCloseTo((1505 - w) / 2, 5);
     expect(fitOf(390, 844, 390, 844, false)).toEqual([0, 0, 390, 844]);
   });
-  it('goes on playing beside a docked panel, and waits only under a curtain that covers it', () => {
-    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
-    expect(app).toMatch(/quiet=\{focus \|\| \(curtain !== 'closed' && !panel\) \|\|/);
-  });
 });

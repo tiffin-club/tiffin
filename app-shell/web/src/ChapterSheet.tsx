@@ -23,7 +23,7 @@ export function ChapterSheet({ page, known, count, looked, beside, onOpen, onCov
   const near = around(beside, page.tr);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: c.subject, faces: [faceOf(c, c.subject)], on: c.tr === page.tr, go: () => (c.tr === page.tr ? onClose() : onCover(c)) });
   // On the body, so it covers the top bar too.
-  return createPortal(<div className="chapters" role="dialog" aria-label={page.tiffin}>
+  return createPortal(<div className="chapters" lang="en" translate="no" role="dialog" aria-label={page.tiffin}>
     <Laid tr={page.tr} name={page.tiffin} count={count} page={page} marked known={known} looked={looked} onOpen={onOpen} awake here onBack={onClose} beside={{ n: beside.filter((c) => c.tr !== page.tr).length, of: (k) => besideOf(beside, page.tr, k).map((c) => ({ ...card(c), ...(c.count > 1 ? { count: `${c.count}` } : {}) })) }}
       head={({ tiffin }) => {
         if (tiffin.own) return null;

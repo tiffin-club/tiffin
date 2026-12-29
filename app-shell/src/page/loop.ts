@@ -20,7 +20,7 @@ import type { CSideEnv } from '../make/capture.js';
 import { playFor } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
 import type { MeterEnv } from '../make/meter.js';
-import { COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
+import { boxFailed, boxPlayed, COVER_NAME, filesOf, inFocusBox, SETTLED_MS } from './covers.js';
 import { LOOP_FILE } from './shots.js';
 import { animated } from './webp.js';
 
@@ -105,10 +105,11 @@ export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket; PLACE?: stri
     let loop: Uint8Array | 'still' | null = null;
     try { loop = html ? await loopOf(env, html, await filesOf(r2, id)) : null; } catch (e) {
       done.down = (e as Error).message;
-      // Only a page the box began and did not finish is the page's own fault.
-      if (!/timeout/i.test(done.down)) { done.left++; continue; }
+      // Only a page the box began and did not finish is the page's own fault. A box that is down stops the tick, and the
+      // page it failed waits (boxFailed) rather than waking a box again at the next tick.
+      if (!/timeout/i.test(done.down)) { await boxFailed(db, id, 'loop:' + id, now); done.left++; continue; }
     }
-    if (loop === 'still') { await say(''); done.still.push(id); continue; }
+    if (loop === 'still') { await say(''); done.still.push(id); await boxPlayed(db, id); continue; }
     if (!loop) {
       done.failed.push(id);
       if ((await held<number>(db, 'loop-failed:' + id, now)) !== null) await say('');
@@ -116,7 +117,7 @@ export async function loopsMissing(env: MeterEnv & { R2?: R2Bucket; PLACE?: stri
       continue;
     }
     await r2.put(`pages/${id}/${LOOP_FILE}`, loop, { httpMetadata: { contentType: 'image/webp' } });
-    await say(now.toString(36)); done.made.push(id);
+    await say(now.toString(36)); done.made.push(id); await boxPlayed(db, id);
   }
   return done;
 }

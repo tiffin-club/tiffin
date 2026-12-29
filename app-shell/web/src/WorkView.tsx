@@ -2,12 +2,14 @@
  * The work screen: the work plays in its own frame (styles.css, data-view) and around it stand who made it, what they said of it, and
  * what a person can do with it. The AI's button is Focus's own (App.tsx). A press on the work, or Play, gives it the whole screen.
  */
-import type { JSX } from 'react';
+import { useLayoutEffect, useRef, type JSX } from 'react';
+import { leaves } from './sidework.js';
 import { Back, Bubble, Check, Heart, More, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { titleParts } from './titleparts.js';
 import type { PageInfo } from './api.js';
 import { Paid } from './Paid.js';
+import { Sound } from './Sound.js';
 import { Did, Over, Tell, Was, type Came } from './Came.js';
 
 const Face = ({ who }: { who: NonNullable<PageInfo['maker']> }): JSX.Element => (who.picture ? <img src={who.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(who.name) }}>{who.name.slice(0, 1)}</i>);
@@ -18,11 +20,14 @@ export function WorkView({ page, said, liked, onLike, talk, onBack, onMore, onPl
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;
 }): JSX.Element {
   const likes = page.likes + (liked ? 1 : 0), name = titleParts(page.title).name;
-  return <div className="view">
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.view-play, .view-acts'); }, []);
+  return <div className="view" ref={root}>
     <button className="view-back tap" type="button" aria-label="Back" onClick={onBack}><Back /></button>
     <div className="view-head"><h1>{name}</h1>{(page.maker || page.paid) && <span className="view-by">{page.maker && <button type="button" onClick={onMaker}><Face who={page.maker} />{page.maker.name}</button>}<Paid by={page.paid} /></span>}</div>
     <button className="view-more tap" type="button" aria-label="More" onClick={onMore}><More /></button>
     <button className="view-play tap" type="button" aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <Sound className="view-sound" />
     {came?.picture && <><Over picture={came.picture} on={was} className="view-over" /><Was key={came.of} picture={came.picture} className="view-was" on={was} onOn={onWas} /></>}
     {came ? <Did came={came} /> : said && <p className="view-said">{said}</p>}
     {came ? <Tell key={came.of} came={came} className="view-tell" /> : onRestore ? <button className="view-again tap" type="button" onClick={onRestore}>Go back to this one</button> : <div className="view-acts">

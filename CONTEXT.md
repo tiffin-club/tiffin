@@ -122,14 +122,19 @@ up themself.
 _Avoid_: inbox, saved items
 
 **Translation**:
-A work's words as somebody reads them in their own tongue. It is their own browser that translates, and tiffin asks no model for it.
-Where the browser has a translator of its own that works on the device (Chrome's and Edge's `Translator`), a work follows the browser's language by itself:
-as it plays it tells the app its lines, the app has the browser translate them, and they are put over its own, with nothing sent anywhere (web/src/translator.ts).
-Its title and its one line follow too. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
-Firefox translates the page with its own button. A browser with neither, and an app on an iPhone's Home Screen, show the work as it was written.
+A work's words as somebody reads them in their own tongue. The agent that made the work sends them with it, or after (`translations` on publish_page and update_page, src/tongue/sent.ts): the work's own lines, and what each is in another tongue. tiffin keeps them beside the work and puts them over its own as it plays, so one link opens in its viewer's tongue at once, in every browser, and tiffin asks no model for it. They pass the checks the work's own words pass.
+A tongue is shown while no more than one line in five has no words in it: below that the work plays as it was written, whole. They follow it line by line as it changes, a number in a line being a place, and come back with an earlier version; the agent is told the lines that have none.
+Its first screen, which stands in its place until it has drawn, is shot with those words over it too (src/tongue/front.ts): as they are sent, or as the first person opens it in that tongue. It is its cover for who reads that tongue, in the Lounge and on its link, with its name in the tab. A picture its maker chose is one for all, and so is what another site shows of the link.
+A tongue nobody sent is the viewer's own browser's to translate.
+A work in a frame is out of its reach, so as it plays it tells the app its lines, and what the browser makes of them is put over its own (web/src/translator.ts).
+A browser does it in one of two ways, and a work takes the one that is there first. Its title and its one line follow too.
+One is its translation of the page, which Chrome offers as a page opens, or does at once where the person has chosen that. A browser goes by the tongue a page says it is in as it is parsed,
+so the app's page says that of the work a link opens, or of most of the Lounge's works still to translate, where the viewer reads another (src/tongue/shown.ts), and the lines in that tongue stand in the page, out of sight, for the browser to read (web/src/bypage.ts).
+The browser's maker is sent them, as with any page the person has it translate; as the person has it show the original, the work goes back with it. The app's own words are English and are not translated.
+The other is a translator of its own on the device (Chrome's and Edge's `Translator`), with nothing sent anywhere. The first time a pair of tongues is used the browser has it ready after the person's first tap, and fetches it then if it has to, never over cellular data or with Data Saver on.
+Firefox reads into the frame by itself, and translates the page with its own button once the page says its tongue. A browser with none of these, and an app on an iPhone's Home Screen, show the work as it was written.
 A work translated before keeps what was made: its files stay as they were sent, and as it plays those words are put over its own for a viewer whose device reads that tongue.
-Once its maker changes it, it plays as they wrote it again, whole, and never half in one tongue and half in another.
-Where `TRANSLATES` is on (set nowhere now), tiffin makes them itself, beside the work, once for everyone who opens it:
+Where `TRANSLATES` is on (set nowhere now), tiffin makes what its maker did not send, beside the work, once for everyone who opens it:
 of a work in the Lounge, or one opened by its link, the first time somebody opens it in that tongue, and never of one that is only in its owner's Mine, where its maker
 sees it as they made it; in Korean, English, Japanese, Chinese (simplified and traditional), Spanish, French and German.
 A preview shows a maker their page with words as wide as another tongue's in it, before it goes up: that is no translation, and none is made.
@@ -195,7 +200,9 @@ _Avoid_: widget, artifact, chart (it is any of these)
 **Sound**:
 A page's own, and on by default (owner 2026-12-26): a voice, music or the sound of its place, from the person's first
 tap, with one touch to turn it off. It plays its recordings, sent as its files, or what it makes with Web Audio
-(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In an AI app's chat it starts silent, and
+(src/play/sound.ts starts it and keeps it heard with an iPhone's silent switch on). In the app the one work on
+the screen is heard, from the first touch anywhere in the app, in the Lounge as in the whole screen, and one switch turns them all off
+(web/src/sound/heard.ts, owner 2026-12-28). In an AI app's chat it starts silent, and
 the card's one button turns it on (owner 2026-12-28): the platform's to do, so a page carries nothing for it. A connected agent is told so
 (SOUND_ON, src/sound/catalog.ts); a page with no sound at all — no audio file, no <audio> source, no Web Audio synth wired and
 started in its code — is named NO_AUDIO_ASSET to it (src/make/audio.ts); a game that makes its own sound in Web Audio is
@@ -448,9 +455,13 @@ them are one line, which stands in the Lounge as one pile with the original on t
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
-(`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
+(`src/page/terms.ts`), is named in its Details and comes with it too, and each project, known by its address, has the works of the Lounge that stand on it (`src/page/maker.ts` `builtWith`); the agent that sends a page is told which libraries its code loads that the list leaves out
 (`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
+The open source is of a version of the page, as its files are: what is told is that of the version that plays. One said while a change waits is told once the
+change is up, and a version brought back brings its own.
+An open source is a public repository that is on GitHub (`src/page/listed.ts`): one that is not there, and tiffin's own, which only keeps files, are left out of the
+list, and the agent that sent it is told.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
 **Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
@@ -468,8 +479,8 @@ or answers it, until the person says it to another, which they may while it wait
 quiet. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press its face and choose another, or write "@" and its name.
 The field is one height, always: more than a line of words, and all that is heard, stands large on the screen itself, over the work's own colour as it comes up from the foot (web/src/vivid.ts).
-A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said and what came
-of it are told over it as they happen, and go once they are read; a change that waits for their word stays until they have answered it or called the work back. After that, and on
+A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said is on
+the door as it goes: told, the face of the AI it is with breathes; on it, three dots stand beside the face, and where the door is small it breathes. The words are in the talk behind it. Sent where no AI hears it, an ask a work proposed opens that talk at once; with nobody come for it in two days it ends **not picked up**, is told once, and its words can be said again. A change that waits for their word stays over the work until they have answered it or called the work back. After that, and on
 every later visit, a dot on the ⋯ tells of it.
 Written or **spoken** (web/src/hearing.ts): spoken, the words stand on the screen as they are heard and go once the person has gone quiet, and a press on them makes
 them theirs to write on. The door is **held** to speak, and the field where no keys are up: let go, and the words go; let go further up, and they are taken back. With the keys up a finger held in the words is the phone's own, to paste and select with. Another work can be **put with** the one that plays (src/ask/second.ts): one of their own, or one in the Lounge whose maker lets others make spin-offs of it.
@@ -483,6 +494,8 @@ gave tiffin that address and its key (/mcp/doctor, src/connector/calls.ts). One 
 be called **waits** instead, from its first use of tiffin: `take_ask` gives it a command that runs in the background of its session, quiet, and ends
 with the words the moment they are said (src/connector/wait.ts). It holds a line to the person's **bell** (bell/, src/connector/bell.ts), rung as they speak: while they do not, nothing runs or asks, there or here. It is told of that as it connects and with each page it puts up, for as long as it does not listen. Sent is not taken: that app has the words, and is on it only
 once it calls for the ask. It then reads the **part** of the page they mean and sends what changes of it, not the page (`find`, `edits`, src/page/edits.ts).
+With an ask it is given what this person said over the same work **before**, the last few, what became of each, and the version it was made on and came to, as what they mean by it and never as
+asked again; what they said to another of their AIs by name is not in it.
 Of each AI a person has connected tiffin tells only what it saw: when it last called, whether what they say reaches it as they
 say it, the asks it took and is heard from on, the last it put up, and the model it last said it was, with its thinking level
 (src/connector/team.ts). That model is its word, given as it takes an ask or sends a page; which one runs, and what is left of its

@@ -23,6 +23,8 @@ export const DATA = 'data';
  * in a list gave up checking for a page it had already sent). No file of a page can have it either.
  */
 export const LINK = 'link';
+/** The name `file` takes for what the page says line by line, and its words in other tongues (src/tongue/sent.ts). */
+export const TRANSLATIONS = 'translations';
 
 type Env = LinkEnv & { DB: D1Database; R2: R2Bucket };
 export interface Source {
@@ -47,7 +49,7 @@ export const readable = (type: string | null): boolean => !!type && (/^text\//.t
 export const wholeOf = (whole: string): { text: string; from: number; to: number; of: number } => ({ text: whole, from: 0, to: whole.length, of: whole.length });
 
 /** From `offset`, what one answer carries, never cut between the two halves of one character; null past the end. */
-function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
+export function pieceOf(whole: string, offset: number): { text: string; from: number; to: number; of: number } | null {
   if (!Number.isInteger(offset) || offset < 0 || (offset > 0 && offset >= whole.length)) return null;
   let to = Math.min(whole.length, offset + PIECE);
   if (to < whole.length && /[\ud800-\udbff]/.test(whole[to - 1]!)) to--;
@@ -58,14 +60,14 @@ function pieceOf(whole: string, offset: number): { text: string; from: number; t
  * Another maker's page, as it plays: its html or one of its text files, with the paths of the rest. Never its data, its
  * brief, a change of it that waits, or an address of its files. The caller has checked that its maker allows it (remix.ts).
  */
-export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
+export async function studyOf(r2: R2Bucket, id: string, file?: string, offset = 0, piece: typeof pieceOf = pieceOf): Promise<Pick<Source, 'files' | 'what' | 'text' | 'from' | 'to' | 'of'> | { error: 'NOT_FOUND' | 'NO_FILE' | 'NOT_TEXT' | 'BAD_OFFSET' }> {
   const path = file ? fileOf(file) : null, o = path ? await nextFile(r2, id, null, `assets/${path}`) : null;
   if (file && !o) return { error: 'NO_FILE' };
   if (file && !readable(kindOf(path!))) return { error: 'NOT_TEXT' };
   const whole = o ? await o.text() : await sourceHtml(r2, id);
   if (whole === null) return { error: 'NOT_FOUND' };
-  const piece = pieceOf(plain(whole), offset);
-  return piece ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...piece } : { error: 'BAD_OFFSET' };
+  const part = piece(plain(whole), offset);
+  return part ? { files: await nextFiles(r2, id, null), what: file ?? 'html', ...part } : { error: 'BAD_OFFSET' };
 }
 
 /** One piece of a page's html, of one of its text files, or of its data. The caller has checked whose page it is. */

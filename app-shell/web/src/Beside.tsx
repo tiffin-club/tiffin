@@ -3,17 +3,18 @@
  * with, its versions and what came of them, and what people say. What a line holds comes down under it. The work itself is not drawn
  * here: it plays where it plays (the reel, or Pages), and this lies over it.
  */
+import { Sound } from './Sound.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
 import { useRound, useSlide } from './Deck.js';
-import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand } from './sidework.js';
+import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand, leaves } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
-import { Dots, useHeld } from './Door.js';
+import { andStands, busyOf, Dots, useHeld, type Stands } from './Door.js';
 import type { Source } from './SourceSheet.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
 import { markFor } from './agents.js';
-import { Upright, Wide, Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, LeadPlay, Share } from './icons.js';
+import { Upright, Wide, Back, Bin, Bookmark, ByLink, Check, Chev, Flag, GitHub, Going, Heart, Layers, Letters, Many, Mic, Nodes, One, Pen, LeadPlay, Share } from './icons.js';
 import { tintOf } from './initial.js';
 import { nameOf } from './madeby.js';
 import { madeBy, type modelsOf } from './models.js';
@@ -168,7 +169,7 @@ export function useRemark(page: string, count: number, again: unknown): Remark |
 }
 /** Its two columns: who can open it or who made it, and what made it. */
 /** Which slide stands, of how many. */
-const Nth = ({ id, n }: { id: string; n: number }): JSX.Element => <span className="beside-day">{useSlide(id) + 1} / {n}</span>;
+const Nth = ({ id, n }: { id: string; n: number }): JSX.Element => <span className="beside-day beside-nth"><Layers />{useSlide(id) + 1} / {n}</span>;
 
 export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run, lies }: { /** On its side or upright, where the screen stands upright. */ lies?: { on: boolean; onTap: () => void }; run?: RunOf; page: PageInfo; f: Known; open: Opens | null; onOpen: (what: Opens) => () => void; reach?: Reach; onMaker?: () => void; plays?: number; /** One version of it: who made it, and when. */ told?: { by: string | null; app: string | null; at: string | null } }): JSX.Element {
   const { made, also, built, reached } = f, n = f.details?.views ?? plays;
@@ -205,7 +206,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   onBack: () => void; onPlay: () => void; /** A press on the work is this screen's: where it plays has no press of its own. */ covers: boolean; onMaker?: () => void; others: readonly PageInfo[];
   /** Its maker's own: who can open it. */ reach?: Reach; onReach: (at: Level, remix: boolean) => void; written?: { on: boolean; onTap: () => void };
   /** What people say, where they may: how many, and the thread itself. */ comments?: { count: number; thread: () => JSX.Element };
-  talkTo?: { app: string | null; busy?: boolean; /** Written about it and not sent. */ draft?: string; onSay: () => void; onSpeak?: () => void };
+  talkTo?: { app: string | null; stands?: Stands | null; /** Written about it and not sent. */ draft?: string; onSay: () => void; onSpeak?: () => void };
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;
   onVersion: (n: LineNode) => void; onRestore: (n: LineNode) => void; onWork: (id: string) => void; onWhole: () => void;
 }): JSX.Element {
@@ -233,8 +234,8 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
       under.style.height = '';
       readWhole(e);
       if (list) list.style.height = `${Math.min(list.scrollHeight, 110)}px`;
-      // What people say takes the room the line had, or its own least, before anything is said shorter for it.
-      const least = Math.max((stood.current?.of === of && stood.current.h) || 0, 360); if (says) under.style.height = `${least}px`;
+      // What people say takes the room the line had, or its own least, as far as there is any: nothing is said shorter for it.
+      const least = Math.max((stood.current?.of === of && stood.current.h) || 0, 360); if (says) under.style.height = '44px';
       for (const n of ['0', '1', '2', '3', '4', '5']) { e.dataset.snug = n; if (e.offsetHeight <= lim) break; }
       if (list) { const r = list.dataset.of ? 32 : 44, room = list.offsetHeight + lim - e.offsetHeight, long = list.scrollHeight > room + 1; list.style.height = `${long ? Math.max(1, Math.floor((room - r / 2) / r)) * r + r / 2 : list.scrollHeight}px`; list.toggleAttribute('data-long', long); }
       const mid = Math.max(z.head, Math.round((z.foot - e.offsetHeight) / 2)), was = stood.current?.of === of ? stood.current : null, still = !asked || asked === 'none';
@@ -255,12 +256,15 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   const see = (p: string | null): void => { clearTimeout(hold.current); setPeek(p); };
   const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
-  return <div className="beside" data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.beside-play, .beside-acts'); }, []);
+  return <div className="beside" ref={root} data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
     <div className="beside-work" aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: slides ? meltOf('var(--ground)', (z.x - 104) / (z.x - 8), (z.x - 16) / (z.x - 8)) : meltOf('var(--ground)') }} /></div>
     <i className="beside-ground" aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
     <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>
     <button className="beside-play tap" type="button" style={inkAt(z.e + 64 * GL.q, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
+    <Sound className="beside-sound" />
     {came?.picture && !shown && <Was key={came.of} picture={came.picture} className="beside-was" on={was} onOn={onWas} />}
     <div ref={box} className="beside-words">
       <h1 data-long={[...name].length > 26 ? '' : undefined}>{name}</h1>
@@ -283,7 +287,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         {onShare && <button type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
         {own ? onTrash && <button type="button" aria-label="Trash" title="Trash" onClick={() => setSure(true)}><Bin /></button> : <button type="button" aria-label={reported ? 'Reported' : 'Report'} title={reported ? 'Reported' : 'Report'} disabled={reported} onClick={onReport}>{reported ? <Check /> : <Flag />}</button>}</>}</div>}
     {talkTo && <div className="beside-talk" data-only={older || came ? '' : undefined}>
-      <button type="button" aria-label="Say what to change" title="Say what to change" data-busy={talkTo.busy ? '' : undefined} onClick={talkTo.onSay}>{talkTo.app ? <Ai app={talkTo.app} bare /> : <Letters />}{talkTo.busy ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
+      <button type="button" aria-label={andStands('Say what to change', talkTo.stands)} title="Say what to change" data-busy={busyOf(talkTo.stands)} onClick={talkTo.onSay}>{(busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app ? <Ai app={((busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app)!} bare /> : <Pen />}{busyOf(talkTo.stands) === 'on' ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
       {talkTo.onSpeak && <button className="beside-mic" type="button" aria-label="Speak" title="Speak" onClick={talkTo.onSpeak}><Mic /></button>}
     </div>}
   </div>;

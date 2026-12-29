@@ -31,6 +31,9 @@ function May({ label, picture, Mark, off, keys, no, yes, children, onNo, onYes, 
 }): JSX.Element {
   const since = useRef(performance.now()), pass = useRef(onPass), sheet = useRef<HTMLDivElement>(null); pass.current = onPass;
   const after = (f: () => void): void => { if (performance.now() - since.current >= STANDS_MS) f(); };
+  // Nor does a finger that was down already when it came up, however long after it is lifted: an answer is a press that began on the question.
+  const anew = useRef(false), press = (e: { detail: number }, f: () => void): void => { if (anew.current || !e.detail) after(f); };
+  useEffect(() => { const down = (): void => { anew.current = true; }; addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true); }, []);
   useEffect(() => backCloses(() => pass.current()), []);
   // The keys are its own while it is up, on neither answer, and the page's again after; a field that is written in keeps them, and its keyboard.
   useEffect(() => { const was = document.activeElement; if (was instanceof HTMLTextAreaElement || was instanceof HTMLInputElement) return; sheet.current?.focus(); return () => { if (was instanceof HTMLElement) was.focus(); }; }, []);
@@ -41,12 +44,12 @@ function May({ label, picture, Mark, off, keys, no, yes, children, onNo, onYes, 
   }, []);
   const stay = (e: { preventDefault: () => void }): void => e.preventDefault();
   // Over everything, whatever it was asked from.
-  return createPortal(<><button className="may-veil" type="button" aria-label="Close" onMouseDown={stay} onClick={() => after(onPass)} />
+  return createPortal(<><button className="may-veil" type="button" aria-label="Close" onMouseDown={stay} onClick={(e) => press(e, onPass)} />
     <div className="may phone-ask" role="dialog" aria-modal="true" aria-label={label} ref={sheet} tabIndex={-1} data-off={off ? '' : undefined} style={{ '--keys': `${keys ?? 0}px` } as CSSProperties} data-keys={keys ? '' : undefined}>
       <div className="may-head"><span className="may-pic">{!off && <i style={pictureOf(picture)} />}<u><Mark size={24} /></u></span>{children}</div>
       <div className="may-ways">
-        <button className="tap pf-cancel" type="button" onMouseDown={stay} onClick={() => after(onNo)}>{no}</button>
-        <button className="tap pf-yes" type="button" onMouseDown={stay} onClick={() => after(onYes)}>{yes}</button>
+        <button className="tap pf-cancel" type="button" onMouseDown={stay} onClick={(e) => press(e, onNo)}>{no}</button>
+        <button className="tap pf-yes" type="button" onMouseDown={stay} onClick={(e) => press(e, onYes)}>{yes}</button>
       </div>
     </div></>, document.body);
 }

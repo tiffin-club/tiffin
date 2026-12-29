@@ -1,25 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type JSX, type PointerEvent as Press, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type JSX, type PointerEvent as Press, type RefObject } from 'react';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { Passing } from './Passing.js';
 import { groundUnder, isShot } from './ready.js';
 import { feel } from './feel.js';
 import { durationOf, reachOf, type Tap } from './wave.js';
-import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf, type Step } from './shield.js';
+import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf } from './shield.js';
 import { hold, ripple, type Hold } from './membrane.js';
 import { Leaves, type Hand } from './Leaves.js';
-import { InPlace, useNear } from './InPlace.js';
+import { Hole, InPlace, useNear } from './InPlace.js';
+import { drifts, lentNow, onLent } from './lent.js';
 import { pressedOn } from './inplace.js';
 import { Wings } from './Light.js';
 import { workOf, type Magazine } from './magazine.js';
 import type { Turning } from './turning.js';
 import type { Lie } from './gestures.js';
+import { WAYS, dresses, goes, boundsOf, type Bounds } from './sidework.js';
 
 /** The press's depth (--p), on the work's slot: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
 const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
-
-/** How long the reel takes to come out of its card. */
-const OUT_MS = 380;
 
 /**
  * The Lounge's reel: the work chosen in the grid (Strip.tsx) with the whole screen, the next a swipe up and the one before a
@@ -29,7 +28,7 @@ const OUT_MS = 380;
 export function Reel({ magazines, start, from, turn, quiet, picked, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box, lie = 0, onFace }: { onFace?: (id: string, back: boolean) => void; /** The works lie on their side. */ lie?: Lie;
   /** The Lounge's works, in the grid's order and without an end. */ magazines: Magazine<PageInfo>[];
   /** The key of the work it opens on. */ start: string;
-  /** The way out of the card it was chosen by, to the whole screen (shield.ts growOf). */ from?: Step[] | null;
+  /** Where the card it was chosen by stands: it comes out of it, to its own screen or the whole one. */ from?: Bounds | null;
   /** How a work turns to the next, as the person chose (turning.ts). */ turn: Turning;
   /** Something covers it (Focus, the curtain, a sheet): what plays is held. */ quiet: boolean;
   /** The work whose rail is up. */ picked?: string;
@@ -42,10 +41,11 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   /** The colour at the top of the page that plays, as it says it. */ onTone: (c: string) => void;
   news: (p: PageInfo) => boolean; /** A turn or a work asked for from outside: its place's buttons (App.tsx). */ hand: RefObject<Hand | null>; box: RefObject<HTMLDivElement | null>;
 }): JSX.Element {
+  const lent = useSyncExternalStore(onLent, lentNow)?.key;
   const still = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches), [upTo, said] = useNear(), at = useRef(start);
   // Out of its card, and the keys are its own from the first.
   useLayoutEffect(() => {
-    if (from && !still.current) box.current?.animate(from, { duration: OUT_MS, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+    if (from && !still.current && box.current) { const at = boundsOf(box.current), way = at.r ? 'open' : 'whole'; drifts(goes(box.current, from, at, at, way), WAYS[way].on); dresses(way, way === 'open' ? '.view-more, .view-play, .view-sound, .view-acts, .view-say' : '.focus-more, .focus-pause, .focus-hand, .focus-say, .focus-sound, .reel-name'); }
     box.current?.querySelector<HTMLElement>('.leaves')?.focus({ preventScroll: true });
   }, []);
   // A key nobody has is the reel's: the work that had the keyboard may have turned away with it.
@@ -141,7 +141,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
   };
   const card = (m: Magazine<PageInfo>): JSX.Element => {
     const p = workOf(m), shot = isShot(p.cover) ? '' : undefined;
-    return <>{p.cover && <Wings picture={p.cover} />}<div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
+    return <>{p.cover && !p.slides && <Wings picture={p.cover} />}<div className="slot" data-lead="" data-bare={p.cover ? undefined : ''} data-shot={shot} style={{ '--tint': p.color } as CSSProperties}>
       <button className="card tap" type="button" data-page={p.id} aria-label={news(p) ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
         onPointerDown={(e) => { pressedOn(e.currentTarget.parentElement); down(e, p.id); }} onPointerMove={move} onPointerUp={up} onPointerCancel={() => end()} onPointerLeave={(e) => { if (e.pointerId === press.current?.pid && e.pointerType !== 'touch') end(); }}
         onContextMenu={(e) => e.preventDefault()}
@@ -150,7 +150,7 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
         // hover off the card while the finger stays, and the press into Focus broke there (owner 12-21).
         // The keyboard's way in: Enter or Space brings up the rail, whose Open opens the page (a press has no key of its own).
         onClick={(e) => { if (e.detail === 0) { pressedOn(e.currentTarget.parentElement); onMenu(p.id); } }}></button>
-      <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides />
+      {m.key === lent ? <Hole p={p} onNear={said} onStage={onStage} /> : <InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} onTone={onTone} onFace={onFace} slides voice />}
       <span className="still-on" data-bare={p.cover ? undefined : ''} data-shot={shot} aria-hidden="true"><Passing on={groundUnder(p)} /></span>
     </div></>;
   };
