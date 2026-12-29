@@ -558,6 +558,18 @@ describe('the work they are watching', () => {
   });
 });
 
+describe('said by somebody with no work of their own yet', () => {
+  it('is in the list of theirs an AI reads first, waiting and then unfinished, beside that nothing is kept', async () => {
+    const w = await world(), [, c] = await w.open('Paper boat');
+    expect(text(await w.ben.ai('my_tiffins', {}))).toMatch(/^No tiffins yet\./);
+    const a = await w.say(w.ben, c, 'Put my name on it'), list = text(await w.ben.ai('my_tiffins', {}));
+    expect(list).toContain(`${a.id}, on ${c}`); expect(list).toContain('"Put my name on it"'); expect(list).toContain('No tiffins yet.');
+    await w.ben.ai('take_ask', { id: a.id }); expect(text(await w.ben.ai('my_tiffins', {}))).toContain(`${a.id}.2, on ${c}`);
+    // Looked for by the name of the work it was said to, which is not one of theirs.
+    await w.put(w.ben, 'Tide'); expect(text(await w.ben.ai('my_tiffins', { about: 'Paper boat' }))).toMatch(new RegExp(`${a.id}\\.2, on ${c}[^]*None of the 1 here`));
+  });
+});
+
 describe('left unfinished by the session that took it', () => {
   const holdOf = (o: Out): string => String(o.structuredContent?.ask);
   const taken = async () => { const w = await world(), [, c] = await w.open('Paper boat'), a = await w.say(w.ben, c, 'Put my name on it'); await w.ben.ai('take_ask', { id: a.id, working: 'Painting the name on the bow' }); return { w, c, a, spin: { subject: 'Boat', title: 'Boat', html: floorPage('<p>Mina</p>'), made_from: c, change_description: 'Her name' } }; };
