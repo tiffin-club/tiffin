@@ -119,7 +119,7 @@ describe('a template', () => {
   it('is let by the upload that says spin_off, and by an app whose older list says branch or remix', async () => {
     const w = await world(), may = (id: string) => (w.raw.prepare('SELECT remix_ok FROM pages WHERE id = ?').get(id) as { remix_ok: number }).remix_ok;
     const put = async (more: object) => idOf(await w.one('publish_page', { subject: 'Tides', title: `T ${JSON.stringify(more)}`, html: floorPage(`<p>${JSON.stringify(more).length}</p>`), ...more }));
-    expect([may(await put({ spin_off: true })), may(await put({ branch: true })), may(await put({ remix: true })), may(await put({ spin_off: false, branch: true })), may(await put({}))]).toEqual([1, 1, 1, 0, 0]);
+    expect([may(await put({ spin_off: true })), may(await put({ branch: true })), may(await put({ remix: true })), may(await put({ spin_off: false, branch: true })), may(await put({}))]).toEqual([1, 1, 1, 0, 1]); // left out: open (spin-off-by-default.test.ts)
     const id = await put({ spin_off: true, lounge: false });
     await w.one('update_page', { id, html: floorPage('<p>changed</p>'), change_description: 'c', spin_off: false });
     expect(may(id)).toBe(0);
@@ -127,7 +127,7 @@ describe('a template', () => {
 
   it('is copied by the person\'s agent too (copy_template), into a private page of their own, the same way', async () => {
     const w = await world();
-    const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>') }));
+    const src = idOf(await w.one('publish_page', { subject: 'Tides', title: 'Tide clock', html: floorPage('<p>tide</p>'), spin_off: false }));
     expect((await w.one('copy_template', { page: src })).isError).toBe(true);
     await setStarter(w.env.DB, src, true);
     await allowRemix(w.env.DB, 'p1', src, true);

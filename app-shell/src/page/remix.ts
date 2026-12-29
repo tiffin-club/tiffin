@@ -11,8 +11,8 @@ import type { Fetch } from '../track/sources.js';
 
 /*
  * A spin-off (CONTEXT.md; called a remix until 2026-12-25, as the column, the routes and the names here still are): a work its maker allows can be copied into a person's own Mine, and their agent changes it
- * from there (update_page). It is on for a work that goes to the Lounge until its maker turns it off, and off for any other until
- * they turn it on (pages.remix_ok, on the original; door.ts): no other page is copied.
+ * from there (update_page). It is on for a new work an agent puts up, and for one that goes to the Lounge, until its maker turns it
+ * off; off for one kept back, and for any other, until they turn it on (pages.remix_ok, on the original; door.ts): no other page is copied.
  * The starters tiffin picked (Profile → Templates) are those of them their makers allow. The copy is a new upload of
  * the person's, through the same gate and day's count as any other, and names the original (pages.remixed_from). An agent
  * may read the code of such a work without copying it (source.ts studyOf).

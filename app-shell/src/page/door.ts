@@ -1,7 +1,8 @@
 /*
  * What opens and shuts with the Lounge (docs/SPIN-OFF-LINE.md "Who may make one", owner 2026-12-26). A work that goes to the
  * Lounge lets others make spin-offs of it from then on, unless its maker has said no; one that leaves it, and of which its maker
- * never said a word, lets nobody again. `pages.remix_asked_at` says that they have said so themself: from then on it is only
+ * never said a word, lets nobody again. Where works do not go there by themselves, a new one an agent puts up is open from the
+ * start to whoever has its link, unless it is kept back or holds something of somebody's own (2026-12-29, publishPage). `pages.remix_asked_at` says that they have said so themself: from then on it is only
  * theirs to turn. It is all kept on the original, whichever of its two ids is named. A work that was in the Lounge before this
  * is opened by its maker's own press and by nothing here: the door is passed once, on the way in.
  */
@@ -11,7 +12,7 @@ const OUT = "lounge_at IS NULL AND NOT EXISTS (SELECT 1 FROM pages c WHERE c.cop
 const SHUTS = 'EXISTS (SELECT 1 FROM people WHERE people.id = pages.made_by AND people.no_spins = 1)';
 const UNSAID = "remix_asked_at IS NULL AND origin != 'journal'";
 
-/** Before the work is put in the Lounge: open, where it was not there and its maker has said nothing. `where` is what else has to hold of the page named, `?1`. */
+/** Before the work is put in the Lounge, or as a new one is given its link: open, where it was not there and its maker has said nothing. `where` is what else has to hold of the page named, `?1`. */
 export const opens = (db: D1Database, id: string, where = ''): D1PreparedStatement =>
   db.prepare(`UPDATE pages SET remix_ok = 1 WHERE id = ${ORIGINAL} AND remix_ok = 0 AND ${UNSAID} AND ${OUT} AND NOT ${SHUTS} ${where}`).bind(id);
 

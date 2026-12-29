@@ -18,6 +18,20 @@ an address to write to, where somebody lives, family, health, money and the rest
 **Effect.** For what is put up or changed on staging from now on; no work already held in Mine is sent anywhere by it. Held by
 `app-shell/tests/personal.test.ts` and `app-shell/tests/lounge-by-itself.test.ts`.
 
+## 2026-12-29: a new work is open to spin-offs by its link, unless it is kept back
+
+**Why.** A new work lets others make spin-offs of it unless its maker says no. That held for one on its way to the Lounge alone:
+where works do not go there by themselves, a work nobody had said a word about was shut, and its maker's agent was told so.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is off, a new work an agent puts up is open to spin-offs from the start, to whoever has its
+link and to nobody else. It stays shut where the upload says `spin_off` false, where it is private or kept in Mine in the person's
+words, where something in it is somebody's own (as its agent says, or as tiffin reads it), and for a person whose new works open to
+no spin-offs or stay in Mine. Its maker turns it either way in its Details, or through their agent. Where works go to the Lounge by
+themselves nothing changes: such a work opens as it gets there.
+
+**Effect.** For works put up from now on. No work already up is opened by it, nor by a change of it. Held by
+`app-shell/tests/spin-off-by-default.test.ts`.
+
 ## 2026-12-29: a page names only open source that is on GitHub
 
 **Why.** A page's Details name the open source it stands on, each with its address. The address was taken as it was sent: one

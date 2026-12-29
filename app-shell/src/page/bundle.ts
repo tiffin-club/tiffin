@@ -750,7 +750,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen, remixed_from, remixed_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen, parent?.id ?? null, parent?.version ?? null).run();
   const dataSha = await revise(env, id, data, by, now);
-  // Said either way, it is their word from here on; left out, it goes with the Lounge (door.ts).
+  // Said either way, it is their word from here on; left out, it is open as it goes to the Lounge, or with its link (below, and door.ts).
   const may = mayBranch(b);
   if (may !== undefined) await allowRemix(env.DB, personId, id, may);
   if (print) await keepPrint(env, id, print, now, likeOf);
@@ -762,12 +762,14 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine, or goes by itself (above).
   // One whose look is still to come goes there once it passes.
   // By itself, ten minutes from now, unless the agent or tiffin's own reading saw something of somebody's own (byitself.ts).
-  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden && (takeOf || byItselfOn(env)) ? personalIn({ title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
+  const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden ? personalIn({ title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
   const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env), keepsMine = mayGo && await onlyMe(env.DB, personId);
   const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), kept: saysKeep(b), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
   if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now, auto.held);
   // Private, by its agent's word: its maker sends it by one press, and nobody else can.
   else if (hidden && by.startsWith('app:') && byItselfOn(env)) await begin(env, id, 'stopped', [], now, saysKeep(b) ? null : 'private');
+  // Where works do not go by themselves a new one has its link alone. Where nothing would keep it from going, it is open to whoever has that link (door.ts).
+  if (may === undefined && by.startsWith('app:') && !hidden && !takeOf && !byItselfOn(env) && firstWord({ said, found: own, kept: saysKeep(b), onlyMe: await onlyMe(env.DB, personId), before: false }).auto === 'goes') await opens(env.DB, id).run();
   // A take is seen in the Lounge with its first page: one that holds something of it takes a page that went by itself out again.
   if (takeOf && by.startsWith('app:') && (said === null || said?.length || own.length) && await env.DB.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(takeOf).first()) await asksFor(env.DB, takeOf, [...new Set([...(said ?? []), ...own])], now);
   const wish = auto ? auto.sends : b.lounge === true, lounge = wish && !asks;

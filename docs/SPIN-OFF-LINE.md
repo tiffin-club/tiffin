@@ -56,7 +56,9 @@ A page's own card and the Lounge row (`app-shell/src/connector/view.ts` LINE, `a
 
 ## Who may make one
 
-On for a work in the Lounge, until its maker turns it off; off for every other page, until its maker turns it on (`app-shell/src/page/door.ts`).
+On for a new work an agent puts up, until its maker turns it off (`app-shell/src/page/door.ts`): as it goes to the Lounge, for everyone there; where works do not go
+there by themselves, from the start, for whoever has its link. Off, until its maker turns it on, for one kept back (private, kept in Mine, or by a maker whose new works open to no
+spin-offs), for one with something of somebody's own in it, and for every page that was up before this.
 
 - **It is said as the work goes up**: on the app's notice, on the page's card in an AI app's message and in the agent's answer. The mark of a spin-off stands there, struck through where it is off, and one press turns it.
 - **A word of the maker's stands**: once they have turned it either way, nothing but they turns it again. Where they never said, it goes off again as the work leaves the Lounge.

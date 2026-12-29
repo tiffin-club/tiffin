@@ -32,9 +32,11 @@ describe('the living original', () => {
 });
 
 describe('remix only where the maker allows it', () => {
-  it('is off until the maker turns it on, by the tool or the app, and Details says which', async () => {
+  it('is on for a new work until the maker turns it off, by the tool or the app, and Details says which', async () => {
     const w = await twinWorld(), p = await w.page('staging', 'S', 'T');
     const details = async (): Promise<{ allowRemix?: boolean }> => (await w.go('staging', `/api/pages/${p.id}/details`)).json();
+    expect((await details()).allowRemix).toBe(true);
+    expect((await w.go('staging', `/api/pages/${p.id}/remixable`, 'POST', { on: false })).status).toBe(200);
     expect((await details()).allowRemix).toBe(false);
     // A change to the page lands by itself once it passes (2026-12-28): no keep to wait for.
     await w.tool('staging', 'update_page', { id: p.id, html: floorPage('<p>x</p>'), remix: true, change_description: 'c' });
