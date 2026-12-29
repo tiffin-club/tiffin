@@ -1,50 +1,77 @@
+import { DRAW, drawAt, liftAt, outline, pullAt, type Box } from './draw.js';
+
 /*
- * One glass that becomes another: it begins as the button that was pressed and draws out into what the press opens, in one move with no
- * stop in it, and back by as much as it had grown. It lies over both and stands in for them while it moves; it holds nothing and hears no press.
+ * The button to an AI, which draws out into the field they write in (Door.tsx, Talk.tsx; the numbers are draw.ts's): one glass from the press
+ * to the field and back, cut to its outline each frame, with its edge drawn on that line and its shadow only outside it. It takes the look of
+ * the one from that of the other on the way, and stands in for both until it is there.
  */
-export interface Spot { left: number; top: number; width: number; height: number; round: number }
-/** Slow at both ends, quickest in the middle. */
-export const GROWS = 'cubic-bezier(.37, 0, .63, 1)';
-export interface Growing { /** It stands where it was going. */ done: Promise<boolean>; /** What is left of the way, in ms. */ left: () => number; back: () => void; /** Away at once, or over so many ms. */ drop: (ms?: number) => void }
-
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const roundOf = (e: Element, r: DOMRect): number => Math.min(parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, r.height / 2, r.width / 2);
-/** Where a mark stands now, as it is seen. */
-export const spotOf = (e: Element, of: Element = e): Spot => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, round: /%$/.test(getComputedStyle(of).borderTopLeftRadius) ? Math.min(r.width, r.height) / 2 : roundOf(of, r) }; };
+type Look = { fill: string; edge: string; filter: string };
+const FILTERS = { blur: 0, brightness: 1, saturate: 1 } as const;
+const filterOf = (s: string): number[] => Object.entries(FILTERS).map(([k, none]) => parseFloat(new RegExp(k + '\\(([\\d.]+)').exec(s)?.[1] ?? String(none)));
+const lookOf = (e: Element): Look => { const g = getComputedStyle(e); return { fill: g.backgroundColor, edge: /(?:rgba?|color)\([^)]*\)/.exec(g.boxShadow)?.[0] ?? 'transparent', filter: g.backdropFilter || g.getPropertyValue('-webkit-backdrop-filter') }; };
+/** The glass of a button is its own, or that of the mark in it. */
+const glassOf = (b: Element): Element => { const i = b.querySelector(':scope > i'); return i && getComputedStyle(b).boxShadow === 'none' ? i : b; };
+const boxOf = (e: Element): Box => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+const NS = 'http://www.w3.org/2000/svg';
 
-/** From where `from` stands to `to`, in the glass of `look`. Its mark goes along at the right end where `mark` is given. None for a person who asked for less motion. */
-export function grow(from: Element, to: Spot, o: { ms: number; look?: Element; mark?: Element | undefined; name: string; host?: Element | null; ease?: string; /** Where it begins, where that is not where `from` is seen. */ from?: Spot }): Growing | null {
-  const host = o.host ?? document.querySelector('.app'), look = o.look ?? from; if (calm() || !host || !from.animate) return null;
-  const a = o.from ?? spotOf(from, look), g = getComputedStyle(look), e = document.createElement('i'), at = host.getBoundingClientRect();
-  e.className = `grows ${o.name}`; e.ariaHidden = 'true';
-  Object.assign(e.style, { background: g.background, boxShadow: g.boxShadow, backdropFilter: g.backdropFilter, webkitBackdropFilter: g.backdropFilter, color: g.color });
-  if (o.mark) { const m = o.mark.cloneNode(true) as HTMLElement, k = (from as HTMLElement).offsetWidth ? a.width / (from as HTMLElement).offsetWidth : 1; Object.assign(m.style, { width: a.width / k + 'px', height: a.height / k + 'px', scale: String(k) }); e.append(m); }
-  host.append(e);
-  const box = (s: Spot): Keyframe => ({ left: s.left - at.left + 'px', top: s.top - at.top + 'px', width: s.width + 'px', height: s.height + 'px', borderRadius: s.round + 'px' });
-  const run = e.animate([box(a), box(to)], { duration: o.ms, easing: o.ease ?? GROWS, fill: 'both' }), ends: ((yes: boolean) => void)[] = [], done = new Promise<boolean>((ok) => ends.push(ok));
-  let away = false;
-  run.onfinish = () => { if (run.playbackRate < 0) { e.remove(); ends[0]!(false); } else ends[0]!(true); };
+interface Glass { put: (parts: Parameters<typeof outline>[0], a: Look, b: Look, k: number) => void; mark: (from: Element, at: Box, on: number) => void; gone: () => void }
+function glass(host: Element): Glass {
+  const root = document.createElement('i'), body = document.createElement('i'), svg = (): [SVGSVGElement, SVGPathElement] => { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.append(p); return [s, p]; }, [under, dark] = svg(), [over, line] = svg();
+  root.className = 'say-draws'; root.ariaHidden = 'true'; root.append(under, body, over); host.append(root); let m: HTMLElement | null = null; const at = host.getBoundingClientRect();
+  root.style.translate = `${-at.left}px ${-at.top}px`;
+  const mix = (a: string, b: string, k: number): string => `color-mix(in srgb, ${b} ${(k * 100).toFixed(1)}%, ${a})`, go = ([a, b]: readonly [number, number], k: number): number => a + (b - a) * k;
   return {
-    done, left: () => Math.max(0, o.ms - Number(run.currentTime ?? o.ms)),
-    back: () => { if (away) return; away = true; if (!Number(run.currentTime)) { e.remove(); ends[0]!(false); } else run.reverse(); },
-    drop: (ms = 0) => { away = true; ends[0]!(false); if (!ms) { e.remove(); return; } e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }).onfinish = () => e.remove(); },
+    put: (parts, a, b, k) => {
+      const d = outline(parts), fa = filterOf(a.filter), fb = filterOf(b.filter), f = Object.keys(FILTERS).map((n, i) => `${n}(${go([fa[i]!, fb[i]!], k).toFixed(2)}${n === 'blur' ? 'px' : ''})`).join(' ');
+      body.style.clipPath = `path("${d}")`; body.style.background = mix(a.fill, b.fill, k); body.style.setProperty('-webkit-backdrop-filter', f); body.style.backdropFilter = f;
+      line.setAttribute('d', d); line.style.stroke = mix(a.edge, b.edge, k); over.style.clipPath = `path("${d}")`;
+      dark.setAttribute('d', d); dark.style.cssText = `opacity:${go(DRAW.shadow, k)};filter:blur(${go(DRAW.blur, k) / 2}px);transform:translateY(${go(DRAW.y, k)}px)`; under.style.clipPath = `path(evenodd, "M-99 -99H9999V9999H-99Z${d}")`;
+    },
+    mark: (from, r, on) => {
+      if (!m) { m = from.cloneNode(true) as HTMLElement; m.removeAttribute('aria-label'); m.className += ' say-mark'; root.append(m); m.style.color = getComputedStyle(from).color; }
+      Object.assign(m.style, { left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px', opacity: String(on) });
+    },
+    gone: () => root.remove(),
   };
 }
 
-/* A press on the way to say something: the button draws out into the field from the moment the finger is on it (Door.tsx, Talk.tsx). */
-export const SAY_GROWS_MS = 600;
-let saying: Growing | null = null;
-/** The press begins. */
-export function sayGrows(button: Element, to: (Spot & { bottom?: string })): void {
-  saying?.drop(); const i = button.querySelector(':scope > i'), look = i && getComputedStyle(button).boxShadow === 'none' ? i : button;
-  if (to.bottom) { const p = document.createElement('i'); Object.assign(p.style, { position: 'absolute', left: '0', width: '0', bottom: to.bottom, height: to.height + 'px' }); document.querySelector('.app')!.append(p); to = { ...to, top: p.getBoundingClientRect().top }; p.remove(); }
-  const g = grow(button, to, { ms: SAY_GROWS_MS, look, mark: i ?? undefined, name: 'say-grows door' }); if (!g) return;
-  saying = g; button.setAttribute('data-grows', ''); void g.done.then((stands) => { if (!stands) { button.removeAttribute('data-grows'); if (saying === g) saying = null; } });
+interface Saying { button: Element; look: Look; g: Glass; /** Where it stands now. */ now: Box; /** The field has it. */ drawn?: boolean; stop: () => void }
+let saying: Saying | null = null;
+/** Each frame, with the ms since it began, until it says it is done. */
+function frames(each: (ms: number) => boolean): () => void { const t = performance.now(); let on = 0; const f = (): void => { if (!each(performance.now() - t)) on = requestAnimationFrame(f); }; f(); return () => cancelAnimationFrame(on); }
+const ends = (s: Saying): void => { s.stop(); s.g.gone(); s.button.removeAttribute('data-grows'); for (const e of document.querySelectorAll('[data-lent]')) e.removeAttribute('data-lent'); if (saying === s) saying = null; };
+const begins = (button: Element): Saying | null => {
+  const host = document.querySelector('.app'), now = boxOf(button); if (saying) ends(saying); if (calm() || !host || !now[2]) return null;
+  const s: Saying = { button, look: lookOf(glassOf(button)), g: glass(host), now, stop: () => undefined }; button.setAttribute('data-grows', ''); return (saying = s);
+};
+/** What stands beside the button and close to it melts into it as it is pulled. */
+const besideIt = (button: Element, [x, y]: Box): Element | null => [...button.parentElement?.querySelectorAll('.view-acts, .beside-acts') ?? []].find((e) => { const r = e.getBoundingClientRect(); return Math.abs(r.top - y) < 4 && x - r.right >= 0 && x - r.right < DRAW.press + 10; }) ?? null;
+
+/** The press begins: its left end is pulled. What it gives back lets it go, where no field has taken it over by then. */
+export function sayPulls(button: Element): () => void {
+  const s = begins(button); if (!s) return () => undefined; const from = s.now, beside = besideIt(button, from), next = beside && boxOf(beside), mark = glassOf(button).matches('i') ? glassOf(button) : button.querySelector(':scope > i'); beside?.setAttribute('data-lent', '');
+  s.stop = frames((ms) => { const p = pullAt(ms, from); s.now = p.box; s.g.put([p, ...(next ? [{ box: next }] : [])], s.look, s.look, 0); if (mark) s.g.mark(mark, p.box, 1); return ms > DRAW.pressMs; });
+  return () => { if (saying === s && !s.drawn) lets(s); };
 }
-/** Let go before it was a held press: back by as much as it had grown. */
-export const sayShrinks = (): void => { saying?.back(); };
-/** The field takes it over: what is left of the way, in ms, and the glass goes as it stands there. */
-export function sayStands(held: boolean): number | null {
-  const g = saying; saying = null; if (!g) return null; if (!held) { g.drop(); return null; }
-  const left = g.left(); void g.done.then((yes) => { if (yes) g.drop(160); }); return left;
+/** Let go with nothing opened: the button is itself again. */
+function lets(s: Saying): void {
+  if (!s.button.isConnected) { ends(s); return; } s.stop(); const from = s.now, to = boxOf(s.button), mark = s.button.querySelector(':scope > i');
+  s.stop = frames((ms) => { if (ms > 220) { ends(s); return true; } const k = 1 - (1 - ms / 220) ** 3, at = from.map((v, i) => v + (to[i]! - v) * k) as unknown as Box; s.now = at; s.g.put([{ box: at }], s.look, s.look, 0); if (mark) s.g.mark(mark, at, 1); return false; });
+}
+/** The field is there: the glass draws out into it, wherever the keys have it, and what is written in it comes once there is room. */
+export function sayDraws(field: HTMLElement): void {
+  const seen = (e: Element): boolean => e.getBoundingClientRect().width > 0, s = saying ?? ((b): Saying | null => (b ? begins(b) : null))([...document.querySelectorAll('.focus-say, .beside-talk')].find(seen)); if (!s) return; s.drawn = true;
+  const from = s.now, look = lookOf(field), mark = s.button.querySelector(':scope > i'); s.stop(); for (const e of document.querySelectorAll('[data-lent]')) e.removeAttribute('data-lent');
+  field.setAttribute('data-draws', '');
+  s.stop = frames((ms) => {
+    if (ms > DRAW.ms || !field.isConnected) { field.removeAttribute('data-draws'); field.style.removeProperty('--drawn'); ends(s); return true; }
+    const p = drawAt(ms, from, boxOf(field)); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p], s.look, look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - from[2], p.box[1], from[2], p.box[3]], Math.max(0, 1 - ms / 90)); field.style.setProperty('--drawn', String(Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)))); return false;
+  });
+}
+/** The field goes: back into the button it came from, where that is still there. */
+export function sayGoes(field: HTMLElement): void {
+  if (saying) ends(saying); const b = [...document.querySelectorAll('.focus-say')].find((e) => e.getBoundingClientRect().width > 0), from = boxOf(field), look = lookOf(field); if (!b || !from[2]) return; const s = begins(b); if (!s) return; s.drawn = true;
+  const to = s.now, mark = b.querySelector(':scope > i'), beside = b.parentElement?.querySelector<HTMLElement>('.view-acts, .beside-acts');
+  s.stop = frames((ms) => { const on = Math.min(1, Math.max(0, (ms / DRAW.ms - .42) / .3)); if (beside) beside.style.opacity = on < 1 && b.isConnected ? String(on) : ''; if (ms > DRAW.ms || !b.isConnected) { ends(s); return true; } const p = drawAt(ms, from, to); s.now = p.box; s.g.put([p.box[3] > 64 ? { box: p.box, r: 32 } : p], look, s.look, liftAt(ms)); if (mark) s.g.mark(mark, [p.box[0] + p.box[2] - to[2], p.box[1], to[2], p.box[3]], on); return false; });
 }

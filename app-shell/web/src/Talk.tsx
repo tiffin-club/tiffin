@@ -5,7 +5,7 @@ import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second, takesMore } from './asking.js';
 import { Ai as Mark, groundFrom } from './Beside.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
-import { sayStands } from './grows.js';
+import { sayDraws, sayGoes } from './grows.js';
 import { layOver } from './inplace.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
 import { Back, Beside, Close, Doc, LeadPlay, Mic, Pen, Plus, Up } from './icons.js';
@@ -165,13 +165,8 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   // Up to five lines, and on inside them.
   useLayoutEffect(() => { const i = field.current; if (!i) return; i.style.height = '24px'; const n = Math.max(1, Math.min(5, Math.round(i.scrollHeight / 24))); i.style.height = n * 24 + 'px'; setTall(n); }, [text, mode, size[0]]);
   useLayoutEffect(() => { if (mode === 'type') { const i = field.current!; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }, [mode]);
-  // The field comes out of the button that was pressed.
-  useLayoutEffect(() => {
-    const el = bar.current!, from1 = [...document.querySelectorAll('.say-grows, .focus-say, .beside-talk')].sort((a, b) => Number(b.matches('.say-grows')) - Number(a.matches('.say-grows'))).map((e) => e.getBoundingClientRect()).find((r) => r.width > 0), to1 = el.getBoundingClientRect(); if (!from1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const rest = sayStands(Boolean(hold)); if (rest !== null) { el.animate([{ opacity: 0 }, { opacity: 0, offset: .7 }, { opacity: 1 }], { duration: Math.max(1, rest) }); return; }
-    const l = Math.max(0, from1.left - to1.left), r = Math.max(0, to1.right - from1.right), y = from1.top - to1.top;
-    el.animate([{ clipPath: `inset(0 ${r}px 0 ${l}px round 32px)`, transform: `translateY(${y}px)` }, { clipPath: 'inset(-12px -12px -12px -12px round 32px)', transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-  }, []);
+  // The field is the button that was pressed, drawn out, and goes back into it.
+  useLayoutEffect(() => { const el = bar.current!; sayDraws(el); return () => sayGoes(el); }, []);
   // What the rest of the screen gives way to it.
   useLayoutEffect(() => { const a = document.querySelector<HTMLElement>('.app'); if (a) a.dataset.talk = mode === 'type' && !over ? 'type' : mode === 'room' || over ? 'room' : 'speak'; return () => { delete a?.dataset.talk; }; }, [mode, over]);
 

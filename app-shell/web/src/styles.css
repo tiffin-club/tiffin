@@ -285,10 +285,18 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 /* Say what to change (hermes.tiffin.club, StageTalk.tsx): beside the ✕ whatever the rail does, so what plays is spoken to in one press. */
 .focus-say { position: absolute; z-index: 11; bottom: var(--foot); right: var(--rim); width: calc(100px * var(--q)); height: calc(56px * var(--q)); display: grid; place-items: center; touch-action: manipulation; transition: opacity 200ms var(--ease), translate 360ms var(--ease), scale 360ms var(--ease); }
 /* The way to say what to change (Door.tsx): two of their AIs side by side, or the one and a pen where words wait. While one is at it they breathe. */
-.grows { position: absolute; z-index: 42; overflow: hidden; pointer-events: none; }
-.app .grows.door > i { position: absolute; right: 0; bottom: 0; transform-origin: 100% 100%; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none; }
+.say-draws { position: absolute; z-index: 42; left: 0; top: 0; pointer-events: none; }
+.say-draws > * { position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; }
+.say-draws > svg { overflow: visible; }
+.say-draws > svg:last-of-type path { fill: none; stroke-width: 2px; }
+.say-draws > .say-mark { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none !important; transition: none !important; }
 .app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
-.app[data-talk] .grows.door > i { opacity: 0; transition: opacity 200ms var(--ease); }
+.say-draws > .say-mark { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.say-draws > .say-mark svg { flex: none; width: 26px; height: 26px; }
+.app [data-lent] { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.tk .tk-bar[data-draws] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tk-bar[data-draws] > * { opacity: var(--drawn, 0); }
+.app[data-talk] :is(.view-acts, .beside-acts) { transition-duration: 90ms; }
 /* Where a finger rests on a work's screen and on the talk, the phone picks out no words and offers no menu of its own: only where they write, and in what an AI said. */
 @media (hover: none) { :is(.view, .beside, .tk, .reel-name) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .tk :is(textarea, .tk-flow) { -webkit-user-select: text; user-select: text; } }
 .door { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
