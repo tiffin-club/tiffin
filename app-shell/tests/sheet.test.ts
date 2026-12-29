@@ -3,7 +3,8 @@
 // not at its top, scrolls and never drags. The real browser holds it in tests/sheet.e2e.mjs.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CLOSE_AT, FLICK, mayDrag, released, SCROLL_LOCK } from '../web/src/sheet.js';
+import { SPRINGS, way } from '../web/src/motion.js';
+import { CLOSE_AT, FLICK, letGo, mayDrag, released, SCROLL_LOCK } from '../web/src/sheet.js';
 
 describe('a sheet let go', () => {
   it('closes past a quarter of its height, or on a flick down', () => {
@@ -37,7 +38,22 @@ describe('the comments sheet uses it', () => {
     expect(css).toMatch(/\.comments \{[^}]*overscroll-behavior: contain;/);
     expect(css).toMatch(/\.comments\[data-drag\] \{ user-select: none; -webkit-user-select: none; animation: none; \}/);
     expect(css).toMatch(/\.comments\[data-drag\] > \* \{ pointer-events: none; \}/);
-    expect(css).toMatch(/\.comments\[data-settle\] \{ transition: translate 500ms cubic-bezier\(\.32, \.72, 0, 1\); \}/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ \.comments, \.comments\[data-settle\] \{ animation: none; transition: none; \} \}/);
+  });
+});
+
+describe('the way it goes', () => {
+  it('is a spring that does not go over, as it was drawn', () => {
+    const w = way(0, 1, SPRINGS.sheet);
+    for (const [ms, at] of [[60, .21], [120, .50], [180, .72], [240, .85], [300, .92], [400, .98], [620, 1]] as const) expect(Math.abs(w.at(ms) - at)).toBeLessThan(.01);
+  });
+  it('comes up by the same spring in the style sheet', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), stops = /--sheet: linear\(([^)]+)\)/.exec(css)![1]!.split(',').map(Number), w = way(0, 1, SPRINGS.sheet);
+    stops.forEach((v, i) => expect(Math.abs(v - w.at(SPRINGS.sheet.ms * i / (stops.length - 1)))).toBeLessThan(.003));
+  });
+  it('goes on from the speed of the hand, up or off its foot, and is over once it is out of sight', () => {
+    const slow = letGo(200, 0, 640, true), fast = letGo(200, 2, 640, true), back = letGo(100, 0, 640, false);
+    expect(fast.steps[1]! - 200).toBeGreaterThan(20); expect(slow.steps[1]! - 200).toBeLessThan(20);
+    expect(fast.gone).toBeLessThan(slow.gone); expect(slow.gone).toBeLessThan(500); expect(slow.steps.at(-1)).toBe(640);
+    expect(back.steps.at(-1)).toBe(0); expect(Math.min(...back.steps)).toBe(0); expect(back.steps[1]).toBeLessThan(100);
   });
 });
