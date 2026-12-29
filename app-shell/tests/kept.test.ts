@@ -31,10 +31,16 @@ describe('what a work keeps', () => {
     expect(says(A)).toEqual([['ok', 'yes']]);
     expect([...disk.keys()].filter((k) => k.includes('..'))).toEqual([]);
   });
-  it('of one that keeps too much stays as it last fitted, whole; it plays on with all of it', async () => {
-    keep(A, { a: '1', b: '1' }); keep(A, { a: '2', big: 'x'.repeat(EACH) });
-    expect((says(A) as string[][]).map(([k]) => k)).toEqual(['a', 'b', 'big']);
-    expect((await again()).frameName(A)).toBe('tiffin-app\n[["a","1"],["b","1"]]');
+  it('of one that keeps too much is what fits, the smallest first: a plan is there though its pictures are not', async () => {
+    const pics = 'x'.repeat(EACH);
+    keep(A, { pics, plan: 'zone 6' }); keep(A, { plan: 'zone 9' });
+    expect((says(A) as string[][]).map(([k]) => k)).toEqual(['pics', 'plan']);
+    expect((await again()).frameName(A)).toBe('tiffin-app\n[["plan","zone 9"]]');
+  });
+  it('of one key that outgrew its share is what last fitted, not nothing', async () => {
+    keep(A, { all: 'a week' }); keep(A, { all: 'x'.repeat(EACH), sound: 'on' });
+    const m = await again(); expect(m.frameName(A)).toBe('tiffin-app\n[["all","a week"],["sound","on"]]');
+    m.keep(A, { all: null }); expect((await again()).frameName(A)).toBe('tiffin-app\n[["sound","on"]]');
   });
   it('gives way, the longest unplayed first, once all of them keep too much or the device has no room', async () => {
     const ids = Array.from({ length: Math.ceil(ALL / EACH) + 2 }, (_, i) => `pg_${String(i).padStart(12, '0')}`);

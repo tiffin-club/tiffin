@@ -12,10 +12,11 @@ const open = new Map<string, { all: Map<string, string>; name: string }>();
 const nameOf = (all: Map<string, string>): string => (all.size ? `${APP_FRAME}\n${JSON.stringify([...all])}` : APP_FRAME);
 const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
 const list = (): [string, number][] => { const l = read(LIST); return Array.isArray(l) ? l as [string, number][] : []; };
+const onDisk = (id: string): Map<string, string> => { const was = read(AT + id); return new Map(Array.isArray(was) ? was as [string, string][] : []); };
 
 function of(id: string): { all: Map<string, string>; name: string } {
   let o = open.get(id);
-  if (!o) { const was = read(AT + id), all = new Map(Array.isArray(was) ? was as [string, string][] : []); open.set(id, o = { all, name: nameOf(all) }); }
+  if (!o) { const all = onDisk(id); open.set(id, o = { all, name: nameOf(all) }); }
   return o;
 }
 /** The name of the frame a work plays in: the app's, and what the work kept. */
@@ -36,15 +37,25 @@ function put(id: string, text: string | null): void {
     localStorage.setItem(LIST, JSON.stringify(l));
   } catch { /* A browser that keeps nothing: it is there for this visit. */ }
 }
+/** Over its share, the smallest first: what a person wrote is small beside the pictures a work can make again. A key that outgrew it is as it last fitted. */
+function fitting(all: Map<string, string>, was: Map<string, string>): [string, string][] {
+  let room = EACH - 2;
+  const kept = new Map<string, string>();
+  for (const [k, v] of [...all].sort((a, b) => a[1].length - b[1].length)) for (const x of [v, was.get(k)]) {
+    const size = x === undefined ? Infinity : JSON.stringify([k, x]).length + 1;
+    if (size <= room) { room -= size; kept.set(k, x!); break; }
+  }
+  return [...all.keys()].flatMap((k): [string, string][] => (kept.has(k) ? [[k, kept.get(k)!]] : []));
+}
 /** What changed in a work's own store: each key's words, or null where it let the key go. */
 export function keep(id: string, keys: Record<string, unknown>): void {
   if (!ID.test(id) || !keys || typeof keys !== 'object') return;
   const o = of(id);
   for (const [k, v] of Object.entries(keys)) if (typeof v === 'string') o.all.set(k, v); else if (v === null) o.all.delete(k);
   o.name = nameOf(o.all);
-  const text = JSON.stringify([...o.all]);
-  // Over its share, what is on the disk stays as it last fitted: whole, never half of one state and half of another.
-  if (text.length <= EACH) put(id, o.all.size ? text : null);
+  let text = JSON.stringify([...o.all]);
+  if (text.length > EACH) text = JSON.stringify(fitting(o.all, onDisk(id)));
+  put(id, text === '[]' ? null : text);
 }
 /** The person's data is deleted: this device's too. */
 export function forgetKept(): void {
