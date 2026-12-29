@@ -44,6 +44,10 @@ describe('/mcp/skill', () => {
     expect(t).toMatch(/play on iPhone Safari at 390x844 by touch/);
     expect(t).toContain('NO_AUDIO_ASSET');
   });
+  it('says what comes first once a code has let it in: what its person said in tiffin, before it looks for anything itself', () => {
+    const t = skillText(at), auth = t.slice(t.indexOf('## 3. AUTH'), t.indexOf('## 3b.'));
+    expect(auth).toMatch(/"mcp_url"[^]*\n- then, first: take_ask with no id/);
+  });
   it('says every address of its own place, and none of another', () => {
     for (const p of ['/oauth/pair', '/oauth/token', '/mcp']) expect(skillText(at)).toContain(at + p);
     expect(skillText('https://app.tiffin.club')).not.toMatch(/staging|hermes\./);

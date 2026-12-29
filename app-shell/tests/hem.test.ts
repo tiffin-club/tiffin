@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitsBand, HEM, restOf, shift, shows, vividOf } from '../web/src/cloth-shape.js';
+import { fitsBand, HEM, reach, restOf, shift, shows, vividOf } from '../web/src/cloth-shape.js';
 import { inFront, newsOf } from '../web/src/news.js';
 import type { Ask } from '../web/src/asking.js';
 
@@ -16,6 +16,10 @@ describe('what came back, at the hem of the cloth', () => {
   it('leaves nothing on the app while only its light is there, and takes the app along as it opens', () => {
     expect(shift('hem', HEM.lit)).toBe(0); expect(shift('hem', 88)).toBe(1); expect(shift('news', HEM.lit)).toBe(1); expect(shift('paste', 10)).toBe(1);
     expect(shows(HEM.lit)).toBe(0); expect(shows(HEM.band.side)).toBe(1);
+  });
+  it('is pressed a thumb deep, and over a work that fills the screen only where nothing of the work is', () => {
+    expect([reach(false, false, 0), reach(false, false, 59), reach(false, true, 0)]).toEqual([44, 59, 28]);
+    expect([reach(true, false, 0), reach(true, false, 59), reach(true, true, 0)]).toEqual([18, 59, 18]);
   });
   it('takes the clearest colour of the picture as its light, never a dark one', () => {
     const px = (c: number[], n: number): number[] => Array.from({ length: n }, () => [...c, 255]).flat();

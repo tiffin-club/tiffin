@@ -44,6 +44,7 @@ POST ${origin}/oauth/pair
   -H 'content-type: application/json'
   -d '{"code": "XXXX-XXXX-XXXX", "client_name": "<your own name>"}'
 -> 200 {"client_id": "c_...", "access_token": "...", "refresh_token": "...", "expires_in": 3600, "mcp_url": "${origin}/mcp"}
+- then, first: take_ask with no id. What your person said to a work in tiffin waits there, with that work; no search finds it
 
 ## 3b. AUTH — no code: ask, and your person lets you in
 (You have a browser and cannot send a request yourself: press the button at ${origin}/connect instead.)

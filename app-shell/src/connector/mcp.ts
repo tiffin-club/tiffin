@@ -1644,16 +1644,18 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           const all = [...kept, ...rows.map((r) => `${r.name}: ${origin}/?p=t-${r.id}`), ...trash];
           // Read again here, since an app reads its instructions once, as it connects.
           const note = await noteOf(env.DB!, who.person);
-          if (!all.length) return ok(m.id, text('No tiffins yet. publish_page with a subject starts one.' + note));
+          // What they said comes before what they keep: somebody new has said it over another's work, and keeps nothing yet.
+          const [said, left] = Number(args.offset) > 0 ? [[], []] : await Promise.all([waitingOf(env.DB!, who.person, placeOf(env), app), unfinishedOf(env.DB!, who.person, placeOf(env), app)]);
+          const asked = (said.length ? waits(said) + '\n\n' : '') + (left.length ? unfinished(left) + '\n\n' : '');
+          if (!all.length) return ok(m.id, text(asked + 'No tiffins yet. publish_page with a subject starts one.' + note));
           const words = typeof args.about === 'string' ? args.about.toLowerCase().split(/\s+/).filter(Boolean) : [];
           const found = all.filter((l) => words.every((x) => l.toLowerCase().includes(x)));
-          if (!found.length) return ok(m.id, text(`None of the ${all.length} here holds all of those words. Fewer words may find it; with no about, the newest come.`));
+          if (!found.length) return ok(m.id, text(asked + `None of the ${all.length} here holds all of those words. Fewer words may find it; with no about, the newest come.`));
           const from = Math.max(0, Math.trunc(Number(args.offset)) || 0), to = Math.min(from + LISTED, found.length);
           if (from >= found.length) return ok(m.id, text(`That is past the end: there are ${found.length}.`, true));
           // Never cut without a word (owner 12-21): what is left is counted, with the way to it, for an old tool list too.
           const rest = to < found.length ? `\n\n${from + 1} to ${to} of ${found.length}, newest first. For more: offset ${to}, or about with words of the subject. An app whose my_tiffins takes neither names the subject itself: tiffin_pages and publish_page find a tiffin by it.` : from ? `\n\n${from + 1} to ${to} of ${found.length}, the end` : '';
-          const [said, left] = from ? [[], []] : await Promise.all([waitingOf(env.DB!, who.person, placeOf(env), app), unfinishedOf(env.DB!, who.person, placeOf(env), app)]);
-          return ok(m.id, text((said.length ? waits(said) + '\n\n' : '') + (left.length ? unfinished(left) + '\n\n' : '') + found.slice(from, to).join('\n') + rest + BY_PAGE + (from ? '' : note)));
+          return ok(m.id, text(asked + found.slice(from, to).join('\n') + rest + BY_PAGE + (from ? '' : note)));
         }
         if (name === 'group_tiffins') {
           const groups = groupsIn(args.groups);

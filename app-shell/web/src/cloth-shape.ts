@@ -28,6 +28,8 @@ export const fitsBand = (s: Screen, safe: number): number => Math.max(HEM.band[s
 export const shift = (kind: Kind | null, h: number): number => (kind === 'hem' ? part(h, HEM.lit, HEM.band.side) : 1);
 /** How far the words of the band are there. */
 export const shows = (h: number): number => part(h, HEM.lit + 16, HEM.band.side - 6);
+/** How far down the light is pressed: a thumb's width, or a mouse's. Over a work that fills the screen the work is pressed first: only the light's own strip is left, or the clock's, where no work has anything to press. */
+export const reach = (over: boolean, mouse: boolean, safe: number): number => (over ? Math.max(HEM.lit, safe) : mouse ? 28 : Math.max(44, safe));
 /** The clearest colour of a picture (its pixels, 0 to 255) as light (0 to 1): as clear as it gets, and never a dark one. */
 export function vividOf(px: ArrayLike<number>): [number, number, number] {
   const m = new Map<number, number[]>();
