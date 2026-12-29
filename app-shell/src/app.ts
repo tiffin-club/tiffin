@@ -41,6 +41,7 @@ import { siblingsOf, twin, type GateEnv } from './gate.js';
 import { account, personOf, type AccountEnv } from './account/auth.js';
 import type { TalkEnv } from './model/talk.js';
 import { forgetOld } from './model/lines.js';
+import { forgetPaces, pace } from './beat/pace.js';
 import { GOOGLE_DIR, googleFontFile } from './play/googlefonts.js';
 import { backfillPrints, movePrints } from './page/origin.js';
 import { wrote } from './page/near.js';
@@ -154,7 +155,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       return r;
     }
     const plays = url.pathname.startsWith('/play/');
-    const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
+    const answered = (await account(request, env)) ?? (await connector(request, env)) ?? (await tracks(request, env)) ?? (await tiffins(request, env)) ?? (await subscriptions(request, env)) ?? (await maintainers(request, env)) ?? (await marks(request, env)) ?? (await signals(request, env)) ?? (await pace(request, env)) ?? (await reports(request, env)) ?? (await legal(request, env)) ?? (await comments(request, env)) ?? (await profile(request, env)) ?? (await youtube(request))
       // What a place adds comes before the lists and saving: a place with stores answers those with the stores in them.
       ?? (await more.routes?.(request, env)) ?? (await tv(request, env)) ?? (await hear(request, env)) ?? (await asks(request, env)) ?? (await given(request, env)) ?? (await pages(request, env)) ?? (await feed(request, env)) ?? (await saving(request, env));
     if (answered) {
@@ -216,7 +217,7 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
       // The beat (src/beat/beat.ts): one beat a tick, through the queue when there is one, so the queue is checked too.
       if (env.DB) ctx.waitUntil(env.RUNS ? (env.RUNS as unknown as Queue<BeatMsg>).send({ beat: 'weather' }) : beat(env));
       // The talk is kept 30 days (src/model/lines.ts).
-      if (env.DB) ctx.waitUntil(forgetOld(env.DB));
+      if (env.DB) ctx.waitUntil(Promise.all([forgetOld(env.DB), forgetPaces(env.DB)]));
       // Each job below takes a lease first (src/run/lease.ts): one still running from the last tick is not started beside itself.
       const db = env.DB;
       // A kept page with no picture for its card is shot as the look shoots a front (src/page/covers.ts); C-Side only.

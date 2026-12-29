@@ -48,6 +48,18 @@ describe('spin_off, the second question', () => {
     expect(await other(w, id)).toBe(false);
   });
 
+  it('said yes to for a work that stays in Mine, is told as on in the answer that puts it up', async () => {
+    const w = world({ phone: 1000, rest: 1000 }, { VAULT_SECRET: btoa('7'.repeat(32)) }), remix = async (more: object, n: number): Promise<[string | undefined, number]> => {
+      const r = await said(w, 'publish_page', { subject: 'Tides', title: `Tides ${n}`, html: html(`tide ${n}`), personal: [], model: 'claude-opus-5-6', ...more });
+      return [/^remix: .*$/m.exec(r)?.[0], (w.raw.prepare('SELECT remix_ok AS ok FROM pages WHERE id = ?').get(/id: (pg_[a-z0-9]+)/.exec(r)![1]!) as { ok: number }).ok];
+    };
+    const mine = { keep_in_mine: 'only by the link' }, copy = 'may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off';
+    expect(await remix({ ...mine, spin_off: true }, 1)).toEqual([`remix: on — whoever has the link ${copy}`, 1]);
+    expect(await remix({ private: true, spin_off: true }, 2)).toEqual([`remix: on — whoever is given a link to it later ${copy}`, 1]);
+    expect(await remix(mine, 3)).toEqual(['remix: off — no one else may make a spin-off of it', 0]);
+    expect(await remix({ ...mine, spin_off: false }, 4)).toEqual(['remix: off — no one else may make a spin-off of it', 0]);
+  });
+
   it('a yes said by the agent (spin_off: true) opens it on the maker\'s word, even for a person who chose no', async () => {
     const w = world({ phone: 1000, rest: 60_000 }), id = ((await w.put()).out[0] as { id: string }).id;
     const maker = (w.raw.prepare('SELECT made_by AS by FROM pages WHERE id = ?').get(id) as { by: string }).by;
