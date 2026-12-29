@@ -67,6 +67,7 @@ import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { askMiss, TalkOver, type Went } from './Talk.js';
 import { draftOf, forgetDrafts, keepDraft } from './draft.js';
+import { forgetGiven, givenOf, keepGiven } from './given.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
 import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
@@ -1122,7 +1123,7 @@ export function App(): JSX.Element {
   };
   const sayTo = async (words: string, to: string | null, second: Second | null = null, files: readonly File[] = []): Promise<Went> => {
     if (!askPage) return false;
-    if (!me?.person) { holdAsk(sessionStorage, { page: askPage.id, key: askKey, words, at: Date.now() }); keepDraft(askPage.id, words); setSaying(null); if (!reach('ask', askPage)) begin('hello'); return 'held'; }
+    if (!me?.person) { holdAsk(sessionStorage, { page: askPage.id, key: askKey, words, ...(files.length ? { files: files.length } : {}), at: Date.now() }); keepDraft(askPage.id, words); setSaying(null); if (!reach('ask', askPage)) begin('hello'); return 'held'; }
     const say = (one: string | null): ReturnType<typeof api.ask> => api.ask(askPage.id, words, askKey, one, standing, second?.page ?? null, files);
     let r = await say(to);
     // The only one there was has gone since they were read: the words are kept all the same, for the one that comes.
@@ -1136,7 +1137,13 @@ export function App(): JSX.Element {
   // Said before they were in: kept now that they are, and the work comes back with it.
   useEffect(() => {
     const h = me?.person ? heldAsk(sessionStorage) : null; if (!h) return;
-    void api.ask(h.page, h.words, h.key).then(async (r) => { if (!r.ask) { notify({ title: 'That did not go through', line: h.words }); return; } keepDraft(h.page, ''); told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); setAround('called'); setBringing(true); });
+    void (async () => {
+      const files = h.files ? await givenOf(h.page) : [];
+      // Without a picture that was given with them, the words are not what was said: they stay in the line.
+      const r = files.length < (h.files ?? 0) ? null : await api.ask(h.page, h.words, h.key, null, null, null, files);
+      if (!r?.ask) { notify({ title: 'That did not go through', line: h.words }); return; }
+      keepDraft(h.page, ''); if (h.files) void keepGiven(h.page, []); told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); setAround('called'); setBringing(true);
+    })();
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
   const talkOf = (): void => { setSaying(null); setOver(true); setCurtain('open'); }, copied = (app: string): void => notify({ title: `Copied. Paste it in ${app}` });
@@ -1878,8 +1885,8 @@ export function App(): JSX.Element {
       sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
-      onLogout={() => { setProfile(false); void api.out().then(async () => { forgetDrafts(); setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
-      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onLogout={() => { setProfile(false); void api.out().then(async () => { forgetDrafts(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
       onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}

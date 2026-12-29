@@ -117,7 +117,7 @@ export function toHear(apps: readonly { name: string; live: boolean; hears?: 'on
 
 /** What was said signed out, kept in this tab until they are in: said once, it is not to be said again. */
 const HELD = 'tiffin.ask', HELD_MS = 60 * 60_000;
-export interface Held { page: string; key: string | null; words: string; at: number }
+export interface Held { page: string; key: string | null; words: string; /** How many pictures and files were given with them (given.ts). */ files?: number; at: number }
 export const holdAsk = (store: Pick<Storage, 'setItem'>, h: Held): void => { try { store.setItem(HELD, JSON.stringify(h)); } catch { /* A tab that keeps nothing: they say it again. */ } };
 export function heldAsk(store: Pick<Storage, 'getItem' | 'removeItem'>, now = Date.now()): Held | null {
   try { const h = JSON.parse(store.getItem(HELD) ?? 'null') as Held | null; store.removeItem(HELD); return h && now - h.at < HELD_MS ? h : null; } catch { return null; }
