@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { api, type Line, type PageInfo } from './api.js';
 import { Facts, groundFrom, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Level, type Reach, type RunOf } from './Beside.js';
 import { DeckFace, useRound, useSlide } from './Deck.js';
-import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Share } from './icons.js';
+import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Pen, Share } from './icons.js';
 import { kinOf, type Ground } from './sidework.js';
 import { titleParts } from './titleparts.js';
 import type { Source } from './SourceSheet.js';
@@ -15,7 +15,7 @@ import type { Source } from './SourceSheet.js';
 const FAN = 3, FOOT = 136, HEAD = 88, PULLED = 72;
 /** Gone to what a name in it is made with, and back: the names are open as they were. */
 const unfolded: { id?: string } = {};
-export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments, run, onSource, lies, live = false }: { /** The work itself plays under this. */ live?: boolean; lies?: { on: boolean; onTap: () => void };
+export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onMaker, onLine, onDetails, reach, onReach, plays, written, comments, run, onSource, lies, onAsk, live = false }: { /** The work itself plays under this. */ live?: boolean; lies?: { on: boolean; onTap: () => void }; /** The line to say what to change: over a game, or a work with its own buttons at the foot, this is where the door is (Door.tsx). */ onAsk?: () => void;
   onSource: (b: Source, page: boolean) => void;   run?: RunOf;  page: PageInfo; viaKey: string | null; own: boolean; liked: boolean; onLike: () => void; saved: boolean; onSave: () => void; onShare?: () => void; shared: boolean; reported: boolean; onReport: () => void; onTrash?: () => void;
   onBack: () => void; onPlay: () => void; onMaker?: () => void; onLine: () => void; /** Everything else that is told of it or done with it: a press on its name. */ onDetails: () => void;
   reach?: Reach; onReach: (at: Level, remix: boolean) => void; plays?: number; written?: { on: boolean; onTap: () => void }; comments?: { count: number; onOpen: () => void };
@@ -49,7 +49,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
   const tall = Math.max(innerHeight * .5, y + 60), from = Math.max(.06 * innerHeight, y - (live ? 170 : 260)), smooth = Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(from var(--ground) r g b / ${+(t * t * (3 - 2 * t)).toFixed(3)}) ${(from + (y + 6 - from) * t).toFixed(1)}px`; }).join(', ');
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number): CSSProperties => { if (live) return {}; if (page.slides) return ground?.ink === '#161614' ? { color: ground.ink } : {}; const l = ground ? lightOn(page.cover, innerWidth, tall, x, 68) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
   const toggle = (what: 'reach' | 'models' | 'built' | 'say' | 'run') => (): void => setOpen((o) => (o === what ? null : what));
-  const four: [string, JSX.Element, string, (() => void) | undefined, boolean?][] = [['Like', <Heart on={liked} size={22} />, likes > 0 ? num(likes) : 'Like', onLike, liked], ['Save', <Bookmark on={saved} />, saved ? 'Saved' : 'Save', onSave, saved], ['Share', shared ? <Check /> : <Share size={22} />, 'Share', onShare],
+  const four: [string, JSX.Element, string, (() => void) | undefined, boolean?][] = [...(onAsk ? [['Change it', <Pen size={20} />, 'Change it', onAsk] as [string, JSX.Element, string, () => void]] : []), ['Like', <Heart on={liked} size={22} />, likes > 0 ? num(likes) : 'Like', onLike, liked], ['Save', <Bookmark on={saved} />, saved ? 'Saved' : 'Save', onSave, saved], ['Share', shared ? <Check /> : <Share size={22} />, 'Share', onShare],
     own ? [sure ? 'Move to Trash' : 'Trash', <Bin />, sure ? 'Move to Trash' : 'Trash', onTrash && (() => (sure ? onTrash() : setSure(true)))] : [reported ? 'Reported' : 'Report', reported ? <Check /> : <Flag />, reported ? 'Reported' : 'Report', reported ? undefined : onReport]];
   return <div className="beside about" role="dialog" data-live={live ? '' : undefined} aria-label={name} data-ready={ground ? '' : undefined} style={{ '--ground': ground?.c ?? page.color, '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614' } as CSSProperties}
     onPointerDown={(e) => { down.current = (e.target as Element).closest('.beside-list[data-long]') ? null : [e.clientX, e.clientY]; }} onPointerUp={(e) => { const d = down.current; down.current = null; if (d && e.clientY - d[1] > PULLED && e.clientY - d[1] > 2 * Math.abs(e.clientX - d[0])) onBack(); }}>

@@ -72,7 +72,7 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
    after that, and on a later visit, a dot on the `⋯` tells of it. The whole line stands under the work set back.
    Both stand clear of the page's words and controls (what it listens to a finger on, words or none): under a last line that brushes them, or, with no
    room below, as far up as they need (`safe.ts` `footAt`; the bridge says where things are, never what they say). The door and the line are over the work only where the
-   page leaves the foot to them (`footFree`, each for its own width); over any other, and over every game, they wait behind the `⋯`, where a dot tells of what is new (owner 12-26: it lay on a page's own buttons).
+   page leaves the foot to them (`footFree`, each for its own width); over any other, and over every game, they wait behind the `⋯`, first in the row at the foot of the work's details (`About.tsx`, `Change it`), where a dot tells of what is new (owner 12-26: it lay on a page's own buttons).
    **Set back** (owner 12-26: panels lay on the work and on each other; `setback.ts`). `⋯`, or a still tap on the page's ground, sets the whole work back,
    playing on, seen smaller and never laid out anew. What is the app's stands around it on tiffin's own ground, and nothing of it lies on the work or on another part:
    the rail at its right (Like, Comments, Save or Send to the Lounge, Share, Turn over, and `⋯`, which keeps Favorite, Details, Hide, Move to Mine, Delete, or Report),
