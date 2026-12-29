@@ -4,6 +4,20 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-29: on staging, a painter or a credited maker named in a work does not keep it in Mine
+
+**Why.** A work about a painter was read as holding somebody's name: the painter, a place and a title, set down with commas, read
+like a list of people. So was the maker of what a work was made after, though its credit named them.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), two kinds of name are set aside before a work is read for names: those
+of painters long known, and the full names its credit (`provenance`: attribution) gives with a licence, a source or what the work was
+made after, or gives alone or in pairs. Three or more names credited with nothing to find them by are still a list of people. A
+credited name in a list or a form of people (`Attendees:`) is read as anybody's. Nothing else that is read has changed: a phone number,
+an address to write to, where somebody lives, family, health, money and the rest hold a work as they did, whoever they are about.
+
+**Effect.** For what is put up or changed on staging from now on; no work already held in Mine is sent anywhere by it. Held by
+`app-shell/tests/personal.test.ts` and `app-shell/tests/lounge-by-itself.test.ts`.
+
 ## 2026-12-29: a page names only open source that is on GitHub
 
 **Why.** A page's Details name the open source it stands on, each with its address. The address was taken as it was sent: one
