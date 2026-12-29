@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SPRINGS, way } from '../web/src/motion.js';
-import { CLOSE_AT, FLICK, letGo, mayDrag, released, SCROLL_LOCK } from '../web/src/sheet.js';
+import { CLOSE_AT, FLICK, letGo, mayDrag, released, SCROLL_LOCK, goesUp } from '../web/src/sheet.js';
 
 describe('a sheet let go', () => {
   it('closes past a quarter of its height, or on a flick down', () => {
@@ -55,5 +55,11 @@ describe('the way it goes', () => {
     expect(fast.steps[1]! - 200).toBeGreaterThan(20); expect(slow.steps[1]! - 200).toBeLessThan(20);
     expect(fast.gone).toBeLessThan(slow.gone); expect(slow.gone).toBeLessThan(500); expect(slow.steps.at(-1)).toBe(640);
     expect(back.steps.at(-1)).toBe(0); expect(Math.min(...back.steps)).toBe(0); expect(back.steps[1]).toBeLessThan(100);
+  });
+});
+
+describe('a sheet with two places', () => {
+  it('takes the nearer one, or the one it is flicked to', () => {
+    expect([goesUp(60, 0, 200), goesUp(140, 0, 200), goesUp(180, -0.9, 200), goesUp(10, 0.9, 200)]).toEqual([true, false, true, false]);
   });
 });

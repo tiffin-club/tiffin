@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { answers, voiceMay, voiceSay, type Given } from './consent.js';
 import { Mic } from './icons.js';
+import { useFalls } from './falls.js';
 import { backCloses } from './opener.js';
 import { LOOK, pictureOf } from './PhoneAsk.js';
 import { titleParts } from './titleparts.js';
@@ -12,6 +13,7 @@ export function Permissions({ onChanged, onClose }: { onChanged: () => void; onC
   const [list] = useState(() => { const by = new Map<string, Given[]>(); for (const g of may.given()) { const k = `${g.who.id} ${g.of}`; by.set(k, [...(by.get(k) ?? []), g]); } return [...by.values()]; });
   const [off, setOff] = useState<ReadonlySet<number>>(new Set());
   useEffect(() => backCloses(() => close.current()), []);
+  useFalls(sheet);
   useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement) was.focus(); }; }, []);
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); close.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);
   const turn = (i: number): void => { const on = off.has(i), next = new Set(off); if (on) next.delete(i); else next.add(i); setOff(next); for (const g of list[i]!) may.say(g.who, g.of, on); onChanged(); };

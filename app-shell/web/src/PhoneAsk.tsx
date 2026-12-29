@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type JSX, type ReactNo
 import { createPortal } from 'react-dom';
 import { phoneSays, voiceMay, voiceSay, type As, type Asked } from './consent.js';
 import { Around, Camera, Here, Mic } from './icons.js';
+import { useFalls } from './falls.js';
 import { backCloses } from './opener.js';
 import type { Shown } from './phone.js';
 import { titleParts } from './titleparts.js';
@@ -36,6 +37,7 @@ function May({ label, picture, Mark, off, keys, no, yes, children, onNo, onYes, 
   useEffect(() => { const down = (): void => { anew.current = true; }; addEventListener('pointerdown', down, true); return () => removeEventListener('pointerdown', down, true); }, []);
   useEffect(() => backCloses(() => pass.current()), []);
   // The keys are its own while it is up, on neither answer, and the page's again after; a field that is written in keeps them, and its keyboard.
+  useFalls(sheet);
   useEffect(() => { const was = document.activeElement; if (was instanceof HTMLTextAreaElement || was instanceof HTMLInputElement) return; sheet.current?.focus(); return () => { if (was instanceof HTMLElement) was.focus(); }; }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); after(() => pass.current()); } };
