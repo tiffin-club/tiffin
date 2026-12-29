@@ -18,3 +18,6 @@ export function isRowed(w: number, h: number, { flat = false, slides = false, li
 
 /** What the device takes of the work's own edges: the one the row stands at is none of the work's. */
 export const clearOf = <E extends { top: number; bottom: number }>(device: E, row: boolean, lie: Lie = 0): E => (!row ? device : lie === -1 ? { ...device, bottom: 0 } : { ...device, top: 0 });
+
+/** How high the row is (styles.css `--row`): the device's own edge, 8 at the least, 4, the buttons, 8. */
+export const rowHigh = (top: number, scale: number): number => Math.max(8, top) + 4 + 48 * scale + 8;

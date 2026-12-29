@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clearOf, isRowed } from '../web/src/rowed.js';
+import { clearOf, isRowed, rowHigh } from '../web/src/rowed.js';
 
 describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)', () => {
   it('stands them in a row over the work where it fills the screen, and at its sides where there is room', () => {
@@ -12,6 +13,11 @@ describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)'
     // Slides that lie wide keep a room of their own for the buttons.
     expect(isRowed(390, 844, { slides: true, lie: 1 })).toBe(false);
     expect(isRowed(390, 844, { slides: true })).toBe(true);
+  });
+  it('is as high as the styles draw it, and a work is laid out in its card as large as it will be under it (web/src/Strip.tsx)', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toContain(".app[data-row] { --head-y: calc(var(--safe-top) + 4px); --step: calc(48px * var(--q) + 8px); --row: calc(var(--head-y) + var(--step)); }"); expect(css).toContain('--safe-top: max(8px, env(safe-area-inset-top))');
+    expect([rowHigh(0, 1), rowHigh(59, 1), rowHigh(0, 1.25)]).toEqual([68, 119, 80]);
   });
   it('takes the device\'s edge under the row, and leaves the work the others', () => {
     const d = { top: 59, right: 0, bottom: 34, left: 0 };
