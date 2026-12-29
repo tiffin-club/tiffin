@@ -46,6 +46,9 @@ describe('only where the wait is a wait', () => {
     expect(src('src/styles.css')).toMatch(/\.slot:has\(> \.card-live:is\(\[data-drawn\], \[data-focus\]\)\) > \.waits \{ opacity: 0;/);
     expect(src('src/opening/waits.ts')).toMatch(/setAttribute\('aria-hidden', 'true'\)/);
   });
+  it('the making of one is not taken for a machine too slow to move it', () => {
+    expect(src('src/opening/waits.ts')).toMatch(/if \(slow < 0 \|\| still \|\| !o\.drawn\) draw\(o\);/);
+  });
   it('draws nothing under a work that has the screen', () => {
     expect(src('src/opening/waits.ts')).toMatch(/\|\| o\.box\.closest\(UNDER\)\) continue;/);
   });

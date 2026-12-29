@@ -69,7 +69,8 @@ function frame(now: number): void {
       if ((busy || !o.drawn) && ++n > AT_ONCE) continue;
       o.t += dt; if (o.drawn && !busy) continue;
     }
-    if (slow < 0 || still) draw(o); else { slow = S.time(() => draw(o)) > SLOW_MS ? slow + 1 : -1; if (slow === SLOW_N) { still = true; for (const p of all) p.drawn = false; } }
+    // The first picture of one is also its making, and says nothing of how it will move.
+    if (slow < 0 || still || !o.drawn) draw(o); else { slow = S.time(() => draw(o)) > SLOW_MS ? slow + 1 : -1; if (slow === SLOW_N) { still = true; for (const p of all) p.drawn = false; } }
   }
 }
 
