@@ -28,12 +28,11 @@ export const PRIVACY_SPINOFF_DIRECTIVE = 'Keep source data strictly on the user\
 export const PRIVACY_CRAFT_DIRECTIVE = 'Never expose PII (names, emails, addresses, raw records) in the page -> translate personal context locally into abstracted signals, tone, and non-sensitive constraints before rendering. Credits stay: sources, authors, licences.';
 export const PRIVACY_PUBLISH_DIRECTIVE = 'Store zero raw user data on Tiffin -> if a page is built for recurring use, preserve only high-level topic tags and style preferences in metadata so updates stay tailored without re-accessing personal records. The rows it shows go in data.';
 /** The open-source works a page is built with (owner 2026-12-28, src/page/opensource.ts): each one's name, address and licence, kept with the page; a spin-off starts with its original's list. */
-export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_source: [{name, url, license}]; a spin-off keeps its original\'s list.';
+export const OPEN_SOURCE_DIRECTIVE = 'IF a page uses open-source work -> open_source: [{name, url, license}].';
 export const DIRECTIVES: readonly string[] = [
   'IF your session can leave a command running in the background -> take_ask: run it; you hear them.',
-  'IF the person says put it on tiffin -> upload it with publish_page: whole html + its files.',
-  'IF an app or artifact exists -> start_page_upload (kind bundle: one zip) or publish_page.',
-  'IF html is too large (~64 KB) -> publish_page without html: a link comes back.',
+  'IF the person says put it on tiffin, or an app or artifact exists -> publish_page: whole html + its files, or start_page_upload (kind bundle: one zip).',
+  'IF html > ~64 KB -> publish_page without html: a link comes back.',
   'IF a page is up -> update_page (same link); data/daily -> set_page_data; not yours -> get_page_source first.',
   SOUND_DIRECTIVE,
   TTS_DIRECTIVE,
@@ -44,10 +43,10 @@ export const DIRECTIVES: readonly string[] = [
   CRAFT_DIRECTIVE,
   PRIVACY_INIT_DIRECTIVE,
   OPEN_SOURCE_DIRECTIVE,
-  'IF take_ask gives you an ask -> tell them at once with take_ask (id, working): one short line of what you will do; again as it moves.',
-  'IF you publish -> play on iPhone Safari at 390x844 by touch; IF your session runs a browser (Playwright) -> play the page there yourself at 390x844.',
+  'IF take_ask gives you an ask -> at once take_ask (id, working): what you will do, in a line; again as it moves.',
+  'IF your session runs a browser (Playwright) -> play the page there yourself at 390x844 and 1440x900.',
   'IF preview_page is listed -> preview_page BEFORE publish_page. IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
-  'IF a tool is not listed -> find_capabilities kind tools: every tool, its schema.',
+  'IF a tool is not listed -> find_capabilities kind tools has it.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject (one chapter of its magazine).',
   'IF a call returns advice or refusal -> apply its code and resend.',
 ];

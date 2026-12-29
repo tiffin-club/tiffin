@@ -215,8 +215,6 @@ const refusalLines = (out: { error: string; faults?: { code: string; at: string;
  * sharing. tiffin runs no curator voice through someone else's agent; the name and who it is are said near the start (owner 12-23).
  */
 const INSTRUCTIONS = CONCEPT_LINE + BEST + ' ' + PHILOSOPHY + ' ' + BEGIN + ' ' + NAME + '\n' + DIRECTIVES_TEXT + '\n' + WHERE.start[0] + ' whoever has it plays it until the person stops it.';
-/** Said only where C-Side is bound: the agent's own browser comes first, tiffin's stands beside it (owner 12-22). */
-const SEEN_HERE = ' preview_page runs in tiffin\'s browser.';
 /** Where this connector publishes (owner 12-21: three chats stopped, not knowing the connector named "tiffin" was staging). */
 export const hostOf = (origin: string): string => { try { return new URL(origin).host; } catch { return 'tiffin'; } };
 const twin = (origin: string): boolean => /^(?:staging|hermes)\./.test(hostOf(origin));
@@ -1528,7 +1526,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
       case 'initialize': {
         const more = (env.MORE ?? []).map((x) => x.says).join('');
         return ok(m.id, { protocolVersion: m.params?.protocolVersion ?? VERSION, capabilities: { tools: {}, resources: {}, ...(eventsOn(env) ? { events: {} } : {}) }, serverInfo: { name: 'tiffin', title: titleOf(origin), version: '1' },
-          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more + await noteOf(env.DB!, who.person) : whereSaid(env, INSTRUCTIONS) + more + (env.CSIDE ? SEEN_HERE : '')) });
+          instructions: (notice ? `${notice.fact}\n${notice.ask}\n` : '') + placeLine(origin) + (await isFeatured(env.DB!, who.person) ? whereSaid(env, FINISHED) + more + await noteOf(env.DB!, who.person) : whereSaid(env, INSTRUCTIONS) + more) });
       }
       case 'ping': return ok(m.id, {});
       case 'tools/list': return ok(m.id, { tools: listed(env, await isFeatured(env.DB!, who.person)) });

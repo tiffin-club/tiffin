@@ -107,7 +107,7 @@ describe('tiffin as an MCP server an AI app connects to', () => {
     expect(pub.inputSchema.properties.cover!.description).toMatch(/left out.*first screen/is);
     // The upload pivot (2026-12-19): an app is told plainly what tiffin does, uploading and sharing, in no curator's voice.
     const hello = (await call(rpc('initialize', { protocolVersion: '2025-06-18' }))).result as unknown as { instructions: string };
-    expect(hello.instructions).toMatch(/upload it with publish_page/);
+    expect(hello.instructions).toMatch(/put it on tiffin.* -> publish_page: whole html/);
     expect(hello.instructions).toMatch(/listed nowhere else[^.]*link[^.]*until the person stops/);
     // Owner 12-23: an app is told near the start that the name is a name and who it is;
     // it is still handed no voice to speak in, and nothing on hold.

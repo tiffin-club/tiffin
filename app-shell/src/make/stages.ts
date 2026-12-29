@@ -9,7 +9,8 @@
  */
 export const WIDE_QUERY = '@media (min-width: 860px) and (orientation: landscape)';
 
-export const STAGES_DIRECTIVE = `IF you lay it out -> one html, two stages: PHONE 390x844; WIDE (${WIDE_QUERY}) opens with what a tap opens on PHONE already showing, beside its part, never a stretched phone.`;
+/** Every connected app reads it at the start, where each character is counted: the query itself is in kind frame. */
+export const STAGES_DIRECTIVE = 'IF you lay it out -> one html, two stages: PHONE (play on iPhone Safari at 390x844 by touch); WIDE (min-width 860px, landscape): what a tap opens on PHONE already showing beside its part, never PHONE stretched.';
 
 /** find_capabilities, kind frame: the same, whole. */
 export const STAGES = {

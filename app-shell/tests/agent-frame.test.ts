@@ -75,7 +75,8 @@ describe('the agent is asked for its best of today, and told only the frame', ()
     const at = 'https://staging.tiffin.club', start = String((await said(at, undefined, 'initialize')).instructions);
     for (const text of [start, skillText(at), openText(at)]) expect(text).toContain(STAGES_DIRECTIVE);
     expect(FRAME.stages).toBe(STAGES);
-    for (const text of [STAGES_DIRECTIVE, STAGES.one_html]) expect(text).toContain(WIDE_QUERY);
+    expect(STAGES.one_html).toContain(WIDE_QUERY);
+    expect(STAGES_DIRECTIVE).toMatch(/min-width 860px, landscape/);
     // Every wide screen the check plays is WIDE, and every upright one is PHONE.
     const wide = [...VIEWPORTS, WIDE].filter((v) => v.width >= 860 && v.width > v.height);
     expect(wide.map((v) => [v.width, v.height])).toEqual([[890, 626], [1440, 900]]);
