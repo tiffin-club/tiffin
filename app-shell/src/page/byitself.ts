@@ -15,7 +15,8 @@ import { houseShot } from './shots.js';
  * `goes`     on its way: into the Lounge at `due_at`, read once more just before.
  * `asks`     something of `kinds` was seen: it stays in Mine until its maker says.
  * `went`     it went by itself. A change that brings something of somebody's own into it takes it out again, to `asks`.
- * `stopped`  its maker stopped it, took it out, or said it stays. It is over: nothing here moves it again.
+ * `stopped`  its maker stopped it, took it out, or said it stays. Nothing moves it again but their own press: held on its way, it keeps
+ *            the time it was due at, and goes on with what it had left (`goesOn`), unless it has changed since.
  * `sent`     its maker sent it, by their own press or their yes. It is theirs, and nothing here reads it again.
  *
  * An agent that sends `lounge` false or `private` with no word of its maker's (`keep_in_mine`) leaves the work `stopped` too, and
@@ -105,7 +106,18 @@ export async function joins(env: ByItselfEnv, id: string, person: string, said: 
 
 /** Stopped, taken out, or said to stay; before the page itself is taken out, so that one going at this moment sees it. */
 export const stops = (db: D1Database, id: string, now = Date.now()): D1PreparedStatement =>
-  db.prepare("UPDATE lounge_auto SET state = 'stopped', due_at = NULL, held = NULL, at = ? WHERE page_id = ?").bind(now, id);
+  db.prepare("UPDATE lounge_auto SET due_at = CASE WHEN state = 'goes' THEN due_at END, state = 'stopped', held = NULL, at = ? WHERE page_id = ?").bind(now, id);
+/** Held on its way by its maker, and as it was then: what it had left (`left`, of the row `a` and the page `p`). */
+export const RESTS = "a.state = 'stopped' AND a.held IS NULL AND a.due_at > a.at AND p.updated_at <= a.at";
+/** Let go on by its maker's own press: with what it had left. Null where it is not held on its way. */
+export async function goesOn(env: ByItselfEnv, id: string, now = Date.now()): Promise<number | null> {
+  if (!byItselfOn(env)) return null;
+  const r = await env.DB!.prepare(`UPDATE lounge_auto SET state = 'goes', due_at = ?2 + due_at - at, at = ?2 WHERE page_id = ?1 AND EXISTS (SELECT 1 FROM lounge_auto a JOIN pages p ON p.id = a.page_id JOIN people c ON c.id = p.made_by WHERE a.page_id = ?1 AND ${RESTS} AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.link_gen > 0 AND c.only_me = 0) RETURNING due_at`).bind(id, now).first<{ due_at: number }>();
+  if (!r) return null;
+  const left = r.due_at - now;
+  await env.LOOKS?.send({ go: id }, { delaySeconds: Math.ceil(left / 1000) }).catch(() => undefined);
+  return left;
+}
 /** Sent by its maker's own press, or their yes. */
 export const sends = (db: D1Database, id: string, now = Date.now()): D1PreparedStatement =>
   db.prepare("UPDATE lounge_auto SET state = 'sent', due_at = NULL, kinds = NULL, held = NULL, at = ? WHERE page_id = ?").bind(now, id);
@@ -234,12 +246,13 @@ export async function goDue(env: ByItselfEnv, n = 40, now = Date.now()): Promise
 }
 
 /** Where a work that went, or was to go, by itself stands, for the card in the chat; nothing for any other. */
-export interface Stands { lounge?: 'goes' | 'asks' | 'in' | 'waits' | 'out'; /** ms until it goes. */ left?: number; kinds?: Kind[] }
+export interface Stands { lounge?: 'goes' | 'rest' | 'asks' | 'in' | 'waits' | 'out'; /** ms until it goes, or it had left as it was held. */ left?: number; kinds?: Kind[] }
 export async function standsOf(db: D1Database, id: string, now = Date.now()): Promise<Stands> {
   const a = await autoOf(db, id, now);
   if (!a) return {};
   if (a.state === 'goes' || a.state === 'asks') return { lounge: a.state, ...(a.left !== undefined ? { left: a.left } : {}), ...(a.kinds ? { kinds: a.kinds } : {}) };
-  const p = await db.prepare('SELECT p.lounge_at, k.lounge FROM pages p LEFT JOIN page_checks k ON k.page_id = p.id WHERE p.id = ?').bind(id).first<{ lounge_at: number | null; lounge: number | null }>();
+  const p = await db.prepare(`SELECT p.lounge_at, k.lounge, (SELECT a.due_at - a.at FROM lounge_auto a WHERE a.page_id = p.id AND ${RESTS}) AS rests FROM pages p LEFT JOIN page_checks k ON k.page_id = p.id WHERE p.id = ?`).bind(id).first<{ lounge_at: number | null; lounge: number | null; rests: number | null }>();
+  if (p && p.lounge_at === null && !p.lounge && p.rests) return { lounge: 'rest', left: p.rests };
   return { lounge: p?.lounge_at != null ? 'in' : p?.lounge ? 'waits' : 'out' };
 }
 
