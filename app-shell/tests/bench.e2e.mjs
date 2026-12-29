@@ -13,7 +13,8 @@ try {
   const ids = [];
   for (const [i, t] of NAMES.entries()) { const html = art(t, i), r = await j('/api/pages', 'POST', { title: t, subject: t, color: '#1F4B5A', html, ...await front(html) }); ids.push(r.id ?? r.page?.id); }
   connect(ben);
-  const lead = ids.at(-1);
+  // Their changes go up by themselves here: the last one of all waits.
+  sql('UPDATE people SET changes_wait = 0;'); const lead = ids.at(-1);
   for (const [k, what] of ['Let the rope hang lower', 'Dusk, and the lamps on'].entries()) { const html = art(NAMES.at(-1), NAMES.length - 1, k + 1).replace('</h1>', `, ${k + 1}</h1>`), f = await front(html); await ben.ai('update_page', { id: lead, html, ...f, change_description: what }); }
   // What was changed in an earlier month stands under it, small.
   sql(ids.slice(0, 4).map((id, k) => `UPDATE pages SET made_at = made_at - ${(70 + 32 * k) * 86_400_000} WHERE id = '${id}'; UPDATE page_versions SET at = at - ${(70 + 32 * k) * 86_400_000} WHERE page_id = '${id}';`).join(' '));
@@ -37,6 +38,10 @@ try {
   await until(async () => await seen() === '2', 'the version pressed, and nothing over it');
   await app.mouse.click(68, 56); await until(async () => !(await app.locator('.app[data-view]').count()), 'Back: Mine'); await app.waitForTimeout(700); check(await title() === NAMES.at(-1), 'with the same on the bench'); await tap('.bench-row', 1); await until(async () => await seen() === '2', 'it again');
   await app.waitForTimeout(900); await shot('6-earlier');
+  // A change that waits for them: said on the bench, and theirs to see.
+  await app.mouse.click(68, 56); await until(async () => !(await app.locator('.app[data-view]').count()), 'Mine at last');
+  { sql('UPDATE people SET changes_wait = 1;'); const html = art(NAMES.at(-1), NAMES.length - 1, 3).replace('</h1>', ', 3</h1>'), f = await front(html); await ben.ai('update_page', { id: lead, html, ...f, change_description: 'A door in the hill' }); }
+  await app.setViewportSize({ width: 1440, height: 900 }); await app.goto(app.url()); await app.locator('.tabs').getByRole('button', { name: 'Mine' }).click(); await app.locator('.mbench').waitFor(); await app.waitForTimeout(1500); check(await app.locator('.bench .pile-tag').innerText() === 'New version, only you', 'one that waits for them, on the bench'); await shot('9-waits');
   // A preview taken away while it is measured says so once (Preview.tsx, its own matter): nothing is seen of it.
   const errors = ben.errors.filter((e) => !e.includes("reading 'clientWidth'")); check(!errors.length, `no errors ${errors}`); console.log('bench: all ok');
 } finally { await done(); }
