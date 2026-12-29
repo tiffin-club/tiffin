@@ -1,4 +1,5 @@
-import { bringAll, openSent, withInitialData } from './bundle.js';
+import { bringAll, carried, openSent, withInitialData } from './bundle.js';
+import { cameFrom } from './line.js';
 import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { purpose } from '../make/purpose.js';
@@ -293,6 +294,9 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
     if (bad.length) return { error: 'BAD_BRAND_KIT', faults: bad.map((says) => ({ code: 'BRAND_KIT', at: 'brand_kit', says })) };
     brandKit = b.brand_kit as BrandKit;
   }
+  // Played with the files of the work it is made from, as it goes up with them.
+  const from = b.made_from === undefined ? null : await cameFrom(env, person, b.made_from);
+  if (b.made_from !== undefined && !from) return { error: 'BAD_ORIGINAL' };
   const opened = await openSent(env, person, b, get);
   if ('error' in opened) return opened;
   // What a page's text alone sends back is said before a file is fetched or the box is woken, as publishing does.
@@ -300,6 +304,7 @@ export async function previewPage(env: MeterEnv & { DB: D1Database; R2: R2Bucket
   if (early.length) return { error: 'PREVIEW_REFUSED', faults: early };
   const brought = await bringAll(opened.html, opened.list, get);
   if ('error' in brought) return brought;
+  if (from) brought.assets.push(...(await carried(env, from, opened.html, brought.assets)).assets);
   const scripts = brought.assets.filter((a) => /\.m?js$/i.test(a.name)).map((a) => new TextDecoder().decode(a.bytes));
   const text = verdictOf({ html: opened.html, look: null });
   const late = [...hygiene('', brought.assets).refuse, ...purpose(opened.html, scripts), ...(text.g1 === 'fail' || text.g2 === 'fail' ? text.says.map((says) => ({ code: 'LOOK', at: 'html', says })) : [])];

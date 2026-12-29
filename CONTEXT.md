@@ -452,7 +452,8 @@ _Avoid_: starter (in the UI), example
 **Spin-off**:
 A new page someone made from another's, where its maker lets others: it is theirs, grows its own way and names the page it came
 from, the original. It asks nothing of the original and changes nothing in it. A spin-off may have spin-offs, and all of
-them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`).
+them are one line, which stands in the Lounge as one pile with the original on top. Its credits come with it (`src/page/remix.ts`),
+and so do the original's files that its html names, but for those it sent itself (`carried`, `src/page/bundle.ts`); its data does not.
 A person's own page made again from another of theirs is one too. What it was made from is said by whoever made it, as it goes up or
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
