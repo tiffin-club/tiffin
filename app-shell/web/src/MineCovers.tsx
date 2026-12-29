@@ -42,7 +42,7 @@ const onBig = (f: () => void): (() => void) => { const m = matchMedia(BIG); m.ad
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -72,6 +72,8 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** Who can open one of theirs, and what sets it to them alone or to everyone. */
   stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; /** The one whose switch is up: what is on its way needs no other word there. */ onSwitch: (id: string | null) => void;
   empty?: ReactNode;
+  /** In place of `empty`, where the Lounge has a work to begin from (Begins.tsx). */ begins?: ReactNode;
+  /** What they played of others, beside a first work that stands alone. */ rows?: ReactNode;
   /** Puts a file of theirs in Mine; none signed out. */
   upload?: ReactNode;
 }): JSX.Element {
@@ -185,11 +187,11 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   return <div className="covers" ref={box}>
-    {covers.length || given.length ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
+    {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
       {!sift.found && !bench && all1}{!sift.found && !bench && ask}
-      {sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
-        : bench ? <Bench at={(lone) => benchOf(room.w, room.all, lone)} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
-        : <Piles covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} />}
+      {!covers.length && !given.length ? begins : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
+        : bench ? <Bench rows={rows} at={(lone) => benchOf(room.w, room.all, lone)} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
+        : <Piles rows={rows} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} />}
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
     {!over && here && <Filter sift={sift} away={!awake} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}

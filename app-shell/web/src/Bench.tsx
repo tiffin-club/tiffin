@@ -91,8 +91,8 @@ function Room({ at, on0, lies, shelf, lone }: { at: BenchAt; on0: string; lies: 
   </section>;
 }
 
-export function Bench({ at, covers, received, show, plays, asks, own, stands, foot, ...does }: Does2 & { at: (lone: boolean) => BenchAt; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; plays: Plays; asks: readonly Ask[]; own: PageInfo[]; stands: (p: PageInfo) => Stand & { open: boolean }; /** What stands under the last of the shelf. */ foot?: ReactNode }): JSX.Element {
-  const lone = covers.length + Number(Boolean(received) && !covers.includes(null)) < 2, seat = at(lone), { mine, first, same, months } = useOrder(covers, received, own, stands, Math.ceil(HANDS / seat.hands) * seat.hands);
+export function Bench({ at, covers, received, show, plays, asks, own, stands, foot, rows, ...does }: Does2 & { /** Beside a work that stands alone. */ rows?: ReactNode; at: (lone: boolean) => BenchAt; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; plays: Plays; asks: readonly Ask[]; own: PageInfo[]; stands: (p: PageInfo) => Stand & { open: boolean }; /** What stands under the last of the shelf. */ foot?: ReactNode }): JSX.Element {
+  const one = covers.length + Number(Boolean(received) && !covers.includes(null)) < 2, lone = one && !rows, seat = at(lone), { mine, first, same, months } = useOrder(covers, received, own, stands, Math.ceil(HANDS / seat.hands) * seat.hands);
   const saidOf = (c: Cover): string | undefined => asks.find((a) => a.page === c.id || a.as === c.id)?.words ?? c.words, all = [...first.filter((c): c is Cover => c !== null), ...same, ...months.flatMap(([, l]) => l)], shows = (tr: string): Cover => all.find((c) => c.tr === tr) ?? all[0]!;
   const cell = (c: Cover | null): JSX.Element => {
     const card = c ? show(c) : received!, back = c ? behind(c).map((f) => faceOf(f, '').look) : card.faces.slice(1).map((f) => f.look), p = mine(c), st = p && stands(p);
@@ -108,7 +108,7 @@ export function Bench({ at, covers, received, show, plays, asks, own, stands, fo
   };
   const old = (c: Cover): JSX.Element => <div key={c.tr} data-tr={c.tr}><Small c={c} card={show(c)} plays={plays} /></div>;
   return <Room at={seat} lone={lone} on0={all[0]!.tr} lies={(tr) => { const c = shows(tr), p = mine(c); return <Lies c={c} card={show(c)} p={p} stand={p && stands(p)} asked={saidOf(c)} own={own} does={does} />; }} shelf={<>
-    {!lone && <div className="bench-hands">{first.map(cell)}</div>}
+    {one ? rows : <div className="bench-hands">{first.map(cell)}</div>}
     {same.length > 0 && <div className="olds same">{same.map(old)}</div>}
     {months.map(([name, works]) => <div className="mon" key={name}><h3>{name}</h3><div className="olds">{works.map(old)}</div></div>)}
     {foot}

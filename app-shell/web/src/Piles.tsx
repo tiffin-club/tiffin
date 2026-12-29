@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type JSX } from 'react';
+import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
 import type { Ask } from './asking.js';
 import { monthOf } from './sift.js';
 import type { Cover, PageInfo } from './api.js';
@@ -50,8 +50,8 @@ export function useOrder(covers: (Cover | null)[], received: Card | undefined, o
   return { mine, due: due.current, first: list.slice(0, hands), same, months: [...months] };
 }
 /** Mine as a column of hands of cards: the work that changed last, large, then the others two by two (every fifth across). */
-export function Piles({ covers, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore }: {
-  covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
+export function Piles({ rows, covers, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore }: {
+  /** Beside a work that stands alone. */ rows?: ReactNode; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
   plays: Plays;
   asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void;
 }): JSX.Element {
@@ -87,7 +87,7 @@ export function Piles({ covers, received, show, all, plays, asks, own, stands, o
   const [first, ...rest] = hands;
   const old = (c: Cover): JSX.Element => <Small key={c.tr} c={c} card={show(c)} plays={plays} />;
   return <section className="mshelf mfan" aria-label="Mine" data-n={all}>
-    <div className="mshop">{first !== undefined && pile(first, 0)}<div className="piles">{rest.map((c, i) => pile(c, i + 1))}</div></div>
+    <div className="mshop">{first !== undefined && pile(first, 0)}{rest.length + same.length + months.length === 0 ? rows : <div className="piles">{rest.map((c, i) => pile(c, i + 1))}</div>}</div>
     {same.length > 0 && <div className="olds same">{same.map(old)}</div>}
     {months.map(([name, works]) => <div className="mon" key={name}><h3>{name}</h3><div className="olds">{works.map(old)}</div></div>)}
   </section>;
