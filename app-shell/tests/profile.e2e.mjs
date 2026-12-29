@@ -36,6 +36,9 @@ try {
   if (!(await me()).spins) fail('new works do not open to spin-offs at first');
   await p.getByRole('switch', { name: 'Spin-offs', exact: true }).click(); await p.waitForTimeout(500);
   if ((await me()).spins !== false) fail('the switch is not kept');
+  if ((await me()).changesWait !== false) fail('changes wait before anybody said so');
+  await p.getByRole('switch', { name: 'Wait for my yes' }).click(); await p.waitForTimeout(500);
+  if ((await me()).changesWait !== true) fail('that changes wait is not kept');
   const glass = p.getByRole('slider', { name: 'Glass, from clear to solid' }); await glass.focus(); for (let i = 0; i < 30; i++) await p.keyboard.press('ArrowRight');
   await p.getByRole('radio', { name: 'Light' }).click(); await shot('set');
   await open(); const kept = await p.evaluate(() => [document.documentElement.dataset.look, Number(getComputedStyle(document.documentElement).getPropertyValue('--z')).toFixed(2), document.querySelector('[role=switch]').getAttribute('aria-checked')].join());

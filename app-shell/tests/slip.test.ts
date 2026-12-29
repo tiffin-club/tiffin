@@ -12,9 +12,12 @@ describe('the line going into the face that was pressed', () => {
     near(80, [119.7, -235.6, 248.1, 75.5], 3);
     near(330, [287, -330.9, 84, 17.9], 3);
   });
-  it('is not seen once it is in, and the AI opens at 1320 ms', () => {
-    expect([slipAt(80, DX, DY).on, slipAt(330, DX, DY).on, SLIP.ms + SLIP.hold]).toEqual([1, 0, 1320]);
+  it('is not seen once it is in, and the AI opens at 820 ms', () => {
+    expect([slipAt(80, DX, DY).on, slipAt(330, DX, DY).on, SLIP.ms + SLIP.hold]).toEqual([1, 0, 820]);
     expect(slipFrames(DX, DY)).toHaveLength(25);
+  });
+  it('opens the AI once the face lies in its field, and while the press still counts: Safari lets a page open a tab for one second after it', () => {
+    expect(SLIP.hold).toBeGreaterThanOrEqual(SLIP.lands); expect(SLIP.ms + SLIP.hold).toBeLessThanOrEqual(850);
   });
   it('goes to six places, each its own page for a new talk, and the code is in none of the addresses', () => {
     expect(GOES.map((g) => [g.name, g.to])).toEqual([['ChatGPT', 'https://chatgpt.com/'], ['Claude', 'https://claude.ai/new'], ['Gemini', 'https://gemini.google.com/app'], ['Grok', 'https://grok.com/'], ['Codex', 'https://chatgpt.com/codex'], ['Claude Code', 'https://claude.ai/code']]);

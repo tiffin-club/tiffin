@@ -6,6 +6,7 @@ import { invitePage } from '../connector/consent.js';
 import { audit } from '../admin/audit.js';
 import { visitsOn } from '../carried/visit.js';
 import { byItselfOn, onlyMe } from '../page/byitself.js';
+import { changesWait } from '../page/confirm.js';
 import { spinsBy } from '../page/door.js';
 import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
 
@@ -168,6 +169,8 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       ...(person && byItselfOn(env) ? { onlyMe: await onlyMe(db, person.id) } : {}),
       // Whether their new works open to spin-offs in the Lounge (src/page/door.ts).
       ...(person ? { spins: await spinsBy(db, person.id) } : {}),
+      // Whether a change an app sends to a work of theirs waits for their yes (src/page/confirm.ts).
+      ...(person ? { changesWait: await changesWait(db, person.id) } : {}),
     }, 200, minted);
   }
 

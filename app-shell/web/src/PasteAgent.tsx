@@ -160,9 +160,12 @@ export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, 
   const goes = (g: Goes): void => { void copySoon(Promise.resolve(line.text)).then((ok) => { if (!gone.current) setSaid(ok ? 'copied' : 'no'); }); opens(g); };
   /** Not copied, so nothing opens: they are back at the choice, with all of the line there. */
   const unsent = (): void => { later.current.forEach(clearTimeout); later.current = []; if (at.current) turn(null); setGives(null); slip.current?.getAnimations?.().forEach((x) => x.cancel()); requestAnimationFrame(refused); };
-  // Pressed before the cloth was there: its AI opens as long after as from here, and not before the line is copied.
-  const came0 = useRef(performance.now()), goes0 = useRef(first ?? null);
-  useEffect(() => { const g = goes0.current; if (!g || !copied) return; goes0.current = null; if (!copied.ok) return; later.current.push(window.setTimeout(() => { if (at.current === g && !gone.current) opens(g); }, Math.max(0, SLIP.ms + SLIP.hold - (performance.now() - came0.current)))); }, [copied]);
+  // Pressed before the cloth was there: its AI opens as long after as from here, and not before the line is copied. The wait is begun as the
+  // cloth comes, within that press: a tab asked for from a wait begun later is one nobody pressed for, and Safari keeps it shut.
+  const goes0 = useRef(first ?? null), due = useRef(false), is = useRef(copied); is.current = copied;
+  const goesFirst = (): void => { const g = goes0.current; if (!g || !due.current || !is.current) return; goes0.current = null; if (is.current.ok && at.current === g && !gone.current) opens(g); };
+  useLayoutEffect(() => { if (goes0.current) later.current.push(window.setTimeout(() => { due.current = true; goesFirst(); }, SLIP.ms + SLIP.hold)); }, []);
+  useEffect(goesFirst, [copied]);
   // Nothing was copied: it says so, and all of the line is there to be chosen by hand.
   const refused = (): void => { setSaid('no'); if (!fold.current?.offsetHeight) reads(true); };
   useEffect(() => { if (copied?.ok) setSaid('copied'); else if (copied) { if (at.current) unsent(); else refused(); } }, [copied]);
