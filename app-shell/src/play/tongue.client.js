@@ -54,6 +54,25 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     const w = [...filled(words.get(order[a]), k.nums, to).replace(PLACE, '')];
     return w.slice(0, Math.ceil(w.length * k.key.length / order[a].length)).join('') + end;
   }
+  /** A line that comes out of noise letter by letter, as long as it will be from the first: as much of its translation as there is of it, and the noise after. */
+  function decoded(t) {
+    const k = JOINED.test(t) && keyOf(t);
+    if (!k) return null;
+    order = order || [...words.keys()].sort();
+    let a = 0, b = order.length, best = 0, line = '', noise = '';
+    while (a < b) { const m = (a + b) >> 1; if (order[m] < k.key) a = m + 1; else b = m; }
+    // The lines that begin as it does stand to either side of it, those that go with it the longest first.
+    for (const by of [-1, 1]) for (let j = by < 0 ? a - 1 : a, i; order[j]; j += by) {
+      for (i = 0; i < order[j].length && order[j][i] === k.key[i]; ) i++;
+      if (i <= best || !JOINED.test(k.key.slice(0, i))) break;
+      const rest = rawOf({ key: k.key.slice(i), nums: k.nums }), left = order[j].slice(i), most = left.replace(PLACE, '0').length;
+      // Noise is no letter of the page's own tongue, and stands where such letters will.
+      if (JOINED.test(rest) || !JOINED.test(left) || (left.includes('{') ? rest.length < most : rest.length !== most)) continue;
+      best = i; line = order[j]; noise = rest;
+    }
+    const w = line && [...filled(words.get(line), k.nums, to).replace(PLACE, '')];
+    return w ? w.slice(0, Math.floor(w.length * best / line.length)).join('') + noise : null;
+  }
   /** What is written right before a node on its line, with no space between: its last letter as the page wrote it. */
   function lead(n) {
     let p = n.previousSibling;
@@ -223,7 +242,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     if (given.here && !p.closest(OWN) && sentenced(n)) return;
     if (letters(t).length === 1 && p.parentElement && (lettered(n) || inRun(n) || spelt(p))) return;
     let out = said(t);
-    if (out === null) out = typed(t, before);
+    if (out === null) out = typed(t, before) ?? decoded(t);
     if (out !== null && p.closest(OWN)) out = null;
     if (out !== null && SPACED && LETTER.test(t[0]) && LETTER.test(out[0])) { const l = lead(n); if (LETTER.test(l) && (JOINED.test(l) || JOINED.test(t[0]))) out = ' ' + out; }
     if (alone) last.set(p, { was: t, says: out === null ? n.data : out });
