@@ -1,4 +1,5 @@
 import { randomId } from '../account/google.js';
+import { held } from '../account/held.js';
 import { audit } from '../admin/audit.js';
 import { grant, nameOf, sha, type Keys, type Scope } from './oauth.js';
 
@@ -119,6 +120,8 @@ export async function takePair(request: Request, db: D1Database, audience: strin
   if (tried && tried.mine >= (tried.every >= SPACE ? 1 : CALLER)) return json({ error: 'temporarily_unavailable', reason: 'HELD', error_description: `Too many codes that tiffin never made came from your network. Wait ten minutes. ${ASK}` }, 429, { 'retry-after': String(WINDOW / 1000) });
   const hash = await sha(code);
   const p = await db.prepare('SELECT person_id, expires_at, used_at, replaced_at FROM app_pairs WHERE hash = ?').bind(hash).first<{ person_id: string; expires_at: number; used_at: number | null; replaced_at: number | null }>();
+  // The code of one work (src/carried/carried.ts), brought here by an agent that knows this address: told where it goes. It was no guess.
+  if (!p && !old && await held(db, 'carry:' + hash, now)) return json({ error: 'invalid_grant', reason: 'ONE_WORK', error_description: `That code is for one work and needs no connection. ${origin}/c/${shown(code)} says what is asked, and how to send it back.` }, 400);
   if (!p) return no(old ? 'EXPIRED' : 'UNKNOWN');
   const over = p.used_at !== null ? 'USED' : p.replaced_at !== null ? 'REPLACED' : p.expires_at <= now ? 'EXPIRED' : null;
   if (over) return no(over, p.person_id);
