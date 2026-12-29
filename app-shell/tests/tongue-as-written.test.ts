@@ -8,7 +8,7 @@ import { linkedOf } from '../web/src/reach.js';
 import { world } from './tongue-world.js';
 
 const { More } = (await import(/* @vite-ignore */ new URL('../web/src/More.tsx', import.meta.url).href)) as { More: (p: Record<string, unknown>) => null };
-interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true }
+interface Named { id: string; title: string; written?: string; subtitle?: string; tongue?: true; cover?: string }
 const { asWritten, playAsWritten, renamed, tongueNow } = (await import(/* @vite-ignore */ new URL('../web/src/tongue.ts', import.meta.url).href)) as { asWritten: () => boolean; playAsWritten: (on: boolean) => void; renamed: (list: Named[], read: Named[]) => Named[]; tongueNow: () => string | null };
 const { api, feed: listed } = (await import(/* @vite-ignore */ new URL('../web/src/api.ts', import.meta.url).href)) as { api: { lone: (id: string, key: string) => Promise<unknown> }; feed: (tab: string) => Promise<unknown> };
 const read = (f: string): string => readFileSync(new URL('../web/src/' + f, import.meta.url), 'utf8');
@@ -55,8 +55,8 @@ describe('works as they were written', () => {
     expect(read('App.tsx')).toMatch(/if \(!turner\.current\?\.tongue\(\)\) turner\.current\?\.fresh\(p\.id, versionOf\(p\) \?\? 0\);\n\s+nameBy\(namesNow\(\)\); nameAnew\(p\);/);
   });
   it('keep their place in every list, with their own names', () => {
-    const p = { id: 'a', title: '海女のひと息', written: '해녀의 한 숨', subtitle: '一日', tongue: true as const, likes: 3 };
-    expect(renamed([p, { id: 'b', title: 'Low tide' }], [{ id: 'a', title: '해녀의 한 숨', subtitle: '하루' }])).toEqual([{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', likes: 3 }, { id: 'b', title: 'Low tide' }]);
+    const p = { id: 'a', title: '海女のひと息', written: '해녀의 한 숨', subtitle: '一日', tongue: true as const, cover: '/front.jpg?hl=ja', likes: 3 };
+    expect(renamed([p, { id: 'b', title: 'Low tide' }], [{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', cover: '/front.jpg' }])).toEqual([{ id: 'a', title: '해녀의 한 숨', subtitle: '하루', cover: '/front.jpg', likes: 3 }, { id: 'b', title: 'Low tide' }]);
   });
 });
 

@@ -124,6 +124,7 @@ _Avoid_: inbox, saved items
 **Translation**:
 A work's words as somebody reads them in their own tongue. The agent that made the work sends them with it, or after (`translations` on publish_page and update_page, src/tongue/sent.ts): the work's own lines, and what each is in another tongue. tiffin keeps them beside the work and puts them over its own as it plays, so one link opens in its viewer's tongue at once, in every browser, and tiffin asks no model for it. They pass the checks the work's own words pass.
 A tongue is shown while no more than one line in five has no words in it: below that the work plays as it was written, whole. They follow it line by line as it changes, a number in a line being a place, and come back with an earlier version; the agent is told the lines that have none.
+Its first screen, which stands in its place until it has drawn, is shot with those words over it too (src/tongue/front.ts): as they are sent, or as the first person opens it in that tongue. It is its cover for who reads that tongue, in the Lounge and on its link, with its name in the tab. A picture its maker chose is one for all, and so is what another site shows of the link.
 A tongue nobody sent is the viewer's own browser's to translate.
 A work in a frame is out of its reach, so as it plays it tells the app its lines, and what the browser makes of them is put over its own (web/src/translator.ts).
 A browser does it in one of two ways, and a work takes the one that is there first. Its title and its one line follow too.

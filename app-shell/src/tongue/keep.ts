@@ -1,4 +1,4 @@
-import { filesOf } from '../page/covers.js';
+import { COVER_NAME, filesOf } from '../page/covers.js';
 import { REPORTED_CHILD } from '../page/report.js';
 import { withInitialData } from '../page/bundle.js';
 import type { Given } from '../play/tongue.js';
@@ -24,10 +24,13 @@ import { isTongue, needs, speechOf, type Speech, type Tongue } from './which.js'
  * reads the rows, so a word lost is only later. A changed page keeps the translations it had, string by string, and only
  * the strings that are new to it are asked for.
  */
-export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg>; /** Work that goes on after the answer (src/app.ts). */ WAIT?: (p: Promise<unknown>) => void }
+export interface WordsEnv extends MeterEnv, EngineEnv { R2?: R2Bucket; WORDS?: Queue<WordsMsg | FrontMsg>; /** Work that goes on after the answer (src/app.ts). */ WAIT?: (p: Promise<unknown>) => void }
 /** The queue's word: this page now, in the tongue it was opened in; with none, in those its row still waits for. */
 export interface WordsMsg { readonly words: string; readonly to?: Tongue }
 export const isWords = (m: unknown): m is WordsMsg => typeof m === 'object' && m !== null && typeof (m as WordsMsg).words === 'string';
+/** The queue's word: this page's first screen, shot in this tongue (front.ts). */
+export interface FrontMsg { readonly front: string; readonly to: Tongue }
+export const isFront = (m: unknown): m is FrontMsg => typeof m === 'object' && m !== null && typeof (m as FrontMsg).front === 'string' && isTongue((m as FrontMsg).to);
 /** Where translations are made: tiffin is told to, and has a key. Everywhere else nothing is asked for, and nothing else changes. */
 export const wordsMade = (env: WordsEnv): boolean => Boolean(env.TRANSLATES === 'on' && (env.OPENROUTER_API_KEY || env.ANTHROPIC_API_KEY) && env.DB && env.R2);
 
@@ -35,13 +38,15 @@ export const wordsMade = (env: WordsEnv): boolean => Boolean(env.TRANSLATES === 
 export const wordsAt = (page: string): string => `tongues/${page}/`;
 const gatheredAt = (page: string): string => wordsAt(page) + 'words.json';
 export const tongueAt = (page: string, to: Tongue): string => `${wordsAt(page)}${to}.json`;
+/** Its first screen in that tongue (front.ts), beside its words there. */
+export const frontAt = (page: string, to: Tongue): string => `${wordsAt(page)}${to}.jpg`;
 
 /** What a work says, read once a version. `heard`: it was played too. */
 interface Gathered { version: number; engine: string; heard: boolean; speech: Speech; keys: string[]; nums: Record<string, string[]> }
 /** One tongue of a work: each string by its key, '' where it stands as it is. `own`: those of them its maker sent (sent.ts), which no engine puts anew. */
 export interface Dictionary { engine: string; words: Record<string, string>; own?: Record<string, string> }
-/** What the row says there is in a tongue: how many strings, and the work's own name and line. */
-export interface Made { n: number; title?: string; subtitle?: string }
+/** What the row says there is in a tongue: how many strings, and the work's own name and line. `front`: 1 where its first screen is kept in it (front.ts), 0 where there is none to keep; not said until it is known, and again once the words change. */
+export interface Made { n: number; title?: string; subtitle?: string; front?: 0 | 1 }
 
 /** How long one go holds its page, the waits before a page is tried again, and how often one is played that no box could play. */
 export const HOLD_MS = 15 * 60_000, RETRY_MS = [60_000, 10 * 60_000, 3600_000, 6 * 3600_000, 24 * 3600_000] as const, PLAYS = 4;
@@ -226,13 +231,29 @@ export const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen
 export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now(), here = false): Promise<Given | null> {
   if (!to || !env.DB || !env.R2 || !readsIt(page, viewer, k)) return null;
   const [row, kept] = await Promise.all([
-    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AS now, w.engine = ?2 AS fresh, w.state, w.next_at, w.made FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ now: number; fresh: number; state: string; next_at: number | null; made: string }>(),
+    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AS now, w.engine = ?2 AS fresh, w.state, w.next_at, w.made, w.at FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ now: number; fresh: number; state: string; next_at: number | null; made: string; at: number }>(),
     jsonOf<Dictionary>(env.R2, tongueAt(page.id, to)),
   ]);
-  const whole = Boolean(row?.now && (JSON.parse(row.made) as MadeBy)[to]), wait = wordsMade(env) && !(whole && row!.fresh);
+  const has = row?.now ? (JSON.parse(row.made) as MadeBy)[to] : undefined, whole = Boolean(has), wait = wordsMade(env) && !(whole && row!.fresh);
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
-  const words = whole || wait ? Object.fromEntries(Object.entries(kept?.words ?? {}).filter(([, w]) => w)) : {};
+  const words = whole || wait ? saidIn(kept) : {};
+  // The first to open it in this tongue has its picture shot in it, for whoever comes next.
+  if (!wait && has?.n && has.front === undefined) { const asked = askFront(env, page.id, to, row!.at, now); if (env.WAIT) env.WAIT(asked); else await asked; }
   return wait || Object.keys(words).length ? { to, words, wait } : here ? { to, words: {}, wait: false, here: true } : null;
+}
+
+/** The strings of a tongue that are put over the work's own. */
+export const saidIn = (d: Dictionary | null): Record<string, string> => Object.fromEntries(Object.entries(d?.words ?? {}).filter(([, w]) => w));
+
+/** For how long nobody asks again for a picture that was asked for: the queue tries it again by itself meanwhile. */
+export const FRONT_ASKED_MS = 10 * 60_000;
+/** Asks for a page's first screen in a tongue (front.ts): once for the words it has there (`at`, page_words.at), however many open it meanwhile. */
+export async function askFront(env: WordsEnv, page: string, to: Tongue, at: number, now = Date.now()): Promise<void> {
+  if (!env.DB || !env.WORDS || !env.CSIDE) return;
+  try {
+    const first = await env.DB.prepare("INSERT INTO held (key, value, expires_at) VALUES (?1, '1', ?2) ON CONFLICT(key) DO UPDATE SET expires_at = ?2 WHERE held.expires_at < ?3 RETURNING key").bind(`front:${page}:${to}:${at}`, now + FRONT_ASKED_MS, now).first();
+    if (first) await env.WORDS.send({ front: page, to });
+  } catch (e) { console.error(JSON.stringify({ level: 'warn', event: 'front.send_down', page, message: e instanceof Error ? e.message.slice(0, 200) : 'unknown' })); }
 }
 
 /** The Lounge's works that have words kept in this tongue. */
@@ -240,12 +261,19 @@ export async function keptIn(db: D1Database, to: Tongue): Promise<Set<string>> {
   return new Set((await db.prepare(`SELECT w.page_id AS id FROM page_words w JOIN pages p ON p.id = w.page_id WHERE p.lounge_at IS NOT NULL AND json_extract(w.made, ?) > 0 AND w.version = ${VERSION('w.page_id')}`).bind(`$."${to}".n`).all<{ id: string }>()).results.map((r) => r.id));
 }
 
-/** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`), and whether any words of the work are in it (`tongue`): what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
-export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string; tongue?: true }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
-  const ids = to ? pages.filter((p) => !p.key).map((p) => p.id) : [], parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
+/** What there is of these works in a tongue, by id; nothing for one whose words are of an earlier version. */
+export async function madeIn(db: D1Database, ids: readonly string[], to: Tongue): Promise<Map<string, Made>> {
+  const parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
   const rows = (await Promise.all(parts.map(async (part) => (await db.prepare(`SELECT w.page_id AS id, json_extract(w.made, ?) AS made FROM page_words w WHERE w.page_id IN (${part.map(() => '?').join(',')}) AND w.version = ${VERSION('w.page_id')}`).bind(`$."${to}"`, ...part).all<{ id: string; made: string | null }>()).results))).flat();
-  const names = new Map(rows.map((r) => [r.id, r.made ? JSON.parse(r.made) as Made : null]));
-  return pages.map((p) => { const n = names.get(p.id); return n?.n ? { ...p, tongue: true as const, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}) } : p; });
+  return new Map(rows.flatMap((r) => { const m = r.made ? JSON.parse(r.made) as Made : null; return m?.n ? [[r.id, m] as const] : []; }));
+}
+/** The address of tiffin's own shot of a page (covers.ts) with this tongue asked for; a picture its maker chose is one for all. */
+const coverIn = (cover: string, to: Tongue): string => (cover.endsWith('/' + COVER_NAME) ? `${cover}?hl=${to}` : cover);
+/** Works' names and their one lines as this tongue has them, each with its own name beside it (`written`), whether any words of the work are in it (`tongue`), and its picture where that is kept in it: what the app tells the work, and what is found by. One held by its key is its maker's, as they made it. */
+export async function inTongue<P extends { id: string; title: string; subtitle?: string; key?: string; written?: string; tongue?: true; cover?: string }>(db: D1Database, pages: readonly P[], to: Tongue | null): Promise<P[]> {
+  if (!to) return [...pages];
+  const made = await madeIn(db, pages.filter((p) => !p.key).map((p) => p.id), to);
+  return pages.map((p) => { const n = made.get(p.id); return n ? { ...p, tongue: true as const, ...(n.title ? { title: n.title, written: p.title } : {}), ...(n.subtitle ? { subtitle: n.subtitle } : {}), ...(n.front && p.cover ? { cover: coverIn(p.cover, to) } : {}) } : p; });
 }
 
 /** Sends the queue's word, where there is a queue; whoever opens the page next asks again. */

@@ -10,7 +10,8 @@ import { isView, keepViews, type ViewMsg } from './page/views.js';
 import { THREE_DIR } from './play/three.js';
 import { once } from './run/lease.js';
 import { settle } from './run/retry.js';
-import { isWords, makeWords, readsIt, wordsDue, type WordsMsg } from './tongue/keep.js';
+import { shootFront } from './tongue/front.js';
+import { isFront, isWords, makeWords, readsIt, wordsDue, type FrontMsg, type WordsMsg } from './tongue/keep.js';
 import { linkIn, loungeIn, saying } from './tongue/shown.js';
 import type { EngineEnv } from './tongue/translate.js';
 import { isTongue, tongueWanted, type Tongue } from './tongue/which.js';
@@ -78,10 +79,10 @@ const HSTS = { 'strict-transport-security': 'max-age=31536000; includeSubDomains
 const PUBLIC = { ...HSTS, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()' };
 
 /** What the queues carry. */
-type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg | WordsMsg;
+type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg | WordsMsg | FrontMsg;
 
 /** What the worker is given. Production sets none of the staging names. */
-export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv { /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
+export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv { /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg | FrontMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
 /** A static file of the app with the public hardening; the hashed build files are kept for a year. */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
@@ -258,6 +259,8 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
         if (isGo(m.body)) { const page = m.body.go; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { go: page }, async () => { await goNow(env, page); }); continue; }
         // A work's words, put into the tongue somebody opened it in; its row is the truth, and the clock reads it too.
         if (isWords(m.body)) { const { words: page, to } = m.body; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { words: page }, async () => { await makeWords(env, page, isTongue(to) ? to : undefined); }); continue; }
+        // A work's first screen in a tongue it has words in (src/tongue/front.ts).
+        if (isFront(m.body)) { const { front: page, to } = m.body; await settle({ body: m.body, attempts: m.attempts, ack: () => m.ack(), retry: (o) => m.retry(o) }, { front: page }, async () => { const went = await shootFront(env, page, to); if (went !== 'idle') console.log(JSON.stringify({ event: 'front', page, to, went })); }); continue; }
         if (isView(m.body)) { m.ack(); continue; } // no database here
         if (more.run) { await more.run(env, m as Message<RunMsg>); continue; }
         // A run asked for where nothing makes them.

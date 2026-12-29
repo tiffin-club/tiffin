@@ -1,5 +1,5 @@
 import { loungePages } from '../page/bundle.js';
-import { inTongue, keptIn } from './keep.js';
+import { keptIn, madeIn } from './keep.js';
 import { namedIn, type Tongue } from './which.js';
 
 /*
@@ -35,17 +35,21 @@ export async function loungeIn(db: D1Database, to: Tongue, place: string, since:
 
 /** The start of a work's html, which says its tongue. */
 const START = 2048;
-/** The tongue the page of a work's link says it is in to a viewer of `to`; none where the work has words kept in that tongue. What it takes is asked for at once, beside the work's own row, and said of the work once that is read. */
-export function linkIn(db: D1Database, r2: R2Bucket | undefined, id: string, to: Tongue): (work: { title: string; subtitle: string | null }) => Promise<Tongue | null> {
+/** What a work's link tells a viewer of `to` before the app is there. */
+export interface Told { /** The tongue the page says it is in; null where the work has words kept in theirs. */ says: Tongue | null; /** Its name in theirs. */ title?: string; /** Theirs, where its first screen is kept in it (front.ts). */ front?: Tongue }
+/** What the page of a work's link says to a viewer of `to`. What it takes is asked for at once, beside the work's own row, and said of the work once that is read. */
+export function linkIn(db: D1Database, r2: R2Bucket | undefined, id: string, to: Tongue): (work: { title: string; subtitle: string | null }) => Promise<Told | null> {
   const asked = Promise.all([
-    inTongue(db, [{ id, title: '' } as { id: string; title: string; tongue?: true }], to).then(([p]) => p!.tongue === true),
+    madeIn(db, [id], to).then((made) => made.get(id)),
     r2?.get(`pages/${id}/index.html`, { range: { offset: 0, length: START } }).then((o) => o?.text()).then((html) => /<html\b[^>]*\slang\s*=\s*["']?([\w-]+)/i.exec(html ?? '')?.[1] ?? null) ?? null,
   ]).catch(() => null);
   return async (work) => {
     const got = await asked;
-    if (!got || got[0]) return null;
+    if (!got) return null;
+    const [made] = got;
+    if (made) return { says: null, ...(made.title ? { title: made.title } : {}), ...(made.front ? { front: to } : {}) };
     // A name in Latin letters may stand on a work in any tongue.
     const by = namedIn([work.title, work.subtitle ?? '']), from = by === 'en' ? namedIn([work.title], got[1]) : by;
-    return from === to ? null : from;
+    return { says: from === to ? null : from };
   };
 }
