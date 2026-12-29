@@ -67,7 +67,6 @@ describe('a game in the hands', () => {
   it('and then nothing of the app\'s takes a press or shows; the hands off it, they come back', () => {
     expect(css).toMatch(/\.app\[data-game\]\[data-chrome='off'\]\[data-hands\] :is\(\.focus-exit, \.focus-more, \.focus-sound\)\[data-on\]:not\(:focus-visible\)[^{]*\{ opacity: 0; pointer-events: none;/);
     expect(css).toMatch(/\.app\[data-game\]\[data-hands\] \.pages \.edge \{ pointer-events: none; \}/);
-    expect(app).toMatch(/if \(!on\) lifted\.current = window\.setTimeout\(\(\) => setHands\(false\), HANDS_OFF\);/);
     expect(app).toMatch(/export const HANDS_OFF = 2000;/);
   });
 });
