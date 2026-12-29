@@ -15,7 +15,7 @@ const place = (more: Record<string, unknown> = {}) => {
   const w = world({ phone: 1000, rest: 1000 }, { ...SECRET, ...more });
   let n = 0;
   const up = async (args: Record<string, unknown> = {}, body = `tide ${++n}`) => {
-    const r = (await w.call('publish_page', { subject: 'Tides', title: `Tides ${++n}`, html: html(body), model: 'claude-opus-5-6', ...args })).out.content[0]!.text, id = /id: (pg_[a-z0-9]+)/.exec(r)![1]!;
+    const r = (await w.call('publish_page', { subject: 'Tides', title: `Tides ${++n}`, html: html(body), model: 'unknown', ...args })).out.content[0]!.text, id = /id: (pg_[a-z0-9]+)/.exec(r)![1]!;
     const row = w.raw.prepare('SELECT remix_ok AS ok, remix_asked_at IS NOT NULL AS said FROM pages WHERE id = ?').get(id) as { ok: number; said: number };
     return { id, remix: /^remix: (on|off)/m.exec(r)?.[1], who: /^remix: on — (.*?) may/m.exec(r)?.[1], key: /[?&]k=([^\s&]+)/.exec(r)?.[1] ?? null, ...row };
   };
