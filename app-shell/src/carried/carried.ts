@@ -17,7 +17,8 @@ import { rowOf } from '../page/bundle.js';
 import { PAGE_HTML_MAX } from '../page/limits.js';
 import { sourceHtml } from '../page/source.js';
 import { readUpTo } from '../safety/get.js';
-import { isVisit, keeps, visitOf, visits, visitsOn } from './visit.js';
+import { keeps } from './keeps.js';
+import { isVisit, visitOf, visits, visitsOn } from './visit.js';
 
 /** How long a line waits to be taken, how long its AI may be at it once it is, and how long what came of it is told. */
 const TAKE_S = 5 * 60, WORK_S = 24 * 3600, TOLD_S = 7 * 86_400;
@@ -82,7 +83,8 @@ async function comes(env: Env, key: string, was: Carry, request: Request): Promi
     const ok = (more: object = {}): Response => json({ ok: true, ...more, plays: 'in the tab your person came from', ...(isVisit(c.person) ? { next: 'Tell them it plays there, and is theirs once they press Keep. While it is not kept, send it again to the same address as often as they ask for more.' } : {}) });
     if (c.made?.sha === h) return ok({ again: true });
     if (c.made && !isVisit(c.person)) return no('USED');
-    const call = async (tool: 'publish_page' | 'update_page', args: object): Promise<Sent> => await pageCall(env, c.person, 'app:' + c.app, tool, { html, ...args }, fetch, undefined, false) as Sent;
+    // A draft is read by the gate, and played by tiffin's own browser once it is kept.
+    const as = isVisit(c.person) ? { ...env, CSIDE: undefined } : env, call = async (tool: 'publish_page' | 'update_page', args: object): Promise<Sent> => await pageCall(as, c.person, 'app:' + c.app, tool, { html, ...args }, fetch, undefined, false) as Sent;
     let r: Sent;
     if (c.made) r = await call('update_page', { id: c.made.page, change_description: said ?? `Another version from ${c.app}` });
     else {

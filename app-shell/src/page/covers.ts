@@ -6,6 +6,7 @@
  * fails is left for a week, not tried every tick, and a page whose shot failed twice is not tried by the clock again
  * (issue #546: retries kept the box up). Dropping its held rows (`cover:` and `cover-fails:` + its id) tries it again.
  */
+import { NO_DRAFT } from '../carried/visit.js';
 import { nextAsset } from './next.js';
 import { drop, held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
@@ -115,7 +116,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   let stop = false;
   // A person's pages before a test person's (TEST_DOMAIN): the release's runs upload the same fixtures many times a day,
   // and newest first gave them the covers' share before anyone's own pages (staging 12-21: 53 of them ahead of 29).
-  const rows = (await db.prepare("SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?)) AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC").bind(...OLD_COVERS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
+  const rows = (await db.prepare(`SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?)) AND ${NO_DRAFT} AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC`).bind(...OLD_COVERS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }

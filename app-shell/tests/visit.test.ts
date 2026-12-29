@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { carried } from '../src/carried/carried.js';
-import { NAMES, visitsDue } from '../src/carried/visit.js';
+import { NAMES, visitsDue } from '../src/carried/keeps.js';
+import { coverMissing } from '../src/page/covers.js';
 import { linkKey } from '../src/page/link.js';
 import { d1 } from './d1.js';
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
@@ -69,6 +70,12 @@ describe('a visit', () => {
     expect(await visitsDue(env)).toBe(1);
     expect([page(w, v.made), files(), page(w, u.made)?.link_gen]).toEqual([undefined, 0, -1]);
     for (const [t, c] of NAMES) expect((w.raw.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE ${c} LIKE 'v\\_%' ESCAPE '\\'`).get() as { n: number }).n, `${t}.${c}`).toBe(['pages', 'tracks', 'asks'].includes(t) && c !== 'shown_to' ? 1 : 0);
+  });
+  it('wakes no browser of tiffin\'s until it is kept', async () => {
+    const w = place(), of = await work(w), box = (w.env as unknown as { CSIDE: { fetch: (u: string, i: { body: string }) => Promise<Response> } }).CSIDE; w.raw.prepare("UPDATE pages SET cover = 'x.jpg' WHERE id = ?").run(of);
+    let plays = 0; Object.assign(w.env, { CSIDE: { fetch: (...a: Parameters<typeof box.fetch>) => { plays++; return box.fetch(...a); } } });
+    const v = await visited(w, of); await w.timed(() => coverMissing(w.env as unknown as { DB: D1Database; R2: R2Bucket }, 20, Date.now() + DAY)); expect(plays).toBe(0);
+    const me = signed(w, 'g_2'); await Promise.all(signing); await keep(w, `${v.cookie}; ${me}`); await w.rest(); expect(plays).toBeGreaterThan(0);
   });
   it('one that asks for more has seven days from then', async () => {
     const w = place(), of = await work(w), v = await visited(w, of);

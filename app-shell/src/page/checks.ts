@@ -1,3 +1,4 @@
+import { NO_DRAFT } from '../carried/visit.js';
 import type { DeviceKind, Devices, Mark } from '../make/devices.js';
 import { played, type Played } from '../make/inspect.js';
 import { verdictOf } from '../make/verdict.js';
@@ -228,7 +229,7 @@ export async function checksDue(env: ChecksEnv, n = env.LOOKS ? SENT_PER_TICK : 
   if (env.LOOKS) {
     for (const r of rows.slice(0, n)) await sendLook(env, r.id, 0);
     // With room left, pages kept unplayed before there was a row to wait in are looked at too, the Lounge's first. What is found takes none of them down.
-    if (rows.length < n) for (const { id } of (await env.DB.prepare('SELECT p.id FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE m.unchecked = 1 AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = p.id) ORDER BY p.lounge_at IS NULL, p.made_at DESC LIMIT ?').bind(OLD_PER_TICK).all<{ id: string }>()).results ?? []) {
+    if (rows.length < n) for (const { id } of (await env.DB.prepare(`SELECT p.id FROM page_meta m JOIN pages p ON p.id = m.page_id WHERE m.unchecked = 1 AND ${NO_DRAFT} AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = p.id) ORDER BY p.lounge_at IS NULL, p.made_at DESC LIMIT ?`).bind(OLD_PER_TICK).all<{ id: string }>()).results ?? []) {
       await askCheck(env.DB, id, { free: true }, now);
       await sendLook(env, id, 0);
     }
