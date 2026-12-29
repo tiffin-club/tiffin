@@ -85,6 +85,15 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
     expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is set smaller where a line that changes in its place is cut then, and is the page\'s own size again for one that is not', async () => {
+    const words = { 시작: 'Go', '다시 시작': 'Start it again', 흐름: 'It flows' }, box = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;width:84px;margin:40px';
+    const at = async (say: string[], ms: number): Promise<number[]> => (await lines(words, `<p id=p data-t style="${box}"></p><script>const say=${JSON.stringify(say)};p.textContent=say[0];say.slice(1).forEach((s,i)=>setTimeout(()=>{p.textContent=s},600*(i+1)))</script>`, { ms }))[0]!;
+    const long = await at(['시작', '다시 시작'], 1400);
+    expect(long[1]).toBeLessThanOrEqual(125); expect(long[2]).toBeLessThan(16); expect(long[2]).toBeGreaterThanOrEqual(9.6);
+    expect((await at(['시작', '다시 시작', '흐름'], 2000))[2]).toBe(16);
+    // However often it has been cut before.
+    expect((await at(['시작', '다시 시작', '시작', '다시 시작', '시작', '다시 시작', '시작', '다시 시작'], 5000))[2]).toBe(long[2]);
+  });
   it('is set anew in one go, and only where it has come to stand otherwise, so it is never seen going back and forth', async () => {
     const seen = async (then: string): Promise<number[]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><h1 style="font-size:40px;white-space:nowrap;margin:20px;width:max-content">검은 수확</h1>
       <script>const h=document.querySelector('h1');window.seen=[];(function on(){const px=Math.round(parseFloat(getComputedStyle(h).fontSize)*10)/10;if(seen[seen.length-1]!==px)seen.push(px);requestAnimationFrame(on)})();setTimeout(()=>{${then}},500)</script>`,
