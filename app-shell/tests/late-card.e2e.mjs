@@ -39,8 +39,10 @@ async function open(look, late) {
     const say = WebGL2RenderingContext.prototype.getParameter, ask = HTMLCanvasElement.prototype.getContext;
     WebGL2RenderingContext.prototype.getParameter = function (k) { const v = say.call(this, k); return typeof v === 'string' && /swiftshader/i.test(v) ? 'A graphics card' : v; };
     HTMLCanvasElement.prototype.getContext = function (t, o) { return ask.call(this, t, o && { ...o, failIfMajorPerformanceCaveat: false }); };
-    // How long a picture takes is not waited out: a machine too slow to move them has them stand still.
-    WebGL2RenderingContext.prototype.readPixels = () => undefined;
+    // A machine too slow to move them has them stand still, and this one may be: a picture took no time (draw.ts `time` reads a point of it, then the clock).
+    const clock = performance.now.bind(performance); let last = 0, timed = false;
+    performance.now = () => { if (timed) { timed = false; return last; } return (last = clock()); };
+    WebGL2RenderingContext.prototype.readPixels = () => { timed = true; };
     // How often anything is drawn into a card.
     const put = CanvasRenderingContext2D.prototype.drawImage; window.put = 0;
     CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas.parentElement?.className === 'waits') window.put++; return put.apply(this, a); };

@@ -10,7 +10,7 @@ import { held, hold } from '../account/held.js';
 import { frontOf } from '../make/critic.js';
 import type { LookFile } from '../make/box.js';
 import { DARK_NAME } from './shots.js';
-import { COVER_MS, COVER_NAME, filesOf, inFocusBox, SETTLED_MS, type CoversEnv } from './covers.js';
+import { boxFailed, boxPlayed, COVER_MS, COVER_NAME, filesOf, inFocusBox, SETTLED_MS, type CoversEnv } from './covers.js';
 
 /** Pages looked at in one tick, and shot at most: most follow no phone and cost a read. */
 export const LOOKED_PER_TICK = 60, DARK_PER_TICK = 6;
@@ -51,11 +51,11 @@ export async function darkMissing(env: CoversEnv, n = DARK_PER_TICK, now = Date.
     let got: 'shot' | 'same' | 'failed' = 'failed';
     try { got = await darkFront(env, id, updated_at); } catch (e) {
       out.down = (e as Error).message;
-      // Only a page the box began and did not finish is the page's own fault; a box that is down stops the tick.
-      if (!/timeout/i.test(out.down)) break;
+      // Only a page the box began and did not finish is the page's own fault; a box that is down stops the tick, and the
+      // page it failed waits (boxFailed) rather than waking a box again at the next tick.
+      if (!/timeout/i.test(out.down)) { await boxFailed(db, id, 'dark:' + id, now); break; }
     }
-    if (got === 'shot') out.shot.push(id);
-    if (got !== 'failed') continue;
+    if (got !== 'failed') { if (got === 'shot') out.shot.push(id); await boxPlayed(db, id); continue; }
     out.failed.push(id);
     // Tried once more a day later, then left with its one shot until it changes.
     if ((await held<number>(db, 'dark-failed:' + id, now)) !== null) await db.prepare('UPDATE pages SET dark_at = ? WHERE id = ? AND updated_at = ?').bind(updated_at, id, updated_at).run();

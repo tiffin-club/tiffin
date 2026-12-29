@@ -85,6 +85,15 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // What the page's own box cuts of its own words, and what no size it may have would bring back, stand as they are.
     expect((await at(`<p data-t style="${box};width:20px">시점</p><p data-t style="${box};width:60px">흐름</p>`)).map((r) => r[2])).toEqual([16, 16]);
   });
+  it('is set smaller where a line that changes in its place is cut then, and is the page\'s own size again for one that is not', async () => {
+    const words = { 시작: 'Go', '다시 시작': 'Start it again', 흐름: 'It flows' }, box = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;width:84px;margin:40px';
+    const at = async (say: string[], ms: number): Promise<number[]> => (await lines(words, `<p id=p data-t style="${box}"></p><script>const say=${JSON.stringify(say)};p.textContent=say[0];say.slice(1).forEach((s,i)=>setTimeout(()=>{p.textContent=s},600*(i+1)))</script>`, { ms }))[0]!;
+    const long = await at(['시작', '다시 시작'], 1400);
+    expect(long[1]).toBeLessThanOrEqual(125); expect(long[2]).toBeLessThan(16); expect(long[2]).toBeGreaterThanOrEqual(9.6);
+    expect((await at(['시작', '다시 시작', '흐름'], 2000))[2]).toBe(16);
+    // However often it has been cut before.
+    expect((await at(['시작', '다시 시작', '시작', '다시 시작', '시작', '다시 시작', '시작', '다시 시작'], 5000))[2]).toBe(long[2]);
+  });
   it('is set anew in one go, and only where it has come to stand otherwise, so it is never seen going back and forth', async () => {
     const seen = async (then: string): Promise<number[]> => JSON.parse(await played(`<style>body{margin:0;font-family:sans-serif}</style><h1 style="font-size:40px;white-space:nowrap;margin:20px;width:max-content">검은 수확</h1>
       <script>const h=document.querySelector('h1');window.seen=[];(function on(){const px=Math.round(parseFloat(getComputedStyle(h).fontSize)*10)/10;if(seen[seen.length-1]!==px)seen.push(px);requestAnimationFrame(on)})();setTimeout(()=>{${then}},500)</script>`,
@@ -104,6 +113,9 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // Labels hung over the points of a line, each as wide as its words.
     const hung = await at(`<div style="position:relative;margin:40px 20px">${['시점', '흰 돌', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${40 + i * 72}px;transform:translateX(-50%);white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div>`);
     expect(hung[0]![1]!).toBeLessThan(hung[1]![0]!); expect(hung[1]![1]!).toBeLessThan(hung[2]![0]!);
+    // Two that touch read as one word: each is as far from the other as it may be, and no smaller than that takes.
+    const touch = await at(`<div style="position:relative;margin:40px 20px">${['시점', '빈방'].map((t, i) => `<button data-t style="position:absolute;left:${i ? 'calc(var(--w) + 1px)' : 0};white-space:nowrap;font-size:16px;padding:0;border:0">${t}</button>`).join('')}</div><script>const b=document.createElement('button');b.style.cssText='position:absolute;visibility:hidden;white-space:nowrap;font-size:16px;padding:0;border:0';b.textContent='Point of view';document.body.append(b);document.body.style.setProperty('--w',b.getBoundingClientRect().width+'px');b.remove()</script>`);
+    expect(touch[1]![0]! - touch[0]![1]!).toBeGreaterThanOrEqual(2); expect(touch[0]![2]).toBeLessThan(16); expect(touch[0]![2]).toBeGreaterThan(14);
     // One that runs out into nothing, one that is no control's, and words the page itself has over each other, stand as they are.
     expect((await at(`<p data-t style="width:40px;white-space:nowrap;font-size:16px;margin:40px 20px">시점</p>`))[0]![2]).toBe(16);
     expect((await at(row('시점', '흰 돌', '빈방').replace(/button/g, 'span'))).map((r) => r[2])).toEqual([16, 16, 16]);
@@ -145,6 +157,26 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     // Letters that are no lines are not read as if they were.
     expect(await played(`<div>${[...'가나오름다라마바사아자차카타'].map((c) => `<b>${c}</b>`).join('')}</div>`, TEXT, { words })).toBe('가나오름다라마바사아자차카타');
   });
+  it('has the letters of such a line side by side as in a word, whether the page sets each by its middle or its edge, and shows it at once or later', async () => {
+    const LINES = ['옹기 뚜껑', '빗방울 자리'], words = { '옹기 뚜껑': 'Onggi Lid', '빗방울 자리': 'A seat for rain' };
+    const build = (by: string, later: boolean, pitch = 0): string => `<div id="w"></div><script>const m=document.createElement('canvas').getContext('2d');m.font='40px serif';${JSON.stringify(LINES)}.forEach((s,i)=>{let x=30;[...s].forEach((ch)=>{const e=document.createElement('span'),wide=${pitch}||m.measureText(ch).width;e.textContent=ch;e.dataset.l=i;e.style.cssText='position:absolute;left:0;top:0;white-space:pre;font:40px/1 serif;transform:translate('+(x+${by === '-50%' ? 'wide/2' : 0})+'px,'+(i*60)+'px) translate(${by},0)${later ? ';display:none' : ''}';x+=wide;w.append(e)})});${later ? "setTimeout(()=>document.querySelectorAll('span').forEach((e)=>{e.style.display='block'}),120)" : ''}</script>`;
+    const set = async (body: string): Promise<[number, number, string][][]> => JSON.parse(await played(body, 'JSON.stringify([0,1].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].filter((e)=>e.textContent.trim()).map((e)=>{const r=e.getBoundingClientRect();return [r.left,r.right,e.style.marginLeft]})))', { words }, { ms: 600 }) as string);
+    // Beside the one before it, or a space from it.
+    for (const [by, later] of [['-50%', true], ['-50%', false], ['0', false]] as const) {
+      for (const line of await set(build(by, later))) line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 3 || Math.abs(gap - 10) < 3, `${by} ${later} ${JSON.stringify(line)}`).toBe(true); });
+    }
+    // On a curve, each turned where it stands: large letters are further apart at their middle than at their foot, and one of another typeface is taller.
+    const ring = `<div id="w"></div><script>const m=document.createElement('canvas').getContext('2d');m.font='60px serif';${JSON.stringify(LINES)}.forEach((s,l)=>{const all=[...s],room=all.map((c)=>m.measureText(c).width*1.04),of=room.reduce((a,b)=>a+b);let x=0;all.forEach((c,i)=>{const e=document.createElement('span'),turn=(x+room[i]/2-of/2)/250;x+=room[i];e.textContent=c;e.dataset.l=l;e.style.cssText='position:absolute;left:0;top:0;white-space:pre;font:60px/'+(i?1:1.4)+' serif;transform-origin:50% 60px;transform:translate('+(195+250*Math.sin(turn)-room[i]/2)+'px,'+(360+l*90-250*Math.cos(turn))+'px) rotate('+turn+'rad)';w.append(e)})})</script>`;
+    for (const line of JSON.parse(await played(ring, 'JSON.stringify([0,1].map((i)=>[...document.querySelectorAll(`[data-l="${i}"]`)].filter((e)=>e.textContent.trim()).map((e)=>{const at=new DOMMatrix(getComputedStyle(e).transform).e+parseFloat(getComputedStyle(e).marginLeft);return [at,at+e.offsetWidth,e.style.marginLeft]})))', { words }, { ms: 600 }) as string) as [number, number, string][][]) {
+      expect(line.every((l) => l[2]), JSON.stringify(line)).toBe(true);
+      line.slice(1).forEach(([left], i) => { const gap = left - line[i]![1]; expect(Math.abs(gap) < 8 || Math.abs(gap - 15) < 8, JSON.stringify(line)).toBe(true); });
+    }
+    // A little further apart than the letters are: what comes in their places is one word yet, its parts no further from each other.
+    const wide = (await set(build('0', false).replaceAll('x+=wide', 'x+=wide*1.08'))).map((line) => line.slice(1).map(([left], i) => left - line[i]![1]));
+    for (const gaps of wide) for (const gap of gaps) expect(Math.abs(gap) < 1.6 || Math.abs(gap - 10) < 1.6, JSON.stringify(wide)).toBe(true);
+    // Where the page gives every letter the same room, a space too, each stays where the page put it.
+    expect((await set(build('-50%', false, 40))).flat().map((l) => l[2]).join('')).toBe('');
+  });
   it('is text and never markup', async () => {
     expect(await played('<p>점수</p>', '[document.querySelectorAll("img").length, document.querySelector("p").textContent].join("|")', { words: { '점수': '<img src=x onerror="window.bad=1">' } })).toBe('0|<img src=x onerror="window.bad=1">');
   });
@@ -154,10 +186,25 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<p id="p"></p><script>window.seen=[];const t="해녀의 한 숨";let i=0;const go=()=>{p.textContent=t.slice(0,++i);queueMicrotask(()=>setTimeout(()=>window.seen.push(p.textContent)));if(i<t.length)setTimeout(go,10)};go()</script>', 'window.seen.slice(1).join("|")', {}, { ms: 500 }))
       .toBe("The ha|The haeny|The haeny|The haenyeo's b|The haenyeo's b|The haenyeo's breath");
   });
+  it('comes out of noise as the page\'s own line does, none of that line in it', async () => {
+    const words = { '{0}Hz 절전 · 빛의 알갱이 풀': '{0}Hz saver · pool of light grains', '설정 열기': 'Open settings', '{0}Hz 절전 · 빚': 'debt', '{0}Hz 절전 모드': '{0}Hz saver mode' }, line = '30Hz 절전 · 빛의 알갱이 풀';
+    const at = (n: number): Promise<unknown> => played(`<p>${line.slice(0, n)}${[...line.slice(n)].map((c) => (c === ' ' ? c : 'X')).join('')}</p>`, TEXT, { words });
+    for (const n of [6, 9, 11, 13]) expect(await at(n), String(n)).toMatch(/^30Hz s[\x20-\x7e·]*X$/);
+    expect(await at(line.length)).toBe('30Hz saver · pool of light grains');
+    // Another line that begins the same is no line in the making.
+    for (const other of ['설정 열쇠', '설정 A', '설정 Apply']) expect(await played(`<p>${other}</p>`, TEXT, { words })).toBe(other);
+  });
   it('is shared out over a line set one letter to an element', async () => {
     const split = (cls = ''): string => `<h1>${[...'해녀의 한 숨'].map((c) => `<span class="${cls}" style="display:inline-block">${c === ' ' ? '&nbsp;' : c}</span>`).join('')}</h1>`;
     expect(await played(split(), '[...document.querySelectorAll("span")].map(s=>s.textContent).join("|")')).toBe("The\u00a0|haenyeo's\u00a0|breath||||");
     expect(await played(split('a'), 'document.querySelectorAll("span").length + "|" + [...document.querySelectorAll("span")].map(s=>s.textContent).join("").replace(/\\u00a0+/g," ")', {}, { head: '<style>.a{position:absolute}</style>' })).toBe("7|The haenyeo's breath");
+  });
+  it('is a word to each where the letters stand one under another, none broken inside', async () => {
+    const down = `<div>${[...'위로위로'].map((c, i) => `<i style="position:absolute;left:0;width:28px;font:24px/28px sans-serif;top:${i * 28}px">${c}</i>`).join('')}</div>`, ask = 'JSON.stringify([...document.querySelectorAll("i")].map((e)=>[e.textContent,e.scrollHeight]))';
+    expect(JSON.parse(await played(down, ask, { words: { 위로위로: 'Up and up' } }) as string)).toEqual([['Up', 28], ['and', 28], ['up', 28], ['', 0]]);
+    expect(JSON.parse(await played(down, ask, { to: 'ja', words: { 위로위로: '上へ' } }) as string).map(([t]: [string]) => t)).toEqual(['上', 'へ', '', '']);
+    // Turned to the original and back, the page has its own letters, and nothing set on them.
+    expect(await played(down, '[...document.querySelectorAll("i")].map((e)=>e.textContent+e.style.overflowWrap).join("|")', { words: { 위로위로: 'Up and up' } }, { app: 'setTimeout(()=>frames[0].postMessage({tiffin:"tongue",off:true},"*"),50)', ms: 500 })).toBe('위|로|위|로');
   });
   it('keeps the words of a cut sentence apart', async () => {
     expect(await played('<p>둥글게 <b>열둘</b>의 이야기</p>', TEXT)).toBe('Round twelve stories');
@@ -214,6 +261,9 @@ describe.skipIf(!browser)('a work in its viewer\'s tongue', { timeout: 30_000 },
     expect(await played('<p style="width:112px;font:20px sans-serif">A very long word</p>', 'document.querySelector("p").scrollWidth<=112', ko)).toBe(true);
     // No line of Japanese begins with a long mark or a small letter.
     expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '海のアート' } })).toEqual(['海の', 'アート']);
+    // Nor is a word of Japanese broken inside, as long as it has room on a line of its own.
+    expect(await played('<p style="width:104px;font:20px sans-serif">Tour</p>', lines, { to: 'ja', words: { Tour: '新年を数える' } })).toEqual(['新年を', '数える']);
+    expect(await played('<p style="width:62px;font:20px sans-serif">Tour</p>', 'document.querySelector("p").scrollWidth<=62', { to: 'ja', words: { Tour: 'オートパンニング' } })).toBe(true);
     // How the page itself breaks a line stays.
     expect(await played('<p style="word-break:break-all">Walk slowly by the sea</p>', 'getComputedStyle(document.querySelector("p")).wordBreak', ko)).toBe('break-all');
   });

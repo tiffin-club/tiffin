@@ -50,7 +50,15 @@ try {
   }
   check(new Set(order).size === 4, `each in its turn: ${order}`); check(gone < 900, `what is left is silent ${gone} ms after the press, the turn itself in it`);
   // The switch: off here is off everywhere, and after a reload; on again, at once.
-  await until(async () => { await b.keyboard.press('ArrowDown'); await b.waitForTimeout(1300); return (await heard()).length === 1; }, 'one that sounds'); const small = await b.locator('.focus-sound').boundingBox(); await b.mouse.click(small.x + small.width / 2, small.y + small.height / 2); await b.waitForTimeout(400);
+  await until(async () => { await b.keyboard.press('ArrowDown'); await b.waitForTimeout(1300); return (await heard()).length === 1; }, 'one that sounds');
+  if (process.env.DESK) {
+    // At rest, small, each button answers where it is seen, and where it stood whole: the width's lies under the switch.
+    const whole = await b.evaluate(() => { const at = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }; return { turn: at('.focus-turn'), sound: at('.focus-sound'), more: at('.focus-more') }; });
+    await until(() => b.evaluate(() => document.querySelector('.app').hasAttribute('data-small') && document.querySelector('.focus-sound').getBoundingClientRect().width < 30), 'they rest, small');
+    const hits = await b.evaluate((whole) => ['turn', 'sound', 'more'].flatMap((k) => { const r = document.querySelector(`.focus-${k}`).getBoundingClientRect(); return [[r.x + r.width / 2, r.y + r.height / 2], ...(k !== 'more' ? [[whole[k][0] - 14, whole[k][1]]] : [])].map(([x, y]) => `${k}: ${document.elementFromPoint(x, y)?.closest('button')?.className.split(' ')[0]}`); }), whole);
+    check(hits.every((h) => h.split(': ')[1] === `focus-${h.split(':')[0]}`), `each answers for itself: ${hits}`);
+  }
+  const small = await b.locator('.focus-sound').boundingBox(); await b.mouse.click(small.x + small.width / 2, small.y + small.height / 2); await b.waitForTimeout(400);
   check(!(await heard()).length && /^false/.test((await on())[0]), 'one press, and it is silent'); await who.shot('6-whole-off'); await b.keyboard.press('ArrowDown'); await b.waitForTimeout(1500); check(!(await heard()).length, 'so is the next'); await b.locator('.focus-exit').click(); await b.waitForTimeout(700); await b.locator('.view-back, .beside-back').first().click(); await b.waitForTimeout(700); check(!(await heard()).length, 'and the Lounge');
   await b.goto(t.BASE + '/'); await b.waitForTimeout(3000); await b.mouse.click(W / 2, 20); await b.waitForTimeout(900); check(!(await heard()).length, 'and the next visit');
   await until(async () => (await on()).length === 1, 'the switch in the Lounge'); await b.locator('.card-sound').click(); await until(async () => (await heard()).length === 1, 'on again, heard'); check(/^true/.test((await on())[0]), 'and on again');

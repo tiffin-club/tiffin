@@ -57,6 +57,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 top right (48 on a phone, 56 from 600 px), Pause and the hand bottom left (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
 pressed again, back to turning. A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
 name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
+
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
 leaves the whole screen, out of the hands too. Over a game it is away only while the game is in the hands.
 **What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser
@@ -222,6 +224,12 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
   front. A drag holds the near row 1:1, `←/→` and a tap go one further. A drag up or down, or `↑/↓`, looks at them
   from just over the floor to high above, and it stays so (before a card it comes back). With less motion there is no water.
+- **What a work is comes up over it** (`About.tsx`): where the work plays, on its card, over the whole screen or first in the Lounge, only the layer
+  comes up, clear at its top, and the work goes on under it, the same and heard; the other marks are away meanwhile. Elsewhere its picture stands there. Less motion: it is there at once.
+- **A list pulled down from its top** (`pull.ts`, the Lounge and Mine): it goes down under the finger, heavier the further it goes, and holds at
+  72 px, where the umbrella over it is open and the hand feels one light touch. Let go from there, it is asked for again: it lies back at once, its pictures
+  under frosted glass until the works are in, then a light goes down over them, row after row, and takes the glass along. Let go before, nothing is asked.
+  The same with a press or a key: the place one is on, pressed again (from further down, to its top first). Less motion: the glass fades.
 - **Overscroll**: modals, drawers and sheets `overscroll-behavior: contain` (Vercel MUST).
 - **While dragging**: no text selection, and `inert` on the dragged element (Vercel MUST; not on everything else).
 - **Compositor only**: animate `transform` and `opacity`; never `transition: all` (Vercel). Every motion stops when a

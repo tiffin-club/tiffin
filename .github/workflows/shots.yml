@@ -15,9 +15,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: tablet, run: "node tests/none-left.e2e.mjs" }
-          - { n: desktop, run: "SWAP=1 node tests/none-left.e2e.mjs" }
           - { n: phone, run: "ONLY=phone node tests/after-signin.e2e.mjs" }
+          - { n: small, run: "ONLY=small node tests/after-signin.e2e.mjs && ONLY=turned node tests/after-signin.e2e.mjs" }
+          - { n: tablet, run: "node tests/none-left.e2e.mjs && SWAP=1 node tests/none-left.e2e.mjs" }
+          - { n: desktop, run: "ONLY=desktop node tests/after-signin.e2e.mjs && node tests/paste-agent.e2e.mjs" }
+          - { n: turned, was: "1", run: "ONLY=phone node tests/after-signin.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell

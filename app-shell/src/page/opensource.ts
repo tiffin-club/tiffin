@@ -6,6 +6,9 @@ import type { OpenSource } from './terms.js';
  * is found by what it is built with (the reverse index: SELECT page_id FROM page_open_sources WHERE url = ?), whatever
  * its maker called the project. And a spin-off keeps the list of the page it came from: what its own says is merged by
  * address, the address said again updating its place and a new one joining the end.
+ *
+ * A list is of a version of the page, and is kept with it (page_versions.open_source): the page's own, and the index, are that of
+ * the version that plays. One said of a change that waits stays with the change (terms.ts sayAlone) and is the page's when the change is.
  */
 
 /** The address a project is known by in page_open_sources: its url in lower case. */
@@ -45,10 +48,15 @@ export function mergeOpenSource(base: readonly OpenSource[], own: readonly OpenS
   return out;
 }
 
-/** The rows the reverse index reads: one a project, by its address in lower case, for every page that stands on it. */
-export async function indexOpenSource(db: D1Database, page: string, list: readonly OpenSource[], now: number): Promise<void> {
-  await db.batch([
-    db.prepare('DELETE FROM page_open_sources WHERE page_id = ?').bind(page),
-    ...list.map((s, i) => db.prepare('INSERT INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, ?)').bind(page, sourceKey(s.url), s.name, s.license ?? null, i, now)),
-  ]);
+/** What is written with a page's list: the rows the reverse index reads, one a project by its address in lower case, and the list of the version that plays. */
+export const withList = (db: D1Database, page: string, list: readonly OpenSource[], now: number): D1PreparedStatement[] => [
+  db.prepare('DELETE FROM page_open_sources WHERE page_id = ?').bind(page),
+  ...list.map((s, i) => db.prepare('INSERT INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, ?)').bind(page, sourceKey(s.url), s.name, s.license ?? null, i, now)),
+  db.prepare('UPDATE page_versions SET open_source = ?2 WHERE page_id = ?1 AND version = (SELECT MAX(version) FROM page_versions WHERE page_id = ?1)').bind(page, JSON.stringify(list)),
+];
+
+/** What a version of a page stood on; null where that is not known: a version from before its list was kept with it. */
+export async function stoodOn(db: D1Database, page: string, version: number): Promise<OpenSource[] | null> {
+  const r = await db.prepare('SELECT open_source FROM page_versions WHERE page_id = ? AND version = ?').bind(page, version).first<{ open_source: string | null }>();
+  return r?.open_source ? JSON.parse(r.open_source) as OpenSource[] : null;
 }

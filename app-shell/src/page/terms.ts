@@ -1,5 +1,8 @@
 import { originalOf } from './copy.js';
-import { indexOpenSource, isSpinOff, mergeOpenSource } from './opensource.js';
+import type { Get } from '../safety/get.js';
+import { changeOf, nextOf, putChange } from './next.js';
+import { besides, listable, type LeftOut } from './listed.js';
+import { isSpinOff, mergeOpenSource, stoodOn, withList } from './opensource.js';
 import { repoOf } from './repo.js';
 import { slidesOf, type Slides } from './slides.js';
 
@@ -8,8 +11,8 @@ import { slidesOf, type Slides } from './slides.js';
  * money is in it (provenance), and the brief it was made to (for_whom). The first two are said in the page's Details,
  * to whoever may open them. The brief is never shown: only its owner's own agent reads it back (get_page_source), to
  * change the page to the same brief. The repository it is built from (repo.ts) is linked in Details too, and so is the open source it stands
- * on (open_source): what each project is called, where it is kept and its licence, as the maker or their agent says it. tiffin asks nobody whether
- * it is so. A project is known by its address, whatever it was called. Said of the original; its Lounge copy reads them there. A spin-off
+ * on (open_source): what each project is called, where it is kept and its licence, as the maker or their agent says it. tiffin asks GitHub that the
+ * project is there (listed.ts), and nobody whether the page stands on it. A project is known by its address, whatever it was called. Said of the original; its Lounge copy reads them there. A spin-off
  * carries the credits (provenance.attribution, remix.ts) and the open source (bundle.ts), since what they name is in it too, and nothing else of these.
  */
 
@@ -96,10 +99,10 @@ export async function keepTerms(db: D1Database, page: string, t: Terms, now: num
   const cols = (['commerce', 'provenance', 'for_whom', 'repo', 'open_source', 'slides'] as const).filter((k) => t[k] !== undefined);
   if (!cols.length) return;
   const of = (k: (typeof cols)[number]): string | null => { const v = t[k]; return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v); };
-  await db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}${t.slides !== undefined ? ', slides_ok = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_ok ELSE 0 END, slides_at = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_at END' : ''}`)
-    .bind(page, now, ...cols.map(of)).run();
-  // The same list, one row a project by its address in lower case, for the reverse index (opensource.ts).
-  if (t.open_source !== undefined) await indexOpenSource(db, page, t.open_source ?? [], now);
+  const row = db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}${t.slides !== undefined ? ', slides_ok = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_ok ELSE 0 END, slides_at = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_at END' : ''}`)
+    .bind(page, now, ...cols.map(of));
+  // The same list for the reverse index and the version that plays (opensource.ts), all or none.
+  await db.batch([row, ...(t.open_source !== undefined ? withList(db, page, t.open_source ?? [], now) : [])]);
 }
 
 /** What a page's Details say of it; never the brief. */
@@ -116,14 +119,46 @@ export async function paidFor(db: D1Database, groups: ReadonlyMap<string, readon
   }
   return new Map([...groups].flatMap(([id, g]) => (paid.has(g[0]!) ? [[id, paid.get(g[0]!)!] as const] : [])));
 }
-/** Its maker says the repository or the open source alone, of the page or of its Lounge copy: the page itself is not sent again. False for a page that is not theirs. */
-export async function sayAlone(db: D1Database, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source' | 'slides'>, now = Date.now()): Promise<boolean> {
-  const page = await originalOf(db, id);
-  if (!(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(page, person).first())) return false;
+/** What a spin-off carries on: the open source of the version it was made from; of one whose list is not known, what that page names now. */
+export const carriedFrom = async (db: D1Database, from: { id: string; version: number | null }): Promise<OpenSource[]> =>
+  (from.version === null ? null : await stoodOn(db, from.id, from.version)) ?? (await shownTerms(db, from.id)).openSource ?? [];
+type Stores = { DB: D1Database; R2: R2Bucket };
+type Apart = { day?: true; terms?: Terms };
+/** The open source a page stands on as its change `next` has it (src/page/next.ts); as it plays, where the change says none or there is none. */
+export async function standsOn(env: Stores, page: string, next: string | null): Promise<OpenSource[] | undefined> {
+  const said = next ? (await changeOf<Apart>(env.R2, page, next))?.terms?.open_source : undefined;
+  return said === undefined ? (await shownTerms(env.DB, page)).openSource : said ?? undefined;
+}
+/**
+ * Its maker says the repository or the open source alone, of the page or of its Lounge copy: the page itself is not sent again. Null for a
+ * page that is not theirs. The open source is of what its agent reads (source.ts): the change that waits, where there is one (`waits`), and
+ * then the page as it plays names what it did. A day's data that waits is no change of what the page stands on. What is no public repository
+ * on GitHub is left out (`unlisted`, listed.ts).
+ */
+export async function sayAlone(env: Stores, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source' | 'slides'>, now = Date.now(), get: Get = fetch): Promise<{ openSource?: OpenSource[]; waits?: true; unlisted?: LeftOut[] } | null> {
+  const db = env.DB, page = await originalOf(db, id), { open_source: said, ...rest } = t;
+  if (!(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(page, person).first())) return null;
+  await keepTerms(db, page, rest, now);
+  if (said === undefined) return {};
+  if (said === null) return sayList(env, page, () => null, now);
+  const { list, out } = await listable(db, said, await standsOn(env, page, await changeWaiting(env, page)) ?? [], get, now), spin = await isSpinOff(db, page);
   // A spin-off keeps the list of the page it came from: what its maker says is merged by address with the list it has.
-  const say = Array.isArray(t.open_source) && await isSpinOff(db, page) ? { ...t, open_source: mergeOpenSource((await shownTerms(db, page)).openSource ?? [], t.open_source) } : t;
-  await keepTerms(db, page, say, now);
-  return true;
+  const kept = await sayList(env, page, (has) => (spin ? mergeOpenSource(has, list) : list), now), unlisted = besides(out, kept.openSource ?? []);
+  return { ...kept, ...(unlisted.length ? { unlisted } : {}) };
+}
+/** The change that waits, where it is one of the page and not of a day's data. */
+async function changeWaiting(env: Stores, page: string): Promise<string | null> {
+  const next = (await nextOf(env.DB, page))?.name ?? null, change = next && await changeOf<Apart>(env.R2, page, next);
+  return change && !change.day ? next : null;
+}
+/** Puts a page's open source where it belongs, the change that waits or the page as it plays: what `say` makes of the list that stands there. */
+async function sayList(env: Stores, page: string, say: (has: OpenSource[]) => OpenSource[] | null, now: number): Promise<{ openSource?: OpenSource[]; waits?: true }> {
+  const into = await changeWaiting(env, page), said = say(await standsOn(env, page, into) ?? []), list = said?.length ? said : null, named = list ? { openSource: list } : {};
+  if (!into) { await keepTerms(env.DB, page, { open_source: list }, now); return named; }
+  const change = await changeOf<Apart>(env.R2, page, into);
+  if (change) await putChange(env.R2, page, into, { ...change, terms: { ...change.terms, open_source: list } });
+  // Landed meanwhile, or another made upon it, it is said of what stands now.
+  return (await nextOf(env.DB, page))?.name === into ? { ...named, waits: true } : sayList(env, page, say, now);
 }
 /** The brief, for its owner's own agent. The caller has checked whose page it is. */
 export const briefOf = async (db: D1Database, page: string): Promise<string | null> => (await db.prepare('SELECT for_whom FROM page_terms WHERE page_id = ?').bind(page).first<{ for_whom: string | null }>())?.for_whom ?? null;
