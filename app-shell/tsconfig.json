@@ -5,7 +5,7 @@
     "types": ["@cloudflare/workers-types", "node"], "noEmit": true
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"],
-  "exclude": [
+  "exclude": ["tests/guest.test.ts", 
     "tests/buttons.test.ts",
     "tests/camera.test.ts",
     "tests/deck.test.ts",

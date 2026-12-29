@@ -48,6 +48,10 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    **The drawer** (`Drawer.tsx`). The button before the two places (left of the mark where there is room) brings it in from the left in 400 ms; a press beside it, Escape, the system
    back or a sweep to the left (past 28% of it, or quicker than .4 px a ms; it follows the hand) puts it away in 320, and what was looked at is where it was. No sweep from the edge opens it:
    that is the phone's own back. A kind in it makes the Lounge that kind alone, from its top, its name where the mark was; the name opens the drawer again, and Back, or the Lounge pressed again, is all of it.
+   **Somebody with no account, over a work whose maker opened versions** (`Guest.tsx`). The pen opens the same field, with no faces and no `+`. What they said stands over the work with a lock, a press on
+   it is the field again, and the field's place is *Make yours* with three AIs. One press copies the line, hangs the cloth with where to paste it, and opens that AI 1.32 s later, only if the copy went
+   through. The same line is copied for as long as it lives; past its time the press makes a new one. When their AI takes it the cloth goes up and the talk is there; after 20 s *Add the file* is under it. Their version
+   plays in place of the work, and only then is there *Sign in to keep it*: a sign-in keeps it in one step.
 3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work

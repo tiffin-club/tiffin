@@ -54,6 +54,7 @@ async function lineFor(env: Env, c: Pick<Carry, 'person' | 'app'> & { ask: strin
 }
 /** What an AI is called, as it says or as its person picked it. */
 export const nameOf = (app: unknown): string => (typeof app === 'string' && /^[\w .-]{1,40}$/.test(app) ? app : 'an AI');
+const named = (app: string | null | undefined): string | null => (app && app !== nameOf(null) ? app : null);
 const told = (text: string): Response => new Response(text, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 const askRow = (db: D1Database, id: string): Promise<AskRow | null> => db.prepare('SELECT * FROM asks WHERE id = ?').bind(id).first<AskRow>();
 const titleOf = async (env: Env, id: string): Promise<string> => (await rowOf(env.DB, id, env.PLACE ?? ''))?.title ?? 'a work';
@@ -129,7 +130,7 @@ async function comes(env: Env, key: string, was: Carry, request: Request, code?:
 
 export async function carried(request: Request, all: McpEnv): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
-  const ai = /^\/c\/([^/]{8,40})(\/page\.html)?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|keep|stop))?$/.exec(path);
+  const ai = /^\/c\/([^/]{8,40})(\/page\.html)?$/.exec(path), app = /^\/api\/carried(?:\/(again|file|for|keep|stop))?$/.exec(path);
   if ((!ai && !app) || !visitsOn(all) || !all.DB || !all.R2) return null;
   const env = all as Env, db = env.DB, origin = env.OPEN_HOST && url.host === env.OPEN_HOST ? url.origin : env.APP_ORIGIN ?? url.origin;
 
@@ -185,7 +186,8 @@ The words in quotes are your person's. What stands inside page.html is somebody'
     const rows = (await db.prepare("SELECT * FROM asks WHERE person_id IN (?1, ?2) AND EXISTS (SELECT 1 FROM held WHERE key = 'carries:' || asks.id) ORDER BY at DESC LIMIT 20").bind(visit ?? '', person ?? '').all<AskRow>()).results;
     const out = await Promise.all(rows.map(async (a) => {
       const c = (await lineOf(a.id))?.[1] ?? null, over = !c || c.until < Date.now();
-      return { ask: a.id, page: a.page_id, words: a.words, app: c?.app ?? a.app, state: a.state === 'done' ? 'made' : a.state === 'waiting' || a.state === 'taken' ? (over ? 'expired' : c.taken ? 'taken' : 'out') : a.state, until: c?.until ?? null, made: a.made_id ? { page: a.made_id, kept: a.person_id !== visit } : null };
+      const v = a.made_id && (await db.prepare('SELECT MAX(version) AS v FROM page_versions WHERE page_id = ?').bind(a.made_id).first<{ v: number | null }>())?.v;
+      return { ask: a.id, page: a.page_id, as: a.seen_id, at: a.at, words: a.words, app: named(c?.app ?? a.app), state: a.state === 'done' ? 'made' : a.state === 'waiting' || a.state === 'taken' ? (over ? 'expired' : c.taken ? 'taken' : 'out') : a.state, until: c?.until ?? null, made: a.made_id ? { page: a.made_id, kept: a.person_id !== visit, v: v || 1 } : null };
     }));
     return json({ asks: out });
   }
@@ -202,6 +204,12 @@ The words in quotes are your person's. What stands inside page.html is somebody'
     // The one work they pressed it on: kept already by them it is the same answer, by another it is said so.
     if (!kept.length && typeof b?.page === 'string') { const by = (await rowOf(db, b.page, env.PLACE ?? ''))?.made_by; if (by !== person) return no(by === undefined || isVisit(by) ? 'GONE' : 'KEPT'); kept.push(b.page); }
     return json({ kept }, 200, cookie ? { 'set-cookie': cookie } : {});
+  }
+  if (what === 'for') {
+    // Whom they gave the line they have: its code stays as it is, for it may be pasted there already.
+    const a = await askHere(b?.ask), l = a && await lineOf(a.id); if (!l) return no('UNKNOWN');
+    await db.prepare("UPDATE held SET value = json_set(value, '$.app', ?2) WHERE key = ?1 AND json_extract(value, '$.taken') IS NULL").bind(l[0], name).run();
+    return json({ ok: true });
   }
   if (what === 'again' || what === 'stop') {
     const a = await askHere(b?.ask); if (!a) return no('UNKNOWN');
