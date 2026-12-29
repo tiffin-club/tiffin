@@ -89,6 +89,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/card-sound.e2e.mjs
         if: ${{ !cancelled() }}
+      - run: node tests/ask-keeps.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node tests/link.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node tests/carried.e2e.mjs
