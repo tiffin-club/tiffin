@@ -7,6 +7,7 @@ import { Ai as Mark, groundFrom } from './Beside.js';
 import { draftOf, keepDraft, MOST } from './draft.js';
 import { givenOf, keepGiven } from './given.js';
 import { Dots, mateSays, UP, useHeld } from './Door.js';
+import { Face, Faces, first } from './Faces.js';
 import { sayDraws, sayGoes } from './grows.js';
 import { layOver } from './inplace.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
@@ -40,8 +41,6 @@ export type Went = boolean | 'held';
 /** Why what they said did not go. */
 export const askMiss = (why: string | undefined, to: string | null): string => (why === 'ASK_LIMIT' ? 'Too many wait already' : why === 'TOO_MANY_FILES' ? 'Up to 10 at once' : why === 'FILE_TOO_BIG' ? 'Up to 10 MB each, 25 MB in all' : why === 'NOT_CONNECTED' && to ? `${nameOf(to)} is not connected now` : 'That did not go through');
 
-/** An AI by its mark on its own colour, or by the first letter of its name where it has none here. */
-const Face = ({ app }: { app: string }): JSX.Element | null => (markFor(app) ? <Mark app={app} /> : <i className="by-ai" data-ai="" aria-hidden="true">{app.trim().charAt(0).toUpperCase()}</i>);
 const Given = ({ files }: { files: readonly { src?: string | undefined }[] }): JSX.Element | null => (files.length ? <span className="tk-given">{files.slice(0, 4).map((f, i) => <i key={i} data-doc={f.src ? undefined : ''} style={f.src ? { backgroundImage: `url("${f.src}")` } : undefined}>{!f.src && <Doc />}</i>)}</span> : null);
 const srcs = (files: readonly Given[]): { src?: string }[] => files.map((f) => (f.image ? { src: f.src } : {}));
 
@@ -181,9 +180,9 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const left = Boolean(!going && last && leftOf(last)), lost = !going && last && (state === 'none' || state === 'mute'), way = lost ? wayOf(last, ais) : null, rest = lost ? ais.filter((a) => a.name !== app) : [], answers = mode === 'room' && !going && state === 'ask' ? last!.asking!.answers : mode === 'room' && state === 'fail' ? ['Try again'] : [];
   const status = standSays(state, left ? null : who), said = turn?.its.at(-1)?.said;
   const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
-  const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), shownAis = called ? called.ais : mates ?? ais;
+  const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), asks = Boolean((pass && to) || undo || chips.length || noticed || pairs);
   const style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
-  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
+  return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-asks={asks && !row && !called ? '' : undefined} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />
     {voice.sheet}
@@ -206,16 +205,15 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     {(mode === 'speak' || mode === 'sure') && <>
       <p className="tk-words" dir="auto" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>
       <button className="tk-cancel tap" type="button" aria-label="Do not send" data-on={hold === 'back' ? '' : undefined} onClick={back}><Close /></button></>}
-    {mode === 'type' && (row && others?.length ? <div className="tk-picks tk-row"><Seconds list={others} onPick={put} /></div> : <div className="tk-picks tk-row" role="group" aria-label="Your AIs">
-      {shownAis.map((a, i) => <button key={a.name} className="tap" type="button" aria-pressed={a.name === aim} data-to={called && i === at ? '' : undefined} data-noticed={a.noticed ? '' : undefined} aria-label={'says' in a ? mateSays(a as Mate) : nameOf(a.name)} title={nameOf(a.name)} onMouseDown={keep} onClick={() => turnTo(a.name, called ? called.rest : text)}><Face app={a.name} /></button>)}
-      {!called && off.map((l) => <button key={l.id} className="tk-off tap" type="button" aria-label={`Connect ${l.name}`} title={`Connect ${l.name}`} onMouseDown={keep} onClick={onConnect}><Face app={l.name} /></button>)}
-      {!called && <>
+    {mode === 'type' && (row && others?.length ? <div className="tk-picks tk-row"><Seconds list={others} onPick={put} /></div> : <>
+      <Faces wide={z.w} called={called ? at : null} onKeep={keep} faces={[...(called ? called.ais : first(mates ?? ais, aim)).map((a) => ({ key: a.name, name: a.name, says: 'says' in a ? mateSays(a as Mate) : nameOf(a.name), on: a.name === aim, noticed: Boolean(a.noticed), pick: () => turnTo(a.name, called ? called.rest : text) })),
+        ...(called ? [] : off.map((l) => ({ key: l.id, name: l.name, says: `Connect ${l.name}`, off: true, pick: onConnect })))]} />
+      {!called && asks && <div className="tk-chips tk-row" role="group" aria-label="Or one of these">
         {pass && to && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={() => void onGive(pass, to).then((ok) => { if (ok) { setOver(true); setMode('room'); } })}>Give it “{pass.words}”</button>}
         {undo && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={undo}>Undo the change</button>}
         {chips.map((w) => <button key={w} className="tk-chip tap" type="button" data-noticed={w === noticed?.words ? '' : undefined} onMouseDown={keep} onClick={() => void say(w)}>{w}</button>)}
         {noticed && <button className="tk-chip tap" type="button" aria-label={`Hide what ${nameOf(noticed.app)} noticed`} onMouseDown={keep} onClick={() => { if (text.trim() === noticed.words) setText(''); onPutAway(noticed.app); }}>Hide</button>}
-        {pairs && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={() => setRow(true)}><Beside />Put another work with it</button>}</>}
-    </div>)}
+        {pairs && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={() => setRow(true)}><Beside />Put another work with it</button>}</div>}</>)}
     {answers.map((w, i) => <button key={w} className="tk-answer tk-glass tap" type="button" data-of={answers.length} style={{ '--n': i } as CSSProperties} onClick={() => { void (state === 'ask' ? say(w) : say(last!.words)); }}><span>{w}</span></button>)}
     <div ref={bar} className="tk-bar tk-glass" data-short={answers.length ? '' : undefined}>
       {mode === 'type' ? <form onSubmit={(e) => { e.preventDefault(); if (called) turnTo(called.ais[at]!.name, called.rest); else if (ear.current || ending.current) void written().then((w) => says.current(w)); else void say(text); }} data-hear={hears1 ? '' : undefined}>

@@ -32,6 +32,20 @@ export function drawAt(ms: number, from: Box, to: Box, keys: number | null = nul
 /** How far the glass has come to be the field's. */
 export const liftAt = (ms: number): number => 1 - (1 - Math.min(1, Math.max(0, ms) / DRAW.rise)) ** 4;
 
+/** The faces of the AIs, which come out of the field over it as one drop: its springs start `late` one after the other, and it lets go of the field between `lets` of the way. */
+export const DROP = { ms: 560, up: 1.15, late: .12, gap: 12, r: [32, 23], join: [36, 10], lets: [.42, .74], /** A finger near one makes it as large as this, from so far, and it follows in so many ms. */ big: 56, near: 34, follow: 64 } as const;
+/** Where each face stands, from the right end, and how large it is. */
+export type Seat = readonly [number, number];
+const SEATS: readonly Seat[] = [[32, 48], [86, 42], [135, 37], [180, 33]];
+export const seatsFor = (n: number, wide: number): Seat[] => Array.from({ length: n }, (_, i) => SEATS[i] ?? [180 + Math.min(45, (wide - 204) / (n - 4)) * (i - 3), 33]);
+const soft = (x: number, a: number, b: number): number => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+/** So many ms after the button was let go, over the field as it is then. */
+export function dropAt(ms: number, bar: Box, seats: readonly Seat[] = SEATS): Drop & { faces: { x: number; on: number; d: number }[] } {
+  const t = Math.min(1, Math.max(0, ms / DROP.ms * 1.18 - .18)), s = t * DROP.ms, late = s - DROP.late * 1000, on = (x: number): number => (x <= 0 ? 0 : goes.at(x)), up = Math.min(1.04, on(s * DROP.up)), out = on(late), far = seats.at(-1)![0] + 1, right = bar[0] + bar[2];
+  const y = bar[1] + bar[3] / 2 - (bar[3] / 2 + DROP.gap + DROP.r[0]) * up, r1 = 16 + 16 * Math.min(1, up), r2 = r1 + (DROP.r[1] - r1) * Math.min(1, out) * (1 - .1 * fast(late)), x2 = 32 + (far - 32) * out;
+  return { a: [right - 32, y, r1], b: [right - x2, y + (r1 - r2) * .16, r2], k: mix(DROP.join[0], DROP.join[1], soft(t, ...DROP.lets)), faces: seats.map(([x, d]) => { const seen = soft(x2, x - 15, x) * soft(t, .1, .4); return { x: right - x, on: seen, d: d * (.6 + .4 * seen) }; }) };
+}
+
 /** The line round one alone, which melts into nothing: its two round ends and what joins them, or a box with round corners. */
 function lone(o: { box: Box; r?: number } | Drop | Drawn): string {
   const f = (...v: number[]): string => v.map((x) => +x.toFixed(2)).join(' ');
@@ -42,9 +56,14 @@ function lone(o: { box: Box; r?: number } | Drop | Drawn): string {
   return `M${at(ax, ay, ar, -1)}L${at(bx, by, br, -1)}A${f(br, br)} 0 ${s < 0 ? 1 : 0} 1 ${at(bx, by, br, 1)}L${at(ax, ay, ar, 1)}A${f(ar, ar)} 0 ${s > 0 ? 1 : 0} 1 ${at(ax, ay, ar, -1)}Z`;
 }
 
-/** The line round all of them, melted where they are close, as an SVG path: walked in cells of `n` px, over what is far from the line at one step. */
-export function outline(parts: readonly ({ box: Box; r?: number } | Drop | Drawn)[], n = 2): string {
-  if (parts.length === 1) return lone(parts[0]!);
+/** Whether any two of them stand so near that one reaches into the other: by the boxes round them, which is never too few. */
+function close(parts: readonly ({ box: Box; r?: number } | Drop | Drawn)[]): boolean {
+  const e = parts.map((o) => ('a' in o ? { k: o.k, x: Math.min(o.a[0] - o.a[2], o.b[0] - o.b[2]), y: Math.min(o.a[1] - o.a[2], o.b[1] - o.b[2]), r: Math.max(o.a[0] + o.a[2], o.b[0] + o.b[2]), b: Math.max(o.a[1] + o.a[2], o.b[1] + o.b[2]) } : { k: 10, x: o.box[0], y: o.box[1], r: o.box[0] + o.box[2], b: o.box[1] + o.box[3] }));
+  return e.some((a, i) => e.slice(i + 1).some((b) => Math.hypot(Math.max(0, a.x - b.r, b.x - a.r), Math.max(0, a.y - b.b, b.y - a.b)) < Math.max(a.k, b.k)));
+}
+/** The line round all of them, melted where they are close, as an SVG path: walked in cells of `n` px (three, and the line between is off by less than a tenth of one), over what is far from the line at one step. */
+export function outline(parts: readonly ({ box: Box; r?: number } | Drop | Drawn)[], n = 3): string {
+  if (parts.length === 1 || !close(parts)) return parts.map(lone).join('');
   const { hypot, abs, min, max, floor, ceil, sqrt } = Math, melt = (a: number, b: number, k: number): number => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * .25; };
   const one = parts.map((o) => {
     if (!('a' in o)) { const [x, y, bw, bh] = o.box, r = min(o.r ?? 1e3, bw / 2, bh / 2); return { k: 10, e: [x, y, x + bw, y + bh] as const, at: (px: number, py: number): number => { const qx = abs(px - x - bw / 2) - bw / 2 + r, qy = abs(py - y - bh / 2) - bh / 2 + r; return hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r; } }; }
