@@ -1,11 +1,11 @@
 // "Make the first" of an open source project's channel, by a real Claude Code connected to the real worker: is its work filed under the project?
-// node tests/first.agent.mjs <model> <port> [https://github.com/owner/name] [name] [npm package]
+// node tests/first.agent.mjs <model> <port> [https://github.com/owner/name] [name]
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { world } from './carried.world.mjs';
-const [, , model = 'sonnet', port = '8941', url = 'https://github.com/rough-stuff/rough', name = 'Rough.js', npm = 'roughjs'] = process.argv, w = await world(Number(port)), cwd = mkdtempSync(tmpdir() + '/first-');
-const line = `Make the first work on tiffin built with ${name}, ${url} (npm: ${npm}). Show what it does best, for one hand on a phone, and put it on tiffin with ${name} in its open_source.`;
+const [, , model = 'sonnet', port = '8941', url = 'https://github.com/rough-stuff/rough', name = 'Rough.js'] = process.argv, w = await world(Number(port)), cwd = mkdtempSync(tmpdir() + '/first-');
+const line = `Make the first work on tiffin built with ${name}, ${url}. Show what it does best, for one hand on a phone, and put it on tiffin with ${name} in its open_source.`;
 try {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE_CODE_|CLAUDECODE)/.test(k))), t0 = Date.now(), seen = {};
   const watch = setInterval(() => { try { if (!seen.up && w.row('SELECT 1 FROM page_open_sources WHERE url = ?', url.toLowerCase())) seen.up = (Date.now() - t0) / 1000; } catch { /* busy */ } }, 300);
