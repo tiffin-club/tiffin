@@ -23,7 +23,7 @@ import { spinsAnswered, spinsAt } from '../page/door.js';
 import { allowRemix, openTo, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { SIDE_LEAST, SIDE_MOST, SLIDES_MAX } from '../page/slides.js';
-import { FOR_WHOM_MAX, LICENSE_MAX, LINE_MAX, NAME_MAX, OPEN_SOURCE_MAX, briefOf, sayAlone, saysSlides, shownTerms, termsOf, type OpenSource } from '../page/terms.js';
+import { FOR_WHOM_MAX, LICENSE_MAX, LINE_MAX, NAME_MAX, OPEN_SOURCE_MAX, briefOf, sayAlone, saysSlides, shownTerms, standsOn, termsOf, type OpenSource } from '../page/terms.js';
 import { appealDecision, childHeld, statusOf } from '../page/report.js';
 import { checkOf } from '../page/checks.js';
 import type { Fetch } from '../store/read.js';
@@ -42,6 +42,7 @@ import { FILM_READ, isFilm } from './film.js';
 import { appMay, bearer, connected, sha, type Scope } from './oauth.js';
 import { askedPrivate, base64Of, historyOf, loungeWord, pagesIn, patchData, publishPage, putTranslations, restoreData, revertPage, rowOf, saysKeep, updatePage, type Row } from '../page/bundle.js';
 import { ANY_PLACE, elsewhere, placeOf } from '../page/place.js';
+import { nextOf } from '../page/next.js';
 import { current, versionOf } from '../page/versions.js';
 import { linkKey, pressKey } from '../page/link.js';
 import { changesOf } from '../page/changes.js';
@@ -1031,14 +1032,15 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       if (!(await allowRemix(env.DB!, person, id, args.spin_off))) return text(SAID.NOT_FOUND!, true);
       return text(`${id}: spin-offs are ${args.spin_off ? 'on' : 'off'}.${args.spin_off ? '' : ' Those already made stay with whoever made them.'}`);
     }
-    // The repository it is built from (src/page/repo.ts) and the open source it stands on, said alone: a change that waits for their word is left as it is.
+    // The repository it is built from (src/page/repo.ts) and the open source it stands on, said alone: the open source goes with a change that waits (src/page/terms.ts).
     if ((args.repo !== undefined || args.open_source !== undefined || args.slides !== undefined) && Object.keys(args).every((k) => ['id', 'repo', 'open_source', 'slides', 'change_description', 'model', 'thinking'].includes(k))) {
       const id = String(args.id ?? '').trim(), terms = termsOf({ repo: args.repo, open_source: args.open_source, slides: args.slides });
       if ('error' in terms) return text(SAID[terms.error] ?? terms.error, true);
-      if (!(await sayAlone(env.DB!, person, id, terms))) return text(SAID.NOT_FOUND!, true);
-      // What it names now: a spin-off's list is merged by address with its own, so what it has is read back, not the list sent.
-      const named = terms.open_source === undefined ? undefined : (await shownTerms(env.DB!, id)).openSource;
-      return text(`${id}: ${[...(terms.slides === undefined ? [] : [terms.slides ? `it says it has ${terms.slides.count} slides, shown as slides once each has opened by its number` : 'it says it has no slides']), ...(terms.repo === undefined ? [] : [`its Details link to ${terms.repo ?? 'no repository'}`]), ...(named === undefined ? [] : [`its Details name ${named ? `${named.length} open source: ${namesOf(named)}` : 'no open source'}`])].join(', and ')}. Nothing else of it is changed.`);
+      const kept = await sayAlone({ DB: env.DB!, R2: env.R2 }, person, id, terms);
+      if (!kept) return text(SAID.NOT_FOUND!, true);
+      // What it names now: a spin-off's list is merged by address with its own, so it is the list it has, not the one sent.
+      const named = kept.openSource, whose = kept.waits ? 'the change of it that is not up yet names' : 'its Details name';
+      return text(`${id}: ${[...(terms.slides === undefined ? [] : [terms.slides ? `it says it has ${terms.slides.count} slides, shown as slides once each has opened by its number` : 'it says it has no slides']), ...(terms.repo === undefined ? [] : [`its Details link to ${terms.repo ?? 'no repository'}`]), ...(terms.open_source === undefined ? [] : [`${whose} ${named ? `${named.length} open source: ${namesOf(named)}` : 'no open source'}${kept.waits ? ', and so do its Details once that change is up' : ''}`])].join(', and ')}. Nothing else of it is changed.`);
     }
     // Its words in other tongues, sent alone: the page itself is not sent again.
     if (args.translations !== undefined && Object.keys(args).every((k) => ['id', 'translations', 'change_description', 'model', 'thinking'].includes(k))) {
@@ -1394,7 +1396,7 @@ async function readBack(env: McpEnv, who: { person: string; scopes: Scope[] }, o
   if ('error' in s) return text(s.error === 'NO_FILE' ? `The page has no file of that path: call ${old ? `this with tiffin "${row.id}"` : 'this without file'} to see its files.` : s.error === 'NOT_TEXT' ? `That file is not text. It is at ${s.url}` : s.error === 'BAD_OFFSET' ? `That is past the end: start again ${old ? `with tiffin "${row.id}"` : 'from offset 0'}.` : SAID.NOT_FOUND!, true);
   const built = file && !find.length || offset ? [] : await builtFrom(env.DB!, row.id, who.person);
   if (find.length) return partsOf(`${s.title} (${row.id})`, s, find, built);
-  const brief = file || offset ? null : await briefOf(env.DB!, row.id), stands = file || offset ? undefined : (await shownTerms(env.DB!, row.id)).openSource;
+  const brief = file || offset ? null : await briefOf(env.DB!, row.id), stands = file || offset ? undefined : await standsOn({ DB: env.DB!, R2: env.R2 }, row.id, (await nextOf(env.DB!, row.id))?.name ?? null);
   const says = file || offset ? null : await saysSlides(env.DB!, row.id);
   const next = old ? `tiffin "${row.id}${file ? ` ${file}` : ''} ${s.to}"` : `offset ${s.to}`;
   const head = [`${s.title} (${row.id}), ${s.what}: characters ${s.from} to ${s.to} of ${s.of}${s.to < s.of ? `; call again with ${next} for the next` : ', the end'}`,

@@ -3,6 +3,7 @@ import { current, versionOf, versionsOf, type Version } from './versions.js';
 import { pictureOf, type PageEnv, type Row } from './bundle.js';
 import { metaOf } from './meta.js';
 import { sourceFor } from './views.js';
+import { stoodOn } from './opensource.js';
 import { shownTerms, type OpenSource } from './terms.js';
 
 /*
@@ -24,7 +25,7 @@ export interface PageNode {
   /** The work it was made from, where the asker may know it. */ parent_page_id: string | null; parent_title: string | null;
   /** The five gates, for the page as it is now and once it was played; null for an earlier version, whose gates are not kept. */
   gates: Pick<Gates, 'g1' | 'g2' | 'g3' | 'g4' | 'g5'> | null; gates_at: number | null;
-  /** The open source the page stands on (opensource.ts), where it has any: its list as it now stands, on any version. */
+  /** The open source the page stands on (opensource.ts), where it has any: the version's own list, and none for one whose list is not known. */
   open_source?: OpenSource[];
 }
 type Env = PageEnv & { DB: D1Database; R2: R2Bucket };
@@ -34,12 +35,12 @@ export async function nodeOf(env: Env, row: Row, asker: string, version?: number
   const now = await current(env, row), v = version === undefined || version === now.version ? now : await versionOf(env.DB, row.id, version);
   if (!v) return null;
   const isNow = v.version === now.version;
-  const [parent, gates, picture, stands] = await Promise.all([sourceFor(env.DB, row.id, asker), isNow ? gatesNow(env.DB, asker, row.id, now) : null, pictureOf(env, row, v.version), shownTerms(env.DB, row.id).then((t) => t.openSource ?? [])]);
+  const [parent, gates, picture, stands] = await Promise.all([sourceFor(env.DB, row.id, asker), isNow ? gatesNow(env.DB, asker, row.id, now) : null, pictureOf(env, row, v.version), isNow ? shownTerms(env.DB, row.id).then((t) => t.openSource ?? []) : stoodOn(env.DB, row.id, v.version)]);
   return { v, now, picture, node: {
     page_id: row.id, version: v.version, handle: handleOf(row.id, v.version), current: isNow, title: v.title, at: v.at, by: v.by, via: v.via, changed: v.message,
     parent_page_id: parent?.id ?? null, parent_title: parent?.title ?? null,
     gates: gates && { g1: gates.g1, g2: gates.g2, g3: gates.g3, g4: gates.g4, g5: gates.g5 }, gates_at: gates?.at ?? null,
-    ...(stands.length ? { open_source: stands } : {}),
+    ...(stands?.length ? { open_source: stands } : {}),
   } };
 }
 

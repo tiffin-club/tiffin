@@ -458,6 +458,8 @@ from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on
 (`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
 (`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
+The open source is of a version of the page, as its files are: what is told is that of the version that plays. One said while a change waits is told once the
+change is up, and a version brought back brings its own.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 
 **Slides** (`src/page/slides.ts`, `web/src/Deck.tsx`): a page that is a deck, or cards to be swiped, says so as it is put up: how many
