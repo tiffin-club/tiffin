@@ -10,6 +10,8 @@ import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
 import { filesWeight } from './weight.js';
+import { worksOn } from './maker.js';
+import { placeOf } from './place.js';
 import { shownTerms, type Commerce, type OpenSource, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
@@ -80,10 +82,12 @@ export interface Details {
   repo?: string;
   /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. */
   openSource?: OpenSource[];
+  /** How many works of the Lounge stand on each of those, in their order (maker.ts worksOn). */
+  worksOn?: number[];
 }
 
 /** A page's Details, as the asker may see them. */
-export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket }, page: Page, asker: string | null): Promise<Details> {
+export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; PLACE?: string }, page: Page, asker: string | null, /** A twin's Lounge start (bundle.ts loungeSince). */ since = 0): Promise<Details> {
   const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
   const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   // Nothing here waits for anything else here, so all of it is asked at once.
@@ -106,6 +110,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
     db.prepare('SELECT v.model, v.thinking FROM page_versions v WHERE v.page_id = ?1 AND v.model IS NOT NULL AND v.html_sha = (SELECT html_sha FROM page_versions WHERE page_id = ?2 ORDER BY version DESC LIMIT 1) ORDER BY v.version DESC LIMIT 1').bind(ids[0], page.id).first<{ model: string; thinking: string | null }>(),
   ]);
   const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}), ...(meta.reported && now ? { now: { model: now.model, ...(now.thinking ? { thinking: now.thinking } : {}) } } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(others.length ? { with: others } : {}), ...(original ? { original } : {}), ...terms };
+  if (out.openSource) out.worksOn = await worksOn(db, out.openSource.map((o) => o.url), placeOf(env), since);
   if (first?.name) out.first = { name: first.name, at: first.at };
   if (!own) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
   return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key } };

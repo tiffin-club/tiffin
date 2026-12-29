@@ -2635,6 +2635,11 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-list > * { animation: beside-tell .3s var(--ease) both; animation-delay: calc(60ms + min(var(--n), 5) * 40ms); }
 .beside-list :is(a, button) { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--fs-3); line-height: 20px; text-decoration: none; }
 .beside-list :is(a, button) > svg { flex: none; }
+/* An open source name: how many works stand on it here, or that a press leaves. */
+.beside-list a > i { flex: none; font-style: normal; font-size: var(--fs-8); opacity: .76; font-variant-numeric: tabular-nums; }
+.beside-list a { color: inherit; transition: transform 160ms var(--ease); }
+.beside-list a:active { transform: scale(.985); }
+.beside-list a > svg:last-child { width: 16px; height: 16px; opacity: .7; }
 .beside-list b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 @keyframes beside-tell { from { opacity: 0; transform: translateY(8px); } }
 .beside-say { display: grid; gap: 8px; width: 100%; min-height: 44px; align-content: end; text-align: left; transition: transform .24s var(--ease); }
@@ -2703,7 +2708,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside .c-send:not([data-empty]) { color: var(--no); }
 .beside .c-send[data-empty] { color: inherit; }
 @media (hover: none) { .beside-talk { left: calc(var(--x) + var(--wide) - 116px * var(--q)); width: calc(116px * var(--q)); } .beside-mic { display: none; } .beside-talk > :first-child { justify-content: center; padding: 0; } }
-@media (hover: hover) { .beside :is(.beside-line:hover b, .beside-list button:hover b) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } .kin-org:hover { transform: translateY(-4px); } }
+@media (hover: hover) { .beside :is(.beside-line:hover b, .beside-list :is(a, button):hover b) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } .kin-org:hover { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .beside, .beside *, .beside::before { animation: none !important; transition: none !important; } }
 
 /* The index (Index.tsx): every work by its picture, over the Lounge and under the pill. */
@@ -2893,23 +2898,6 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .lib :is(.lib-who, .lib-veil, .lib-with) { animation: none; } }
 .maker .paid { margin-top: 2px; color: var(--t1); }
 .maker-line { display: flex; align-items: center; margin-top: 4px; }
-.work-maker + .maker-acts { margin: 0 -10px 0 auto; }
-.maker .work-maker { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 0; font-size: var(--fs-2); line-height: 18px; }
-/* A page on GitHub, over what it was asked from. */
-.hub-veil { position: fixed; inset: 0; z-index: 71; background: rgb(0 0 0 / .3); animation: fade 240ms var(--ease); }
-.hub-sheet { position: fixed; z-index: 72; left: 0; right: 0; top: max(44px, var(--safe-top)); bottom: 0; display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: #1c1c1e; color: var(--t1); outline: 0; animation: up-in 640ms var(--sheet, var(--ease)); }
-:root[data-look='light'] .hub-sheet { background: #f2f2f6; }
-@keyframes up-in { from { transform: translateY(102%); } }
-.hub-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: 4px 8px; font-size: var(--fs-4); }
-.hub-top b { font-size: var(--fs-9); font-weight: 500; }
-.hub-top button { width: 44px; height: 44px; display: grid; place-items: center; }
-.hub-top svg { width: 24px; height: 24px; }
-.hub-page { flex: 1; display: grid; place-content: center; justify-items: center; gap: 4px; padding-bottom: 12vh; color: inherit; text-decoration: none; }
-.hub-page svg { width: 56px; height: 56px; margin-bottom: 16px; }
-.hub-page b { font-size: var(--fs-6); font-weight: 500; line-height: 28px; }
-.hub-page span { font-size: var(--fs-3); line-height: 20px; }
-@media (min-width: 600px) { .hub-sheet { left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); } }
-@media (prefers-reduced-motion: reduce) { .hub-sheet, .hub-veil { animation: none; } }
 
 /* Mine (spec: a column of hands of cards). */
 .mshelves:has(:is(.mfan, .found)) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
@@ -3661,7 +3649,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .about .beside-list:not([data-of]) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
 }
 .about .beside-line { font-size: var(--fs-1); }
-.about :is(.beside-reach button, .beside-list:not([data-of]) button) { font-size: var(--fs-8); }
+.about :is(.beside-reach button, .beside-list:not([data-of]) :is(a, button)) { font-size: var(--fs-8); }
 .about-four > span > span { justify-self: center; margin-inline: -40px; }
 
 /* Taller than wide with room beside: a phone's screens, with a tablet's measures. */

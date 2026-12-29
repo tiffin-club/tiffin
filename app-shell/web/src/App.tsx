@@ -121,7 +121,7 @@ import { broad } from './Deck.js';
 import { useLie } from './useLie.js';
 import { usePassTurn } from './useTwain.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
-import { SourceSheet, type Source } from './SourceSheet.js';
+import type { Source } from './SourceName.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
 import { SIDE, dresses, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
@@ -397,11 +397,11 @@ export function App(): JSX.Element {
   if (stand && firstStand.current === null) firstStand.current = stand;
   if (stand && stand !== firstStand.current) { turned.current = true; stay.current = null; }
   // A maker's page (Maker.tsx), asked by the work whose name was tapped.
-  const [maker, setMaker] = useState<string | null>(null), [libStood, setLibStood] = useState<(Stood & { url: string }) | null>(null), [source, setSource] = useState<Source | null>(null);
+  const [maker, setMaker] = useState<string | null>(null), [libStood, setLibStood] = useState<(Stood & { url: string }) | null>(null);
   /** Where what a work is was left for a page over it: Back from that is what it is again. */
   const about0 = useRef<{ pick: typeof pick } | null>(null), fromAbout = (): void => { if (more === true && !side) { about0.current = { pick }; setMore(false); } };
-  /** An open source project (Maker.tsx has its page too, by its address): what stands on it in the Lounge, or its page on GitHub where nothing does. */
-  const openSource = (b: Source, page: boolean): void => { if (page) { setSource(b); return; } void api.built(b.url).then((r) => { if (r?.pages.length) { fromAbout(); setMakerUnder(false); setMaker(b.url); } else setSource(b); }); };
+  /** An open source project's own page (Library.tsx): what stands on it in the Lounge. */
+  const openSource = (b: Source): void => { fromAbout(); setMakerUnder(false); setMaker(b.url); };
   // When the person last looked at the Lounge, on this device: a work changed since breathes (looked.ts). Read once, then moved on.
   const [since] = useState(() => lookedOf(localStorage.getItem(LOOKED)));
   useEffect(() => { localStorage.setItem(LOOKED, String(Date.now())); }, []);
@@ -1923,7 +1923,7 @@ export function App(): JSX.Element {
       <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
         onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
         onSettings={() => { setMenu(false); setProfile(true); }}
-        onLib={(l) => { setMenu(false); openSource(l, false); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
+        onLib={(l) => { setMenu(false); openSource(l); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
         onFind={() => { flushSync(() => { setMenu(false); setIndexed(tab === 'mine' ? 'mine' : 'all'); }); document.querySelector<HTMLInputElement>('.index-find input')?.focus({ preventScroll: true }); }} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.key ?? (beheld.id === sharedPage ? sharedKey : null)} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
@@ -2002,7 +2002,6 @@ export function App(): JSX.Element {
     {visitor.cloth}
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
-    {source && <SourceSheet of={source} onClose={() => setSource(null)} />}
     {aboutIt && page && <About onAsk={onGrid ? askCard : askHere} live={aboutLive} key={`about ${runOf(page) ? page.tr : page.id}`} run={runOf(page)} onSource={openSource} page={toldOf(page)} viaKey={page.key ?? (page.id === sharedPage ? sharedKey : null)} own={Boolean(own)} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
       onShare={page.journal || lent ? undefined : () => share()} shared={shared === page.id} reported={has('report')} onReport={() => setMore('report')} onTrash={own ? () => { goneBy.current = []; takeAway(page, 'trash'); } : undefined}
       onBack={() => setMore(false)} onPlay={() => { const q = pick; setMore(false); if (framed && beheld?.id === page.id) playFramed(); else if (!focus && !reeling) { setPick(null); setRailUp(false); setFocused({ line: q?.shelf ?? [page], id: page.id }); } }}

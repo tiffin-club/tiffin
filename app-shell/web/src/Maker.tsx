@@ -24,7 +24,7 @@ export function Maker({ page, onOpen, onClose, signIn, known = [], hidden = fals
   const [m, setM] = useState<Made | null | undefined>(undefined);
   useEffect(() => { let on = true; void api.maker(page).then((x) => { if (on) setM(x); }); return () => { on = false; }; }, [page]);
   useEffect(() => {
-    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !document.querySelector('.hub-sheet')) { e.stopPropagation(); onClose(); } };
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     addEventListener('keydown', key, true);
     return () => removeEventListener('keydown', key, true);
   }, [onClose]);
