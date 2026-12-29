@@ -13,8 +13,9 @@ crons = ["*/10 * * * *"]
 [[containers]]
 class_name = "CSide"
 image = "./box/Dockerfile"
-# 2 vCPU, so the phone look of a 3D page ends within the app's clock.
-instance_type = "standard-3"
+# 1 vCPU, 6 GiB. The heaviest 3D phone look took 65 s at 2 vCPU and 92 s at 0.5 vCPU (2026-12-19): one vCPU still ends
+# inside the app's 120 s look clock with a cold start of up to 30 s, and half a vCPU does not (92 + 30 > 120).
+instance_type = "standard-2"
 max_instances = 60
 
 [[durable_objects.bindings]]
@@ -41,7 +42,7 @@ name = "tiffin-cside-production"
 [[env.production.containers]]
 class_name = "CSide"
 image = "./box/Dockerfile"
-instance_type = "standard-3"
+instance_type = "standard-2"
 max_instances = 60
 
 [env.production.durable_objects]
