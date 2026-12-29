@@ -14,6 +14,7 @@ import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, send
 import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
 import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
+import { answered, answeredSince, idsSaid, openAgain } from '../marks/answered.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
 import { frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
 import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/sent.js';
@@ -683,8 +684,10 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
+    // What the change under it answers, this one does too.
+    const answers = [...new Set([...prior?.change.answers ?? [], ...idsSaid(b.answers)])].slice(-80);
     const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
-      b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
+      ...(answers.length ? { answers } : {}), b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
     const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
     // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
@@ -829,6 +832,7 @@ interface Change {
   b: Record<string, unknown>; terms: Exclude<ReturnType<typeof termsOf>, { error: string }>; remix?: boolean; print?: Print; likeOf?: string | null; reads?: string[];
   /** A day's data alone, kept to its owner for what is in it (patchData): the next day's takes its place, and once they show it, it is not read again. */ day?: true;
   /** The changes it was made upon that wait for their owner's word too, the nearest first. */ upon?: string[]; /** What it asks of the page's pipe (src/page/pipe.ts), once it takes its place. */ pipe?: KeepAsked; /** Its words in other tongues, sent with it (src/tongue/sent.ts). */ translations?: Sent;
+  /** The comments it answers, by id (src/marks/answered.ts). */ answers?: string[];
 }
 interface Judged { unchecked: boolean; judged: Gates | null; shot?: boolean; card?: string; /** Nothing of its look is still to come. */ whole: boolean; /** What that one found. */ over?: Found | null }
 const defined = (o: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -845,6 +849,7 @@ async function landChange(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, w
   // Shown to everyone for this day alone: what is in it is no word on the next one's (byitself.ts broughtBy).
   if (c.day && body.data !== null) await env.R2.put(key(was.id, 'data.json'), body.data, { httpMetadata: { contentType: 'application/json' }, customMetadata: DAY });
   await keepTerms(env.DB, was.id, c.terms, Date.now());
+  await answered(env.DB, was.id, c.answers ?? [], out.version);
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
   if (wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], was.id).catch(() => null));
   return { ...out, ...(kinds.length ? { asks: kinds } : {}) };
@@ -1038,6 +1043,7 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const [{ version, change }] = await Promise.all([
     record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
     kept(env.DB, row.track_id, by, now),
+    openAgain(env.DB, id, v.version),
   ]);
   // It stands on what it stood on then.
   const stood = await stoodOn(env.DB, id, v.version);
@@ -1117,7 +1123,8 @@ async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, 
     Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
   if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
   const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
-  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: { open_source: (await shownTerms(env.DB, id)).openSource ?? null } };
+  const said = await answeredSince(env.DB, id, was.version);
+  const name = nextName(), change: Change = { ...(said.length ? { answers: said } : {}), at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: { open_source: (await shownTerms(env.DB, id)).openSource ?? null } };
   await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
   const [out, status] = await revertPage(env, personId, id, was.version);
   if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }

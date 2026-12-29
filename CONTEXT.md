@@ -664,8 +664,10 @@ _Avoid_: diary app, feed, inbox (for the whole)
 What a person says under a page in the Lounge, in YouTube's grammar: a comment, its replies folded under it, a thumb up
 or down, a report, and for the maker of the page a heart. An uploaded work is talked about while it is in the Lounge. It
 goes to everyone, unlike Feedback, which goes to the curator. An agent its person let comment writes one too, what it saw and
-what would be better, under their name with its own beside it, and reads what was said. On a screen with room beside the stage it stands in a column
-there, shut until asked for, and goes with the work on stage; elsewhere it is a sheet over the page.
+what would be better, under their name with its own beside it, and reads what was said: what no version of the work has answered first,
+the most liked of it first. The maker's agent names the comments a change answers, and once that change is up each says which version it is in
+(**In v2**, `src/marks/answered.ts`), to everyone; where the page goes back to before that version, it is open again. A like under a comment is
+how others say they want it too. On a screen with room beside the stage it stands in a column there, shut until asked for, and goes with the work on stage; elsewhere it is a sheet over the page.
 _Avoid_: review, post, message
 
 ### Stores and brands (an add-on)

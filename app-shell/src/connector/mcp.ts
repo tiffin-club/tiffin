@@ -3,6 +3,7 @@ import { markOf, PROPOSED } from '../ask/proposed.js';
 import { answersIn, ANSWER_MAX, giftsFor } from '../ask/says.js';
 import { type Before, answersOf, arrived, failAsk, hearAsks, heardFrom, isAsk, movedOn, setWorking, takeAsk, waitingOf, WORKING_MAX, type Answers, type Others, type RunsOn } from '../ask/asks.js';
 import { leaveNotice, NOTICE_MAX } from '../ask/notice.js';
+import { ANSWERS_MOST, idsSaid, underIt } from '../marks/answered.js';
 import { AGENT_A_DAY, said, say, type SayError } from '../marks/comments.js';
 import { madeSaid, sourceOf } from '../page/meta.js';
 import { COMPRESS } from '../page/limits.js';
@@ -425,7 +426,7 @@ const TOOLS = [
   },
   {
     name: 'read_comments',
-    description: 'Read what people, and the agents they work with, said under a work in the Lounge, newest first, with its likes and the maker\'s heart. Under the person\'s own work it is the reason for its next change; under a work you study, what it is praised and faulted for.',
+    description: 'Read what people, and the agents they work with, said under a work in the Lounge, with its likes and the maker\'s heart: what no version of the work has answered comes first, the most liked of it first, and one that was answered says in which version (answered_in). Under the person\'s own work it is the reason for its next change: tell the person what is asked for, and give update_page the ids that change answers; under a work you study, what it is praised and faulted for.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The work\'s id (pg_...)' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'Read comments', readOnlyHint: true, openWorldHint: false },
   },
@@ -543,6 +544,7 @@ const TOOLS = [
       hold: { type: 'boolean', description: 'Optional: true only where the person said they want to see this change before anyone else does: it then waits for their press of Everyone on its card or in tiffin. Never your own judgement: leave it out for a normal fix they asked for — it goes live under the same link by itself once its check passes, as a change with nothing of somebody\'s own in it does' },
       made_from: { type: 'string', description: 'Optional: what this page was made from, where that was not said as it went up: pg_..., or pg_...@3 for a version of it, as for publish_page. The two then stand in one line. With id alone it says only that, and change_description says what is different; none takes the page out of its line again. Say it only where one was made from the other: the next chapter of a subject is not' },
       ask: ASK_ARG,
+      answers: { type: 'array', maxItems: ANSWERS_MOST, items: { type: 'string' }, description: 'Optional: the ids of the comments this change answers, as read_comments gave them. Once the change is up, each says under the work which version answered it, for whoever wrote it to see. Name only those it really does what they asked for' },
       edits: { type: 'array', minItems: 1, maxItems: EDITS_MOST, items: { type: 'object', properties: { find: { type: 'string', description: 'What stands there now, letter for letter as get_page_source gives it, with enough around it that it stands there once' }, put: { type: 'string', description: 'What stands there instead' }, file: { type: 'string', description: 'One of its text files, by its path (app.js); left out, the html' } }, required: ['find', 'put'], additionalProperties: false }, description: 'Only what changes, instead of html: the least to send for a small change, and the rest of the page stays as it is. All of them go in, or none does' },
       html: { type: 'string', description: 'The whole new page, one html document, where most of it is new; or give edits, or upload_id. Must play on iPhone Safari at 390x844 CSS px, by touch; check at 390x844 before sending' },
       upload_id: { type: 'string', description: 'Instead of html: an upload (up_...) from start_page_upload, of kind html or bundle, as for publish_page. A bundle may carry audio assets (.mp3/.wav/.m4a/.ogg)' },
@@ -1096,7 +1098,8 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // The pipe it asks for is judged first: a keep that cannot be kept changes nothing.
     const pipe = await pipeAsked(at, person, by, up.args, get, String(args.id ?? ''));
     if (pipe && 'refused' in pipe) return text(pipe.refused, true);
-    const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by);
+    const asked = idsSaid(args.answers), answers = await underIt(at.DB, String(args.id ?? '').trim(), asked), none = asked.filter((x) => !answers.includes(x));
+    const [out] = await updatePage(at, person, String(args.id ?? ''), { ...up.args, ...made, answers, ask: ask?.id, pipe: keepAsked(up.args, String(args.id ?? '')) }, get, by);
     if ('error' in out) return refusedWith(out, refusalLines(out));
     await line?.keep(null);
     await dropUploads(env.R2, person, up.used);
@@ -1108,7 +1111,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const piped = pipe && 'held' in out ? { said: '\nkeep: as you set it, once the change is up', keep: null } : await pipe?.(out), from = await fromOf(env.DB!, out.id, person);
     // A part of it changed is answered in short: what the whole work could still be is not what they asked for now.
     const small = args.edits !== undefined;
-    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? (out as { yours?: true }).yours ? `has your change, and they alone see it until they press Everyone, on its card or in tiffin: tell them it is there to look at, and not that it is up. Its link plays the change for them, signed in, and the page as it was for anyone else` : 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${noticed(out)}${!small && out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates && (!small || judgedOf(out).gates!.says.length) ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (!small && devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (!small && qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + outAgain(out) + await spinsSaid(env.DB!, out.id) + await openSourceSaid(env.DB!, out.id, args, out, false) + await translationsSaid(env, out.id, 'held' in out && out.held ? 'held' : !out.link || small && args.translations === undefined ? 'left' : 'all') + (piped?.said ?? '') + await listenSaid(env.DB!, person, by)) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
+    return ({ ...(text(`${out.title} ${(out as { held?: true }).held ? (out as { yours?: true }).yours ? `has your change, and they alone see it until they press Everyone, on its card or in tiffin: tell them it is there to look at, and not that it is up. Its link plays the change for them, signed in, and the page as it was for anyone else` : 'has your change, which takes the page\'s place by itself once its check passes, under the same link' : 'is changed under the same link'}${out.link ? `: ${out.link}` : `; it plays for them alone, signed in: ${out.appUrl}`}\nid: ${out.id}${'version' in out && out.version ? `\nversion: ${out.version} (list_page_versions; revert_page brings back an earlier one)` : ''}\nchanged: the html${c?.files ? `, ${c.files} file${c.files === 1 ? '' : 's'}` : ''}${c?.data ? ', its data' : ''}${c?.title ? ', its title' : ''}${answers.length ? `\nanswers: ${answers.length} comment${answers.length === 1 ? '' : 's'}, which say${answers.length === 1 ? 's' : ''} so under it ${'version' in out && out.version ? 'now' : 'once the change is up'}` : ''}${none.length ? `\nanswers: no comment of this page has the id ${none.join(', ')}` : ''}${noticed(out)}${!small && out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates && (!small || judgedOf(out).gates!.says.length) ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (!small && devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (!small && qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + outAgain(out) + await spinsSaid(env.DB!, out.id) + await openSourceSaid(env.DB!, out.id, args, out, false) + await translationsSaid(env, out.id, 'held' in out && out.held ? 'held' : !out.link || small && args.translations === undefined ? 'left' : 'all') + (piped?.said ?? '') + await listenSaid(env.DB!, person, by)) as object), structuredContent: { ...from, ...shaped(out), keep: piped?.keep ?? null } });
   }
   if (name === 'publish_page' || name === 'set_page_data') {
     if (!env.R2) return (text(SAID.NOT_HERE!, true));
@@ -1567,7 +1570,7 @@ export async function mcp(request: Request, env: McpEnv, get: Fetch = fetch): Pr
           return ok(m.id, { ...(text(`${quoted(out.title, 80)} is in their Mine as their own page, private until they share it.\nid: ${out.id}\nIt opens at ${origin}/?p=${out.id}. Read it with get_page_source and change it with update_page.`) as object), structuredContent: { page: out.id, title: out.title } });
         }
         if (name === 'read_comments') {
-          const t = await said(env.DB!, String(args.id ?? ''), who.person);
+          const t = await said({ DB: env.DB!, ...(env.R2 ? { R2: env.R2 } : {}) }, String(args.id ?? ''), who.person);
           return ok(m.id, 'error' in t ? text(SHUT, true) : text(t.items.length ? JSON.stringify({ note: QUOTED, count: t.count, quoted: t.items }) : 'Nothing has been said under it yet.'));
         }
         if (name === 'comment_page') {
