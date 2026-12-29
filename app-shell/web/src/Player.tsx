@@ -30,6 +30,7 @@ import { cornerOf, DOUBLE_MS, hangs, isDouble, pulledTo, small, stillPress, tuck
 
 const NAME = { video: 'YouTube', youtube: 'YouTube', spotify: 'Spotify', apple: 'Apple Music', soundcloud: 'SoundCloud' } as const;
 const CORNER_MS = 3000;
+const ROW = '.edge[data-side="top"]';
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Lockable = ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void };
@@ -221,6 +222,8 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
     lower(same && at.current.mini ? 'small' : 'above');
   }, [playing, asked, refused]);
   useEffect(() => { if (foot.current) cloth().pullBy(foot.current); }, [media && !mini && !full]);
+  // The app's row over a work (rowed.ts) stands right under the hem: a pull on its own room is the curtain's as well, and a press, below.
+  useEffect(() => { if (up_) document.querySelectorAll<HTMLElement>(ROW).forEach((e) => cloth().pullBy(e)); }, [up_]);
   // Another size of screen, or the keyboard come up over it: it stands where it would have there.
   useEffect(() => {
     if (!media) return;
@@ -235,7 +238,7 @@ export function Player({ onUp }: { /** It lies over the screen, or no more. */ o
   useEffect(() => {
     if (!media) return;
     let at: PointerEvent | null = null, spent = false;
-    const down = (e: PointerEvent): void => { spent = false; at = upRef.current && e.isPrimary && e.target instanceof Element && e.target.closest('.cube') ? e : null; };
+    const down = (e: PointerEvent): void => { spent = false; at = upRef.current && e.isPrimary && e.target instanceof Element && e.target.closest(`.cube, ${ROW}`) ? e : null; };
     const letUp = (e: PointerEvent): void => {
       const a = at; at = null;
       if (!a || !stillPress(e.timeStamp - a.timeStamp, e.clientX - a.clientX, e.clientY - a.clientY)) return;

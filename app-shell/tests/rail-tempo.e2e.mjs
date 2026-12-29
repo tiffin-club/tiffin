@@ -55,6 +55,11 @@ const fixtures = async (ctx) => {
 
 /** Into the reel, by a tap on the first card; what was seen of that tap is dropped. */
 const reel = async (p) => { await p.locator('.lead-play').tap(); await p.locator('.reel .leaf[data-rel="0"] .card').waitFor({ timeout: 15000 }); await p.waitForTimeout(2000); await p.evaluate(() => { window.__seen.splice(0); }); };
+/** The rail, by the work's name. Under the row (rowed.ts) the name comes as a tap on the work calls it; what was seen of that tap is dropped. */
+const call = async (p, x, y) => {
+  const name = p.locator('.reel-name'); if (!await name.count()) { await p.touchscreen.tap(x, y); await name.waitFor({ timeout: 5000 }); await p.evaluate(() => { window.__seen.pop(); }); }
+  await name.tap({ force: true, timeout: 5000 });
+};
 const bad = [];
 const check = (ok, m) => { console.log((ok ? 'ok   ' : ASIS ? 'as-is ' : 'FAIL ') + m); if (!ok) bad.push(m); };
 const browser = await chromium.launch();
@@ -69,8 +74,7 @@ try {
     await p.locator('.work[data-plays] .card-live[data-drawn]').first().waitFor({ timeout: 15000 });
     await reel(p);
     const tap = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(90); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
-    // Under the row (rowed.ts) the name comes as a tap on the work calls it.
-    const bring = async () => { if (!await p.locator('.reel-name').count()) await p.touchscreen.tap(w * .3, h * .7); await p.locator('.reel-name').tap({ force: true, timeout: 5000 }); };
+    const bring = () => call(p, w * .3, h * .7);
     for (const [where, x, y] of [['near the rail', w * 0.7, h * 0.47], ['far from it', w * 0.12, h * 0.25]]) {
       await p.waitForTimeout(700);
       // The rail is asked for by the work's name (a short tap on the page is the controls' size); a tap on the page puts it away.
@@ -103,7 +107,7 @@ try {
   await ctx.addInitScript(() => { try { localStorage.setItem('tiffin.greeted', '1'); } catch { /* a sandboxed page has none */ } }); // not a first look: the Lounge, with no sign-in before it
   await fixtures(ctx);
   const p = await ctx.newPage(); await p.addInitScript(watch); await p.goto(BASE + '/'); await p.locator('.slot .card').first().waitFor(); await p.waitForTimeout(1500); await reel(p);
-  await p.touchscreen.tap(195, 560); await p.locator('.reel-name').tap({ force: true }); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
+  await call(p, 195, 560); await p.waitForTimeout(2000); await p.touchscreen.tap(195, 340); await p.waitForTimeout(2000);
   const [a, b] = await p.evaluate(() => window.__seen.splice(0)), part = (run) => run.filter((f) => f.icons.some((o) => o > 0.02 && o < 0.98)).length;
   check(came(a).whole !== undefined && part(a) === 0 && part(b) === 0 && b.at(-1).icons.length === 0, `with less motion the rail is there and away at once (${part(a)}, ${part(b)} frames between)`);
 } finally {

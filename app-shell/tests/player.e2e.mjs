@@ -78,6 +78,12 @@ try {
   // 3. A tap grows it, a pull up on the foot and Escape close it, two taps turn it wide, and the ✕ alone ends it.
   a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(500);
   a = await at(); await slide([195, a.bottom + 14], [195, a.bottom - 90]); a = await is('a pull up did not close it', (w) => w?.mini); await p.waitForTimeout(500);
+  // The app's row over the work stands under the hem: a press on its own room closes the curtain, and so does a pull up on it.
+  a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(700); a = await at();
+  await tap(230, a.bottom + 45); await is('a press on the row did not close it', (w) => w?.mini); await p.waitForTimeout(500);
+  a = await at(); await tap(a.left + 60, a.bottom - 20); a = await is('a tap did not grow the curtain back', (w) => w && !w.mini); await p.waitForTimeout(700); a = await at();
+  await slide([230, a.bottom + 45], [230, a.bottom - 60]); await is('a pull up on the row did not close it', (w) => w?.mini); await p.waitForTimeout(500);
+  if (await p.locator('.app[data-focus]').count() !== 1) fail('the row under the curtain left the work');
   // Pulled further down it has the whole screen; from there a pull either way brings it back to the curtain.
   const whole = () => p.evaluate(() => document.body.hasAttribute('data-player-full'));
   await p.evaluate(() => { const e = document.documentElement; e.requestFullscreen = e.webkitRequestFullscreen = null; });

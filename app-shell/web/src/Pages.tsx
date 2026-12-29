@@ -863,7 +863,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       </Fragment>;
     })}
     {(focus ? sweeps : hard) && !covered && (['left', 'right'] as const).map((side) => <Edge key={side} side={side} onHand={(m) => gestureRef.current(m, true)} />)}
-    {focus && !covered && <Edge side="top" onHand={(m) => { if (sweeps && typeof m.dx === 'number') gestureRef.current(m, true); }} onDown={() => outRef.current?.()} />}
+    {focus && !covered && <Edge side="top" onHand={(m) => { if (sweeps && typeof m.dx === 'number') gestureRef.current(m, true); }} onDown={() => { if (!document.body.hasAttribute('data-player-open')) outRef.current?.(); }} />}
     {safe && [pages[at - 1], pages[at + 1]].map((p) => p && p.id !== pair && <link key={p.id} rel="prefetch" href={playSrc(p.id, undefined, now, versionOf(p))} />)}
     {current && <div className="wait" aria-hidden="true" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || drawn(stood, current.id, frames.current[current.id]) ? '' : undefined} style={waitStyle(current)} />}
     {current && <span key={`way-${current.id}`} className="still-on" data-bare={current.cover ? undefined : ''} data-shot={isShot(current.cover) ? '' : undefined} data-gone={swap?.id === current.id || up ? '' : undefined} aria-hidden="true"><Passing on={groundUnder(current)} /></span>}

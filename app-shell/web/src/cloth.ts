@@ -157,8 +157,10 @@ class Cloth {
   }
   /** Another size of screen, or more written on it: it hangs where it would have there. */
   fit(): void { if (!this.now) { if (this.kind === 'hem') { this.stop?.(); this.stop = null; this.moving = false; if (this.band) { this.H = fitsBand(screenNow(), this.safe); this.waits(); } this.lay(this.band ? this.H : HEM.lit); } else if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
+  private readonly pulls = new WeakSet<HTMLElement>();
   /** Pulled up by hand from anywhere on `el`: it follows one to one, and is let go up or comes back. */
   pullBy(el: HTMLElement): void {
+    if (this.pulls.has(el)) return; this.pulls.add(el);
     let g: { x: number; y: number; id: number; on: boolean; d: number; l: [number, number][] } | null = null, pulled = false;
     const speed = (l: [number, number][]): number => { const a = l[0]!, b = l[l.length - 1]!; return performance.now() - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]) * 1000; };
     el.addEventListener('pointerdown', (e) => {
