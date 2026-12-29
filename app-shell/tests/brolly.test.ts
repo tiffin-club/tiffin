@@ -20,6 +20,7 @@ describe('the umbrella that waits', () => {
   it('has a rib for each panel of its canopy, a shaft and a hook, hidden from a screen reader', () => {
     expect(RIBS).toBe(6);
     expect(html.match(/<b /g)).toHaveLength(RIBS);
+    expect(html.match(/<svg class="rib-(out|in)"/g)).toHaveLength(RIBS * 2);
     expect(html).toContain('class="shaft"');
     expect(html).toContain('class="hook"');
     expect(html).toContain('aria-hidden="true"');
@@ -39,6 +40,10 @@ describe('the umbrella that waits', () => {
     expect(frames('turn')).toMatch(/rotateY\(360deg\)/);
   });
 
+  it('cuts nothing out as it moves: a cut face in 3D is drawn again every frame', () => {
+    expect(css.match(/^\.brolly[^{]*\{[^}]*\b(clip-path|mask)/m)).toBeNull();
+  });
+
   it('is drawn small, in the dots’ own bubble: it stands in for them and does not grow the talk', () => {
     expect(block('.say.typing')).toMatch(/height: 44px/);
     expect(block('.brolly')).toMatch(/scale: \.5\d?;/);
@@ -46,7 +51,7 @@ describe('the umbrella that waits', () => {
   });
 
   it('takes the bubble’s own ink, so it is seen on a dark look and on a light one', () => {
-    expect(block('.brolly i::before')).toMatch(/var\(--say-ink\)/);
+    expect(block('.brolly .rib-out')).toMatch(/var\(--say-ink\)/);
     expect(block('.brolly .shaft')).toMatch(/var\(--say-ink\)/);
   });
 

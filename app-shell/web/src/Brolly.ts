@@ -9,6 +9,8 @@ export const RIBS = 6;
  * (A .ts file: the tests that hold it are checked without JSX.)
  */
 export function Brolly(): ReactElement {
-  const ribs = Array.from({ length: RIBS }, (_, k) => h('b', { key: k, style: { '--k': k } as CSSProperties }, h('i')));
+  // Drawn, not cut out of a box: twelve cut faces in 3D are drawn again each frame, and a list pulled down fell behind the finger.
+  const side = (of: 'rib-out' | 'rib-in'): ReactElement => h('svg', { className: of, viewBox: '0 0 28 24' }, h('path', { d: 'M14 0 28 24 14 22.32 0 24z' }));
+  const ribs = Array.from({ length: RIBS }, (_, k) => h('b', { key: k, style: { '--k': k } as CSSProperties }, h('i', null, side('rib-out'), side('rib-in'))));
   return h('span', { className: 'brolly', 'aria-hidden': true }, h('span', { className: 'turn' }, h('span', { className: 'shaft' }), h('span', { className: 'hook' }), ribs));
 }
