@@ -75,14 +75,21 @@ void main() {
   }
   gl_FragColor = o;
 }`;
+/** Each place of a line becomes the middle of the `q` before it and after it, the line's ends going on; one running sum a line, for the phone does it as a work opens. */
+export function softened(from: Float32Array, to: Float32Array, len: number, lines: number, on: number, next: number, q: number): void {
+  for (let l = 0; l < lines; l++) for (let k = 0; k < 3; k++) {
+    const at = l * next + k, last = at + (len - 1) * on; let v = from[at]! * (q + 1);
+    for (let r = 1; r <= q; r++) v += from[Math.min(last, at + r * on)]!;
+    for (let i = 0; i < len; i++) { to[at + i * on] = v / (2 * q + 1); v += from[Math.min(last, at + (i + q + 1) * on)]! - from[Math.max(at, at + (i - q) * on)]!; }
+  }
+}
 /** A soft copy of the picture, once: what stands behind the middle of the glass, and round a framed work. */
 export function softOf(img, n = 3) {
   const w = 72, h = Math.round(w * img.height / img.width), c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h), a = d.data; let s = Float32Array.from(a); const q = n > 5 ? 5 : 2;
-  for (let m = 0; m < n; m++) for (const [dx, dy] of [[1, 0], [0, 1]]) { const t = new Float32Array(s.length);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let k = 0; k < 3; k++) { let v = 0; for (let r = -q; r <= q; r++) v += s[(Math.min(h - 1, Math.max(0, j + r * dy)) * w + Math.min(w - 1, Math.max(0, i + r * dx))) * 4 + k]; t[(j * w + i) * 4 + k] = v / (2 * q + 1); }
-    s = t; }
+  let t = new Float32Array(s.length);
+  for (let m = 0; m < n; m++) for (const [len, lines, on, next] of [[w, h, 4, w * 4], [h, w, w * 4, 4]]) { softened(s, t, len, lines, on, next, q); [s, t] = [t, s]; }
   for (let i = 0; i < a.length; i++) a[i] = i % 4 === 3 ? 255 : s[i];
   x.putImageData(d, 0, 0); return c;
 }
