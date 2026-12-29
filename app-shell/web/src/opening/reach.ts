@@ -20,10 +20,10 @@ export const LINE: Record<Act, string> = {
 
 /**
  * Where signing in comes back to: the work, by the link it was opened by. Two acts are said in the address itself (fork.ts), and the
- * server keeps it (src/account/auth.ts PAGE_THEN). None for what was said to a work: it is kept with its work (asking.ts, pageask.ts).
+ * server keeps it (src/account/auth.ts PAGE_THEN); what was said to it is kept in the tab (asking.ts, pageask.ts). Left at Google, they are back at it too.
  */
-export const wayTo = (act: Act, id: string, key: string | null): string | null =>
-  act === 'ask' ? null : act === 'like' ? likeBack(id, key) : act === 'save' && bringable(id) ? bringBack(id, key) : `/?p=${id}${key ? `&k=${encodeURIComponent(key)}` : ''}`;
+export const wayTo = (act: Act, id: string, key: string | null): string =>
+  act === 'like' ? likeBack(id, key) : act === 'save' && bringable(id) ? bringBack(id, key) : `/?p=${id}${key ? `&k=${encodeURIComponent(key)}` : ''}`;
 /** Google's start, on the way to there. */
 export const startTo = (then: string | null): string => '/auth/google/start' + (then ? '?then=' + encodeURIComponent(then) : '');
 

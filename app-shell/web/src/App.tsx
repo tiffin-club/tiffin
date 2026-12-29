@@ -681,7 +681,7 @@ export function App(): JSX.Element {
       if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
       // Back from Google and not let in yet; or let in since they asked, with the one step left.
       if (m.asking && !m.person && (arrival.ask || m.asking.state === 'approved' && sharedPage === null)) { begin('hello', false); signIn(); return; }
-      if (arrival.error) { notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
+      if (arrival.error) { heldAsk(sessionStorage); notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
       if (arrival.share) notify({ title: refusal(arrival.share) });
       if (arrival.share && !m.person) { begin('hello', false); if (m.google || m.test) signIn(); else setCurtain('open'); return; }
       if (m.person) begin('home', false);
