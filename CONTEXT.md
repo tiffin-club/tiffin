@@ -456,7 +456,8 @@ A person's own page made again from another of theirs is one too. What it was ma
 later; tiffin links no two pages by itself, by their titles or their subject. Where its maker says which GitHub repository a page is built
 from (`src/page/repo.ts`), its Details link there, and the AI of whoever goes on from it is told, to start from that code and not from the built page. The open source a page stands on, as its maker says it
 (`src/page/terms.ts`), is named in its Details and comes with it too; the agent that sends a page is told which libraries its code loads that the list leaves out
-(`src/page/loads.ts`), and no page is refused for it. One noun everywhere, in the app and to agents; the
+(`src/page/loads.ts`), and no page is refused for it. That list is of a version of the page, as its files are: what is told is that of the version that plays, one said while a change waits is told once the change is up,
+and a version brought back brings its own. One noun everywhere, in the app and to agents; the
 words people make things with, never those of code.
 _Avoid_: branch, fork, merge, remix, clone, version (a page has versions), take, derivative
 

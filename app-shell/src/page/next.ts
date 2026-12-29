@@ -54,6 +54,9 @@ export async function nextFile(r2: R2Bucket, page: string, name: string | null, 
 export interface NextFile { name: string; type: string; bytes: Uint8Array }
 export interface NextBody { html: string; sent: string; data: string | null; assets: readonly NextFile[] }
 
+/** What a change says of the page, beside its files. */
+export const putChange = (r2: R2Bucket, page: string, name: string, change: unknown): Promise<unknown> => r2.put(under(page, name) + 'change.json', JSON.stringify(change), { httpMetadata: { contentType: 'application/json' } });
+
 /** Keeps a change, its html last. */
 export async function putNext(r2: R2Bucket, page: string, name: string, change: unknown, b: NextBody): Promise<void> {
   const at = under(page, name), as = (contentType: string) => ({ httpMetadata: { contentType } });
@@ -61,7 +64,7 @@ export async function putNext(r2: R2Bucket, page: string, name: string, change: 
     ...b.assets.map((a) => r2.put(`${at}assets/${a.name}`, a.bytes, as(a.type))),
     ...(b.data !== null ? [r2.put(at + 'data.json', b.data, as('application/json'))] : []),
     ...(b.sent !== b.html ? [r2.put(at + 'sent.html', b.sent, as('text/html; charset=utf-8'))] : []),
-    r2.put(at + 'change.json', JSON.stringify(change), as('application/json')),
+    putChange(r2, page, name, change),
   ]);
   await r2.put(at + 'index.html', b.html, as('text/html; charset=utf-8'));
 }

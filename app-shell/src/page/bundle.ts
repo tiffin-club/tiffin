@@ -65,8 +65,8 @@ import { hygiene } from '../make/hygiene.js';
 import { privateFaults } from '../make/private.js';
 import { loadsOf, unnamed } from './loads.js';
 import { inShort, isFeatured, saidOver, saysWhoPaid } from './featured.js';
-import { dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, termsOf, type Terms } from './terms.js';
-import { isSpinOff, mergeOpenSource } from './opensource.js';
+import { carriedFrom, dropTerms, keepTerms, paidFor, sayAlone, saysSlides, shownTerms, standsOn, termsOf, type Terms } from './terms.js';
+import { isSpinOff, mergeOpenSource, stoodOn } from './opensource.js';
 import { copyFault, dropPrints, earlier, keepPrint, printOf, printsOf, madeOf, type Print } from './origin.js';
 import { personalIn, type Kind } from '../make/personal.js';
 import { contactNotice } from '../make/contacts.js';
@@ -537,11 +537,11 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // The open source a page stands on: a spin-off starts with its original's list, and what its own says is merged by
   // address (an address said again updates its place, a new one joins); none said lets go of the whole list.
   if (!was && parent && terms.open_source !== null) {
-    const list = mergeOpenSource((await shownTerms(env.DB, parent.id)).openSource ?? [], terms.open_source ?? []);
+    const list = mergeOpenSource(await carriedFrom(env.DB, parent), terms.open_source ?? []);
     terms.open_source = list.length ? list : null;
   } else if (was && Array.isArray(terms.open_source) && await isSpinOff(env.DB, was.id)) {
-    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has.
-    const list = mergeOpenSource((await shownTerms(env.DB, was.id)).openSource ?? [], terms.open_source);
+    // A spin-off keeps the list of the page it came from: what it says now is merged with the list it has, that of the change this one is made upon.
+    const list = mergeOpenSource(await standsOn(env, was.id, apart?.name ?? null) ?? [], terms.open_source);
     terms.open_source = list.length ? list : null;
   }
   // A spin-off of a work of slides is one too, until its own upload says otherwise.
@@ -674,7 +674,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   else if (!(await spendPage(env, personId))) return (await drop(), [{ error: 'PAGE_LIMIT' }, 429]);
   // Said to a connected agent with its upload, as preview_page says it (src/make/reads.ts): advice, and nothing is decided
   // by it. An update sent no data is read with the data the page keeps.
-  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source, was).catch(() => ({}))) } : {};
+  const quality = byApp ? { ...(craft ? { quality: uploadQualityOf(html, [...assets, ...(stay ?? [])], newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : await dataOf(env.R2, was!.id), measured) } : {}), ...(await leftOut(env, html, assets, terms.open_source === undefined ? prior?.change.terms.open_source : terms.open_source, was).catch(() => ({}))) } : {};
   const onCraft = finished ? {} : { ...(judged ? { gates: judged } : {}), ...(devices ? { devices } : {}) };
   if (was) {
     const { category, tags, audience, meta, model, thinking, personal } = b;
@@ -1034,6 +1034,9 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
     record(env.DB, id, { ...v, by, via: viaOf(by), message: note ?? `Back to version ${v.version}` }, now, { via: 'restore', line: note ?? LINES.back(v.version), dataSha: data !== null ? v.data : null }),
     kept(env.DB, row.track_id, by, now),
   ]);
+  // It stands on what it stood on then.
+  const stood = await stoodOn(env.DB, id, v.version);
+  if (stood) await keepTerms(env.DB, id, { open_source: stood.length ? stood : null }, now);
   await followed(env, id);
   // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
   if (got.length || apart) await leave();
@@ -1109,7 +1112,7 @@ async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, 
     Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
   if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
   const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
-  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: {} };
+  const name = nextName(), change: Change = { at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: { open_source: (await shownTerms(env.DB, id)).openSource ?? null } };
   await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
   const [out, status] = await revertPage(env, personId, id, was.version);
   if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }
@@ -1802,7 +1805,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
   // The maker says whether others may remix it (src/page/remix.ts).
   if (what === 'remixable' && method === 'POST') { const on = plainObject(body) && body.on === true; return (await allowRemix(env.DB, p.id, id, on)) ? json({ ok: true, on }) : json({ error: 'NOT_YOURS' }, 403); }
   // Its maker says where the code it is built from is kept (src/page/repo.ts).
-  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(env.DB, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
+  if (what === 'repo' && method === 'POST') { const t = termsOf({ repo: plainObject(body) ? body.repo ?? null : 0 }); return 'error' in t ? json(t, 400) : (await sayAlone(store, p.id, id, { repo: t.repo ?? null })) ? json({ repo: t.repo ?? null }) : json({ error: 'NOT_YOURS' }, 403); }
   if (what === 'untrash' && method === 'POST') { const [out, status] = await untrashPage(store, p.id, id); return json(out, status); }
   if (what === 'forever' && method === 'DELETE') { const [out, status] = await eraseTrashed(store, p.id, id); return json(out, status); }
   // The person fixes a page to look at again, or lets go of it (src/page/subscriptions.ts): anyone it plays for may.
