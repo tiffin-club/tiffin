@@ -31,16 +31,17 @@ export function useAsks(page: PageInfo | null, key: string | null, signedIn: boo
 
 /** How often it is asked, in sight, while something of theirs is open, and while nothing is: what others show them comes then too. */
 const WAITS_MS = 8000, RESTS_MS = 60_000;
-/** What the person waits for anywhere in the app, and what others showed them. What came is told once, unless it is `here`, on the stage; of several shown at once, the last. */
+/** What the person waits for anywhere in the app, and what others showed them. What came is told once, unless it is `here`, on the stage. */
+const cameAt = (a: Ask): number => a.asking?.at ?? a.ended ?? a.at;
 export function useTold(signedIn: boolean, here: (a: Ask) => boolean, onCame: (a: Told | Sent) => void): { list: Told[]; shown: Sent[]; again: () => void } {
   const [list, setList] = useState<Told[]>([]), [shown, setShown] = useState<Sent[]>([]), told = useRef(new Set<string>()), now = useRef({ here, onCame }); now.current = { here, onCame };
   const read = (): void => { void api.asks().then((all) => {
     if (!all) return;
     setList(all.asks); setShown(all.shown);
     // Liked since, it is news once more.
-    const fresh = (a: Ask): boolean => { const k = a.id + (a.to?.liked ? ' liked' : ''); return !isOpen(a) && !a.seen && !told.current.has(k) && Boolean(told.current.add(k)); };
-    for (const a of all.asks) if (fresh(a) && !now.current.here(a)) now.current.onCame(a);
-    const [last] = all.shown.filter(fresh); if (last && !now.current.here(last)) now.current.onCame(last);
+    const fresh = (a: Ask): boolean => { const k = a.id + (a.to?.liked ? ' liked' : a.asking ? ` asks ${a.asking.at}` : ''); return (!isOpen(a) || Boolean(a.asking)) && !a.seen && !told.current.has(k) && Boolean(told.current.add(k)); };
+    // The last that came is told last: it is the one in front (News.tsx).
+    for (const a of [...all.asks, ...all.shown].filter(fresh).sort((x, y) => cameAt(x) - cameAt(y))) if (!now.current.here(a)) now.current.onCame(a);
   }); };
   const waits = list.some(isOpen);
   useEffect(() => { if (signedIn) read(); else { setList([]); setShown([]); } }, [signedIn]);
