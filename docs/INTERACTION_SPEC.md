@@ -206,8 +206,13 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   objets stand one after another on one spot, never three changes in a second, the eye going along sideways through every cut,
   until the first work's picture is there; seen for .3 s at least, then the picture stands in the last one's place and opens into the
   first card in .5 s. A press, a key or a wheel goes to the Lounge from then on and ends it. It only fades where that card is not
-  what is seen. Less motion: one stands still, then fades. A reload in the same window shows it only where the wait passes .4 s; a
+  what is seen; where only its picture is still late, the one that stands there goes into the card in .56 s and waits in it (next).
+  Less motion: one stands still, then fades. A reload in the same window shows it only where the wait passes .4 s; a
   machine that draws without its graphics, never.
+- **A card whose picture is late** (`late.ts`, `opening/waits.ts`): in the Lounge, in Mine and on a maker's page, .3 s after it is seen, one of
+  the objets stands small in it, on a plain wall under what lies on the card. It does what it is for, and again every 5 s; four
+  move at a time. The picture comes in its place and opens over the card in .46 s. It takes no press, and Play plays all the
+  while. A picture that is there in .3 s shows nothing of this. Less motion: it stands still, and the picture comes through.
 - **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
   goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
