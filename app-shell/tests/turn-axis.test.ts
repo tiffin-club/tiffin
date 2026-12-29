@@ -125,7 +125,7 @@ describe('the app goes into Focus by a tap on the page or its button, and its wa
   it('the bridge\'s enter is the way in, never a toggle; the way out is the app\'s own row, and nothing the page tells', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8');
     expect(pages).toMatch(/m\.tiffin === 'enter'/);
-    expect(pages).not.toMatch(/m\.tiffin === 'down'/); expect(pages).toMatch(/<Edge side=\"top\"[^\n]*onDown=\{\(\) => outRef\.current\?\.\(\)\}/);
+    expect(pages).not.toMatch(/m\.tiffin === 'down'/); expect(pages).toMatch(/<Edge side=\"top\"[^\n]*onDown=\{\(\) => \{ if \(!document\.body\.hasAttribute\('data-player-open'\)\) outRef\.current\?\.\(\); \}\}/);
     expect(pages).not.toMatch(/'grip'|'up'/);
   });
 });
