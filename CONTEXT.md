@@ -387,6 +387,14 @@ One version of a page in one line, `pg_x@3`, that its maker copies from under th
 (src/page/node.ts). It holds no key, so it opens nothing to anyone else.
 _Avoid_: link (that plays the page for whoever has it), node, permalink
 
+**Membership** (`src/membership/tier.ts`):
+What a person has of tiffin: **Free**, **Pro**, **Max** or **Team**. It is read each time from what they pay for, as whoever sells it for tiffin
+says, and is Pro too for a library's steward while somebody else's work in the Lounge stands on that library and names its licence. Publishing, playing,
+sharing and going on from a work ask for none, and one work may be as large for everyone. What a membership limits is how much a person's works
+weigh together and how often a month tiffin plays them to check them. Over it nothing is refused or taken down: the work is up, its link plays, and
+its check waits, with its place in the Lounge. The limits hold only where the place says so (`MEMBERSHIPS`).
+_Avoid_: subscription (a page fixed to look at again), plan, account type, credits
+
 **Subscription**:
 A page a person fixed to look at again, theirs or anyone's they may see: what last changed in it, in one line, when, and
 whether they have looked since (src/page/subscriptions.ts). It moves nothing into Mine and tells its maker nothing.
