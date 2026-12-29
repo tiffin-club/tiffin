@@ -3,6 +3,7 @@ import type { Ask } from './asking.js';
 import { monthOf } from './sift.js';
 import type { Cover, PageInfo } from './api.js';
 import { faceOf } from './badge.js';
+import { behind, lean } from './hand.js';
 import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Lock } from './icons.js';
 import { Where } from './Where.js';
@@ -10,15 +11,8 @@ import type { Does, Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 
 const AT = { unsent: 'Not started', asked: 'Waiting', on: 'On it', quiet: 'No word', came: 'Just now' } as const;
-/** How far each card behind is turned, by how many are in the hand. */
-const lean = (n: number): number => [0, 0, 9, 7, 5.6][n] ?? 4.6;
-/** Cards in one hand: the work and the latest four behind it. */
-const HAND = 5;
 /** How many works stand as hands before the rest stand small. */
 const HANDS = 5;
-
-/** The pictures behind a work, the nearest first. */
-const behind = (c: Cover): { cover?: string; color: string }[] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.faces.filter((f) => f.id !== c.id)).slice(0, HAND - 1);
 
 interface Plays { of: (key: string) => boolean; over: (key: string) => void; out: () => void }
 /** A work as one small picture, on the one behind it. */

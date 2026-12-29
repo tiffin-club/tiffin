@@ -2848,9 +2848,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .old .cover-face { flex: 1; border-radius: inherit; box-shadow: none; }
 .mfan .piles > :nth-child(5n+3) { grid-column: 1 / -1; --cw: 62%; --ar: 1 / .86; }
 .mfan .pile[data-hero] { --cw: 70%; --ar: 1; margin-bottom: 56px; container-type: inline-size; }
-.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 12px; padding: 0; }
+/* From the second behind, each card stands a little higher: the fan ends above the name and shows nothing over the front one (tests/mine-hand.test.ts). */
+.pile-hand { position: relative; display: block; width: 100%; aspect-ratio: var(--ar); margin-bottom: 16px; padding: 0; }
 .pile[data-hero] .pile-hand { margin-bottom: 22px; }
-.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
+.pile-hand > .pile-back, .pile-front { position: absolute; left: 0; top: 5%; width: var(--cw); aspect-ratio: 4 / 5; border-radius: var(--r-pic); background: center / cover var(--card); transform-origin: 50% 130%; transform: translateY(calc(max(0, var(--j, 0) - 1) * -2.4%)) rotate(calc(var(--j, 0) * var(--an) * var(--open, 1))) scale(calc(1 - var(--j, 0) * .03)); transition: transform .32s var(--ease); box-shadow: 0 0 0 2px var(--deep), 0 6px 18px -8px rgb(0 0 0 / .5); }
 .pile[data-hero] .pile-hand > .pile-back, .pile[data-hero] .pile-front { border-radius: var(--r-hero); }
 @media (hover: hover) { .pile-hand:hover { --open: 1.12; } }
 .pile-front { display: flex; overflow: hidden; }
