@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameTo, firstOf, keepLine, lineFor, lineKept, madeHere, underWay, type Carried } from '../web/src/guest.js';
+import { cameTo, doorOn, firstOf, keepLine, lineFor, lineKept, madeHere, othersOf, shut, underWay, type Carried } from '../web/src/guest.js';
 import { talkAt } from '../web/src/talkplace.js';
 
 /* What somebody with no account said, on its way through an AI of theirs and back (web/src/guest.ts). */
@@ -31,6 +31,15 @@ describe('the line', () => {
   });
   it('shows the person their own words, and leaves what is for the AI under them', () => { expect(firstOf('I was watching "A" on tiffin. What I would change: B\nMake me that version. https://x/c/Y')).toBe('I was watching "A" on tiffin. What I would change: B'); });
 });
+describe('a work opened by its link', () => {
+  it('has the way to say something after two touches and a rest, and only a mark of it once it has stood', () => {
+    let d = doorOn(doorOn(shut, 'touch'), 'rest'); expect(d.is).toBe('none'); d = doorOn(doorOn(d, 'touch'), 'rest'); expect(d.is).toBe('up');
+    expect(doorOn(d, 'touch').is).toBe('small'); expect(doorOn(doorOn(d, 'touch'), 'rest').is).toBe('up');
+    d = doorOn(d, 'stayed'); expect(d.is).toBe('small'); expect(doorOn(doorOn(d, 'touch'), 'rest').is).toBe('small');
+  });
+  it('has the two most liked beside theirs, and none they reported', () => { const c = (id: string, likes: number, at: number, reported = false) => ({ id, name: id, picture: '', text: id, likes, at, reported }); expect(othersOf([c('a', 1, 1), c('b', 0, 2), c('c', 0, 3), c('d', 9, 1, true)]).map((x) => x.id)).toEqual(['a', 'c']); });
+});
+it('in a wide window has a column of its own, and the work the rest', () => { const z = talkAt(1440, 900, { mode: 'yours', room: false, full: true, keys: 0, rows: 3 }); expect([z.x, z.w, z.across]).toEqual([1003, 389, true]); expect(z.ground[1]).toBeLessThan(z.x / 1440); });
 it('with what they said over it, the colour is whole under the words and leaves the work the rest', () => {
   const z = talkAt(390, 844, { mode: 'yours', room: false, full: true, keys: 0 }); expect(z.tall).toBe(64); expect(z.ground[0]).toBeGreaterThan(.45); expect(z.ground[1]).toBeLessThan(.84);
 });

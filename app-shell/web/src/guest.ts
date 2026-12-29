@@ -32,3 +32,18 @@ export const madeHere = (all: readonly Carried[] | null, page: string): boolean 
 export const asAsk = (a: Carried, now = Date.now()): Ask => ({ id: a.ask, page: a.page, as: a.as, words: a.words, at: a.at, state: 'taken', heard: now, ...(a.app ? { app: a.app } : {}) }) as Ask;
 /** The line's first words, which are the person's; what stands under them is for the AI. */
 export const firstOf = (line: string): string => line.split('\n')[0]!;
+
+/** When the way to say something comes over a work opened by its link: after two touches, once the hand has rested; and how long it stands, in ms. */
+export const DOOR = { touches: 2, rest: 500, stays: 3600 } as const;
+/** `none`: the work alone. `seen`: it has stood its time, and stays a mark. */
+export interface DoorAt { n: number; is: 'none' | 'up' | 'small'; seen: boolean }
+export const shut: DoorAt = { n: 0, is: 'none', seen: false }, stood: DoorAt = { n: 0, is: 'small', seen: true };
+export function doorOn(d: DoorAt, what: 'touch' | 'rest' | 'stayed'): DoorAt {
+  if (what === 'touch') return { ...d, n: d.n + 1, is: d.is === 'up' ? 'small' : d.is };
+  if (what === 'rest') return d.n >= DOOR.touches && !d.seen && d.is !== 'up' ? { ...d, is: 'up' } : d;
+  return d.is === 'up' ? { ...d, is: 'small', seen: true } : d;
+}
+
+export interface Other { id: string; name: string; picture: string; text: string; likes: number }
+/** Whose words stand beside theirs: the two most liked that were said to the work, the newer first where two are alike. */
+export const othersOf = (l: readonly (Other & { at: number; hearted?: boolean; reported?: boolean })[]): Other[] => l.filter((c) => c.text.trim() && !c.reported).sort((a, b) => b.likes - a.likes || b.at - a.at).slice(0, 2).map(({ id, name, picture, text, likes }) => ({ id, name, picture, text, likes }));
