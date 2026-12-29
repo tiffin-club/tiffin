@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { createContext, useCallback, useRef, useState } from 'react';
 
 /*
  * A page's file put up by the person's own hand (owner 2026-12-25; src/connector/filein.ts): chosen in Mine, sent, then
@@ -7,6 +7,9 @@ import { useCallback, useRef, useState } from 'react';
 export type Went = { state: 'up'; link: string } | { state: 'back'; said: string; today?: true } | { state: 'refused'; error: string };
 /** Nothing on its way (null), how much of the file is sent (0 to 1), or sent and being looked at. */
 export type Going = number | 'looking' | null;
+
+/** The app's own way of putting one up, for a button that stands deep in it (PasteAgent.tsx). */
+export const PutUp = createContext<((file: File) => void) | null>(null);
 
 const ASK_MS = 2000, GONE_AFTER = 20 * 60_000;
 export const ACCEPT = '.html,.htm,text/html,.zip,application/zip,application/x-zip-compressed,.mp4,.mov,.webm,video/mp4,video/quicktime,video/webm';
