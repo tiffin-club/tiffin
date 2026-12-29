@@ -44,6 +44,14 @@ describe('a new work with nothing of somebody\'s own in it', () => {
     expect(w.raw.prepare('SELECT remix_ok AS ok FROM pages WHERE id = ?').get(id)).toEqual({ ok: 1 });
     expect((await mine(w))[0]).toMatchObject({ id, lounge: true });
   });
+  it('goes with a painter it is about, and whoever its credit names, in its words; and waits where somebody else is in them', async () => {
+    const w = place(), provenance = { attribution: 'Paintings: Paul Signac, public domain, via WikiArt. After Simon Lee\'s Painted Island.' };
+    const words = '<p>Paul Signac, Antibes, The Pink Cloud</p><p>Simon Lee, Painted Island, Night Harbour Study</p>';
+    const a = await put(w, { title: 'Islands of paint', html: html(words), provenance });
+    expect([a.says.includes('lounge: in ten minutes, by itself'), state(w, a.id)]).toEqual([true, 'goes']);
+    const b = await put(w, { title: 'Islands of paint, Friday', html: html(`${words}<p>Guests: Dana Whitlock</p>`), provenance });
+    expect([b.says.includes('it may hold somebody\'s name'), state(w, b.id)]).toEqual([true, 'asks']);
+  });
   it('is taken by the clock where its message was lost, and waits for a check that has not passed', async () => {
     const w = place(), a = (await put(w, { personal: [] })).id;
     w.raw.prepare("UPDATE page_checks SET state = 'waiting' WHERE page_id = ?").run(a);

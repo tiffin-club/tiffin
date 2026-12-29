@@ -93,4 +93,16 @@ export const WORKS: Made[] = [
   ['a film\'s own clock', null, { html: p('Eight cuts', '<ol><li>00:02</li><li>00:09</li><li>00:15</li><li>00:21</li></ol>') }],
   ['words in a template beside code', 'own', { html: p('Log', '<div id=l></div>', 'const row=(n)=>`<li>${n>1?"I slept badly":"I woke early"}</li><li>my long day ${n}</li>`') }],
   ['ko its name alone says whose', 'own', { html: p('요즘 내 오후', '<p>화요일부터 줄이는 중</p><div id=b></div>') }],
+  // Whose name is public (2026-12-29): a painter a page is about, and whoever its credit names with where the thing is from.
+  ['a painter\'s canvases, captioned', null, { html: p('Five islands', '<p>Paul Signac, Antibes, The Pink Cloud</p><p>Paul Signac, Avignon, Evening</p>') }],
+  ['painters by the first name and the last', null, { html: p('Dots', '<li>Paul Signac</li><li>Georges Seurat</li><li>Mary Cassatt</li><li>Pierre Bonnard</li><p>With Monet the light moves first</p>') }],
+  ['a painter in its data, under who', null, { html: p('One canvas', '<div id=a></div>'), data: { who: 'Claude Monet', year: 1872 } }],
+  ['the maker of what it was made after', null, { html: p('Islands', '<p>Simon Lee, Painted Island, Night Harbour Study</p>'), credit: 'Paintings: Paul Signac, public domain. After Simon Lee\'s Painted Island.' }],
+  ['players its credit names with a licence', null, { html: p('Quartet', '<p>Clara Voss, Robert Hale, Emma Sand</p>'), credit: 'Played by Clara Voss, Robert Hale and Emma Sand, CC BY 4.0, via Musopen' }],
+  ['a painter\'s first name alone is anybody\'s', 'name', { html: p('Paul Signac, and the train', '<p>Paul said the train is at six</p>') }],
+  ['a painter\'s page with a list of guests', 'name', { html: p('Opening night', '<p>Paul Signac, Antibes</p><p>Guests: Dana Whitlock</p>') }],
+  ['a list of people nobody credits', 'name', { html: p('Tuesday', '<p>Simon Lee, Mia Farrow Jones, Noah Smith</p>') }],
+  ['a credited maker who is also on the list of who comes', 'name', { html: p('Tuesday', '<p>Attendees: Simon Lee</p>'), credit: 'Photographs by Simon Lee, CC BY 4.0' }],
+  ['a credited maker\'s own address to write to', 'contact', { html: p('Prints', '<p>Simon Lee, simon.lee@inboxly.net</p>'), credit: 'Photographs by Simon Lee, CC BY 4.0' }],
+  ['a class whose drawings it shows, with no source that is public', 'name', { html: p('Our wall', '<p>Emily Carter, Mia Jones, Noah Smith</p>'), credit: 'Drawings: Emily Carter, Mia Jones, Noah Smith' }],
 ];
