@@ -15,7 +15,8 @@ import { clipOf, foldOf, rampOf, REACH, settleMs } from './fold.js';
 import { useAcross, type Rail } from './across.js';
 import { gripOf, inPage, type Grip, type Hand } from './stow.js';
 import { heardFromPage, setMood } from './sound/air.js';
-import { APP_FRAME, hear, unheard } from './sound/heard.js';
+import { frameName } from './kept.js';
+import { hear, unheard } from './sound/heard.js';
 import { layerOf, playedTurning, poseOf, sideOf, wheeler, type Turning } from './turning.js';
 import { Passing } from './Passing.js';
 import { NUDGE_MS, drawn, groundUnder, isShot, standsBy, waitStyle } from './ready.js';
@@ -842,7 +843,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       if (holds(p.id)) takenLook.current = look;
       return <Fragment key={p.id}>
         {swap?.id === p.id && swap.was && <iframe key={swap.was.n} src={swap.was.src} title="" sandbox="allow-scripts allow-pointer-lock" tabIndex={-1} aria-hidden="true" style={{ ...look, pointerEvents: 'none' }} />}
-        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={frameOf(p.id)} src={srcOf(p)} title={p.title} name={APP_FRAME}
+        {holds(p.id) && swap?.id !== p.id ? null : <iframe key={turns.current[p.id] ?? 0} data-coming={swap?.id === p.id ? (came ? 'in' : '') : undefined} ref={frameOf(p.id)} src={srcOf(p)} title={p.title} name={frameName(p.id)}
           sandbox="allow-scripts allow-pointer-lock" allow="autoplay; fullscreen" tabIndex={i === at && !covered && !paused ? 0 : -1} aria-hidden={i !== at || covered || paused}
           // A page that comes in covered is held from its first frame, like a neighbour: the hold told before it loaded was not heard.
           onLoad={(e) => { if (p.id === current?.id) hear(e.currentTarget, true); movedRef.current?.(p.id, false); tellSafe(e.currentTarget.contentWindow); e.currentTarget.contentWindow?.postMessage({ tiffin: 'stage', on: p.id === current?.id, turns: axis }, '*'); if (focusRef.current && p.id === current?.id) e.currentTarget.contentWindow?.postMessage({ tiffin: 'inside', on: true, game: gameRef.current }, '*'); if (p.id === current?.id) onFirst(); const el = e.currentTarget; window.setTimeout(() => drewIn(p.id, el), 1500); standsBy(() => waits.current.has(el), () => stoodIn(p.id, el)); if (p.id !== current?.id || coveredRef.current) e.currentTarget.contentWindow?.postMessage({ tiffin: 'pause', on: true }, '*'); }}

@@ -15,6 +15,7 @@
     "tests/hearing.test.ts",
     "tests/homescreen-app.test.ts",
     "tests/jelly.test.ts",
+    "tests/kept.test.ts",
     "tests/line-strip.test.ts",
     "tests/lineway.test.ts",
     "tests/opening-aisle.test.ts",
