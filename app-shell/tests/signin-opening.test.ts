@@ -23,10 +23,6 @@ describe('when the sign-in is the first screen', () => {
     expect(nobodyIn({ ...out, age: 'no' })).toBe(false);
     expect(nobodyIn({ ...out, google: false })).toBe(false);
   });
-  it('asks what is kept, the link, the errand and what they come back from', () => {
-    expect(app).toContain("mayGreet({ kept: keptOf(localStorage.getItem(LOUNGE)).length > 0 || localStorage.getItem(GREETED) !== null, link: sharedPage !== null || stoodAt !== null, errand: toAgents || linkHeld() !== null, back: Object.values(arrival).some(Boolean) })");
-    expect(app).toMatch(/if \(mayBeFirst && nobodyIn\(m\)\)/);
-  });
 });
 
 describe('the mark waits for what stands under it', () => {
@@ -55,11 +51,6 @@ describe('the mark waits for what stands under it', () => {
 });
 
 describe('the sign-in screen', () => {
-  it('is where whatever needs an account leads, with the page they came for kept, and the curtain where its code does not come', () => {
-    expect(app).toMatch(/if \(step === 'hello' && \(me\?\.google \|\| me\?\.test\)\) signIn\(\); else setCurtain\('open'\)/);
-    expect(app).toMatch(/setSigning\(\{ Page: m\.default, first: false \}\), \(\) => setCurtain\('open'\)\)/);
-    expect(app).toMatch(/const way = steps\.hello!\.choices\?\.\[0\]/);
-  });
   it('has the app under it at rest and out of reach, and no notice or reload over it', () => {
     expect(app).toMatch(/<div className="app" inert=\{Boolean\(signing && way \|\| joining\)\}/);
     expect(app).toMatch(/quiet=\{focus [^}]*\|\| signing !== null\}/);

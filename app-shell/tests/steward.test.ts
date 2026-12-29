@@ -71,6 +71,10 @@ describe('a library\'s steward', () => {
     expect(back.headers.get('location')).toBe(ORIGIN + '/?steward=ok&of=Dana%2FSea');
     // However its address is written, and as they are shown to others: no more of the name they signed in with.
     for (const url of [LIB, LIB.toLowerCase()]) expect(await w.by(url)).toEqual([{ name: 'dana', picture: '', github: 'Dana' }]);
+    // It is offered where nobody stands, and only where GitHub can be asked.
+    expect((JSON.parse(await w.built('https://github.com/dana/other')) as { asks?: true }).asks).toBe(true);
+    expect(JSON.parse(await w.built(LIB))).not.toHaveProperty('asks');
+    Object.assign(w.env, { GH_OAUTH_CLIENT_ID: '' }); expect(JSON.parse(await w.built('https://github.com/dana/other'))).not.toHaveProperty('asks'); Object.assign(w.env, { GH_OAUTH_CLIENT_ID: 'app' });
     expect(calls.every((c) => c.headers.get('user-agent')?.startsWith('tiffin.club'))).toBe(true);
   });
   it.each([

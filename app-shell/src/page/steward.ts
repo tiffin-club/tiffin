@@ -51,6 +51,8 @@ const json = (body: unknown, status = 200, cookies: string[] = []): Response => 
   for (const c of cookies) h.append('set-cookie', c);
   return new Response(JSON.stringify(body), { status, headers: h });
 };
+/** Whether anybody can be asked of here: with no GitHub app set, nothing offers it. */
+export const stewardsAsked = (env: StewardEnv): boolean => appOf(env) !== null;
 const appOf = (env: StewardEnv): GithubApp | null => (env.GH_OAUTH_CLIENT_ID && env.GH_OAUTH_CLIENT_SECRET ? { id: env.GH_OAUTH_CLIENT_ID, secret: env.GH_OAUTH_CLIENT_SECRET, redirectUri: (env.APP_ORIGIN ?? '') + '/auth/github/callback' } : null);
 /** One who went to GitHub: who they are here, in which browser, and of which project. */
 interface Asked { person: string; device: string; url: string; verifier: string }
