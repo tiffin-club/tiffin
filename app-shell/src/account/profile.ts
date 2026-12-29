@@ -1,13 +1,10 @@
 import { stripGps } from '../make/gps.js';
 import { bake, personOf, SESS } from './auth.js';
+import { forgetPerson } from './forget.js';
 import { randomId } from './google.js';
-import { dropTerms } from '../page/terms.js';
-import { forgetGiven } from '../ask/says.js';
-import { forgetPages } from '../page/bundle.js';
 import { setOnlyMe } from '../page/byitself.js';
 import { setSpinsBy } from '../page/door.js';
 import { UNDECIDED_CHILD } from '../page/report.js';
-import { forgetSquirrel } from '../squirrel/forget.js';
 import { audit } from '../admin/audit.js';
 
 /*
@@ -97,28 +94,7 @@ export async function profile(request: Request, env: ProfileEnv): Promise<Respon
     // Not while a person is still to decide about a page of theirs for a child's safety (src/page/report.ts).
     if (await db.prepare(`SELECT 1 FROM pages WHERE made_by = ? AND id IN (${UNDECIDED_CHILD})`).bind(p.id).first()) return json({ error: 'UNDER_REVIEW' }, 409);
     await dropOwn();
-    // The pages made for them, bundles and all (src/page/bundle.ts), then what their tiffins hold.
-    if (env.R2) await forgetGiven({ DB: db, R2: env.R2 }, 'person_id = ?1 OR page_id IN (SELECT id FROM pages WHERE made_by = ?1)', p.id);
-    if (env.R2) await forgetPages({ DB: db, R2: env.R2 }, p.id);
-    // What they dropped in for their journal, files and rows (src/squirrel/forget.ts).
-    await forgetSquirrel({ DB: db, R2: env.R2 }, p.id);
-    await db.batch([
-      db.prepare('DELETE FROM alignment WHERE track_id IN (SELECT id FROM tracks WHERE person_id = ?)').bind(p.id),
-      db.prepare('DELETE FROM page_state WHERE person_id = ?').bind(p.id),
-      db.prepare('DELETE FROM page_seen WHERE person_id = ?').bind(p.id),
-      db.prepare('DELETE FROM page_views WHERE viewer = ?').bind(p.id),
-      ...dropTerms(db, 'SELECT id FROM pages WHERE made_by = ?', p.id),
-      db.prepare('DELETE FROM pages WHERE made_by = ?').bind(p.id),
-      db.prepare('DELETE FROM dataset_rows WHERE dataset_id IN (SELECT id FROM datasets WHERE person_id = ?)').bind(p.id),
-      db.prepare('DELETE FROM hook_runs WHERE hook_id IN (SELECT id FROM hooks WHERE person_id = ?)').bind(p.id),
-      db.prepare('DELETE FROM hooks WHERE person_id = ?').bind(p.id),
-      db.prepare('DELETE FROM datasets WHERE person_id = ?').bind(p.id),
-      db.prepare('DELETE FROM tracks WHERE person_id = ?').bind(p.id),
-      ...['marks', 'published', 'plans', 'app_tokens', 'app_steps', 'event_subs', 'ask_waits', 'upload_misses', 'pair_misses', 'sessions', 'hermes_seats', 'hermes_lines', 'talk_lines', 'signals'].map((t) => db.prepare(`DELETE FROM ${t} WHERE person_id = ?`).bind(p.id)),
-      db.prepare("DELETE FROM spend WHERE key LIKE '%:' || ?").bind(p.id),
-      db.prepare('UPDATE tiffins SET made_by = NULL WHERE made_by = ?').bind(p.id),
-      db.prepare('DELETE FROM people WHERE id = ?').bind(p.id),
-    ]);
+    await forgetPerson({ DB: db, ...(env.R2 ? { R2: env.R2 } : {}) }, p.id);
     // Only that it happened, under the id the person had: nothing of theirs is kept (A3).
     await audit(db, { actor: p.id, action: 'account.deleted', target: p.id });
     return json({ ok: true }, 200, [bake(SESS, '', 0)]);
