@@ -1,4 +1,6 @@
 import { Lens } from './glass.js';
+import { lentNow, onLent } from './lent.js';
+import { movingNow } from './moving.js';
 import { onGlass, under as tintAt } from './glassway.js';
 
 /** The bending glass under the first card's Play, over the card's cover, and under `also` beside it. Without WebGL or a cover, the plain glass stays. */
@@ -28,7 +30,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
   // Over the work as it plays: its own canvas or film, handed out by the glass's eye inside its frame (src/play/glass.client.js),
   // is laid over the cover where the glass stands.
   const live = document.createElement('canvas');
-  let work: HTMLIFrameElement | null = null, seen = true, n = 0, cover: HTMLImageElement | null = null;
+  let work: HTMLIFrameElement | null = null, seen = true, softAt = 0, cover: HTMLImageElement | null = null;
   // Below 45 frames a second while bending a moving work, the plain glass it is, for as long as this card stands.
   let wait = 0, slow = false, count = 0, since = 0, meter = 0, windows = 0, under = 0;
   const measure = (t: number): void => {
@@ -42,7 +44,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
     meter = requestAnimationFrame(measure);
   };
   const ask = (): void => {
-    const f = slot.querySelector<HTMLIFrameElement>('.card-live[data-drawn]'), on = f && seen && !slow && !document.hidden ? f : null;
+    const f = slot.querySelector<HTMLIFrameElement>('.card-live[data-drawn]'), on = f && seen && !slow && !document.hidden && !lentNow() ? f : null;
     if (work && work !== on) work.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*');
     if (work !== on) {
       delete slot.dataset.glassLive; if (lens && cover) { lens.picture(cover); draw(); }
@@ -60,19 +62,20 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
     if (!work || e.source !== work.contentWindow || m?.id !== 'lead') return;
     if (m.tiffin === 'glass-need') { const to = work; void import('../../src/play/painter.gen.js').then((p) => { if (work === to) to.contentWindow?.postMessage({ tiffin: 'glass-paint', code: p.PAINTER_CLIENT }, '*'); }); return; }
     if (m.tiffin !== 'glassed' || !(m.bitmap instanceof ImageBitmap)) return;
-    const bit = m.bitmap, at = m.at as number[];
+    const bit = m.bitmap, at = m.at as number[], now = performance.now();
+    if (slot.dataset.glassLive !== undefined && movingNow()) return bit.close();
     if (lens?.img && cover && Array.isArray(at) && at.length === 4 && at.every(Number.isFinite) && bit.width <= 4096 && bit.height <= 4096) {
       const c = canvas.isConnected ? slot.getBoundingClientRect() : null, r = work.getBoundingClientRect(), s = r.width / work.offsetWidth || 1;
       if (c?.width) {
         const g = live.getContext('2d')!;
         const under = (): void => { const k = Math.max(live.width / cover!.width, live.height / cover!.height); g.drawImage(cover!, (live.width - cover!.width * k) / 2, (live.height - cover!.height * k) / 2, cover!.width * k, cover!.height * k); };
         if (live.width !== Math.round(c.width) || live.height !== Math.round(c.height) || slot.dataset.glassLive === undefined) {
-          live.width = Math.round(c.width); live.height = Math.round(c.height); under(); n = 0;
+          live.width = Math.round(c.width); live.height = Math.round(c.height); under(); softAt = 0;
         }
         const x = r.left - c.left + at[0]! * s, y = r.top - c.top + at[1]! * s, w = at[2]! * s, h = at[3]! * s;
         g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.clearRect(x, y, w, h); under(); g.drawImage(bit, x, y, w, h); g.restore();
-        // The soft copies cost more than the sharp one: they follow a few times a second.
-        if (n++ % 8 === 0) { delete (live as any).soft3; delete (live as any).soft8; lens.picture(live); } else lens.load(0, live);
+        // The soft copies cost more than the sharp one: they follow three times a second.
+        if (now - softAt > 330) { softAt = now; delete (live as any).soft3; delete (live as any).soft8; lens.picture(live); } else lens.load(0, live);
         clearTimeout(wait); delete slot.dataset.glassPlain; slot.dataset.glassLive = ''; draw();
         if (!meter) { since = 0; meter = requestAnimationFrame(measure); }
       }
@@ -104,7 +107,7 @@ export function leadGlass(button: HTMLElement | null, also: HTMLElement | null =
   addEventListener('message', heard); document.addEventListener('visibilitychange', ask);
   const events = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
   events.forEach((e) => button.addEventListener(e, follow));
-  const slid = onGlass(() => { inked = -1e3; draw(); });
+  const away = onLent(ask), slid = onGlass(() => { inked = -1e3; draw(); });
   load();
-  return () => { slid(); gone = true; cancelAnimationFrame(meter); clearTimeout(wait); delete slot.dataset.glassPlain; work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
+  return () => { slid(); away(); gone = true; cancelAnimationFrame(meter); clearTimeout(wait); delete slot.dataset.glassPlain; work?.contentWindow?.postMessage({ tiffin: 'glass', id: 'lead', at: null }, '*'); works.disconnect(); sight.disconnect(); removeEventListener('message', heard); document.removeEventListener('visibilitychange', ask); delete slot.dataset.glassLive; marks.disconnect(); size.disconnect(); cancelAnimationFrame(frame); events.forEach((e) => button.removeEventListener(e, follow)); canvas.remove(); delete slot.dataset.glass; };
 }

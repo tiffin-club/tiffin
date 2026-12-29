@@ -9,6 +9,9 @@
   var drawn = window.requestAnimationFrame.bind(window), undrawn = window.cancelAnimationFrame.bind(window);
   var batch = null, waiting = new Map();
 
+  // Thirty pieces a second are plenty through a glass that bends them, and none is cut while the app moves under a finger ({tiffin:'ease', on}): on a
+  // phone's one thread each stops the work and the app. The first of an asker comes at once.
+  var cut = new Map(), easing = false;
   var paint = null, needed = false, last = -1e9, gap = 180;
 
   function behind(box) {
@@ -23,7 +26,7 @@
     asks.forEach(function (boxes, id) { boxes.forEach(function (box, i) { one(video, id, i, box); }); });
   }
   function one(video, id, i, box) {
-    var key = id + " " + i; if (busy.has(key)) return;
+    var key = id + " " + i, now = performance.now(), was = cut.get(key); if (busy.has(key) || was !== undefined && (easing || now - was < 30)) return;
     var el = behind(box); if (!el || barred.has(el) || (el.tagName === "VIDEO") !== video) return;
     var r = el.getBoundingClientRect(), w = el.videoWidth || el.width, h = el.videoHeight || el.height; if (!w || !h || !r.width) return;
     // A film that covers its box is cut at the sides or at top and foot; a canvas is stretched to its box.
@@ -31,7 +34,7 @@
     if (video) { var k = Math.min(kx, ky); ox = (w - r.width * k) / 2; oy = (h - r.height * k) / 2; kx = ky = k; }
     var x = Math.round(ox + (box[0] - r.left) * kx), y = Math.round(oy + (box[1] - r.top) * ky), pw = Math.round(box[2] * kx), ph = Math.round(box[3] * ky);
     if (pw < 1 || ph < 1) return;
-    busy.add(key);
+    busy.add(key); cut.set(key, now);
     // A canvas or film drawn from another origin may not leave the page: it is not asked for again.
     var no = function () { busy.delete(key); barred.add(el); };
     createImageBitmap(el, x, y, pw, ph).then(function (b) {
@@ -41,7 +44,7 @@
 
   // Words and boxes: only what has changed or is moving; thirty times a second where a drawing is cheap, five where it is not.
   function words(t) {
-    if (document.hidden || t - last < gap) return;
+    if (document.hidden || easing || t - last < gap) return;
     asks.forEach(function (boxes, id) {
       if (boxes.some(behind)) return;
       if (!paint) { if (!needed) { needed = true; parent.postMessage({ tiffin: "glass-need", id: id }, "*"); } return; }
@@ -70,9 +73,10 @@
   addEventListener("message", function (e) {
     var m = e.data; if (e.source !== parent || !m) return;
     if (m.tiffin === "glass-paint" && typeof m.code === "string" && !paint) { try { new Function("window", m.code)(window); paint = window.__tiffinPainter(); } catch (x) { paint = null; } return; }
+    if (m.tiffin === "ease") { easing = m.on === true; return; }
     if (m.tiffin !== "glass" || typeof m.id !== "string") return;
     var at = Array.isArray(m.at) ? m.at.slice(0, 8).filter(function (b) { return Array.isArray(b) && b.length === 4 && b.every(isFinite); }) : [];
-    if (at.length) { asks.set(m.id, at); fresh.add(m.id); } else asks.delete(m.id);
+    if (at.length) { asks.set(m.id, at); fresh.add(m.id); cut.clear(); } else asks.delete(m.id);
     if (asks.size && !looping) { looping = true; films(); }
   });
 })();
