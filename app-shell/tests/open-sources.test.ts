@@ -280,6 +280,13 @@ describe('one open source project, and the Lounge works that stand on it', () =>
     expect(run.pages.map((p) => p.id)).toEqual([b1, a2, a1]);
     expect(run.stewards.map((s) => [s.github, s.page])).toEqual([['ben', b1]]);
   });
+  it('is told in the Details of a work with how many works of the Lounge stand on it', async () => {
+    const w = await world(), a = await w.put('ana', { open_source: [D3, OWN] }), b = await w.put('ben', { open_source: [D3] });
+    const said = async (): Promise<number[] | undefined> => (await w.details(a, null) as { worksOn?: number[] }).worksOn;
+    set(w, a, 'lounge_at = 1'); expect(await said()).toEqual([1, 1]);
+    set(w, b, 'lounge_at = 2'); expect(await said()).toEqual([2, 1]);
+    set(w, b, 'hidden_at = 1'); expect(await said()).toEqual([1, 1]);
+  });
   it('says how many there are where the list is cut short', async () => {
     const w = await world(), id = await w.put('ana', { open_source: [D3] });
     set(w, id, 'lounge_at = 1');
