@@ -87,7 +87,7 @@ export function Deck({ p, s, staged, quiet, frame, src, lit, taken, children }: 
   const region = (w: number, h: number): [number, number, number, number] => {
     if (mode.side) { if (mode.full) return [0, 0, w, h]; const z = seatOf(innerWidth, innerHeight, true), a = 28 + z.b + 12; return [z.e, a, z.sheet, z.foot - 8 - a]; }
     const a = box.current?.closest('.app'), r = box.current?.closest('.reel')?.getBoundingClientRect(), top = a?.querySelector('.focus-exit')?.getBoundingClientRect(), foot = a?.querySelector(mode.full ? '.focus-pause' : '.view-play')?.getBoundingClientRect(); if (!r || mode.lie) return [0, 0, w, h];
-    const safe = laidEdges({ top: 0, right: 0, bottom: 0, left: 0 }, 0), y = mode.full && top ? Math.max(0, 12 + 48 + 8 + (top.top > 12 ? top.top - 12 : 0)) : safe.top, low = foot?.height ? (mode.full ? h - 88 : foot.top - r.top - 4) : h;
+    const safe = laidEdges({ top: 0, right: 0, bottom: 0, left: 0 }, 0), y = a?.hasAttribute('data-row') ? 0 : mode.full && top ? Math.max(0, 12 + 48 + 8 + (top.top > 12 ? top.top - 12 : 0)) : safe.top, low = foot?.height ? (mode.full ? h - 88 : foot.top - r.top - 4) : h;
     return [0, y, w, Math.max(h * .1, low - y)];
   };
   // The three things over it stand beside it, not on it (styles.css); on a phone held upright they are where they always are.

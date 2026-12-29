@@ -27,12 +27,12 @@ export function useSetBack(on: boolean, under: string, beside: string | null, no
     const inset = deviceInsets().top;
     const put = (): void => {
       const at = scene.getBoundingClientRect(), tops = [...document.querySelectorAll<HTMLElement>(under)].filter((e) => e.offsetHeight > 0).map((e) => topOf(e) - at.top);
-      const rail = beside ? document.querySelector<HTMLElement>(beside) : null, w = stage.offsetWidth, h = stage.offsetHeight;
+      const rail = beside ? document.querySelector<HTMLElement>(beside) : null, w = stage.offsetWidth, row = stage.querySelector<HTMLElement>('.player-stage, .reel')?.offsetTop ?? 0, h = stage.offsetHeight - row;
       if (!w || !h) return;
       // Back stands in the top corner: the work set back begins under it.
       const head = [...document.querySelectorAll<HTMLElement>('.focus-exit')].filter((e) => e.offsetHeight > 0).map((e) => topOf(e) - at.top + e.offsetHeight + 8);
-      const foot = Math.min(h, ...tops), side = rail ? rail.offsetLeft : w, b = under0(backIn({ w, h, top: inset, foot, side }), Math.max(0, ...head), { w, h, foot, side });
-      stage.style.setProperty('--back', `translate(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px) scale(${b.s.toFixed(4)})`);
+      const foot = Math.min(h, ...tops), side = rail ? rail.offsetLeft : w, b = under0(backIn({ w, h, top: row ? 0 : inset, foot, side }), Math.max(0, ...head), { w, h, foot, side });
+      stage.style.setProperty('--back', `translate(${b.x.toFixed(1)}px, ${(b.y - row * b.s).toFixed(1)}px) scale(${b.s.toFixed(4)})`);
       stage.style.setProperty('--back-s', b.s.toFixed(4));
     };
     let next = 0;

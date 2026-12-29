@@ -1,4 +1,4 @@
-// Back over a work that has the whole screen: one place, whole and in sight at rest, small, turning and in the work's hands, and one press leaves.
+// Back over a work that has the whole screen: one place, whole and in sight at rest, turning and in the work's hands, and one press leaves.
 //   node tests/back.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until, work } from './two.mjs';
 const t = await two(8871), { ana, sql } = t, who = [ana, t.ben].find((x) => x.app.viewportSize().width < 700);
@@ -15,7 +15,7 @@ try {
   const left = async (what) => { const t0 = Date.now(); await b.touchscreen.tap(40, 36); await until(async () => !(await is()).full, what, 2000); const s = await is(); check(!s.hand, `${what}, by one press, in ${Date.now() - t0} ms`); await b.waitForTimeout(900); };
   await b.goto(t.BASE + '/'); await b.locator(`.work .card[data-page="${ids[0]}"]`).first().click(); await b.locator('.view-play').waitFor(); await b.waitForTimeout(1500);
   await b.locator('.view-play').click(); await b.waitForTimeout(700); await stands('as it opens');
-  await b.waitForTimeout(3400); check((await stands('the rest drawn down')).small, 'the rest are small'); await left('out of the whole screen');
+  await b.waitForTimeout(3400); check(!(await stands('left alone')).small, 'nothing of the row draws down'); await left('out of the whole screen');
   await b.locator('.view-play').click(); await b.waitForTimeout(800);
   await touch('touchStart', [[195, 600]]); for (let i = 1; i <= 6; i++) { await touch('touchMove', [[195, 600 - i * 25]]); await b.waitForTimeout(30); } await b.waitForTimeout(400); await stands('as it turns'); for (let i = 5; i >= 0; i--) { await touch('touchMove', [[195, 600 - i * 25]]); await b.waitForTimeout(30); } await touch('touchEnd', []); await b.waitForTimeout(900);
   await b.locator('.focus-hand').click(); await b.waitForTimeout(3800); check((await stands('in its hands')).hand, 'it is in the hands'); await left('out of its hands and the whole screen');

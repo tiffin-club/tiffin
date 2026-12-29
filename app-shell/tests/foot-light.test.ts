@@ -48,7 +48,7 @@ describe('the colour at the foot of a page', () => {
 
 describe('the marks at the foot', () => {
   it('follow the light there, and none of them the light at the top', () => {
-    const rules = css.split('\n').filter((l) => /^:root\[data-light-(page|foot|more)\]/.test(l) && /\.(focus-(say|pause|hand)|ask-bar|place|camera)/.test(l) && /color:/.test(l));
+    const rules = css.split('\n').filter((l) => /^:root\[data-light-(page|foot|more)\]/.test(l) && /\.(focus-(say|pause)|ask-bar|place|camera)/.test(l) && /color:/.test(l));
     expect(rules.length).toBeGreaterThanOrEqual(4); expect(rules.join('\n')).toMatch(/focus-say/);
     for (const r of rules) expect(r).not.toMatch(/data-light-page/);
   });

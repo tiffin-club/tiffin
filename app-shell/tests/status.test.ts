@@ -56,6 +56,11 @@ describe('the top layer keeps the app\u2019s own colour, whatever plays', () => 
     const takes = css.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => l.includes('var(--tone')).map((l) => l.split('{')[0]!.trim());
     expect(takes).toEqual(['.face[data-on]', '.player-stage']);
   });
+  it('nor on the row of buttons over it, which is the app\u2019s own ground (12-30)', () => {
+    const row = css.split('\n').find((l) => l.startsWith('.app[data-row]:not([data-back]) .scene::before'))!;
+    expect(row).toMatch(/background: var\(--deep\);/);
+    expect(css).not.toMatch(/data-light-page\][^{]*data-row/);
+  });
   it('the browser\u2019s bar is painted again for the look, its tone and the curtain, not for the page', () => {
     expect(app).toContain("o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-tone'] })");
     expect(app).toContain("o.observe(document.body, { attributes: true, attributeFilter: ['data-curtain', 'data-signin'] })");

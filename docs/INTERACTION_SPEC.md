@@ -63,22 +63,25 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    Where works turn as paper, a cube or a fade, with reduced motion, and for a work of slides, the reel loads its own.
    **Go deeper: Focus.** A slow press on the work in the reel breaks through its shield (held about 700 ms until it sinks a step, entering as
    the finger lifts; moving first only turns); Open on the rail is its button. The very page that played goes on, now touched.
-**Where the buttons stand** (owner 12-27, the screen design; over every earlier word here on `✕`, `⋯` and the foot): in the reel and in B, Back is top left and `⋯`
-top right (48 on a phone, 56 from 600 px), the hand in the bottom left corner with Pause beside it (56, 60), the work's name and maker above them, fading after 2.4 s. The hand goes into B and,
-pressed again, back to where it was pressed; it stands on the work's own screen too, left of Play, and there takes the work to the whole screen and into the hands in one press. Paused, it stays in its corner and goes on in the hands;
-Play and From the start stand after it, so that no press meant for the hand starts the work over (owner 12-29). A finger's quick tap makes them small or large again (on a phone they also go small by themselves after 3.2 s); the rail is by the
-name, and by the keys. Over a game, Pause and the hand stand only while its marks do. Pause also pauses in the reel.
+**Where the buttons stand** (owner 12-27, 12-30; over every earlier word here on `✕`, `⋯` and the foot; `web/src/rowed.ts`): off the work. Over the whole screen, in the reel and in B, nothing of the
+app's lies on a work and every touch on the work is its own. The buttons stand in **one thin row over it**, on the app's own ground whatever plays (4 + 48 + 8 px under the device's own edge; 56 px ones from 1200 px): Back at the left, the hand
+beside it, then Pause; at the right the pen, `Sound` and `⋯`. The work is laid out under the row from the start, so nothing moves or is laid out anew when it goes into the hands and out. Its place goes by the size of the screen, never by what a work is.
+On its side the row stands at the end where the work begins. On a wide screen a work that stands upright has them **at its sides** and there is no row: Back and the hand at the top left, Pause at the bottom left, `⋯` and `Sound` at the
+top right, the pen at the bottom right. Slides that lie wide keep a room of their own for them. What passes by itself (the name and maker, 2.4 s) or was asked for (the line, a menu) may still stand over the work.
+The hand goes into B and, pressed again, back to where it was pressed; it stands on the work's own screen too, left of Play, and there takes the work to the whole screen and into the hands in one press. Paused, it stays where it is and goes on in the hands;
+Play and From the start have the bottom left corner, so that no press meant for the hand starts the work over (owner 12-29). In the row nothing grows small or goes. At the sides a finger's quick tap makes them small or large again; the rail is by the
+name, and by the keys. Pause also pauses in the reel.
 A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
 
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
-leaves the whole screen, out of the hands too. Over a game it is away only while the game is in the hands.
+leaves the whole screen, out of the hands too. Over a game the row stands as it is, and takes no press while a finger is down on the game.
 **What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser
 asks for (a scroll alone is none); from then on each work sounds as it comes, with nothing to press. It goes on without a break into its card, the whole screen, the hands and back. One left
 goes out over about 110 ms and is then stopped; a page's own `<audio>` or `<video>` stops at once on an iPhone, which lets no page set its volume. Under a sheet, in Mine and in the Index it is silent.
 One switch, `Sound`, turns all of it off and on and is kept on the device: at the right foot of a card that plays, and beside `⋯` in the whole screen, only where the work has something to be heard.
 
-4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. Of the app's only `✕` stands over it, faint, at the foot on the left,
-   `⋯` on the right, and beside the `✕` one mark, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
+4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. None of the app's lies on it (§0.3): in the row or at its sides stand Back, the hand,
+   `⋯`, and one mark more, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
    its place as it happens, in one line (`AskLine.tsx`), and goes once it is read (6 s; what waits for their word stays until it is answered or the work is called back);
    after that, and on a later visit, a dot on the `⋯` tells of it. The whole line stands under the work set back.
    Both stand clear of the page's words and controls (what it listens to a finger on, words or none): under a last line that brushes them, or, with no
@@ -100,9 +103,8 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
    The microphone in the field does the same by a press, Escape and `✕` take it back, and Enter or `↑` sends. While the keys are up a finger held in the words is the phone's own (paste, select, copy): the app takes nothing of it.
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
-   - Hands off it, `✕` and `⋯` alone stand over it, one at each side of the foot, and go up that side clear of the game's
-     controls, on one line where both have to. Nothing of the app's stands on the top of the screen.
-   - While a finger, a mouse's button or a key is down on it, and for 2 s after, they are gone and take no press: a second finger where they stood is the game's.
+   - All that is the app's stands in the row over it, or at its sides (§0.3): none of it lies on the game.
+   - While a finger, a mouse's button or a key is down on it the row takes no press; at the sides they are gone, and for 2 s after.
    - `⋯`, or a tap at the game's top edge, sets it back. A press on it gives it the screen, and is not one in the game; a key played on does too.
      An Escape the game keeps for itself sets it back; one it does not opens the menu.
    What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
@@ -117,7 +119,7 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
      taps or `0` put it back; Space lets the work run meanwhile. Nothing of the work is changed: its own camera is where it left it.
    - In Focus itself the wheel and two fingers bring a canvas near, unless the work hears the wheel, scrolls, holds the mouse or (for
      two fingers) is a game. A press lands on what is seen under it. Held by `tests/camera.test.ts` and `tests/camera.e2e.mjs`.
-6. **Leave.** `✕`, a pull down from the page's top edge, the menu's Leave or the system back all lead to one place, with the work just
+6. **Leave.** Back, a pull down on the row over the work, the menu's Leave or the system back all lead to one place, with the work just
    left in sight there. Nothing ends it on its own.
    - Opened from the reel: the reel, on that work; Focus gone on to another tiffin's leaves the reel on that one.
    - Opened from a shelf: that shelf, where they were.
@@ -135,7 +137,7 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
 | --- | --- | --- | --- |
 | **A · The strip** | **The app.** The strip scrolls up and down (`touch-action: pan-y`, `overscroll-behavior: contain`); a card is a button. The work on screen plays in its card, untouched; the rest are held or stand as pictures (`inplace.ts`). | The header (mark, the two tabs, the agents, the person) stays. Nothing hides it in the grid (owner 12-19). | The default. |
 | **A · The reel** (12-25) | **The app.** One work fills the screen and plays, untouched. A drag up or down turns it (`touch-action: none`, the axis locked by `Leaves.tsx`); a quick tap calls the rail; a slow press goes into B. | `✕` alone, faint; on a tap the work stands back, with the rail and its place around it. | In: a tap on a card, Enter or Space on it. Out: `✕`, `Esc`, the system back; each to the grid, that work in sight. |
-| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing but a pull down that begins in the page's top 48 px (`down`), and turns only by a sweep that begins on the screen's left or right 16 px (`.edge`): the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | Gone: the page has the whole screen. `✕` and `⋯` stay at the two sides of the foot, and the line between them where the page leaves it room; the rest stands around the work once that is set back. | In: a tap on a card, or a link that names a page (`?p=`). Out: `✕`, a pull down from the top edge, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
+| **B · Focus** | **The page owns every tap, drag, pinch and key** (`inside()` in the bridge). The app reads nothing of a touch on the page, at its edges neither (owner 12-30). It is swept in its own room (`.edge`): on the row over the page, down to go out, across to turn; where there is no row, beside the page: the next or the previous work, as a cube (owner 12-19). Ctrl or Cmd with ← → does the same; a plain arrow never does (owner 12-23): the page holds the keyboard from the moment Focus begins, not only once clicked (`giveKeys`), and a button of the app's keeps it only while the keyboard itself is on it. Nothing turns up and down. | None on the page: one thin row of buttons over it, or at its sides on a wide screen (§0.3); the rest stands around the work once that is set back. | In: a tap on a card, or a link that names a page (`?p=`). Out: Back, the hand, a pull down on the row, the menu's Leave (`Esc` opens it), the system back (where to: §0.6). |
 | **B · Focus, the curtain down** (hermes.tiffin.club: the person's own page, 12-22, and a work open to spin-offs, 12-26) | **The curtain.** The page goes on playing under it, whole and undimmed, and takes no touch. On a wide screen the curtain stands beside the page, and the page keeps every touch. | The curtain: the page's title and how it is kept, a few words with Hermes about it (what last moved it, what was asked, what came of it, with Undo there), one place to ask or change. No list of versions: that is in Details. Words may be spoken: the microphone is tapped, what is heard stands in the line as it is said, and a rest sends it; `✕` drops it, `↑` sends it at once. Over someone else's work the first words make a spin-off, which comes up as the next page once it is drawn, the work itself one page back. Under it on a phone, no rail, place or `✕`. | In: the umbrella on the rail, `/`, or the microphone beside `✕`, which comes down listening. Out: a tap on the page, the grip, `Esc`, the system back; each leads to B, not to A. |
 
 Where each rule rests (owner 12-19, over the HIG reading of 12-18):
@@ -144,7 +146,7 @@ Where each rule rests (owner 12-19, over the HIG reading of 12-18):
   through the reel's work is the way in (§0.3).
 - **Out only when they choose.** HIG Going full screen: "Let people choose when to exit full-screen mode." The ways out are a
   button (`✕`, where a full-screen view keeps its close), a pull down (as a sheet is pulled down), a key and the system back.
-  The pull begins only at the top edge, so a page that steers with a drag down keeps it.
+  The pull begins only on the row, so a page that steers with a drag down, or shuts a sheet by one, keeps it.
 - **Retired** (2026-12-19, the strip): the tabs as two faces of a cube, the page as a card below the header with its rail
   and foot, Mine's gallery and tiffins rail, the takes' marks and sweeps; before them (12-19) the marks up on a tap in B
   (#663, `up.ts`) and `⛶` at the foot (#649).
@@ -253,7 +255,7 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 
 - **Safe area**: the app's own marks honour `env(safe-area-inset-*)`. A page is not told to keep out of a box (owner 12-19):
   out of Focus it is a card below the header, looked at; in Focus it has the whole screen. `--tf-safe-*` is still told, for
-  pages that read it: in Focus the device's insets and the foot `✕` stands on; over a game the device's insets alone. The rail stands beside the work set back, so it takes
+  pages that read it: in Focus the device's insets, but for the edge the row of buttons stands at, which is the app's. The rail stands beside the work set back, so it takes
   no width of the page's: set back, a page is seen smaller, and is never laid out anew.
 - **No stray scrollbars**: containers `overflow-x: hidden`, flex children `min-width: 0`, empty strings and lists draw.
 - **Semantics**: actions are `<button>`, places are `<a>`, icon-only buttons have `aria-label`, focus shows with
