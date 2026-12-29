@@ -21,7 +21,7 @@ function browser(env: ReturnType<typeof staging> & Record<string, unknown>) {
     },
   };
 }
-const me = async (b: ReturnType<typeof browser>) => (await (await b.go('/api/me')).json()) as { person: { name: string; topics: string[] } | null; joining: { email: string } | null; age: string | null; test: boolean; google: boolean };
+const me = async (b: ReturnType<typeof browser>) => (await (await b.go('/api/me')).json()) as { person: { name: string; topics: string[] } | null; joining: { email: string } | null; age: string | null; test: boolean; google: boolean; changesWait?: boolean };
 const ADULT = { year: 1990, month: 4, day: 2 }, CHILD = { year: new Date().getUTCFullYear() - 8, month: 1, day: 1 };
 
 describe('the way in: Google, then the birth date, then the agreement', () => {
@@ -61,6 +61,13 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
     await b.go('/auth/test', { method: 'POST' });
     expect((await b.go('/api/join', { method: 'POST', body: {} })).status).toBe(200);
     expect((await me(b)).person?.name).toBe('Test Person');
+  });
+  it('a change to a work of theirs waits for their yes from the first day', async () => {
+    const { db } = d1(), b = browser(staging(db));
+    await b.go('/auth/test', { method: 'POST' });
+    await b.go('/api/age', { method: 'POST', body: ADULT });
+    await b.go('/api/join', { method: 'POST', body: {} });
+    expect((await me(b)).changesWait).toBe(true);
   });
   it('what a person tells keeps only topics tiffin knows', async () => {
     const { db } = d1(), b = browser(staging(db));
