@@ -21,7 +21,7 @@ try {
   // Its keys run out.
   sql('DELETE FROM app_tokens');
   await ana.play(boats); check(await room.count() === 0, 'with none left, a work is there to watch all the same');
-  await ana.open(); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
+  await ana.app.waitForTimeout(3000); await ana.open().catch(async (e) => { await ana.shot('4-fail'); console.log(await ana.app.evaluate(() => JSON.stringify({ app: document.querySelector('.app').cloneNode().outerHTML, rail: [...document.querySelectorAll('.rail')].map((r) => [r.cloneNode().outerHTML, r.offsetWidth, getComputedStyle(r).visibility]), more: document.querySelector('.focus-more')?.cloneNode().outerHTML }))); throw e; }); await ana.line.fill('Make the sea warmer'); await ana.app.keyboard.press('Enter');
   await room.waitFor({ timeout: 10000 }); await ana.app.waitForTimeout(1500); check(await room.getByRole('button', { name: 'Back to the work' }).isVisible(), 'as they speak to it, they are brought to connecting'); await ana.shot('4-none-left');
   await pair.click(); await line.waitFor(); await ana.app.waitForTimeout(800); await ana.shot('4-line'); check(await over(), 'here too the line hangs over it'); await ana.app.keyboard.press('Escape'); await line.waitFor({ state: 'detached' }); check(await room.count() === 1, 'Escape puts the line away, and the screen stays');
   await ana.app.keyboard.press('Escape'); await room.waitFor({ state: 'detached' });

@@ -73,7 +73,7 @@ class Cloth {
   }
   private open(): WebGLRenderingContext | null {
     if (this.g) return this.g;
-    const g = this.canvas.getContext('webgl', { antialias: false, alpha: true, preserveDrawingBuffer: true }); if (!g) return null;
+    const g = this.canvas.getContext('webgl', { antialias: false, alpha: true, preserveDrawingBuffer: true }); this.el.toggleAttribute('data-flat', !g); if (!g) return null;
     const sh = (t: number, s: string): WebGLShader => { const q = g.createShader(t)!; g.shaderSource(q, s); g.compileShader(q); return q; }, p = g.createProgram()!;
     g.attachShader(p, sh(g.VERTEX_SHADER, VERT)); g.attachShader(p, sh(g.FRAGMENT_SHADER, CLOTH)); g.linkProgram(p); g.useProgram(p); this.p = p; this.at = {};
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
