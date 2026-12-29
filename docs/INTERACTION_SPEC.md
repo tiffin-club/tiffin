@@ -202,6 +202,12 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
   height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags; the ease is
   `cubic-bezier(.32, .72, 0, 1)` over 500 ms or less.
+- **The app's opening** (`opening/open.ts`, `cuts.ts`, `land.ts`): on a device that knows the Lounge, and back from signing in, the
+  objets stand one after another on one spot, never three changes in a second, the eye going along sideways through every cut,
+  until the first work's picture is there; seen for .3 s at least, then the picture stands in the last one's place and opens into the
+  first card in .5 s. A press, a key or a wheel goes to the Lounge from then on and ends it. It only fades where that card is not
+  what is seen. Less motion: one stands still, then fades. A reload in the same window shows it only where the wait passes .4 s; a
+  machine that draws without its graphics, never.
 - **The sign-in's water** (`opening/water.ts`, `spin.ts`): what the objets stand on is still water. A mouse stirs it wherever it
   goes, a finger where it is down; the waves push the objets a little out of their places. A sweep takes whoever looks along them
   (`aisle.ts`): all go by the same way, the near ones faster, never past two a second, and the water slows it until one stands at the
