@@ -472,11 +472,12 @@ numbers bring up nothing of their own is played as any other.
 **Ask**:
 What a person says to a work while it plays ("warmer light"), kept until an AI of theirs takes it, and what came of it
 (src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
-taken when an app of theirs calls for it (`take_ask`), by one app at a time, and ends made, not made and why, or stopped by the person. Of their own
+taken when an app of theirs calls for it (`take_ask`), by one session of one app at a time, and ends made, not made and why, or stopped by the person. Of their own
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
 asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
-quiet. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
+quiet. One that a session took and did not finish is listed to that AI's next session, and once it has gone quiet to their others: whoever
+goes on with it has it from then, and the session before can change nothing by it. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
 plays on (web/src/AskLine.tsx): to the AI that last had the page, or the one that called last, unless they press its face and choose another, or write "@" and its name.
 The field is one height, always: more than a line of words, and all that is heard, stands large on the screen itself, over the work's own colour as it comes up from the foot (web/src/vivid.ts).
 A work that plays is **watched first** (web/src/over.ts): at rest nothing of an ask stands over it but one mark, the **door** (web/src/Door.tsx): the faces of their AIs, joined to the work. What they said is on
