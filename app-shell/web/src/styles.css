@@ -1851,6 +1851,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .waits { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; background: #1c1c1e; box-shadow: inset 0 0 0 1px var(--line); animation: card-late 200ms var(--ease) both; }
 :root[data-look='light'] .waits { background: #fff; }
 .waits > canvas { position: absolute; }
+/* A layer of its own while it fades, or Safari draws it over Play and the sound's switch. */
+.slot > .waits { z-index: 1; }
 .cover-face:has(> .waits) { position: relative; }
 .slot:has(> .card-live:is([data-drawn], [data-focus])) > .waits { opacity: 0; transition: opacity 240ms ease-out; }
 /* Play's glass bends the picture that is not there yet: plain until it has opened. */
@@ -1877,9 +1879,10 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .work .card-live[data-focus] { left: calc(-1 * var(--x, 0px)); top: calc(-1 * var(--y, 0px)); width: var(--w); height: var(--h); transform: none; }
 /* Its frame lent to the reel over the grid (lent.ts): of the grid only that frame is seen, under the reel, which is clear where it is. */
 .strip[data-lends] { visibility: hidden; overflow-y: hidden; }
-.strip[data-lends] .work[data-lends] { opacity: 1 !important; }
-.strip[data-lends] .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
-.strip[data-lends] .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] { opacity: 1 !important; }
+.strip[data-homes] .work[data-lends] .slot { z-index: 5; }
+.strip:is([data-lends], [data-homes]) .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
+.strip:is([data-lends], [data-homes]) .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
 .reel:has(.card-hole[data-drawn]), .reel :is(.leaf, .slot):has(.card-hole[data-drawn]) { background: transparent !important; }
 .slot:has(> .card-hole[data-drawn]) > .card { background: none !important; }
 .slot:has(> .card-hole[data-drawn]) > .card > *, .reel .card-hole { visibility: hidden; }
@@ -2390,6 +2393,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .feed { --ux: min(1px, 100cqw / 1440); --gap: calc(32 * var(--ux)); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: calc(120 * var(--ux)) var(--gap); padding-left: max(32px, 64 * var(--ux)); padding-right: max(32px, 64 * var(--ux)); }
   .work:first-child { grid-column: 1 / 9; display: grid; grid-template-columns: subgrid; align-items: end; }
   .work:first-child .slot[data-lead] { --tall: calc(660 * var(--ux)); aspect-ratio: auto; height: calc(var(--tall) - var(--pile, 0px)); width: auto; grid-column: 1 / 6; }
+  .work:first-child .work-run { grid-column: 1 / 6; }
+  .work:first-child .work-run > .slot[data-lead] { grid-column: 1; }
   .work:first-child .work-pile { grid-column: 1 / 6; grid-row: 2; }
   .work:first-child .work-say { grid-column: 6 / 9; grid-row: 1; margin-bottom: 0; }
   .work:first-child .work-words b { font-size: max(var(--fs-7), 48 * var(--ux)); line-height: 1.18; margin-right: 0; }
@@ -2468,6 +2473,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   /* Small, it still answers where it stood whole, and More's reach stops short of it. */
   .app[data-small]:not([data-back]) .focus-turn { z-index: 14; }
   .app[data-small]:not([data-back]) .focus-turn::after { content: ''; position: absolute; inset: -28px -14px -28px -168px; }
+  /* The sound's switch, small, stands in that: it answers over it where it is seen, and where it stood whole too. */
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound { z-index: 15; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::after { inset: -28px -8px; }
+  .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound::before { content: ''; position: absolute; inset: -28px 168px -28px -224px; }
   .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }

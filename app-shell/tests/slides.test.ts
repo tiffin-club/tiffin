@@ -37,4 +37,11 @@ describe('a work of slides', () => {
     const w = world([0, 0, 0]); await keepTerms(w.db, 'pg_a', { slides: S }, 1); await slidesDue(w.env);
     expect((await slidesFor(w.db, ['pg_a'])).size).toBe(0); expect([...w.kept.keys()].some((k) => k.includes('slide'))).toBe(false); await slidesDue(w.env); expect(w.asked).toHaveLength(1);
   });
+  it('a box that does not answer for a page holds it (an hour, then longer), and is not woken for it at every tick', async () => {
+    const w = world([0, .4, .3]); await keepTerms(w.db, 'pg_a', { slides: S }, 1);
+    const down = { fetch: async () => new Response('starting', { status: 503 }) } as unknown as Fetcher, T0 = Date.UTC(2026, 11, 29);
+    expect(await slidesDue({ ...w.env, CSIDE: down }, null, 4, T0)).toMatchObject({ shot: [], failed: [], down: 'C-Side 503' });
+    expect(await slidesDue({ ...w.env, CSIDE: down }, null, 4, T0 + 60_000)).toEqual({ shot: [], failed: [] });
+    expect((await slidesDue({ ...w.env, CSIDE: down }, null, 4, T0 + 3_600_001)).down).toBe('C-Side 503');
+  });
 });

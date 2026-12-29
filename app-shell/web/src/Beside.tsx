@@ -7,7 +7,7 @@ import { Sound } from './Sound.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
 import { useRound, useSlide } from './Deck.js';
-import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand } from './sidework.js';
+import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand, leaves } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
 import { Dots, useHeld } from './Door.js';
 import type { Source } from './SourceSheet.js';
@@ -256,7 +256,9 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   const see = (p: string | null): void => { clearTimeout(hold.current); setPeek(p); };
   const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
-  return <div className="beside" data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.beside-play, .beside-acts'); }, []);
+  return <div className="beside" ref={root} data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
     <div className="beside-work" aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: slides ? meltOf('var(--ground)', (z.x - 104) / (z.x - 8), (z.x - 16) / (z.x - 8)) : meltOf('var(--ground)') }} /></div>
     <i className="beside-ground" aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}

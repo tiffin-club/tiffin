@@ -443,15 +443,18 @@ async function leftOut(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, html: string, 
 }
 
 /**
- * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of the
- * same person's latest page with this very html is the picture, as base64. Twenty of their pages at most are read.
+ * A look reused (the same html and files sent again, src/make/looks.ts) keeps no picture: the cover tiffin shot of a page
+ * with this very html is the picture, as base64, whoever uploaded it. A page that has one is found by its latest version's
+ * html, twenty at most.
  */
-async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, personId: string, html: string): Promise<string | undefined> {
-  const rows = (await env.DB.prepare('SELECT id FROM pages WHERE made_by = ? AND cover = ? AND hidden_at IS NULL ORDER BY made_at DESC LIMIT 20').bind(personId, COVER_NAME).all<{ id: string }>()).results ?? [];
+async function twinCard(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, html: string): Promise<string | undefined> {
+  const rows = (await env.DB.prepare(`SELECT p.id FROM page_versions v JOIN pages p ON p.id = v.page_id
+    WHERE v.html_sha = ?1 AND p.cover = ?2 AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL
+      AND v.version = (SELECT MAX(version) FROM page_versions w WHERE w.page_id = p.id) ORDER BY p.made_at DESC LIMIT 20`).bind(await shaOf(html), COVER_NAME).all<{ id: string }>()).results ?? [];
   for (const { id } of rows) {
     if ((await (await env.R2.get(key(id, 'index.html')))?.text()) !== html) continue;
     const pic = await env.R2.get(key(id, 'assets/' + COVER_NAME));
-    if (!pic) return undefined;
+    if (!pic) continue;
     const b = new Uint8Array(await pic.arrayBuffer());
     let s = '';
     for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -646,7 +649,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     judged = got.seen ? seen.gates : null;
     if (seen.polish) polished = seen.polish;
     polishShots = seen.shots;
-    shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, personId, html) : undefined);
+    shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, html) : undefined);
   }
   // The quiet return (src/make/polish.ts, owner 12-21): a connected agent's new page that shows slop goes back to that
   // agent once, with its frames and what the phone measured, before anything is kept or counted; with no look, never.

@@ -102,7 +102,7 @@ import { usePassTurn } from './useTwain.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
 import { SourceSheet, type Source } from './SourceSheet.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
-import { SIDE, growFrom } from './sidework.js';
+import { SIDE, dresses, goes, boundsOf, laidAt, type Bounds } from './sidework.js';
 import { Strip, type Shelf as Bay } from './Strip.js';
 import { Reel } from './Reel.js';
 import { Maker } from './Maker.js';
@@ -840,7 +840,8 @@ export function App(): JSX.Element {
     if (!greets || localStorage.getItem(GREETED)) return;
     const t = window.setTimeout(() => { localStorage.setItem(GREETED, '1'); notify({ mark: true, passing: true, title: 'Hello people.', line: 'Upload your things to share with the others via MCP.', ms: 5000, onTap: () => { setOver(false); setCurtain('open'); } }); }, GREET_AFTER); return () => clearTimeout(t);
   }, [greets]);
-  useEffect(() => { document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
+  // While a link's work is still on its way, the tab says what the server wrote of it (src/page/share.ts).
+  useEffect(() => { if (closed || !wanted.current) document.title = titleOf(focus && !closed ? page?.title : null); }, [focus, closed, page?.title]);
   /** What a work says of itself, where the list it was opened from (a maker's page, a tiffin's chapters) does not carry it. */
   const toldOf = (p: PageInfo): PageInfo => { const q = p.subtitle && p.maker ? undefined : lounge.find((x) => x.id === p.id) ?? mine.find((x) => x.id === p.id); return q ? { ...p, subtitle: p.subtitle ?? q.subtitle, maker: p.maker ?? q.maker } : p; };
   /** Which shelf the page on stage stands on: Save is the Lounge's, Send to the Lounge and Hide are Mine's. */
@@ -1182,13 +1183,16 @@ export function App(): JSX.Element {
   useEffect(() => { clothOver(lit?.cover, lit?.color); }, [lit?.cover, lit?.color]);
   /* The work's screen is about the work it stands on: its likes, comments, ⋯ and AI are that one's. */
   /* Between its own screen and the whole one the work grows from where it seatWas, and goes back there. */
-  const seatWas = useRef<{ framed: boolean; at: { x: number; y: number; w: number; h: number; r: number } } | null>(null);
+  const seatWas = useRef<{ framed: boolean; at: Bounds } | null>(null);
   useLayoutEffect(() => {
-    const box = document.querySelector<HTMLElement>(focused ? '.player-stage' : '.reel'), work = focused ? box : box?.querySelector<HTMLElement>('.leaf[data-rel="0"] .slot'), was = seatWas.current;
+    // Left, it goes back into its card (Strip.tsx), from here.
+    if (!reeling && !focused) { seatWas.current = null; return; }
+    const box = document.querySelector<HTMLElement>(focused ? '.player-stage' : '.reel'), work = focused || framed ? box : box?.querySelector<HTMLElement>('.leaf[data-rel="0"] .slot'), was = seatWas.current;
     if (!work || !box) { seatWas.current = null; return; }
-    const q = work.getBoundingClientRect(), at = { x: q.x, y: q.y, w: q.width, h: q.height, r: framed && !side ? parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0 : 0 }; seatWas.current = { framed, at };
+    const at = { ...laidAt(work), r: framed && !side ? boundsOf(box).r : 0 }; seatWas.current = { framed, at };
     if (!was || was.framed === framed || !at.w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    (framed ? box : work).animate([growFrom(was.at, at), { transform: 'none', clipPath: `inset(0px round ${at.r}px)` }], { duration: 380, easing: 'cubic-bezier(.32, .72, 0, 1)' });
+    goes(work, was.at, at, at, framed ? 'back' : 'whole');
+    if (!framed) dresses('whole', '.focus-pause, .focus-hand, .focus-sound, .reel-name');
   }, [framed, Boolean(focused), reeling]);
   const framedId = reeling && !focused ? reelPage?.id : undefined;
   useEffect(() => { if (framedId) setPick({ id: framedId, shelf: 'lounge' }); }, [framedId]);
@@ -1462,11 +1466,16 @@ export function App(): JSX.Element {
     setLounge(now); setFocused((f) => (f && typeof f.line !== 'string' ? { ...f, line: now(f.line) } : f));
   };
   useEffect(() => onNames(nameBy), []);
-  /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. */
+  /** Each list names its works anew where they stand, in the tongue asked for now; this one by its link too. The fronts turn once this one's has come: its place never stands empty. */
   const nameAnew = (p: PageInfo | undefined): void => {
-    void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(([all, one]) => {
+    const was = asWritten();
+    void Promise.all([feed('lounge').catch(() => []), p ? api.lone(p.id, p.key ?? null) : null]).then(async ([all, one]) => {
+      if (asWritten() !== was) return;
       if (all.length) localStorage.setItem(LOUNGE, keepOf(all));
-      nameBy([...all, ...(one && !one.own ? [one.page] : [])]);
+      const read = [...all, ...(one && !one.own ? [one.page] : [])], front = all.find((x) => x.id === p?.id)?.cover;
+      nameBy(read.map(({ cover: _c, ...x }) => x));
+      await pictured(front && shotFor(front));
+      if (asWritten() === was) nameBy(read);
     });
   };
   // The words of a work came while it plays: its name is in this device's tongue now, and Original language is in its ⋯.
@@ -1682,7 +1691,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             <Strip key={home} opening={opening} quiet={focus || (more && pick !== null && !reeling) || row !== null || indexed || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
-              row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} reeling={reelIs}
+              row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
           {lives && <div className="face" data-face="living" data-on={tab === 'living' ? '' : undefined} inert={tab !== 'living'} style={{ transform: faceTransform(rest, tab === 'living', 'living') }}>

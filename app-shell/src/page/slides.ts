@@ -1,7 +1,7 @@
 import { held, hold } from '../account/held.js';
 import { boxBody } from '../make/box.js';
 import { forLook } from '../make/critic.js';
-import { filesOf, type CoversEnv } from './covers.js';
+import { filesOf, boxFailed, boxPlayed, type CoversEnv } from './covers.js';
 
 /*
  * A work of slides: a deck, or cards made to be swiped. Its upload says how many there are and the size each is drawn at, and
@@ -65,11 +65,15 @@ export async function slidesDue(env: CoversEnv, id: string | null = null, n = 4,
     if (out.shot.length + out.failed.length >= n) break;
     const s = slidesOf(row.slides), key = `slides:${row.id}:${row.updated_at}`; if (!s || await held(db, key, now)) continue;
     let got: Awaited<ReturnType<typeof shoot>> = null;
-    try { got = await shoot(env, row.id, s); } catch (e) { out.down = (e as Error).message; if (!/timeout/i.test(out.down)) break; }
+    try { got = await shoot(env, row.id, s); } catch (e) {
+      out.down = (e as Error).message;
+      // Not the page's own time that ran out: the page waits, longer each time, and is not asked for again at the next tick.
+      if (!/timeout/i.test(out.down)) { await boxFailed(db, row.id, key, now); break; }
+    }
     if (!got) { out.failed.push(row.id); await hold(db, key, 1, 24 * 3600, now); if (out.down) break; continue; }
     if (got.ok) await Promise.all(got.shots.map((b, i) => r2.put(`pages/${row.id}/assets/${slideName(i + 1)}`, Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), { httpMetadata: { contentType: 'image/jpeg' } })));
     await db.prepare('UPDATE page_terms SET slides_at = ?, slides_ok = ? WHERE page_id = ? AND slides = ?').bind(row.updated_at, got.ok ? 1 : 0, row.id, row.slides).run();
-    out.shot.push(row.id);
+    out.shot.push(row.id); await boxPlayed(db, row.id);
   }
   return out;
 }

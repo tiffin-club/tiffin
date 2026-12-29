@@ -15,7 +15,7 @@ import { TEAR_MS, holeAt, pullOf, type Step } from './shield.js';
  * from the same slope, at the strength the 12-20 wave had (#758: a shade riding the crests), and the pull's dip and rim.
  * What the membrane does to such a page is done to the page itself (owner 12-23: a grey sheet lay over the work and went in
  * blots): the veil, a sheet of glass clear about the finger, softens the rest as it strains and is what the hole opens in;
- * the canvas draws the hole's lit edge and the threads that part along it; the page's own frame comes forward (shield.ts growOf).
+ * the canvas draws the hole's lit edge and the threads that part along it; the page's own frame comes forward.
  */
 
 /** How much light a unit of the ripple's slope casts over a page that plays (the slope peaks near 0.35 at the finger: about 0.25). */
