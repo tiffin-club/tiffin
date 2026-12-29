@@ -41,8 +41,8 @@ describe('what they came for', () => {
   });
   it('is to connect their AI, with what they were writing in the line again, where they pressed one signed out', () => {
     const s = tab(); hold(s, ID, 'connect', 0); expect(held(s, ID, 1)).toBe('connect');
-    expect(app).toMatch(/if \(me && !me\.person\) \{ if \(askPage\) takeDraft\(askPage\.id\); if \(!reach\('connect', askPage \?\? undefined\)\) begin\('hello'\); return; \}/);
-    expect(app).toContain("else if (act === 'connect') { draftBack(page.id); setBringing(true); }");
+    expect(app).toMatch(/if \(me && !me\.person\) \{ if \(!reach\('connect', askPage \?\? undefined\)\) begin\('hello'\); return; \}/);
+    expect(app).toContain("else if (act === 'connect') setBringing(true);");
   });
   it('is nothing where the tab keeps nothing, or keeps something else', () => {
     const s = tab(); s.setItem('tiffin.reach', '{'); expect(held(s, ID)).toBeNull();
