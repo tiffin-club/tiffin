@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { followsTheWork, manifestFor, STAYED_MS } from '../web/src/homescreen.js';
+import { followsTheWork, manifestFor, mayPin, STAYED_MS } from '../web/src/homescreen.js';
 
 /* What the app's page says of the work on stage to a Home Screen, as the person goes on from the one its link opened. */
 const ID = 'pg_0123456789ab';
@@ -29,5 +29,16 @@ describe('what the page says follows the person', () => {
     };
     const TIFFIN = ['tiffin', '/manifest.webmanifest', '/apple-touch-icon.png'];
     expect(await run()).toEqual({ passed: TIFFIN, stayed: ['Paper boat', '/named', `/play/${ID}/~icon.png`], left: TIFFIN, asked: [`/manifest.webmanifest?p=${ID}`] });
+  });
+});
+
+describe('a work is put on a Home Screen from the app', () => {
+  const [SAFARI, INSIDE] = ['Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1', 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 400.0'];
+  it('where the browser can: an iPhone\'s own, one that offers it itself; not one inside another app, nor from an app already there', () => {
+    expect(mayPin({ userAgent: SAFARI, standalone: false }, false, false)).toBe(true);
+    expect(mayPin({ userAgent: 'Mozilla/5.0 (Linux; Android 16) Chrome/145 Mobile Safari/537.36' }, false, true)).toBe(true);
+    expect(mayPin({ userAgent: 'Mozilla/5.0 (Linux; Android 16) Chrome/145 Mobile Safari/537.36' }, false, false)).toBe(false);
+    expect(mayPin({ userAgent: INSIDE, standalone: false }, false, false)).toBe(false);
+    expect(mayPin({ userAgent: SAFARI, standalone: true }, true, false)).toBe(false);
   });
 });
