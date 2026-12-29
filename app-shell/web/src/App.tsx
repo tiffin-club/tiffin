@@ -22,7 +22,9 @@ import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opene
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
+import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, coversNow, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
+import { Pull } from './Pull.js';
+import { listOn } from './pull.js';
 import { CardRows, More } from './More.js';
 import type { Hand } from './Leaves.js';
 import { bringing, forkLabel, forkRefused, forkable, liking } from './fork.js';
@@ -194,6 +196,8 @@ const sideNow = (): boolean => matchMedia(SIDE).matches, onSide = (f: () => void
 interface TreeOn { n: number; page: PageInfo; was: { focused: Focused | null; stood: { page: string; version: number } | null; goneBy: (Focused | null)[]; /** Opened from what the work is (About.tsx), with the work it was about. */ about: { pick: { id: string; shelf: Bay['id'] } | null } | null } }
 type Focused = { /** Beside its words on a wide screen, or gone from there to the whole screen. */ view?: 'seat' | 'full'; /** Played whole at once from Mine: Escape leads back there, not to the menu. */ direct?: true; /** An earlier version of a work the reel stands on: Back leaves both. */ over?: true; line: Bay['id'] | PageInfo[]; id: string; torn?: boolean; mine?: boolean; living?: boolean; from?: { step: 1 | -1; was: Focused }; coming?: boolean; /** It stands in its own frame on the work screen (WorkView.tsx). */ framed?: boolean; /** The whole screen was entered from that frame: Back returns to it. */ fromView?: boolean };
 
+/** What scrolls on each of the two places. */
+const LISTS = { lounge: ['.strip'], mine: ['.mshelves', '.covers'] } as const;
 /** The curtain over a page in Focus has one step, never the talk before it. */
 const OVER: Talk[] = [{ step: 'over' }];
 
@@ -489,6 +493,9 @@ export function App(): JSX.Element {
   const toLounge = (): void => { unshut(); setTab('lounge'); };
   // Both shelves, asked again when who is signed in changes or something moved (a save, a send to the Lounge, an undo).
   const [fresh, setFresh] = useState(0);
+  /** Pulled down (pull.ts): who waits for the lists to be in again. Meanwhile what is shown stands, also where they do not come. */
+  const renewing = useRef<(() => void)[]>([]), pullsOn = useRef<Record<'lounge' | 'mine', { renew: () => boolean } | null>>({ lounge: null, mine: null });
+  const renewed = (): Promise<unknown> => Promise.race([Promise.all([new Promise<void>((r) => { renewing.current.push(r); setFresh((f) => f + 1); }), me?.person ? coversNow().then((c) => { if (c) setCovers(c); }) : undefined]), new Promise((r) => { setTimeout(r, 15_000); })]);
   useEffect(() => {
     const was = served.current;
     if (!was || !me?.person) return;
@@ -523,7 +530,7 @@ export function App(): JSX.Element {
       held.current = stay.current ?? (answered.current ? null : featuredNow.current ?? null); answered.current = true;
       if (l) localStorage.setItem(LOUNGE, keepOf(l));
       sigsThen.current = mine_;
-      setMine(stand(m ?? [], true)); setLounge((was) => stand(ordered ?? was, false)); setLoaded(true);
+      const pulledNow = renewing.current.splice(0); setMine((was) => stand(m ?? (pulledNow.length ? was : []), true)); setLounge((was) => stand(ordered ?? was, false)); setLoaded(true); pulledNow.forEach((r) => r());
     });
     return () => { on = false; };
   }, [landed, fresh, asked, me?.person?.email]);
@@ -1569,6 +1576,8 @@ export function App(): JSX.Element {
     void api.fork(broughtIn, broughtIn === sharedPage ? sharedKey : null).then((r) => { if (!('error' in r)) { wanted.current = r.page; setLoaded(false); setFresh((f) => f + 1); } });
   }, [me?.person?.email]);
 
+  /** The place one is on, pressed again: to its top, and from there it is asked for again, as a pull does. */
+  const pressedAgain = (t: 'lounge' | 'mine'): void => { const el = listOn(document, LISTS[t]); if (el && el.scrollTop > 8) el.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); else pullsOn.current[t]?.renew(); };
   const stage = stageOf(curtain, panel);
   /** The mark: out of Focus, and to the strip's top. */
   // The logo leads home: to the Lounge, and on the Lounge back to its first card (P2-17, audit 2), as a feed's logo goes to the top.
@@ -1699,6 +1708,7 @@ export function App(): JSX.Element {
         <div className="cube" inert={((focus || framedFocus) && !taken) || undefined} style={{ transform: cubeTransform(rest, cubeAngle(drawn)), transition: turning ? `transform ${CUBE_MS}ms var(--ease)` : 'none', '--cube-ms': `${CUBE_MS}ms` } as CSSProperties}>
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
+            {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
             <Strip key={home} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
@@ -1709,6 +1719,7 @@ export function App(): JSX.Element {
           </div>}
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
+            {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
             <MineCovers own={mine.filter((p) => !p.kept)} level={levelOf} onReach={(p, all) => reachTo(p, all ? 2 : 0)} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
@@ -1736,7 +1747,7 @@ export function App(): JSX.Element {
     {maker && <Maker key={maker} page={maker} onSource={openSource} onMaker={setMaker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={() => { if (fromSet.current === maker) setProfile(true); fromSet.current = null; const w = about0.current; about0.current = null; if (w) { setPick(w.pick); setMore(true); } setMaker(null); }}
         acts={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) }}
         onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }} onOpen={(line, id) => ofMaker(line, id, true)} onPlay={(line, id) => ofMaker(line, id, false)} />}
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(false); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} index={indexed} onIndex={() => { setFocused(null); setReel(null); setIndexed((i) => !i); }} say={about && !focused && (beside || about.id !== leadId) ? sayOf(about) : undefined} onAgents={() => { setOver(false); setCurtain('open'); }} onPerson={() => setProfile(true)} />
       {/* Beside the page in Focus (owner 2026-12-20: the icon rail, not a long menu): Like, the Lounge, Share, Turn over, ⋯; away until a tap (owner 12-21, `chrome`). */}
       {framed && side && beheld && <BesideWork key="beside" onSource={openSource} run={runOf(beheld)} page={beheld} viaKey={beheld.id === sharedPage ? sharedKey : beheld.key ?? null} line={theLine && unkept && beheld.id === askPage?.id ? { ...theLine, nodes: [...withHeld(theLine.nodes, beheld.id, unkept)] } : theLine} version={standing} own={Boolean(own)} plays={beheld.views} covers={framedFocus} liked={has('like')} onLike={() => mark('like', !has('like'))} saved={has('favorite')} onSave={() => mark('favorite', !has('favorite'))}
         onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} reported={has('report')} onReport={() => { if (!framedFocus) setPick({ id: beheld.id, shelf: 'lounge' }); setMore('report'); }} onTrash={own ? () => { goneBy.current = []; takeAway(beheld, 'trash'); } : undefined}
