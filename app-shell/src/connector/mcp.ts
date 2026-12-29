@@ -22,7 +22,7 @@ import { KINDS, type Kind } from '../make/personal.js';
 import { asMade, inShort, isFeatured, noteOf, saidOver, saysWhoPaid } from '../page/featured.js';
 import { FINISHED, FOR_MAKING, finishedTool } from './featured.js';
 import { spinsAnswered, spinsAt } from '../page/door.js';
-import { allowRemix, openTo, remixPage } from '../page/remix.js';
+import { allowRemix, openTo, remixAllowed, remixPage } from '../page/remix.js';
 import { sourceFor } from '../page/views.js';
 import { SIDE_LEAST, SIDE_MOST, SLIDES_MAX } from '../page/slides.js';
 import type { LeftOut } from '../page/listed.js';
@@ -160,15 +160,16 @@ const spinsSaid = async (db: D1Database, id: string, fresh = false): Promise<str
  * spin it off). One wording for every answer, so a creator and their agent never hear two things about the same page:
  * a review scored publishing 5 of 10, "the privacy confirmation and the publishing instructions were confusing".
  */
-export const standingSaid = (o: { id: string; link?: string; appUrl: string; lounge?: true; private?: true }, opts: { goes: boolean; spins: boolean | null }): string => {
+export const standingSaid = (o: { id: string; link?: string; appUrl: string; lounge?: true; private?: true }, opts: { goes: boolean; spins: boolean | null; /** Its maker lets others, of a work that is not on its way to the Lounge (`spins` null). */ open?: boolean }): string => {
   const vis = 'lounge' in o && o.lounge ? 'in the Lounge — public: everyone in tiffin can see and play it'
     : opts.goes ? 'in their Mine now; in the Lounge in ten minutes — public then, unless the person stops it on the card or in tiffin'
       : o.link ? 'in their Mine only — listed nowhere else; whoever is given the link can play it'
         : 'in their Mine, private — no link; only the person, signed in, can play it';
   const link = o.link ? `link: ${o.link} — whoever has it can play it, signed in or not, until the person stops it in tiffin`
     : `link: none — it opens for the person alone in this chat, or after one sign-in to tiffin at ${o.appUrl}`;
-  const remix = opts.spins === null ? 'remix: off — no one else may make a spin-off of it'
-    : opts.spins ? 'remix: on — others may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off'
+  const on = (who: string): string => `remix: on — ${who} may make a spin-off (a copy of its code, files and data, in their own name); update_page spin_off false turns it off`;
+  const remix = opts.spins === null ? (opts.open ? on(o.link ? 'whoever has the link' : 'whoever is given a link to it later') : 'remix: off — no one else may make a spin-off of it')
+    : opts.spins ? on('others')
       : 'remix: off — no one else may make a spin-off of it; update_page spin_off true turns it on, for whoever has the link too';
   return `visibility: ${vis}\n${link}\n${remix}`;
 };
@@ -1186,7 +1187,7 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
       : `${out.title} is already being put up: the same html and files arrived a moment ago and tiffin is still playing them on phone screens. Do not send it again. ${out.link ? 'Its link' : 'Its address, for them alone'}, which plays once it is up: ${out.link ?? out.appUrl}\nid: ${out.id}\ntiffin: ${out.tiffin}\ntiffin_pages lists it once it is up.`) as object), structuredContent: { page: out.id, title: out.title, link: out.link ?? out.appUrl } };
     const goes = (out as { by_itself?: { state: string } }).by_itself?.state === 'goes';
     // The three plain lines that say where the page stands (visibility, link, remix), for a page just put up.
-    const standing = name === 'publish_page' ? `\n${standingSaid(out, { goes, spins: await spinsAt(env.DB!, out.id) })}` : '';
+    const standing = name === 'publish_page' ? `\n${standingSaid(out, { goes, spins: await spinsAt(env.DB!, out.id), open: await remixAllowed(env.DB!, out.id) })}` : '';
     const where = out.link ? ('lounge' in out && out.lounge ? 'in their Mine and in the Lounge' : goes ? 'in their Mine, and goes to the Lounge in ten minutes' : 'in their Mine, listed nowhere else')
       : `in their Mine, ${goes ? 'and goes to the Lounge in ten minutes' : 'private, with no link'}`;
     const said = text(`${out.title} is ${name === 'publish_page' ? `${where}.` : `${dayOf(out) ? `kept as it was for everyone in the Lounge, and today's data is there for the person alone: it may hold ${kindsSaid(dayOf(out)!)}. Tell them so in one short line, by the kind alone and never the words themselves, and that Show everyone, on its card or in tiffin, shows it to everyone. Wait for no answer: the next data with none of it goes out by itself. Its link plays today's for them, signed in, and the last one for anyone else` : 'held' in out && out.held ? `to have this data with the change that waits for ${(out as { yours?: true }).yours ? 'the person\'s word' : 'its check'}` : 'up to date'}: ${out.link ?? out.appUrl}`}\nid: ${out.id}\ntiffin: ${out.tiffin}${standing}${noticed(out)}${out.cover ? `\ncover: ${out.cover}` : ''}${'about' in out && out.about ? `\n${aboutLine(out.about)}` : ''}${out.advice?.length ? `\nKept. ${FOUND}\n${out.advice.map((a) => '- ' + a).join('\n')}` : ''}` + (judgedOf(out).gates ? `\n${gatesLine(judgedOf(out).gates!)}` : '') + (devicesIn(out) ? `\n${devicesSaid(devicesIn(out)!)}` : '') + (qualityIn(out) ? `\n${uploadSaid(qualityIn(out)!)}` : '') + checkingSaid(out) + byItselfSaid(out) + ('private' in out && out.private && byItselfOn(env) && !saysKeep(given) ? PRIVATE_SAID : '') + outAgain(out) + (name === 'publish_page' ? await spinsSaid(env.DB!, out.id, true) + (by.startsWith('app:') ? await openSourceSaid(env.DB!, out.id, given, out, true) : '') : '') + (by.startsWith('app:') ? await translationsSaid(env, out.id, name === 'publish_page' && out.link ? 'all' : 'left') : '') + (up.left?.length ? `\nLeft out of the zip, of kinds a page does not carry: ${up.left.slice(0, 20).join(', ')}${up.left.length > 20 ? ` and ${up.left.length - 20} more` : ''}.` : '') + (piped?.said ?? '') + (name === 'publish_page' ? await strayLine(env.DB!, person, placeOf(env), out.tiffin) + await listenSaid(env.DB!, person, by) + (given.data != null && !piped && by.startsWith('app:') ? `\n${eachTime(out.id)}` : '') : await saidToIt(env.DB!, person, placeOf(env), by, out.id)) + (name === 'publish_page' && by.startsWith('app:') && !parent ? await besideSaid(env.DB!, out.id) : '')) as object;
