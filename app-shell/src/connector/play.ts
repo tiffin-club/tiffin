@@ -35,11 +35,11 @@ export async function loungeWork(env: { DB: D1Database; R2: R2Bucket } & LinkEnv
 
 /**
  * The line a work stands in (src/page/line.ts), for a view in an AI app's message: the same line the app shows the asker, its
- * pictures by addresses that need no cookie. Null where there is no more to it than the work itself.
+ * pictures by addresses that need no cookie. Null where there is no more to it than the work itself, made from nothing.
  */
 export async function chatLine(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, id: string, asker: string | null, origin: string, place: string): Promise<Line | null> {
   const line = await lineOf({ ...env, PLACE: place }, id, asker);
-  if (line.nodes.length < 2) return null;
+  if (line.nodes.length < 2 && !line.from) return null;
   const own = [...new Set(line.nodes.filter((n) => n.version !== null && n.picture).map((n) => n.page_id))];
   const gens = new Map(own.length ? (await env.DB.prepare(`SELECT id, link_gen FROM pages WHERE id IN (${own.map(() => '?').join(',')})`).bind(...own).all<{ id: string; link_gen: number }>()).results.map((r) => [r.id, r] as const) : []);
   return { ...line, nodes: await Promise.all(line.nodes.map(async ({ picture, words, proposed, ...rest }) => {

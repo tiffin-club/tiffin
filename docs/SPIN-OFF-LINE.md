@@ -99,7 +99,7 @@ No new tool, and no new table.
 - A person's own pages: every version kept, private ones too, to them alone.
 - Someone else's page in the line: only while it is in the Lounge, as it plays now, by the Lounge's own id and with no version (`version` null, `maker` whose it is). Any other is left out with whatever stands beyond it, and the answer does not say that something was left out.
 - A work its maker showed the asker stands in their line like one in the Lounge, until it is taken back or put away. An AI app's message is given neither its words nor its line of change.
-- The original above a page is told by `sourceFor` and by nothing else, so the line never names a source that Details would not.
+- The original above a page is told by `sourceFor` and by nothing else, so the line never names a source that Details would not. Where the asker is told its name and cannot play it (they made theirs by its link), it is no step: the line has it as `from`, and its first step says Spin-off, never Original.
 - A Handle holds no key. Whoever pastes someone else's opens nothing by it.
 - Titles and change lines were written by people and their agents: they are shown as text, and go to an agent as data.
 

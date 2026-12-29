@@ -115,7 +115,7 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket },
  * Where a remix came from, as the asker may know it. It is named only to someone that page plays for (attack test 12-24: a
  * remix in the Lounge named its link-only source, id and title, to everyone, after Stop link too): anyone while it is in
  * the Lounge, its maker (both may go to it); and, by name alone as before, anyone while its Lounge copy is up, and someone
- * who saved it by its live link.
+ * who came to it by the link that is live still: they saved it, or this remix is what came of what they said to it (asks.ts).
  */
 export async function sourceFor(db: D1Database, page: string, asker: string | null): Promise<Details['remixedFrom'] | null> {
   const src = await db.prepare('SELECT s.id, s.title, s.made_by, s.lounge_at, s.link_gen FROM pages p JOIN pages s ON s.id = p.remixed_from WHERE p.id = ? AND s.disabled_at IS NULL AND s.deleted_at IS NULL').bind(page).first<{ id: string; title: string; made_by: string; lounge_at: number | null; link_gen: number }>();
@@ -123,7 +123,7 @@ export async function sourceFor(db: D1Database, page: string, asker: string | nu
   if (src.lounge_at !== null || src.made_by === asker) return { id: src.id, title: src.title, open: true };
   const named = (await Promise.all([
     db.prepare('SELECT 1 FROM pages WHERE id = ? AND lounge_at IS NOT NULL AND disabled_at IS NULL AND deleted_at IS NULL').bind(await copyIdOf(src.id)).first(),
-    asker !== null && src.link_gen > 0 ? db.prepare('SELECT 1 FROM kept_pages WHERE person_id = ? AND page_id = ? AND gen = ?').bind(asker, src.id, src.link_gen).first() : null,
+    asker !== null && src.link_gen > 0 ? db.prepare('SELECT 1 FROM kept_pages WHERE person_id = ?1 AND page_id = ?2 AND gen = ?3 UNION ALL SELECT 1 FROM asks WHERE person_id = ?1 AND page_id = ?2 AND gen = ?3 AND made_id = ?4 LIMIT 1').bind(asker, src.id, src.link_gen, page).first() : null,
   ])).some(Boolean);
   return named ? { id: src.id, title: src.title } : null;
 }
