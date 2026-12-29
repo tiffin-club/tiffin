@@ -64,13 +64,25 @@ describe('a work while the app moves', () => {
     const { pins } = await import('../web/src/moving.js'); let tell = (): void => undefined, watching = true;
     vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { tell = f; } observe() {} disconnect() { watching = false; } });
     const place = { clientWidth: 369, clientHeight: 407 }, style: Record<string, unknown> = { removeProperty: (k: string) => { delete style[k]; } }, size = (): unknown => [style.width, style.height];
+    let hand = null as ((e: unknown) => void) | null; vi.stubGlobal('addEventListener', (_: string, f: (e: unknown) => void) => { hand = f; }); vi.stubGlobal('removeEventListener', () => { hand = null; });
     const off = pins({ parentElement: place, style } as never); expect(size()).toEqual(['369px', '407px']);
     moves(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell(); expect(size()).toEqual(['369px', '407px']);
     vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
     // Gone and back before the app was still: nothing is laid out at all.
     moves(); Object.assign(place, { clientWidth: 369, clientHeight: 407 }); tell(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell();
     vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
+    // It has room it does not fill, and a finger begins to draw it in: it fills it now.
+    moves(); Object.assign(place, { clientWidth: 400, clientHeight: 700 }); tell(); hand!({ buttons: 1, clientX: 5, clientY: 300 }); expect(size()).toEqual(['393px', '659px']);
+    hand!({ buttons: 1, clientX: 5, clientY: 280 }); expect([size(), hand]).toEqual([['400px', '700px'], null]);
     off(); expect([size(), watching]).toEqual([[undefined, undefined], false]);
+  });
+  it('one laid out anew as it waits draws the one frame of it, and waits on', () => {
+    const one = src.slice(src.indexOf('  function run(id, f, t) {'), src.indexOf('  window.requestAnimationFrame = frame;'));
+    let queue: ((t: number) => void)[] = [], n = 0; const RAF = (f: (t: number) => void): number => queue.push(f), turn = (): void => { const q = queue; queue = []; for (const f of q) f(0); };
+    const w = new Function('RAF', 'NOW', 'yields', `var still = false, lost = 0, cost = 0, gated = [];\n${one}\nreturn { drawsLaid, run, held: function() { return gated.length; } };`)(RAF, () => 0, () => true) as { drawsLaid(): void; run(id: number, f: () => void, t: number): void; held(): number };
+    const f = (): void => { n++; w.run(1, f, 0); };
+    w.run(1, f, 0); expect([n, w.held()]).toEqual([0, 1]);
+    w.drawsLaid(); turn(); turn(); expect([n, w.held()]).toEqual([1, 1]);
   });
 });
 

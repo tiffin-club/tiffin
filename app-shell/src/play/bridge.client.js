@@ -215,10 +215,22 @@
   var cost = 0, easing = false, HALF = 5, LONG = 40, BREATH = 16, LATER = window.setTimeout.bind(window), breaths = new Map();
   window.tiffinLater = LATER;
   function run(id, f, t) {
-    if (still || yields()) return gated.push([id, f]);
+    if (still || (yields() && !laid)) return gated.push([id, f]);
+    laid = false;
+    draws(f, t);
+  }
+  function draws(f, t) {
     var at = NOW();
     f(t - lost);
     cost = Math.max(cost * .9, NOW() - at);
+  }
+  // Laid out anew as it waits for the app to be still: its canvas may be empty now, so it draws the one frame.
+  var laid = false;
+  function drawsLaid() {
+    var q = gated;
+    if (!q.length) { laid = true; return; }
+    gated = [];
+    RAF(function(t) { q.forEach(function(g) { draws(g[1], t); }); });
   }
   window.requestAnimationFrame = frame;
   window.cancelAnimationFrame = function(id) {
@@ -354,7 +366,7 @@
       dispatchEvent(new CustomEvent("tiffindrew"));
     });
   }
-  addEventListener("resize", function() { if (still) drawOnce(); });
+  addEventListener("resize", function() { if (still) drawOnce(); else if (yields()) drawsLaid(); });
   addEventListener("tiffindraw", drawOnce);
   // Held, the page's CSS animations stand too, and it hears 'tiffincalm' {on}.
   function calm(on) {
