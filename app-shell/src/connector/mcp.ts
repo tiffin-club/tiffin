@@ -1145,6 +1145,9 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     // A page sent in pieces is put together first, then goes through the same door as one sent whole.
     const up = name === 'publish_page' ? await fromUploads(env.R2, person, args) : { args, used: [] };
     if ('error' in up) return (text(up.missing ? `${SAID[up.error]} ${up.missing.join(', ')}.` : SAID[up.error]!, true));
+    // All it lacks is said at once, and before it is played: one refusal for each sent the same page again and again.
+    const lacks = name === 'publish_page' && direct && by.startsWith('app:') ? lacksOf({ tool: name, arguments: args }) : [];
+    if (lacks.length) return text(`Not kept yet: publish_page needs ${lacks.join(' and ')} too. Send the same page again with ${lacks.length > 1 ? 'them' : 'it'}.`, true);
     if (name === 'publish_page') { const whole = await spunOf(at, person, up.args); if ('refused' in whole) return text(whole.refused, true); up.args = whole.args; }
     // The page must have been played by preview_page first (src/page/previewed.ts): the same page, person and files, within
     // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload, a
