@@ -474,7 +474,7 @@ What a person says to a work while it plays ("warmer light"), kept until an AI o
 (src/ask/asks.ts). tiffin makes nothing itself: the AI is the person's own, never tiffin's and never the maker's. It waits, is
 taken when an app of theirs calls for it (`take_ask`), by one session of one app at a time, and ends made, not made and why, or stopped by the person. Of their own
 page it comes to a change of that page; of someone else's, to a spin-off, which is made by what the AI sends and never by the
-asking. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
+asking. It comes to one work (`src/ask/sent.ts`): sent for again, as by an AI whose answer was lost, it is answered with that work and its link. It may be said to one of their AIs by name: then it is that one's alone, and no other is sent it, reads it, takes it
 or answers it, until the person says it to another, which they may while it waits, or once the one that took it has gone
 quiet. One that a session took and did not finish is listed to that AI's next session, and once it has gone quiet to their others: whoever
 goes on with it has it from then, and the session before can change nothing by it. Said to none, it is whichever comes for it. It is said in a field over the work, which keeps the whole screen and
