@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - { n: phone, run: "node tests/reach.e2e.mjs" }
-          - { n: small, was: "1", run: "ONE=connect node tests/reach.e2e.mjs" }
+          - { n: tablet, run: "node tests/none-left.e2e.mjs && SWAP=1 node tests/none-left.e2e.mjs" }
     defaults:
       run:
         working-directory: app-shell

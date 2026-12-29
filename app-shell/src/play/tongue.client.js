@@ -308,7 +308,7 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     if (out === null) was.delete(n); else { lay(out, t); write(n, t, out); }
   }
   /**
-   * A line that leaves the screen to a side in this tongue, that its own box cuts, or that runs into the control
+   * A line that leaves the screen to a side in this tongue, that its own box cuts, or that runs into a control or the one
    * beside its own, where the page's own would not, is set smaller with the lines beside it, down to SMALL. It is looked at once
    * it stands still, and again from its own size where it has come to stand otherwise: a page lays itself out late, and moves.
    */
@@ -324,11 +324,29 @@ import { filled, keyOf, rawOf } from '../tongue/key.ts';
     }
     return -Infinity;
   }
+  const PRESSED = ['button', 'a'].map((t) => document.getElementsByTagName(t)), clear = (s) => s.checkVisibility && s.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  /** How far a line that is no control's runs into one's words, line by line of it: one that is in sight, with nothing lying over it. */
+  function onto(e, r, room) {
+    let far = 0, rows;
+    for (const all of PRESSED) for (const s of all.length > CELLS ? [] : all) {
+      const b = s.getBoundingClientRect();
+      if (!b.width || b.left - room > r.right || b.right + room < r.left || b.top > r.bottom || b.bottom < r.top || e.contains(s)) continue;
+      const q = box(s);
+      if (!rows) { const g = document.createRange(); g.selectNodeContents(e); rows = [...g.getClientRects()]; }
+      const by = Math.max(0, ...rows.map((l) => (q.width && Math.min(l.bottom, q.bottom) - Math.max(l.top, q.top) > Math.min(l.height, q.height) / 4 ? Math.min(l.right, q.right) - Math.max(l.left, q.left) + room : 0)));
+      // What lies over it is asked last, and only of one that is met: it is the one question that can take long.
+      if (by <= Math.max(1, far) || !clear(s)) continue;
+      const top = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2);
+      if (top && s.contains(top)) far = by;
+    }
+    return far > 1 ? { far, row: e } : null;
+  }
   /** The control beside a line's own, of its kind, whose words it runs into or comes nearer to than `room`: how far, and the row of them. */
   function into(e, r, room) {
     const own = r.width && e.closest('button,a,li,[role=tab]');
+    if (r.width && !own) return onto(e, r, room);
     for (const s of own ? [own.previousElementSibling, own.nextElementSibling] : []) {
-      if (!s || s.tagName !== own.tagName || !s.checkVisibility || !s.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (!s || s.tagName !== own.tagName || !clear(s)) continue;
       const q = box(s), far = Math.min(r.right, q.right) - Math.max(r.left, q.left) + room;
       if (q.width && far > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > Math.min(r.height, q.height) / 2) return { far, row: own.parentElement };
     }

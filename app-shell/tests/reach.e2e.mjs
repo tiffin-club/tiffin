@@ -61,10 +61,9 @@ try {
   })));
 
   // Signed in by it, new to tiffin: back at the work, by its link, with what they pressed done.
-  await Promise.all(Object.entries(ACTS).filter(([a]) => !process.env.ONE || a === process.env.ONE).map(([act, [press, line, there]]) => told(act, async () => {
+  await Promise.all(Object.entries(ACTS).map(([act, [press, line, there]]) => told(act, async () => {
     const listed = ['save', 'comments', 'follow', 'connect'].includes(act), ctx = await browser.newContext(phone), p = await opened(ctx, listed ? links.open : links.own);
-    const see = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${act}-${n}.png` }); };
-    try { await press(p); await p.waitForTimeout(900); await see('pressed'); await p.locator('.reach h1').waitFor({ timeout: 8000 }); } catch (e) { console.log('BTN', act, e.message.split('\n').slice(0, 4).join(' / ')); await see('fail'); throw e; }
+    await press(p); await p.locator('.reach h1').waitFor({ timeout: 8000 });
     if (await p.locator('.reach h1').innerText() !== line) bad.push(`${act}: it says ${await p.locator('.reach h1').innerText()}`);
     if (await p.locator('.more-menu, .comments, .maker').count()) bad.push(`${act}: something is left under it`);
     await Promise.all([p.waitForNavigation(), p.locator('.signin-go').click()]);
@@ -78,6 +77,11 @@ try {
       if (process.env.SHOTS) { await p.waitForTimeout(1500); await p.screenshot({ path: `${process.env.SHOTS}/reach-connect-back.png` }); }
       await p.locator('.signin.room [aria-label="Back to the work"]').click(); await p.locator('.signin.room').waitFor({ state: 'detached' }); if (new URL(p.url()).searchParams.get('p') !== open) bad.push('connect: it is not over the work it was pressed at');
       await click('.focus-say.door')(p); const kept = await p.locator('textarea[aria-label^="Say what to change"]').inputValue({ timeout: 6000 }); if (kept !== 'Make the sea warmer') bad.push(`connect: what they were writing is ${JSON.stringify(kept)}`);
+      // An AI comes in: the work again, the line open on the same words.
+      await click('[aria-label^="Connect Claude"].tk-off')(p); await p.locator('.signin.room .pair').click(); const code = /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(await p.locator('.cl-paste').innerText())?.[0];
+      if (!(await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name: 'Pickle' }) })).ok) bad.push('connect: the code was refused');
+      await p.locator('.signin.room').waitFor({ state: 'detached', timeout: 20000 }); const goes = await p.locator('textarea[aria-label^="Say what to change"]').inputValue({ timeout: 6000 }); if (goes !== 'Make the sea warmer') bad.push(`connect: connected, the line says ${JSON.stringify(goes)}`);
+      if (process.env.SHOTS) { await p.waitForTimeout(900); await p.screenshot({ path: `${process.env.SHOTS}/reach-connect-on.png` }); }
     }
     // Once: the same work opened again later does nothing more.
     if (act === 'details') { await p.reload(); await p.locator('.app[data-focus]').waitFor({ timeout: 20000 }); await p.waitForTimeout(1500); if (await p.locator('.more-menu').count()) bad.push('details: it is told again each time'); }

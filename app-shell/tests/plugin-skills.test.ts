@@ -11,6 +11,7 @@ import { LIBRARIES, SESSION } from '../src/connector/tools.js';
 import { HOSTED_FONTS } from '../src/play/fonts.js';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
 import { describe, expect, it } from 'vitest';
+import { told } from './told.js';
 
 /*
  * The Claude plugin (plugins/tiffin) teaches only what the MCP server lists today. Since the upload pivot the tools put
@@ -67,11 +68,10 @@ describe('what can change is on the server, never in an installed skill', () => 
  */
 describe('the see-it-play skill', () => {
   const skill = readFileSync(new URL('skills/see-it-play/SKILL.md', root), 'utf8');
-  it('runs its script in the session and names only tools the server lists', () => {
+  it('runs its script in the session and names only tools the server lists', async () => {
     expect(skill).toMatch(/scripts\/frames\.mjs/);
     for (const t of skill.matchAll(/`([a-z]+_[a-z_]+)[ `]/g)) expect(mcp, t[1]).toMatch(new RegExp(`name: '${t[1]}'`));
-    expect(mcp).toMatch(/const INSTRUCTIONS = [^\n]*DIRECTIVES_TEXT/);
-    expect(DIRECTIVES_TEXT).toMatch(/IF your session runs a browser \(Playwright\) -> play the page there yourself at 390x844/);
+    expect((await told()).instructions).toMatch(/IF your session runs a browser \(Playwright\) -> play the page there yourself at 390x844/);
   });
 
   it('plays a page with the library hosts tiffin serves it with (12-22: one had been added on the server alone)', () => {

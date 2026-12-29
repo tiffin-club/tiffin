@@ -131,7 +131,8 @@ html:has(> body[data-curtain]), body[data-curtain] { background: var(--card); }
 
 /* Pages, side by side: a page turns sideways. */
 /* The cube (cube.ts): Lounge and Mine are two faces; the header sits outside it. The cube is pushed back half its width, so the face on the front lies flat at full size. */
-.stage { position: absolute; inset: 0; perspective: 1200px; container-type: inline-size; transform-origin: 0 0; transition: transform 420ms cubic-bezier(.32, .72, 0, 1), border-radius 420ms cubic-bezier(.32, .72, 0, 1); }
+html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
+.stage { position: absolute; inset: 0; perspective: var(--deep-view, 1400px); container-type: inline-size; transform-origin: 0 0; transition: transform 420ms cubic-bezier(.32, .72, 0, 1), border-radius 420ms cubic-bezier(.32, .72, 0, 1); }
 /* The work called back (setback.ts): whole, playing, and seen smaller on tiffin's own ground, with nothing of the app's on it. It is moved as a
    picture is, by transform alone: the page is not laid out anew. What stands around it is on that ground, so it takes the app's look, never the page's light. */
 .app[data-back] .scene { background: var(--deep); }
@@ -1760,6 +1761,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
 .face { position: absolute; inset: 0; backface-visibility: hidden; background: var(--deep); pointer-events: none; visibility: hidden; transition: visibility 0s var(--cube-ms, 450ms); }
 .face[data-on] { visibility: visible; pointer-events: auto; transition-delay: 0s; }
+/* A face gone aside is darker (cube.ts lightOf). */
+.cube[data-turning] > .face::after { content: ''; position: absolute; inset: 0; z-index: 99; background: #000; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
 .scene[data-behind] :is(.rail, .place) { opacity: 0; pointer-events: none; }
 /* The shield over a work in the Lounge's reel (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
@@ -2828,6 +2831,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mshelves:has(:is(.mfan, .found)) { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + 80px) 24px calc(var(--safe-bottom) + 112px); }
 .header > :is(.mark, .end), .mshelves-top { translate: 0 var(--mine-y, 0); }
 .header:has(.tabs[data-tab='lounge']) > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.header[data-rides='lounge'] > :is(.mark, .end) { translate: 0 var(--lounge-y, 0); }
+.app:has(.cube[data-turning] .header) .header:not([data-rides]) > :is(.mark, .end) { opacity: 0; transition: none; }
 .mshelf.mfan { height: auto; display: block; max-width: none; }
 .mfan .piles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 20px; }
 .mfan .pile { position: relative; display: block; min-width: 0; --cw: 58%; --ar: 1 / .8; }
@@ -3388,6 +3393,8 @@ button.came-tell { font-weight: 500; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
+/* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */
+.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
 .about .about-words h1 { font-size: var(--fs-7); line-height: 34px; }
