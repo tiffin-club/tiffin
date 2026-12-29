@@ -14,7 +14,7 @@ export const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.len
 /** Each thing done, in each build: the middle and the worst of what was timed. */
 /** A work's page with the three scripts tiffin puts in it (the bridge, the camera, the glass) taken from another build. */
 export function swapped(html, its) {
-  const three = (h) => { const mark = h.indexOf('tiffin:"ready"'); if (mark < 0) return null; const from = h.lastIndexOf('<script>', mark); let to = mark; for (let i = 0; i < 3; i++) to = h.indexOf('</script>', to) + 9; return [from, to]; };
+  const three = (h) => { const mark = h.indexOf('tiffin:"ready"'); if (mark < 0) return null; const ends = h.lastIndexOf('</script>', mark), from = h.indexOf('<script>', ends < 0 ? 0 : ends); let to = mark; for (let i = 0; i < 3; i++) to = h.indexOf('</script>', to) + 9; return [from, to]; };
   const was = three(html), now = three(its);
   return was && now ? html.slice(0, was[0]) + its.slice(...now) + html.slice(was[1]) : html;
 }
