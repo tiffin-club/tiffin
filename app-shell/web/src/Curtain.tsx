@@ -33,11 +33,11 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, docked, ko = false, first = false, over }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, docked, broad = false, ko = false, first = false, over }: {
   /** Down over a page playing in Focus (StageTalk.tsx): the page's title, where the mark stands. It is read from the last thing asked, where what came of it runs past the sheet. */ over?: string;
   /** The person's language is Korean: the curtain's own words are too. */ ko?: boolean;
   /** The first visit on this device: open, its grip says what it is. */ first?: boolean;
-  state: CurtainState; /** A panel beside the stage: named and closed at its head, where a window is, with no grip. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
+  state: CurtainState; /** A panel beside the stage: named and closed at its head, where a window is, with no grip. */ docked?: boolean; /** Over the whole width of a wide window, where others are that panel: it pushes the app down as a phone's does. */ broad?: boolean; steps: Record<string, Step>; turns: Turn[];
   onState: (s: CurtainState) => void; onAnswer: (c: Choice | string) => void; onBack: () => void; onBottom: (px: number) => void;
 }): JSX.Element {
   const body = useRef<HTMLDivElement>(null);
@@ -156,6 +156,8 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   useEffect(() => { if (state !== 'open') setFull(false); }, [state]);
   const inner = useRef<HTMLDivElement>(null);
   const overNow = useRef(false); overNow.current = over !== undefined;
+  /** New is no talk to be followed: it is read from its top. */
+  const newNow = useRef(false); newNow.current = last?.step === 'new';
   // Opening, the talk lands on its place at once (owner spec 12-13): a smooth follow ran the whole kept talk past the eye.
   useLayoutEffect(() => {
     if (state !== 'open') return;
@@ -166,6 +168,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     if (!el || !content) return;
     // A long reply is read from its first line, under the person's own, not from its end: the follow stops at its top.
     const end = (): void => {
+      if (newNow.current) return;
       if (overNow.current) {
         const asks = content.querySelectorAll('[data-is="ask"]'), at = asks.length ? asks[asks.length - 1]!.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 16 : Infinity;
         el.scrollTo({ top: Math.max(0, Math.min(at, el.scrollHeight - el.clientHeight)), behavior: performance.now() < quick.current ? 'instant' : 'smooth' });
@@ -200,15 +203,15 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
     return () => clearTimeout(t);
   }, [state, last?.step, now?.foldAfter]);
 
-  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed'}
+  return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-broad={broad ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed'}
     style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
     {/* Closed, its talk is out of reach of the keyboard and screen readers too (audit 2 P2-2): only the way to open it stays. */}
-    <div className="curtain-body" ref={body} role="dialog" aria-label={over ?? 'Connect your agents'} aria-hidden={state === 'closed' || undefined} inert={state === 'closed' || undefined}>
+    <div className="curtain-body" ref={body} role="dialog" aria-label={over ?? (last?.step === 'new' ? 'New' : 'Connect your agents')} aria-hidden={state === 'closed' || undefined} inert={state === 'closed' || undefined}>
       <div className="col curtain-top">
         {/* One way to close (owner spec 12-13): the grip, under a thumb. The top keeps only the way back a step. Docked there is no
             thumb and nothing to pull: the way to close is the ✕ at its head (owner 12-22). */}
         {backOf(turns) === 'step' ? <button className="round tap" type="button" aria-label="Back" onClick={onBack}><Back /></button> : <span className="spacer" />}
-        {over !== undefined ? <b>{over}</b> : docked && last?.step === 'home' ? <b>{chromeWords(ko).ask}</b> : <img src="/wordmark.png" alt="" width="42" height="18" />}
+        {over !== undefined ? <b>{over}</b> : last?.step === 'new' ? <b>New</b> : docked && last?.step === 'home' ? <b>{chromeWords(ko).ask}</b> : <img src="/wordmark.png" alt="" width="42" height="18" />}
         {docked ? <button className="round tap" type="button" data-sound="none" aria-label="Close" onClick={() => onState('closed')}><Close /></button> : <span className="spacer" />}
       </div>
       <div className="talk col" ref={talk} tabIndex={-1}><div className="talk-in" ref={inner}>
@@ -238,7 +241,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
           const rest = restOf(dy, e.timeStamp - (k?.t ?? 0) > 100 ? 0 : k?.v ?? 0, k?.h ?? innerHeight, full);
           if (rest === 'closed') onState('closed'); else { setFull(rest === 'full'); onBottom(body.current?.offsetHeight ?? 0); } }}
         onPointerCancel={() => { drag.current = null; hand.current = null; setHeld(null); onBottom(body.current?.offsetHeight ?? 0); }}
-        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i /><span className="hint"><McpLogo size={16} />{chromeWords(ko).hint}</span></button>
+        onClick={(e) => { if (e.detail === 0) onState('closed'); }}><i />{last?.step !== 'new' && <span className="hint"><McpLogo size={16} />{chromeWords(ko).hint}</span>}</button>
     </div>
     <svg className="canopy" viewBox="0 0 390 28" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H390V4C390 18 300 28 195 28C90 28 0 18 0 4Z" /></svg>
     {state === 'peek' && <button className="peek-hit" type="button" data-sound="none" aria-label="Open" onClick={() => onState('open')} />}
