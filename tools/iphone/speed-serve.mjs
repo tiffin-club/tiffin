@@ -16,7 +16,7 @@ createServer(async (q, r) => {
   if (q.method === 'GET' && f.startsWith(normalize(dist)) && existsSync(f) && statSync(f).isFile()) { r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream', 'cache-control': u.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' }); createReadStream(f).pipe(r); return; }
   if (q.method !== 'GET') { r.writeHead(204).end(); return; }
   try {
-    const a = await fetch(host + u.pathname + u.search, { headers: Object.fromEntries(['accept', 'accept-language', 'user-agent', 'if-none-match'].flatMap((k) => (q.headers[k] ? [[k, q.headers[k]]] : []))), redirect: 'manual' }), head = Object.fromEntries([...a.headers].filter(([k]) => !/^(content-encoding|content-length|transfer-encoding|connection|set-cookie|strict-transport-security|alt-svc)$/.test(k)));
+    const a = await fetch(host + u.pathname + u.search, { headers: Object.fromEntries(['accept', 'accept-language', 'user-agent', 'if-none-match', 'if-range', 'range', 'sec-fetch-dest', 'sec-fetch-site'].flatMap((k) => (q.headers[k] ? [[k, q.headers[k]]] : []))), redirect: 'manual' }), head = Object.fromEntries([...a.headers].filter(([k]) => !/^(content-encoding|content-length|transfer-encoding|connection|set-cookie|strict-transport-security|alt-svc)$/.test(k)));
     // A page's own rules name the host it came from.
     for (const k of Object.keys(head)) if (k.startsWith('content-security-policy')) head[k] = head[k].replaceAll(host, `http://localhost:${port}`);
     if (its && a.status === 200 && u.pathname.startsWith('/play/') && /^text\/html/.test(head['content-type'] ?? '')) { delete head.etag; r.writeHead(200, head).end(swapped(await a.text(), its)); return; }

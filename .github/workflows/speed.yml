@@ -9,6 +9,12 @@ on:
       rounds:
         description: How many times each
         default: '3'
+      works:
+        description: Works to play for longer, each with a page to itself and in each build (tools/iphone/play.mjs), a space apart
+        default: ''
+      turns:
+        description: How often to go on to the next work, for what a turn costs (0 leaves it out)
+        default: '0'
       host:
         description: Whose works they play, and what is timed as it runs (none leaves it out)
         default: https://staging.tiffin.club
@@ -27,6 +33,7 @@ jobs:
     outputs:
       names: ${{ steps.b.outputs.names }}
       rounds: ${{ steps.b.outputs.rounds }}
+      play: ${{ steps.b.outputs.play }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +50,8 @@ jobs:
         env:
           BUILDS: ${{ inputs.builds }}
           ROUNDS: ${{ inputs.rounds }}
+          WORKS: ${{ inputs.works }}
+          TURNS: ${{ inputs.turns }}
         run: |
           if [ -f .speed ]; then . ./.speed; fi
           names=""
@@ -54,6 +63,7 @@ jobs:
           done
           node -e 'require("./app-shell/node_modules/esbuild").buildSync({ entryPoints: ["app-shell/web/src/pace.ts"], bundle: true, format: "iife", globalName: "PACE", target: "es2022", outfile: "built/pace.js" })'
           echo "names=$names" >> "$GITHUB_OUTPUT"; echo "rounds=${ROUNDS:-3}" >> "$GITHUB_OUTPUT"
+          if [ -n "$WORKS" ] || [ "${TURNS:-0}" != 0 ]; then echo "play=$WORKS --turns ${TURNS:-0}" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: built
@@ -134,3 +144,39 @@ jobs:
           name: speed-webkit
           path: speed
           retention-days: 14
+  # What the app adds to a work's play: asked for by naming works, or turns. A Mac, for the iPhone's engine draws 3D with a real processor there.
+  play:
+    needs: build
+    if: needs.build.outputs.play != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { engine: webkit, slow: 1 }
+          - { engine: chromium, slow: 4 }
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOST: ${{ inputs.host || 'https://staging.tiffin.club' }}
+      PLAY: ${{ needs.build.outputs.play }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: built
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install ${{ matrix.engine }}
+      - name: Timed
+        timeout-minutes: 38
+        run: |
+          port=4801; args=""
+          for n in ${{ needs.build.outputs.names }}; do
+            (nohup node tools/iphone/speed-serve.mjs "built/$n" $port "$HOST" > "$n.log" 2>&1 &)
+            args="$args $n=http://localhost:$port"; port=$((port+1))
+          done
+          sleep 2; node tools/iphone/play.mjs $args $PLAY --engine ${{ matrix.engine }} --slow ${{ matrix.slow }} --rounds ${{ needs.build.outputs.rounds }}
