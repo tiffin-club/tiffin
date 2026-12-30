@@ -4402,3 +4402,4 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .ag-in-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px 4px 8px; border-radius: var(--r-full); background: rgb(var(--ink) / .08); font-size: var(--fs-2); }
 .ag-in-btn i { width: 28px; height: 36px; border-radius: var(--r-s); }
 .ag-in-btn:disabled { color: var(--t2); }
+.grown-from { display: contents; }

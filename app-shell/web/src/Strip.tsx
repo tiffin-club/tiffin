@@ -211,7 +211,7 @@ export const Strip = forwardRef<HTMLDivElement, {
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Comments" onClick={() => lead.onComments(p)}><Bubble size={22} />{lead.comments(p) > 0 && <b>{lead.comments(p)}</b>}</button>
         </div>}
       </div>
-      {grown && <Grown of={p.title} branch={grown} still={quiet} onPlay={onPlay} onAll={() => onSpread(p)} />}
+      {grown && <div className="grown-from" onClickCapture={(e) => { const at = (e.target as Element).closest('button'); if (at) out.current = boundsOf(at); }}><Grown of={p.title} branch={grown} still={quiet} onPlay={onPlay} onAll={() => onSpread(p)} /></div>}
     </article>;
   };
   return <>
