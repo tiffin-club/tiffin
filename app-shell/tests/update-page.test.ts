@@ -80,6 +80,12 @@ describe('update_page changes a page under the same id and link', () => {
     expect(w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id)).toEqual({ title: 'High tide' });
   });
 
+  it('says how long the phones it played on stood still as it started, where they told of a long start', async () => {
+    const w = await world(), { id } = await published(w), change = async (n: number): Promise<string> => said(await w.one('update_page', { id, html: floorPage(`<p>try ${n}</p>`), change_description: 'try again' }));
+    expect(await change(1)).not.toContain('START_LONG');
+    w.raw.prepare('UPDATE pages SET start_ms = 3400 WHERE id = ?').run(id);
+    expect(await change(2)).toContain('START_LONG: on the phones it has played on, everything stood still for about 3.4 s');
+  });
   it('is refused for someone else\'s page, a page that is not there, html that is not a page, and with no word on what changed', async () => {
     const w = await world();
     const { id } = await published(w);

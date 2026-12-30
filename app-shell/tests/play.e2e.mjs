@@ -112,7 +112,10 @@ try {
   // A finger rests on it: the work stays as it stood, no button goes, and the hand is lit with its mark in sight.
   {
     const b = await app.locator(FIRST).boundingBox(), seen = () => app.evaluate((sel) => { const c = document.querySelector(sel).closest('.slot'), r = c.getBoundingClientRect(), h = getComputedStyle(document.querySelector('.focus-hand i')); return { at: [r.x, r.y, r.width, r.height].join(), filter: getComputedStyle(c).filter, on: ['.focus-exit', '.focus-hand', '.focus-pause', '.focus-more'].map((q) => getComputedStyle(document.querySelector(q)).opacity).join(), hand: h.backgroundColor, mark: h.color }; }, FIRST), was = await seen();
-    await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down(); await app.waitForTimeout(900); const is = await seen(); await app.mouse.up();
+    await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down(); await app.waitForTimeout(900);
+    // The light comes over a moment, and a slow machine draws that moment late: what is asked is where it comes to, under a finger that still rests.
+    let is = await seen(); for (let n = 0; n < 20 && is.hand !== 'rgb(255, 255, 255)'; n++) { await app.waitForTimeout(100); is = await seen(); }
+    await app.mouse.up();
     if (is.at !== was.at || is.filter !== was.filter || is.on !== was.on) fail(`a finger that rests on the work moved something ${JSON.stringify([was, is])}`);
     if (is.hand !== 'rgb(255, 255, 255)' || is.mark === is.hand) fail(`the hand is not lit with its mark in sight ${JSON.stringify(is)}`);
   }
