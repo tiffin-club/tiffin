@@ -208,6 +208,29 @@ export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSour
 /** The number of the others gives way to the model's name and its level, which are read whole. */
 export function readWhole(e: HTMLElement): void { const much = e.querySelector<HTMLElement>('.beside-line i:not(.by-ai)'), said = much?.parentElement?.querySelector('em'); if (much) { much.hidden = false; much.hidden = Boolean(said && said.scrollWidth > said.clientWidth); } }
 
+/** How far the panel is drawn off before the work plays. */
+export const DRAWN = 96;
+/** How far the work lies on under the panel, so that drawing it off shows more of the work and no bare ground. */
+const UNDER = 128;
+/** How long it takes to run off. */
+const GONE = 420;
+/** The panel's edge, taken and drawn aside to play; let go short of that, it goes back. Play does the same by a button and a key. */
+function Seam({ root, onDrawn }: { root: { current: HTMLDivElement | null }; onDrawn: () => void }): JSX.Element {
+  const from = useRef<number | null>(null), at = useRef(0);
+  const draw = (to: number): void => { at.current = to; root.current?.style.setProperty('--pull', `${to}px`); };
+  const end = (go: boolean): void => {
+    if (from.current === null) return;
+    from.current = null; root.current?.removeAttribute('data-pulling');
+    // Far enough, it runs off the screen and the work plays under it; short of that it goes back.
+    if (!go || at.current < DRAWN) { draw(0); return; }
+    draw(innerWidth); setTimeout(() => { onDrawn(); draw(0); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : GONE);
+  };
+  return <i className="beside-seam" aria-hidden="true"
+    onPointerDown={(e) => { if (!e.isPrimary || e.button) return; from.current = e.clientX; at.current = 0; root.current?.setAttribute('data-pulling', ''); e.currentTarget.setPointerCapture(e.pointerId); }}
+    onPointerMove={(e) => { if (from.current !== null) draw(Math.max(0, e.clientX - from.current)); }}
+    onPointerUp={() => end(true)} onPointerCancel={() => end(false)} />;
+}
+
 export function Beside({ page, viaKey, line, version, own, plays, liked, onLike, saved, onSave, onShare, shared, reported, onReport, onTrash, onBack, onPlay, onTouch, covers, onMaker, others, reach, onReach, written, comments, talkTo, onVersion, onRestore, onWork, onWhole, came, was = false, onWas, run, onSource }: {
   onSource: (b: Source) => void;
   run?: RunOf; page: PageInfo; viaKey: string | null; line: Line | null; /** The earlier version that plays, or none. */ version: number | null; own: boolean; plays?: number;
@@ -221,7 +244,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
 }): JSX.Element {
   const [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), slides = version === null ? page.slides : undefined, round = useRound(page, slides), z = seatOf(...size, Boolean(slides));
   // The work's own frame, drawn by the Lounge or the stage, ends where the picture here does.
-  useLayoutEffect(() => { document.documentElement.style.setProperty('--beside', `${z.x - 8}px`); }, [z.x]);
+  useLayoutEffect(() => { document.documentElement.style.setProperty('--beside', `${z.x - 8 + (slides ? 0 : UNDER)}px`); }, [z.x, slides]);
   useEffect(() => { const on = (): void => setSize([innerWidth, innerHeight]); addEventListener('resize', on); return () => removeEventListener('resize', on); }, []);
   const [asked, setOpen] = useState<Opens | 'none' | null>(null), open: Opens | null = asked === 'none' ? null : asked ?? (run ? 'run' : null), [sure, setSure] = useState(false);
   const [ground, setGround] = useState<Ground | null>(null), [peek, setPeek] = useState<string | null>(null), hold = useRef(0), count = comments?.count ?? 0;
@@ -263,14 +286,15 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
     return () => document.removeEventListener('keydown', key);
   }, [asked, sure]);
   const see = (p: string | null): void => { clearTimeout(hold.current); setPeek(p); };
-  const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
+  const older = own && shown, style = { '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--two': `${z.two ?? 0}px`, '--wide': `${z.w}px`, '--foot-y': `${z.foot}px` } as CSSProperties;
   const bright = document.documentElement.dataset.look !== 'dark', inkAt = (x: number, y: number): CSSProperties => { const l = ground ? lightOn(picture, z.x - 8, size[1], x, y) : 0; return (bright ? l * .8 + .2 : l * .93 + .07) > .52 ? { color: '#161614' } : {}; };
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const e = root.current; return () => leaves(e, '.beside-hand, .beside-play, .beside-acts'); }, []);
-  return <div className="beside" ref={root} data-big={z.big ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
-    <div className="beside-work" aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}<b style={{ backgroundImage: slides ? meltOf('var(--ground)', (z.x - 104) / (z.x - 8), (z.x - 16) / (z.x - 8)) : meltOf('var(--ground)') }} /></div>
-    <i className="beside-ground" aria-hidden="true" />
+  return <div className="beside" ref={root} data-big={z.big ? '' : undefined} data-two={z.two ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-ready={ground ? '' : undefined} style={style}>
+    <div className="beside-work" data-seam={slides ? undefined : ''} aria-hidden="true">{came?.picture && <Over picture={came.picture} on={was} className="beside-over" />}{peek && <i key={peek} style={{ backgroundImage: `url("${peek}")` }} />}{slides && <b style={{ backgroundImage: meltOf('var(--ground)', (z.x - 104) / (z.x - 8), (z.x - 16) / (z.x - 8)) }} />}</div>
+    <i className="beside-ground" data-seam={slides ? undefined : ''} aria-hidden="true" />
     {covers && <button className="beside-press" type="button" tabIndex={-1} aria-hidden="true" onClick={onPlay} />}
+    {!slides && <Seam root={root} onDrawn={onPlay} />}
     <button className="beside-back tap" type="button" aria-label="Back" style={inkAt(z.e + z.b / 2, 28 + z.b / 2)} onClick={onBack}><Back /></button>
     <button className="beside-hand tap" type="button" style={inkAt(z.e + z.h / 2, z.foot + z.h / 2)} aria-label="Touch the work" onClick={onTouch}><TouchHand /></button>
     <button className="beside-play tap" type="button" style={inkAt(z.e + z.h + 12 + 64 * GL.q, z.foot + z.h / 2)} aria-label={`Play ${name}`} onClick={onPlay}><LeadPlay />Play</button>
@@ -282,8 +306,8 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
       {words && <p>{words}</p>}
       <Facts run={run} page={page} f={f} open={open} onOpen={toggle} reach={reach} onMaker={onMaker} plays={plays} told={older || came ? { by: shown ? by : came?.app ? nameOf(came.app) : null, app: shown ? by : came?.app ?? null, at: shown ? day(shown.at) : came?.at ? since(came.at) : null } : undefined} />
       <div className="beside-under">
-        <Opened f={f} open={open} reach={reach} run={run} big={z.big} W={z.w} onPeek={see} onSource={onSource} />
-        {!says && <Family line={line} page={page} at={version} big={z.big} W={z.w} others={others} onPeek={see} onWhole={onWhole} onWork={onWork}
+        <Opened f={f} open={open} reach={reach} run={run} big={z.big} W={z.two ?? z.w} onPeek={see} onSource={onSource} />
+        {!says && <Family line={line} page={page} at={version} big={z.big} W={z.two ?? z.w} others={others} onPeek={see} onWhole={onWhole} onWork={onWork}
           onVersion={(n) => { if (n.picture) { setPeek(n.picture); clearTimeout(hold.current); hold.current = window.setTimeout(() => setPeek(null), 1200); } onVersion(n); }} />}
         {comments && <button className="beside-say" type="button" aria-expanded={Boolean(says)} onClick={toggle('say')}>{!says && remark && <span className="beside-remark" dir="auto">{remark.text}</span>}
           <span>{!says && remark && <Who name={remark.name} picture={remark.picture} />}{count > 0 || says ? <>Comments{count > 0 && <> <b>{count}</b></>}</> : 'Say something'}{says && <Chev />}</span></button>}
