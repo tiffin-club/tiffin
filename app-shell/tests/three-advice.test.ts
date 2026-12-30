@@ -33,6 +33,12 @@ describe('3D advice', () => {
     expect(threeFaults(page.replace('three@0.160.0', `three@${THREE_VERSION}`))[0]!.says).not.toContain(', not ');
   });
 
+  it('three carried whole is told what it costs, and how to leave it out', () => {
+    const [f] = threeFaults('<canvas></canvas><script type="module">console.warn("WARNING: Multiple instances of Three.js being imported.")</script>');
+    expect(f).toMatchObject({ code: 'THREE_OWN' });
+    expect(f!.says).toMatch(/--external:three.*import from 'three'.*newer three\.js/s);
+  });
+
   it('goes with the rest of the static advice at publishing', () => {
     expect(gateFaults(scene()).map((f) => f.code)).toContain('NO_REFIT');
   });

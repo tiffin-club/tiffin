@@ -39,7 +39,8 @@ import { tvFrameViewer } from '../tv/frame.js';
 
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { withOwnImports } from '../play/imports.js';
-import { pinnedThree } from '../play/three.js';
+import { ownThree, pinnedThree } from '../play/three.js';
+import { THREE_OWN } from '../make/gate.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
@@ -678,6 +679,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // A page with no audio asset at all: a mechanical code the agent that made it can act on (src/make/audio.ts).
   const noAudio = !finished && genreOf(html, [...assets, ...(stay ?? [])]) === 'editorial' ? audioAdvice(html, [...assets, ...(stay ?? [])]) : null;
   if (noAudio) advice.push(noAudio);
+  if (!finished && !advice.includes(THREE_OWN) && assets.some((a) => /\.m?js$/i.test(a.name) && ownThree(new TextDecoder().decode(a.bytes)))) advice.push(THREE_OWN);
   const line = finished ? inShort(devices) : null;
   if (line) advice.push(line);
   // Changing a page spends none of the day's new pages: a work is made better by being changed often.
