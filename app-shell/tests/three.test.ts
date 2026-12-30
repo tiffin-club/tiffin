@@ -18,6 +18,16 @@ const page = (script: string, head = ''): string => `<!doctype html><html><head>
 const mapOf = (html: string): { imports: Record<string, string> } => JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(html)![1]!);
 
 describe('one three.js for every page', () => {
+  it('is named for a page whose own file imports it, beside what its own map names', () => {
+    const filed = (head = ''): string => `<!doctype html><html><head>${head}</head><body><canvas></canvas><script type="module" src="./app.js"></script></body></html>`;
+    expect(mapOf(pinnedThree(filed())).imports).toEqual({ three: SERVED.core, 'three/addons/': SERVED.addons });
+    const own = '<script type="importmap">{"imports":{"gsap":"https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"}}</script>', h = pinnedThree(filed(own));
+    expect(h.match(/type="importmap"/g)).toHaveLength(1);
+    expect(mapOf(h).imports).toEqual({ gsap: 'https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js', three: SERVED.core, 'three/addons/': SERVED.addons });
+    // A classic script imports nothing by name, and a page that writes its map as it runs keeps the only one it has.
+    for (const same of ['<script src="./app.js"></script>', '<script>m.type = "importmap"; document.head.append(m)</script><script type="module" src="./app.js"></script>']) expect(pinnedThree(same)).toBe(same);
+  });
+
   it('reads any address of three on a CDN, at any version, as its bare name', () => {
     expect(bareThree(`import * as THREE from 'https://esm.sh/three@0.160.0';`)).toBe(`import * as THREE from 'three';`);
     expect(bareThree(`import * as THREE from "https://unpkg.com/three@0.150.1/build/three.module.js";`)).toBe(`import * as THREE from "three";`);

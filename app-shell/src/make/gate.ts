@@ -1,7 +1,7 @@
 import { kitIn } from '../page/kit.js';
 import { htmlFaults, type Fault } from '../track/character.js';
 import { externalImports, scriptFaults } from './scripts.js';
-import { bareThree, threeOnCdn, THREE_VERSION } from '../play/three.js';
+import { bareThree, ownThree, threeOnCdn, THREE_VERSION } from '../play/three.js';
 import { granted, SCRIPT_HOSTS } from '../play/serve.js';
 
 /*
@@ -33,14 +33,18 @@ const DRAWS_3D = /WebGLRenderer|PerspectiveCamera|OrthographicCamera/;
 const REFITS = /addEventListener\s*\(\s*["']resize["']|\bonresize\b|ResizeObserver|visualViewport/;
 export const NO_REFIT = 'the 3D view is sized once, for the screen it starts on: the card gives its size after the page has started, and it changes when a phone turns or a Duo unfolds, so the scene stretches. On every resize (a ResizeObserver on the canvas\'s box) set camera.aspect = w / h, call camera.updateProjectionMatrix(), and renderer.setSize(w, h, false)';
 
+/** Said where the html or a file of it carries the whole of three.js. */
+export const THREE_OWN = `it carries a three.js of its own, about 700 KB that a phone fetches and starts again for this work alone. tiffin serves three ${THREE_VERSION} once for every work, kept on the device: leave it out of the bundle (esbuild --external:three --external:three/addons/*, Vite build.rollupOptions.external) and import from 'three' and 'three/addons/<path>', in the html or in a file. Keep your own only where the work needs what a newer three.js added`;
+
 /**
- * Two things a 3D page gets wrong that no screen of the look can show (owner 12-22: is 3D guided well?): a view sized
+ * Three things a 3D page gets wrong that no screen of the look can show (owner 12-22: is 3D guided well?): a view sized
  * once, since each screen is played from its own start, and three from a CDN, which tiffin reads as its own build, so the
- * version the agent wrote is not the one that plays. Advice, never a refusal.
+ * version the agent wrote is not the one that plays; and a three of its own. Advice, never a refusal.
  */
 export function threeFaults(html: string): Fault[] {
   const out: Fault[] = [];
   if (DRAWS_3D.test(html) && !REFITS.test(html)) out.push({ code: 'NO_REFIT', at: 'resize', says: NO_REFIT });
   for (const t of threeOnCdn(html)) out.push({ code: 'THREE_PINNED', at: `three on ${t.host}`, says: `a script imports three${t.version ? `@${t.version}` : ''} from ${t.host}; it plays with the three.js tiffin serves, ${THREE_VERSION}${t.version && !t.version.startsWith(THREE_VERSION) ? `, not ${t.version}, so check what changed between them` : ''}: import from 'three' and 'three/addons/<path>', and name no CDN` });
+  if (ownThree(html)) out.push({ code: 'THREE_OWN', at: 'three in the page', says: THREE_OWN });
   return out;
 }

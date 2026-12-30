@@ -32,6 +32,13 @@ export const threeOnCdn = (html: string): { host: string; version: string | null
 /** Whether a page's scripts use three at all (by its bare name or on a CDN). */
 export const usesThree = (html: string): boolean => /(["'])three(?:\/[^"']*)?\1/.test(html) || new RegExp(ON_CDN.source).test(html);
 
+/** A script of the page that is a file of its own: what it imports is not in the html, so three is named for it as well. A name nothing imports loads nothing. */
+const MODULE_FILE = /<script\b(?=[^>]*\btype\s*=\s*["']?module\b)(?=[^>]*\bsrc\s*=)/i;
+const namesFor = (html: string): boolean => usesThree(html) || (MODULE_FILE.test(html) && (!/importmap/i.test(html) || IMPORT_MAP.test(html)));
+
+/** three.js carried whole inside a page or a file of it: what the build says of itself when a second one starts beside it. */
+export const ownThree = (text: string): boolean => text.includes('Multiple instances of Three.js being imported');
+
 /** The page's addresses of three read as its bare names: 'three', and 'three/addons/<path>' for an addon. */
 export function bareThree(html: string): string {
   return html
@@ -55,10 +62,10 @@ export function threeMap(html: string, base: ThreeBase, own: Record<string, stri
 
 /**
  * The page with three pinned: its CDN addresses read as bare names, and one import map (the page's own, its other
- * entries kept) ahead of its first script. A page that does not use three is returned as it is.
+ * entries kept) ahead of its first script. A page that does not use three, in its html or in a file of its own, is returned as it is.
  */
 export function pinnedThree(html: string, base: ThreeBase = SERVED): string {
-  if (!usesThree(html)) return html;
+  if (!namesFor(html)) return html;
   let h = bareThree(html), own: { imports?: Record<string, string>; scopes?: unknown } = {};
   const had = IMPORT_MAP.exec(h);
   if (had) {

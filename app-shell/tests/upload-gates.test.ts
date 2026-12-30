@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { pages } from '../src/page/bundle.js';
 import { PHONE } from '../src/make/critic.js';
+import { THREE_OWN } from '../src/make/gate.js';
 import { heldBy, playedBy } from '../src/make/inspect.js';
 import { d1 } from './d1.js';
 
@@ -21,8 +22,8 @@ function world(outputs: Record<string, unknown> | null, errors: string[] = []) {
   const R2 = { get: async (k: string) => (r2.has(k) ? { text: async () => String(r2.get(k)) } : null), list: async () => ({ objects: [] }), put: async (k: string, v: unknown) => { r2.set(k, v); return {}; }, delete: async () => undefined } as unknown as R2Bucket;
   const out = { ok: true, outputs: PHONE.names.map((n) => outputs?.[n] ?? null), errors };
   const CSIDE = outputs ? { fetch: async () => Response.json({ outs: [out, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }) } as unknown as Fetcher : undefined;
-  const upload = async (html: string) => {
-    const r = await pages(new Request('https://staging.tiffin.club/api/pages', { method: 'POST', headers: { cookie: 'tf_sess=tok1tok1tok1tok1', 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Mine', subject: 'Uploads', html }) }), { DB: db, R2, ...(CSIDE ? { CSIDE } : {}) } as never);
+  const upload = async (html: string, more: object = {}) => {
+    const r = await pages(new Request('https://staging.tiffin.club/api/pages', { method: 'POST', headers: { cookie: 'tf_sess=tok1tok1tok1tok1', 'x-tiffin': '1', 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Mine', subject: 'Uploads', html, ...more }) }), { DB: db, R2, ...(CSIDE ? { CSIDE } : {}) } as never);
     return { status: r!.status, body: await r!.json() as Record<string, unknown> };
   };
   const kept = () => (raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n;
@@ -52,6 +53,13 @@ describe("a person's own page goes through the five gates", () => {
     expect(r.status).toBe(422);
     expect(r.body).toMatchObject({ error: 'CHECK_FAILED', gates: { g2: 'fail' } });
     expect(w.kept()).toBe(0);
+  });
+
+  it('a file that carries the whole of three.js is kept, and its maker is told what serves it instead', async () => {
+    const w = world({ p1: 'A', p2: '/9j/front', frames: 4 }), html = '<!doctype html><html><head><title>Mine</title></head><body><h1>Tide</h1><script type="module" src="assets/app.js"></script></body></html>';
+    const sent = async (js: string) => { const r = await w.upload(html, { assets: [{ name: 'app.js', base64: Buffer.from(js).toString('base64') }] }); expect(r.status).toBe(200); return ((r.body.advice ?? []) as string[]).filter((x) => x.includes('three')); };
+    expect(await sent('console.warn("WARNING: Multiple instances of Three.js being imported.")')).toEqual([THREE_OWN]);
+    expect(await sent("import * as THREE from 'three'; new THREE.Scene();")).toEqual([]);
   });
 
   it('a page that plays is kept with the gates it was judged by, though it has no faces or calm rule', async () => {
