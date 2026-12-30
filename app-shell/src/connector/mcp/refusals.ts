@@ -128,6 +128,7 @@ export const APPEAL_SAID: Record<string, string> = {
   BAD_APPEAL: 'Give the person\'s one line on why the page should come back.',
   NOT_FOUND: 'There is no such page of this person\'s.',
   NOT_TAKEN_DOWN: 'The page is up; there is nothing to appeal.',
+  WAITS: 'Nobody has decided about this page yet, so there is nothing to appeal: it plays again if the answer is that it may stay.',
   NO_DECISION: 'The page was not taken down by a review, so there is no decision to appeal.',
   APPEALED: 'This take-down was appealed already; each decision is appealed once.',
 };

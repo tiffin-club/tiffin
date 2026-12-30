@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: a page nobody has answered about stops before its 48 hours are over
+
+**Why.** What the law gives 48 hours for (an intimate image shared without consent, a work used without permission) is answered by a
+person. Where none has answered in time, the page should not go on playing.
+
+**What changes.** Twelve hours before the 48 are over, a page a request was sent about (`/report/request`) stops playing, with every copy
+found of it, and so does a page somebody signed in reported for either of the two. It is not a take-down: nothing is erased, no rule is
+said to be broken, and the page plays again if the answer is that it may stay. Its maker's agent reads as much in `page_status`, and the
+request's own page says it too. A report by a visitor still stops nothing, and a child's safety still stops a page at once.
+
+**Effect.** For requests and reports that are open now and for those sent after it. What refuses an upload is as it was. Held by
+`app-shell/tests/legal.test.ts` and `app-shell/tests/page-report.test.ts`.
+
 ## 2026-12-30: on staging, somebody's health is told by what a work keeps, and an empty log is nobody's
 
 **Why.** Health was read in a work's sentences alone. Numbers kept under `sleep`, `heart_rate` or `blood_pressure` were not seen where the

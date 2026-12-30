@@ -1,4 +1,4 @@
-import { count, networkOf } from './report.js';
+import { count, networkOf, REPORT_WANTS } from './report.js';
 
 /*
  * The desk for what the law gives a time for: an intimate image shared without consent, someone's work used without
@@ -6,7 +6,8 @@ import { count, networkOf } from './report.js';
  * own that says how the request stands. A person answers each within TIME_MS (removal, its copies and what is kept as
  * evidence are the operator's, outside this app). Closed until it is opened by its setting (LEGAL_DESK): it answers 404.
  *
- * A request by itself stops nothing, as a visitor's report does not (report.ts COUNTED).
+ * A request by itself stops nothing at first, as a visitor's report does not (report.ts COUNTED). One still open shortly before
+ * its time does: the page stops playing until a person answers, by the operator's clock, outside this app too.
  */
 export interface LegalEnv { DB?: D1Database; LEGAL_DESK?: string }
 
@@ -71,12 +72,12 @@ ${k.sworn ? `<div><label class="t"><input type="checkbox" name="sworn" value="ye
 
 const when = (t: number): string => new Date(t).toLocaleString('en-US', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
 async function stands(db: D1Database, id: string): Promise<Response> {
-  const r = ID.test(id) ? await db.prepare('SELECT at, due_at, state, decided_at, why FROM legal_requests WHERE id = ?').bind(id).first<{ at: number; due_at: number; state: 'open' | 'removed' | 'refused'; decided_at: number | null; why: string | null }>() : null;
+  const r = ID.test(id) ? await db.prepare('SELECT due_at, state, decided_at, why, (SELECT p.disabled_at FROM pages p WHERE p.id = page_id) AS stopped FROM legal_requests WHERE id = ?').bind(id).first<{ due_at: number; stopped: number | null; state: 'open' | 'removed' | 'refused'; decided_at: number | null; why: string | null }>() : null;
   if (!r) return page('No such request', `<p>Check the address, or <a href="${AT}">send a request</a>.</p>`, 404);
   const number = `<p>Request number<br><code>${id}</code></p>`;
   if (r.state === 'removed') return page('The page was removed', `<p>${when(r.decided_at!)}</p>${number}`);
   if (r.state === 'refused') return page('The page was not removed', `<p>${esc(r.why ?? '')}</p><p>${when(r.decided_at!)}</p>${number}`);
-  return page('Your request was received', `<p>A person answers it by ${when(r.due_at)}. Keep this page’s address: the answer appears here.</p>${number}`);
+  return page('Your request was received', `<p>A person answers it by ${when(r.due_at)}. ${r.stopped === null ? 'If nobody has shortly before that, the page stops playing until somebody does.' : 'The page does not play while it waits.'}</p><p>Keep this page’s address: the answer appears here.</p>${number}`);
 }
 
 export async function legal(request: Request, env: LegalEnv, now = Date.now()): Promise<Response | null> {
@@ -110,6 +111,7 @@ export async function legal(request: Request, env: LegalEnv, now = Date.now()): 
   return new Response(null, { status: 303, headers: { location: `${AT}/${receipt}`, 'cache-control': 'no-store' } });
 }
 
-/** Whether an open request is near its time, or is about a child. */
+/** Whether an open request is near its time, or is about a child; and the same of what somebody signed in reports. */
 const wanted = async (db: D1Database, now: number): Promise<boolean> =>
-  Boolean(await db.prepare("SELECT 1 FROM legal_requests WHERE state = 'open' AND (due_at <= ? OR kind = 'child') LIMIT 1").bind(now + SOON_MS).first());
+  Boolean(await db.prepare("SELECT 1 FROM legal_requests WHERE state = 'open' AND (due_at <= ? OR kind = 'child') LIMIT 1").bind(now + SOON_MS).first()
+    ?? await db.prepare(REPORT_WANTS).bind(now + SOON_MS - TIME_MS).first());
