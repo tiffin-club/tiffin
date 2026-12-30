@@ -99,7 +99,8 @@ import { BackTo, useSetBack } from './BackTo.js';
 import { useReelTone } from './reeltone.js';
 import { Wash, Wings } from './Light.js';
 import { WorkView } from './WorkView.js';
-import { Heart, Back, Close, Halt, Pen, TouchHand, More as Ellipsis, UpDown, Voice, Wide } from './icons.js';
+import { Heart, Back, Close, Halt, Pen, TouchHand, More as Ellipsis, UpDown, Voice, FullScreen, Wide } from './icons.js';
+import { canFull, stageFrame, useFullScreen } from './fullscreen.js';
 import { Door } from './Door.js';
 import { lastOf, leftOf, stateOf } from './talkplace.js';
 import { Camera, type Lens } from './Camera.js';
@@ -1544,6 +1545,7 @@ export function App(): JSX.Element {
   useReelTone(reeling && !focus, reel, tone);
   // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus, or in the reel (InPlace.tsx), gives the ground behind it its colour.
   const showing = focus || reeling;
+  const toFull = useFullScreen(stageFrame, () => document.querySelector<HTMLElement>('.focus-exit')?.click());
   useEffect(() => {
     const r = document.documentElement;
     r.toggleAttribute('data-floor', !showing && !closed);
@@ -2061,7 +2063,9 @@ export function App(): JSX.Element {
       {/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, the hand in the corner of the foot and Pause beside it. */}
       <button className="focus-exit held tap" type="button" aria-label="Back" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => { if (lie) return standUp(); if (focus) { if (leaves.current() || viewing) return; } if (reeling) leaveReel(); }}><i><Back /></i></button>
       {rowed && !framed && !paused && onScreen && !closed && <><i className="focus-dock" aria-hidden="true" />{ends && <i className="focus-dock" data-far="" aria-hidden="true" />}{/* Its place in the row is kept while it is not known whether the work may be changed, and where it may not. */}{!saysHere && me?.person && !withHermes && !doorIs && !page?.draft && <i className="focus-none" aria-hidden="true"><Pen /></i>}</>}
-      {showing && !framed && !paused && <button className="focus-turn held tap" type="button" aria-label="Turn" aria-pressed={flat} data-on="" onClick={() => setFlat((f) => !f)}><i><Wide /></i></button>}
+      {showing && !framed && !paused && (canFull()
+        ? <button className="focus-turn held tap" type="button" aria-label="Full screen" data-on="" onClick={(e) => { e.currentTarget.blur(); toFull(); }}><i><FullScreen /></i></button>
+        : <button className="focus-turn held tap" type="button" aria-label="Turn" aria-pressed={flat} data-on="" onClick={() => setFlat((f) => !f)}><i><Wide /></i></button>)}
       <button className="focus-pause held tap" type="button" aria-label="Pause" data-on={(focus || reeling) && onScreen && !closed ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={pause}><i><Halt /></i></button>
       {/* The hand: into the work, as a slow press let go does; pressed again, back to where it was pressed. A work a link opened is in the hands from the first, and turns in the line it is in.
           Paused it stays in its corner, and a press goes on in the hands: From the start never stands where it stood (12-29). */}
