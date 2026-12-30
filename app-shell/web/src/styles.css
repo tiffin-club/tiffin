@@ -1605,7 +1605,7 @@ button.sc-go { position: absolute; inset: 0; display: grid; place-items: center;
 .start-taps { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* An empty Mine (First.tsx): three pages that fan out once, one question, one button. */
-.first { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: var(--safe-bottom); height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; border-radius: var(--r-full); background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--t1); max-width: 520px; margin: 0 auto; }
+.first { position: absolute; z-index: 6; left: 12px; right: 12px; bottom: calc(var(--safe-bottom) + 96px); height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 12px; border-radius: var(--r-full); background: color-mix(in srgb, var(--card) 76%, transparent); box-shadow: 0 1px 8px rgba(0, 0, 0, .1), inset 0 0 0 1px var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--t1); max-width: 520px; margin: 0 auto; }
 .scene[data-behind] .first { opacity: 0; pointer-events: none; }
 .first-stack { position: relative; flex: none; width: 34px; height: 40px; }
 .first-stack i { position: absolute; inset: 4px 6px; border-radius: 6px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); transform-origin: 50% 100%; animation: fan 900ms var(--ease) both; }
@@ -2011,6 +2011,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .maker-pin[aria-checked='true'] > span, span.maker-pin > span { background: #fff; color: #0f0f10; }
 /* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
 .maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
+.maker .card-rest { display: block; }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
 
 /* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
@@ -4172,7 +4173,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-channels svg { padding: 4px; border-radius: 0; }
 .drawer-house { width: 44px; height: 44px; margin: 12px 4px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
 .drawer-house svg { width: 22px; height: 22px; }
-.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; background: linear-gradient(transparent, var(--paper) 56%); }
+.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; background: linear-gradient(transparent, var(--paper) 56%); }
 .drawer-foot > * { pointer-events: auto; }
 .drawer-new { height: 52px; padding: 0 24px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: var(--t1); color: var(--deep); }
 .drawer-tools { display: flex; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
@@ -4196,6 +4197,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  * work has them at its sides, and there is no row.
  */
 .app[data-row] { --head-y: calc(var(--safe-top) + 4px); --cell: calc(48px * var(--q)); --row: calc(var(--head-y) + var(--cell) + 8px); }
+/* With room for it, the buttons stand where they stood: a work made big moves the work, not them. */
+@media (min-width: 700px) and (min-height: 600px) and (min-aspect-ratio: 1001/1000) { .app[data-row] { --head-y: max(var(--safe-top), 28px); } }
 .app[data-row] :is(.reel, .player-stage) { top: var(--row); }
 .app[data-row] .work .card-live[data-focus] { top: calc(var(--row) - var(--y, 0px)); height: calc(var(--h) - var(--row)); }
 .app[data-row] .scene::before { content: ''; position: absolute; z-index: 10; inset: 0 0 auto; height: var(--row); pointer-events: none; background: var(--deep); animation: fade 190ms 190ms var(--ease) backwards; }

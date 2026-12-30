@@ -9,7 +9,7 @@ describe('Mine with room to spare', () => {
     const wide = /@media \(min-width: 720px\) \{\n {2}\.covers > \.first, \.strip > \.first \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(wide).toMatch(/inset: 0;/);
     expect(wide).toMatch(/flex-direction: column; justify-content: center;/);
-    expect(css).toMatch(/^\.first \{ position: absolute;[^}]*bottom: var\(--safe-bottom\); height: 60px;/m);
+    expect(css).toMatch(/^\.first \{ position: absolute;[^}]*bottom: calc\(var\(--safe-bottom\) \+ 96px\); height: 60px;/m);
   });
   it('gives every card one width, whatever its name', () => {
     expect(css).toMatch(/\.mshelf > \.cover \{ min-width: 0; \}/);
