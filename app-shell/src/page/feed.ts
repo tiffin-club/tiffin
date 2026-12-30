@@ -5,6 +5,7 @@ import { waitingFirst } from './waiting.js';
 import type { By } from '../store/curator.js';
 import { followedOf, followOf, builtWith, makerOf } from './maker.js';
 import { goodNewsOf, sawNews } from './goodnews.js';
+import { agentRecords } from './agents.js';
 import { LOUNGE_SEARCHED, loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
@@ -81,6 +82,11 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/drawer' && request.method === 'GET') {
     if (!env.DB) return json({ kinds: [], libs: [], people: [] });
     return json(await drawerOf(near(request, env.DB), placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null));
+  }
+  // What each of the person's agents did (src/page/agents.ts).
+  if (path === '/api/agents' && request.method === 'GET' && env.DB) {
+    const p = await personOf(request, env.DB);
+    return json({ agents: p ? await agentRecords(env.DB, p.id, placeOf(env)) : [] });
   }
   // The one piece of good news the curtain opens on (src/page/goodnews.ts), and that it has been shown.
   if (path === '/api/news' && env.DB) {
