@@ -94,7 +94,20 @@ async function turned(play, engine, url, many, slow) {
   } finally { await browser.close().catch(() => undefined); }
 }
 
+/** What a work asks of the one thread as it starts: with a page to itself, its first six seconds. */
+async function starts(play, engine, url, id) {
+  const browser = await play[engine].launch();
+  try {
+    const { defaultBrowserType: _, ...phone } = play.devices['iPhone 15 Pro'], ctx = await browser.newContext({ ...phone, viewport: { width: 390, height: 844 }, hasTouch: false }), page = await ctx.newPage(); let kb = 0; page.on('response', (r) => { kb += Number(r.headers()['content-length'] ?? 0) / 1024; });
+    await ctx.addInitScript(EAR); await page.route(`${url}/__alone`, (r) => r.fulfill({ contentType: 'text/html', body: `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts allow-pointer-lock" src="/play/${id}"></iframe>` }));
+    await page.goto(`${url}/__alone`, { waitUntil: 'commit' }); await sleep(7000);
+    const at = await page.evaluate('__play.beats.slice(5)'), f = page.frames().find((x) => x.url().includes(id)), gl = f ? await f.evaluate(`[...document.querySelectorAll('canvas')].length`).catch(() => -1) : -1, i = at.findIndex((t) => t - at[0] > 5000);
+    return { id, ...frames(at), after: frames(at.slice(Math.max(0, i))).worst, kb: Math.round(kb), canvases: gl };
+  } finally { await browser.close().catch(() => undefined); }
+}
+
 async function main(argv) {
+  if (argv.includes('--starts')) { const play = createRequire(join(process.cwd(), 'x.js'))('playwright'), url = argv.find((a) => /^https?:/.test(a)); for (const id of argv.filter((a) => /^pg_/.test(a))) console.log('START ' + JSON.stringify(await starts(play, 'webkit', url, id).catch((e) => ({ id, bad: String(e.message).slice(0, 80) })))); return 0; }
   const opt = (k, or) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : or), ids = argv.filter((a) => /^pg_\w+$/.test(a));
   const builds = argv.filter((a) => /^([\w-]+=)?https?:/.test(a)).map((a) => (/^https?:/.test(a) ? ['app', a] : [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)])).map(([n, u]) => [n, u.replace(/\/$/, '')]);
   if (!builds.length) { console.log('usage: play.mjs [<name>=]<url> … <page id> … [--rounds 3] [--engine webkit|chromium] [--slow 4] [--turns 5]'); return 2; }

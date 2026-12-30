@@ -1,55 +1,14 @@
-# What the app adds to a work's play (tools/iphone/play.mjs): each work with a page to itself, and in each build of the app.
-name: play-speed
+# How long each work holds the one thread as it starts (tools/iphone/play.mjs --starts).
+name: play-starts
 on:
   push:
-    branches: ['speed/play*']
+    branches: ['speed/play-starts']
 permissions:
   contents: read
-concurrency:
-  group: play-speed-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      names: ${{ steps.b.outputs.names }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: app-shell/package-lock.json
-      - run: npm ci --no-audit --no-fund
-        working-directory: app-shell
-      - id: b
-        run: |
-          . ./.play; names=""
-          for c in $BUILDS; do
-            sha=$(git rev-parse --verify -q "origin/$c" || git rev-parse "$c"); n=$(echo "$c" | tr -c 'A-Za-z0-9\n' '-')
-            git worktree add -q "$RUNNER_TEMP/w-$n" "$sha"; ln -s "$PWD/app-shell/node_modules" "$RUNNER_TEMP/w-$n/app-shell/node_modules"
-            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$n" >/dev/null && npx esbuild src/play/bridge.ts --bundle --format=esm --outfile="$GITHUB_WORKSPACE/built/$n.play.mjs" --log-level=error)
-            names="$names $n"
-          done
-          echo "names=$names" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: built
-          path: built
-          retention-days: 3
-  play:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-26, engine: webkit, slow: 1 }
-          - { os: macos-26, engine: chromium, slow: 4 }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+  starts:
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,17 +16,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          name: built
-          path: built
-      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install ${{ matrix.engine }}
-      - name: Timed
-        timeout-minutes: 34
-        run: |
-          . ./.play; port=4801; args=""
-          for n in ${{ needs.build.outputs.names }}; do
-            (nohup node tools/iphone/speed-serve.mjs "built/$n" $port https://staging.tiffin.club > "$n.log" 2>&1 &)
-            args="$args $n=http://localhost:$port"; port=$((port+1))
-          done
-          sleep 2; node tools/iphone/play.mjs $args $WORKS --engine ${{ matrix.engine }} --slow ${{ matrix.slow }} --rounds $ROUNDS --turns $TURNS
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install webkit
+      - run: node tools/iphone/play.mjs --starts https://staging.tiffin.club pg_6t1w6r0p6b5s102p5g pg_6x111r2b5c3l5f2f6c pg_1u271h1i4j570e045m pg_34530144340o5q4x6a pg_6r6a425f601v3s5o6c pg_5x1w5h1k1v6z6f390n pg_3m1m72002n0f340m0s pg_2q151t2n6e135t3q5x pg_724h525g3f4b1z1k37 pg_4g4a530e5q5w6m2f1v pg_0s2f6c2k402d3n4u1e pg_2y6y102o0c523h2z0c pg_3j4v4o2a190i4t456j pg_3t6z1o3f012u633u3b pg_5z3621446w595r373q pg_456y3t4v6r6g1a2836 pg_5u4z1t025m5e67574b pg_345c3p600u173d5v40 pg_454b661i066u0m0i6f pg_094c4d0h266g2b1f6p pg_6s650z2i5c0m1e1z45 pg_4f4f0l10432g23376s pg_214s0w1o6a2243056m pg_4g3g370a153t6w5b6k pg_1v6h490l2w6l0r1523 pg_45061h4y0d2o126u2t pg_1s55730e1l412w1h6g pg_1t4944330o4z446365 pg_4213235b5u11184d12 pg_454c3x5p3m46376f10 pg_2w510i5k2f3f4o1o6r pg_61342l3e0f586d152w pg_503w212o6m5k4m1n37 pg_5t1c522v1a3s135g2z pg_5w1w4v3n4g3i2i0i4m pg_476w3x2x705h1h6z2s pg_4k4b23432h0z086b52 pg_3c6j455h2o2c583r4p pg_54222t2l3d2r4d3n25 pg_1t0v3b6w6a2p1u631f pg_0b304u4r14225d562b pg_100w563h6w6m46566e pg_2x6u1h5b6m604s272f pg_2h2y1b3669422q0b1q pg_5f1e1p3l5z52193j4e pg_6m035n430y2r536x0l pg_5w41316c0n445n410q pg_443k434056726u170i pg_22713q4j2a181b1h64 pg_6o4b2m3i0j613y0e1h pg_40406q6n4t6y2i3p6p pg_2x4h3o3p0b4m3o352p pg_6w1r61401q2u4t5209 pg_481i1k4u4l583a494o pg_1y074b5p50013o2w2a pg_2m120150704s2d3k4s pg_4x1g431q5t015i562f pg_5i2z15090i4b6p2u5g pg_5t0r2y5l5x676s3j3y pg_7043712x0p5z6e0618
