@@ -36,7 +36,7 @@ async function once(play, engine, url, id, how, slow) {
     await ctx.addInitScript(EAR); await ctx.addInitScript(`try { localStorage.setItem('tiffin.greeted', '1'); } catch {}`);
     if (slow > 1 && engine === 'chromium') { const c = await ctx.newCDPSession(page); await c.send('Emulation.setCPUThrottlingRate', { rate: slow }); }
     let bytes = 0, asked = 0, from = Date.now(); const errors = [];
-    page.on('response', (r) => { asked++; bytes += Number(r.headers()['content-length'] ?? 0); }); page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 80)));
+    page.on('requestfinished', (r) => { asked++; void r.sizes().then((z) => { bytes += z.responseBodySize; }, () => undefined); }); page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 80)));
     const isWork = (f) => f.url().includes(`/play/${id}`) && f !== page.mainFrame();
     from = Date.now();
     if (how === 'alone') {
