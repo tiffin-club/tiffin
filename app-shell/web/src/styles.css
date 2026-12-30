@@ -4196,6 +4196,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  * work has them at its sides, and there is no row.
  */
 .app[data-row] { --head-y: calc(var(--safe-top) + 4px); --cell: calc(48px * var(--q)); --row: calc(var(--head-y) + var(--cell) + 8px); }
+/* With room for it, the buttons stand where they stood: a work made big moves the work, not them. */
+@media (min-width: 700px) and (min-height: 600px) and (min-aspect-ratio: 1001/1000) { .app[data-row] { --head-y: max(var(--safe-top), 28px); } }
 .app[data-row] :is(.reel, .player-stage) { top: var(--row); }
 .app[data-row] .work .card-live[data-focus] { top: calc(var(--row) - var(--y, 0px)); height: calc(var(--h) - var(--row)); }
 .app[data-row] .scene::before { content: ''; position: absolute; z-index: 10; inset: 0 0 auto; height: var(--row); pointer-events: none; background: var(--deep); animation: fade 190ms 190ms var(--ease) backwards; }
