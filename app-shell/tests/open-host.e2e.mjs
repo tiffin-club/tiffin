@@ -24,7 +24,7 @@ try {
   /** The way to its Save or Share: behind the work's own ⋯. */
   const press = async (name) => { await app.locator('.focus-more').click({ timeout: 8000 }); await app.waitForTimeout(700); await shot('open-more-' + name); await app.getByRole('button', { name, exact: true }).locator('visible=true').first().click({ timeout: 6000 }); };
   await press('Save'); await app.waitForTimeout(2200); await shot('open-signin');
-  is('the sign-in has the work itself in its card, playing', await app.locator('.reach-card .cover-live[data-stood] iframe').count(), 1);
+  is('the sign-in is a sheet, and the work plays on over it', [await app.locator('.keep-sheet').count(), await plays(app, a.page), (await app.locator('.keep-sheet').boundingBox()).y > 422], [1, true, true]);
   is('Save asks for a sign-in first, and keeps nothing yet', row(a.page).made_by.slice(0, 2), 'v_');
   await signIn(app); await app.goto(`${w.BASE}/?p=${a.page}&mine=1`); is('back from it the work is theirs, with a link', await until(() => row(a.page).link_gen === 1, 'kept').catch(() => false), true); is('and plays', await plays(app, a.page), true); await shot('open-kept');
   is('it is in Mine', await app.evaluate(async () => JSON.stringify(await (await fetch('/api/feed?tab=mine')).json())), (x) => x.includes(a.page));
