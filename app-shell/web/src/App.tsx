@@ -472,6 +472,12 @@ export function App(): JSX.Element {
     const p = from ? from.find((x) => x.id === key) : endlessMags.filter((m) => m.key === key).map((m) => workOf(m))[0], tr = p && tiffinOf(p);
     viewed.current = false; setRow(from); setRun(p && partsOf(tr).length > 1 ? { key, on: p.id, tr: tr! } : null); setFocused(null); setViewing(seen); setReel(key);
   };
+  /** A work of a branch, played as a picture of the Lounge is: a push goes along the branch, then the Lounge. */
+  const playGrown = (ids: string[], id: string): void => {
+    const first = ids.flatMap((x) => lounge.find((p) => p.id === x) ?? []);
+    if (first.some((p) => p.id === id)) openReel(id, false, [...first, ...lounge.filter((p) => !first.includes(p))]);
+    else void fromTree(id, null, true);
+  };
   /** A list's works in the order they stand on the screen, the one pressed among them. */
   const worksIn = (cards: string, p: PageInfo): PageInfo[] => {
     const ids = [...document.querySelectorAll<HTMLElement>(cards)].filter((e) => e.offsetParent).map((e) => e.dataset['key'] ?? e.dataset['page']!), all = ids.flatMap((k) => { const c = covers.find((x) => x.tr === k); return c ? [pageOfCover(c)] : [mine.find((x) => x.id === k) ?? lounge.find((x) => x.id === k) ?? (k === p.id ? p : [])].flat(); });
@@ -1954,7 +1960,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
-            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} onPlay={playGrown} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
