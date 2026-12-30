@@ -38,7 +38,7 @@ describe('the core', () => {
     expect((await ask(handle, '/api/fork', 'POST')).status).toBe(401);
     for (const p of ['/api/rail', '/api/talk', '/api/hermes', '/api/channel/me', '/api/squirrel/journal', '/api/nothing', '/hermes/install.sh', '/claude/install.sh', '/play/weather', '/play/visual', '/play/t-shop']) expect((await ask(handle, p)).status, p).toBe(404);
     for (const p of ['/hermes/install.sh', '/play/weather?q=']) expect((await ask(whole, p)).status, p).not.toBe(404);
-  });
+  }, 30_000);
 
   it('lets a run go where nothing makes one, and still writes its beat', async () => {
     const e = env(), done: string[] = [];

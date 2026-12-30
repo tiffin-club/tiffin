@@ -3,7 +3,7 @@
 //   node tools/iphone/keyboard.mjs <url> [--engine chromium|webkit] [--out <dir>]
 // The page is the real deployed bundle, signed out, as somebody a link brought sees it. The works under the line are a still page (STILL):
 // the line is what is measured. Say so in a report.
-// Last line: KEYBOARD-CHECK: PASS|FAIL. Exit 0 pass, 1 a check failed or nothing was measured, 2 usage.
+// Last line: KEYBOARD-CHECK: PASS|FAIL|NONE. Exit 0 pass, 1 a check failed or nothing was measured, 2 usage, 3 the host has no work that takes words.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -83,10 +83,13 @@ export async function toTheLine(page, tries = 4) {
 }
 
 /** A work of the Lounge anybody may make their own of. */
-async function aWork(ctx, base) {
-  const r = await ctx.request.get(`${base}/api/feed`), items = r.ok() ? (await r.json()).pages ?? [] : [];
-  const p = items.find((x) => x.remix && !String(x.id).startsWith('t-')) ?? items[0]; if (!p) throw new Error('the Lounge has no work to open'); return p.id;
+/** The first work of the Lounge that takes what a person says, signed out; none where the host shows only works that do not (Hermes). */
+export async function aWork(get, base) {
+  const r = await get(`${base}/api/feed`); if (!r.ok()) throw new Error(`the Lounge answered ${r.status()}`);
+  for (const { id } of (await r.json()).pages ?? []) { if (!/^pg_/.test(id)) continue; const a = await get(`${base}/api/pages/${id}/asks`); if (a.ok() && (await a.json()).may) return id; }
+  return null;
 }
+async function workOf(browser, at) { const ctx = await browser.newContext(); try { return await aWork((u) => ctx.request.get(u), at); } finally { await ctx.close(); } }
 
 /** Runs every class in every mode against `base`; returns the lines to print, and whether all passed. */
 export async function run({ base, engine = 'chromium', out, classes = CLASSES }) {
@@ -95,6 +98,7 @@ export async function run({ base, engine = 'chromium', out, classes = CLASSES })
   const at = base.replace(/\/$/, ''), browser = await engineOf(engine).launch(via ? { proxy: { server: via } } : {}), lines = []; let ok = true, measured = 0;
   try {
     const scenarios = [...classes.flatMap((c) => MODES.map((m) => ({ c, m, look: 'dark' }))), ...classes.map((c) => ({ c, m: MODES[0], look: 'light' }))];
+    const its = await workOf(browser, at); if (!its) return { ok: false, none: true, lines: ['KEYBOARD-CHECK: NONE — no work of this Lounge takes what a person says, so there is no line to measure'] };
     for (const { c, m, look } of scenarios) {
       const ctx = await browser.newContext({ viewport: { width: c.width, height: c.height }, deviceScaleFactor: 2, hasTouch: true, ...(via ? { ignoreHTTPSErrors: true } : {}), ...(engine === 'chromium' ? { isMobile: true } : {}) });
       await ctx.addInitScript((look) => {
@@ -111,7 +115,7 @@ export async function run({ base, engine = 'chromium', out, classes = CLASSES })
       await ctx.route(isPage, (r) => r.fulfill({ contentType: 'text/html', body: STILL }));
       const page = await ctx.newPage(), label = `${c.name} · ${m.name} · ${look} · ${c.width}x${c.height} -> ${c.width}x${c.keys}`, shot = async (name) => { if (out) { mkdirSync(out, { recursive: true }); await page.screenshot({ path: join(out, `${c.name}-${m.name}-${look}${name}.png`) }); } };
       try {
-        await page.goto(`${at}/?p=${await aWork(ctx, at)}`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${at}/?p=${its}`, { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => { const o = document.querySelector('#opening'); return !o || o.classList.contains('gone'); }, null, { timeout: 20000 }).catch(() => undefined); await page.waitForTimeout(1500);
         await toTheLine(page); await page.evaluate(() => document.activeElement?.blur()); await page.waitForTimeout(800);
         const calm = await page.evaluate(read);
@@ -145,5 +149,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!base) { console.error('usage: node tools/iphone/keyboard.mjs <url> [--engine chromium|webkit] [--out <dir>]\nKEYBOARD-CHECK: FAIL — no url'); process.exit(2); }
   const r = await run({ base, engine: val('--engine') ?? 'chromium', out: val('--out') });
   console.log(r.lines.join('\n'));
-  process.exit(r.ok ? 0 : 1);
+  process.exit(r.ok ? 0 : r.none ? 3 : 1);
 }
