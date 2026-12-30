@@ -518,18 +518,21 @@ export function App(): JSX.Element {
   const [shows, setShows] = useState(false);
   /** The page a link named that no feed brings (someone else's, sent by its link; an older one of the person's): it stands on its shelf. */
   const named = useRef<{ page: PageInfo; own: boolean } | null>(null);
+  /** How it was opened, until the lists are in: gone on from it or left by then, they put nothing back. */
+  const early = useRef<Focused | null>(null);
   const arrived = useCallback((a: Arrived): void => {
     // With no answer the page is still wanted, and no feed is asked: nothing else plays in its place.
     if (!('page' in a)) { setClosed(a.closed); if (a.closed === 'unanswered') return; wanted.current = null; setLanded(true); return; }
     // It stands on its shelf alone until the lists are in, and is put on the one it lives on then (`loaded`, below).
-    named.current = { page: a.page, own: a.own }; setClosed(null); (a.own ? setMine : setLounge)([a.page]); setFocused({ line: a.own ? 'uploads' : 'lounge', id: a.page.id });
+    named.current = { page: a.page, own: a.own }; setClosed(null); (a.own ? setMine : setLounge)([a.page]); setFocused(early.current = { line: a.own ? 'uploads' : 'lounge', id: a.page.id });
   }, []);
   // The lists come a moment after it plays, or once it is left.
-  const early = useRef(false), playsNow = useRef(false);
+  const playsNow = useRef(false);
   useEffect(() => {
-    if (landed) return;
-    if (focus) { early.current = true; return afterFirst(() => setLanded(true), () => playsNow.current); }
-    if (early.current) { wanted.current = null; setLanded(true); }
+    if (landed || !early.current) return;
+    if (focus) return afterFirst(() => setLanded(true), () => playsNow.current);
+    if (named.current?.own) atHome();
+    setLanded(true);
   }, [landed, focus]);
   useEffect(() => { void arriving?.then(arrived); }, []);
   /** The page is being asked for again: by a press on its place, or by itself as the network or the person comes back. */
@@ -661,7 +664,10 @@ export function App(): JSX.Element {
   useEffect(() => {
     if (!loaded) return;
     const want = wanted.current;
-    if (want) { wanted.current = null; /* Gone on to another from the one the link named, while the lists were on their way. */ if (focused && focused.id !== want) return; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
+    const first = early.current; early.current = null;
+    // Left already, it is only shown on the shelf it lives on.
+    if (want && first?.id === want && focused !== first) { wanted.current = null; if (!focused) shelfOfOpened(want); return; }
+    if (want) { wanted.current = null; if (line.some((p) => p.id === want)) setFocused({ line: shelfOfOpened(want), id: want }); else { notify({ title: 'That page is gone' }); lift.current?.now(); } return; }
     lift.current?.after(pictured(featured?.cover && shotFor(featured.cover)));
   }, [loaded]);
 
@@ -1236,6 +1242,7 @@ export function App(): JSX.Element {
   };
   /** Said over what is open: the AI that has it hears it, and it waits for it again. Ended meanwhile, it is said anew. */
   const sayMore = async (a: Ask, words: string, files: readonly File[]): Promise<Went> => { const r = await api.say(a.id, words, files); return r.error === 'NOT_FOUND' ? sayTo(words, a.app ?? a.for ?? null, null, files) : went(r, a.app ?? null); };
+  const asksNow = useRef(asksAgain); asksNow.current = asksAgain;
   // Said before they were in: kept now that they are, and the work comes back with it.
   useEffect(() => {
     const h = me?.person ? heldAsk(sessionStorage) : null; if (!h) return;
@@ -1245,6 +1252,8 @@ export function App(): JSX.Element {
       const r = files.length < (h.files ?? 0) ? null : await api.ask(h.page, h.words, h.key, null, null, null, files);
       if (!r?.ask) { notify({ title: 'That did not go through', line: h.words }); return; }
       keepDraft(h.page, ''); if (h.files) void keepGiven(h.page, []); told.again(); await openAsk({ ...r.ask, title: '', color: '' }, h.key); setAround('called'); setBringing(true);
+      // The work may have the stage already, its asks read before this one was there.
+      setTimeout(() => void asksNow.current());
     })();
   }, [me?.person?.email]);
   const mayTalk = withHermes ? ofMine || Boolean(others && page && (opens === page.id || copy)) : Boolean(asks?.may);
