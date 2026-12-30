@@ -1,3 +1,4 @@
+import { keepAsking } from './keep-asking.js';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { cloth } from './cloth.js';
 import { MakeFirst } from './PasteAgent.js';
@@ -47,7 +48,7 @@ function Stage(): JSX.Element {
 export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, onPlay, onMenu, onMaker, acts }: { url: string; /** There is room beside a work. */ wide: boolean; /** A work opened from here stands over it. */ hidden?: boolean; was?: Stood | null; /** Signed out: the way in, and back to here. */ out?: () => void; onClose: () => void; onOpen: (pages: PageInfo[], id: string) => void; onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** Somebody's page, by one of their works. */ onMaker: (id: string, stood: Stood) => void; acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
   const [b, setB] = useState<Built | null | undefined>(() => held.get(url)), [who, setWho] = useState(false), [list, setList] = useState(was?.list ?? false), box = useRef<HTMLDivElement>(null);
   const room: Room = useSyncExternalStore(onSize, () => (wide ? (innerWidth >= 1200 ? 'big' : 'side') : innerWidth >= 600 ? 'mid' : 'small'));
-  useEffect(() => { let on = true; void api.built(url).then((x) => { if (x) held.set(url, x); if (on) setB((h) => x ?? h ?? null); }); return () => { on = false; }; }, [url]);
+  useEffect(() => keepAsking(() => api.built(url), (x) => { held.set(url, x); setB(x); }, () => setB((h) => h ?? null)), [url]);
   useLayoutEffect(() => { if (was) box.current!.scrollTop = was.y; }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => { if (e.key !== 'Escape' || hidden || (e.target as Element | null)?.closest?.('[contenteditable]')) return; e.stopPropagation(); if (list) setList(false); else onClose(); };
@@ -76,7 +77,7 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
     {run.map((s) => (s.words || s.me) && <div key={s.name + s.picture} className="lib-voice"><button type="button" aria-label={s.name} disabled={!s.page} onClick={() => go(s.page!)}><Face p={s} /></button>{s.me ? <Words of={url} words={s.words ?? ''} onSaid={(words) => { const now = { ...b, stewards: run.map((x) => (x === s ? { ...x, words } : x)) }; held.set(url, now); setB(now); }} /> : <p dir="auto">{s.words}</p>}</div>)}</header>;
   return <div className="maker lib" ref={box} data-hidden={hidden ? '' : undefined} data-lib="" data-room={room} role="dialog" aria-label={b?.name ?? repo}>
     <button className="maker-close tap" type="button" aria-label="Back" onClick={onClose}><Back /></button>
-    {b === null ? <p className="maker-none">This page is not open.</p> : b && !lead ? <><Stage /><section className="lib-none">{head}<div className="lib-acts"><MakeFirst url={url} out={out} />{yours}</div></section></> : b && lead && <>
+    {b === null ? <section className="lib-none"><header className="lib-head"><span>Made with</span><h2>{repo}</h2>{hub(owner, `${owner} on GitHub`)}</header></section> : b && !lead ? <><Stage /><section className="lib-none">{head}<div className="lib-acts"><MakeFirst url={url} out={out} />{yours}</div></section></> : b && lead && <>
       {b.makers.length > 1 && <button className="lib-hands tap" type="button" aria-label="Who made them" aria-expanded={list} onClick={() => setList(true)}>{b.makers.slice(0, wide ? 4 : 2).map((m) => <Face key={m.page} p={m} />)}</button>}
       <section className="lib-cover">{wide ? <><div className="lib-side">{head}{words(lead)}</div>{pic(lead)}</> : <>{head}{pic(lead)}{words(lead)}</>}</section>
       {run.some((s) => s.me) && <Heard url={url} name={b.name} works={works} onOpen={(id) => onOpen(works, id)} />}

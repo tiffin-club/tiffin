@@ -12,6 +12,7 @@ import { useRound, useSlide } from './Deck.js';
 import { bandsOf, clearestOf, handOf, kinOf, meltOf, partedAt, seatOf, standsOn, underOf, type Ground, type Hand, leaves } from './sidework.js';
 import { Over, Tell, Was, type Came } from './Came.js';
 import { andStands, busyOf, Dots, useHeld, type Stands } from './Door.js';
+import { keepAsking } from './keep-asking.js';
 import { SourceName, type Source } from './SourceName.js';
 import { mark } from './Connect.js';
 import { GL, softOf } from './glass.js';
@@ -158,13 +159,15 @@ function RunHand({ run, big, W, onPeek }: { run: RunOf; big: boolean; W: number;
 }
 interface Known { details: Details | null; made?: ReturnType<typeof modelsOf>[number]; also: ReturnType<typeof modelsOf>; built: Source[]; reached: Level; setReach: (to: Level) => void }
 /** What is known of a work, asked for as it stands: who can open it, what made it, and what it stands on. */
+/** What was read of the works looked at last. */
+const FACTS = new Map<string, Details>();
 export function useFacts(page: PageInfo, viaKey: string | null, shown: LineNode | undefined, reach: Reach | undefined, onReach: (at: Level, remix: boolean) => void): Known {
-  const [d, setD] = useState<{ of: string; d: Details | null } | null>(null), details = d?.of === page.id ? d.d : null;
-  useEffect(() => { let is = true; void api.details(page.id, viaKey).then((r) => { if (is) setD({ of: page.id, d: r }); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
+  const [d, setD] = useState<{ of: string; d: Details | null } | null>(null), at = shown?.version ? `${page.id}@${shown.version}` : page.id, details = d?.of === at ? d.d : FACTS.get(at) ?? null;
+  // What was read of it before stands at once, and is read anew; one that did not come is asked for again.
+  useEffect(() => keepAsking(() => api.details(page.id, viaKey, shown?.version), (r) => { FACTS.delete(at); FACTS.set(at, r); if (FACTS.size > 60) FACTS.delete(FACTS.keys().next().value!); setD({ of: at, d: r }); }), [at, viaKey]);
   const [made, ...also] = madeBy(details?.by ?? page.madeWith, shown ? { model: shown.model, thinking: shown.thinking, ...(shown.by?.startsWith('app:') ? { app: shown.by.slice(4) } : {}) } : details?.by?.now);
-  // What it stands on is kept of the page as it is, not of each version.
-  const built = shown ? [] : [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...(details?.openSource ?? []).map((o, i) => ({ ...o, works: details?.worksOn?.[i] ?? 0 }))], reached: Level = reach ? (reach.at === 2 && details?.allowRemix ? 3 : reach.at) : 0;
-  const setReach = (to: Level): void => { const remix = to === 3; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) setD({ of: page.id, d: { ...details, allowRemix: remix } }); } };
+  const built = [...(details?.repo ? [{ name: 'This work', url: details.repo }] : []), ...[...(details?.openSource ?? []), ...(details?.found ?? [])].map((o, i) => ({ ...o, works: details?.worksOn?.[i] ?? 0 }))], reached: Level = reach ? (reach.at === 2 && details?.allowRemix ? 3 : reach.at) : 0;
+  const setReach = (to: Level): void => { const remix = to === 3; onReach(to, remix); if (to) { if (details && Boolean(details.allowRemix) !== remix) { const is = { ...details, allowRemix: remix }; FACTS.set(at, is); setD({ of: at, d: is }); } } };
   return { details, made, also, built, reached, setReach };
 }
 /** What people say that is loved most. */

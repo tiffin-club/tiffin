@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadsOf, unnamed } from '../src/page/loads.js';
+import { foundIn, loadsOf, unnamed } from '../src/page/loads.js';
 
 const gh = (at: string, name = at.split('/')[1]!) => ({ name, url: 'https://github.com/' + at });
 
@@ -33,5 +33,18 @@ describe('what a list leaves out', () => {
   it('is each one no line names, a library built on a named one among them', () => {
     expect(unnamed(['three', 'three-mesh-bvh', 'github.com/ana/harbour', 'gsap'], [gh('mrdoob/three.js'), gh('ana/other')])).toEqual(['three-mesh-bvh', 'github.com/ana/harbour', 'gsap']);
     expect(unnamed(['three'], [])).toEqual(['three']);
+  });
+});
+
+describe('the projects its code comes from', () => {
+  const at = (html: string, js: string[] = []) => foundIn(html, js).map((x) => x.url.replace('https://github.com/', ''));
+  it('are known by the address a library is loaded from, and by what a bundled one keeps at its head', () => {
+    expect(foundIn("<script type=module>import * as T from 'three'</script>")).toEqual([{ name: 'three.js', url: 'https://github.com/mrdoob/three.js', license: 'MIT' }]);
+    expect(at('<script src="https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14/+esm"></script>', ['import "https://esm.sh/d3-scale@4"'])).toEqual(['dimforge/rapier.js', 'd3/d3']);
+    expect(at('', ['/**\n * @license\n * Copyright 2010-2024 Three.js Authors\n * SPDX-License-Identifier: MIT\n */const a=1', '/*! howler.js v2.2.4 | (c) 2013-2020 | https://github.com/goldfire/howler.js */'])).toEqual(['mrdoob/three.js', 'goldfire/howler.js']);
+  });
+  it('are each there once, and nothing is made up of what tiffin does not know', () => {
+    expect(at('<script src="https://unpkg.com/react@19/x.js"></script><script src="https://unpkg.com/react-dom@19/x.js"></script>', ['/** @license React v19 */'])).toEqual(['facebook/react']);
+    expect(at('<script src="https://unpkg.com/some-small-thing@1"></script>', ['/* see https://github.com/ana/notes */ const three = 3'])).toEqual([]);
   });
 });

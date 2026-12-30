@@ -48,10 +48,12 @@ export function mergeOpenSource(base: readonly OpenSource[], own: readonly OpenS
   return out;
 }
 
+/** In the index, where what tiffin read in a page's own code begins (found.ts): before it stands what its maker said. */
+export const FOUND = 100;
 /** What is written with a page's list: the rows the reverse index reads, one a project by its address in lower case, and the list of the version that plays. */
 export const withList = (db: D1Database, page: string, list: readonly OpenSource[], now: number): D1PreparedStatement[] => [
-  db.prepare('DELETE FROM page_open_sources WHERE page_id = ?').bind(page),
-  ...list.map((s, i) => db.prepare('INSERT INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, ?)').bind(page, sourceKey(s.url), s.name, s.license ?? null, i, now)),
+  db.prepare('DELETE FROM page_open_sources WHERE page_id = ? AND pos < ?').bind(page, FOUND),
+  ...list.map((s, i) => db.prepare('INSERT OR REPLACE INTO page_open_sources (page_id, url, name, license, pos, at) VALUES (?, ?, ?, ?, ?, ?)').bind(page, sourceKey(s.url), s.name, s.license ?? null, i, now)),
   db.prepare('UPDATE page_versions SET open_source = ?2 WHERE page_id = ?1 AND version = (SELECT MAX(version) FROM page_versions WHERE page_id = ?1)').bind(page, JSON.stringify(list)),
 ];
 

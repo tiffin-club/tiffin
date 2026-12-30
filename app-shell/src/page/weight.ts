@@ -1,3 +1,5 @@
+import { foundOf, indexFound } from './found.js';
+
 /** What a page weighs as it plays: its html and its files (R2 pages/<id>/). Kept beside the page, for the app to fetch by. */
 type Env = { DB: D1Database; R2: R2Bucket };
 
@@ -13,7 +15,12 @@ export async function filesWeight(r2: R2Bucket, id: string): Promise<{ n: number
 
 /** Reads a page's weight anew and keeps it. It is only advice to the app, so one that fails is left to the clock. */
 export async function weigh(env: Env, id: string, now = Date.now()): Promise<void> {
-  try { await env.DB.prepare('UPDATE pages SET bytes = ?, bytes_at = ? WHERE id = ?').bind((await filesWeight(env.R2, id)).bytes, now, id).run(); } catch (e) { console.error(JSON.stringify({ level: 'warn', event: 'page.weigh', page: id, error: String(e) })); }
+  try {
+    await env.DB.prepare('UPDATE pages SET bytes = ?, bytes_at = ? WHERE id = ?').bind((await filesWeight(env.R2, id)).bytes, now, id).run();
+    // What its code loads is read as it changes, so that each project has the works that stand on it (found.ts).
+    const p = await env.DB.prepare('SELECT updated_at, copy_of FROM pages WHERE id = ?').bind(id).first<{ updated_at: number; copy_of: string | null }>();
+    if (p && !p.copy_of) await indexFound(env.DB, id, await foundOf(env.R2, id, p.updated_at), now);
+  } catch (e) { console.error(JSON.stringify({ level: 'warn', event: 'page.weigh', page: id, error: String(e) })); }
 }
 
 /** The pages never weighed, or changed since: some a tick, the Lounge's first. */

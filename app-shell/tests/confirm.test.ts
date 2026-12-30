@@ -33,6 +33,18 @@ const says = async (w: W, id: string, body: object, who: 'maker' | null = 'maker
 const versions = (w: W, id: string): number => (w.raw.prepare('SELECT COUNT(*) AS n FROM page_versions WHERE page_id = ?').get(id) as { n: number }).n;
 const apart = (w: W): string[] => [...new Set([...w.kept.keys()].filter((k) => k.startsWith('next/')).map((k) => k.split('/')[2]!))];
 
+describe('what a work stands on, while a change of it waits', () => {
+  it('is to its maker what the change stands on, its list and its code, and to anyone else what the page does', async () => {
+    const { w, id, k } = await up(), lib = (n: string): object => ({ name: n, url: `https://github.com/ana/${n}`, license: 'MIT' }), of = async (who: 'maker' | null, q = '') => { const d = await (await w.web(`/api/pages/${id}/details${q}`, {}, who)).json() as { openSource?: { name: string }[]; found?: { name: string }[] }; return [d.openSource?.map((o) => o.name) ?? [], d.found?.map((o) => o.name) ?? []]; };
+    expect(await of('maker')).toEqual([[], []]);
+    await send(w, id, 'Two', { html: html('Two').replace('</body>', '<script type="module">import "https://esm.sh/three@0.170"</script></body>'), hold: true, open_source: [lib('waves')] }); await w.rest();
+    expect((await on(w, id)).held).toBeTruthy();
+    expect([await of('maker'), await of(null, k)]).toEqual([[['waves'], ['three.js']], [[], []]]);
+    await says(w, id, { do: 'keep', change: (await on(w, id)).held!.change }); await w.rest();
+    expect(await of(null, k)).toEqual([['waves'], ['three.js']]);
+  });
+});
+
 describe('a change an app sends to a work others can reach lands by itself (opt-out)', () => {
   it('goes live under the same link once its check passes: no Everyone, no question to the person', async () => {
     const { w, id, k } = await up(), out = await send(w, id, 'Two', { title: 'Second' });
