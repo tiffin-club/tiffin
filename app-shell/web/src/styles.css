@@ -2735,6 +2735,22 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside .c-send[data-empty] { color: inherit; }
 @media (hover: none) { .beside-talk { left: calc(var(--x) + var(--wide) - 116px * var(--q)); width: calc(116px * var(--q)); } .beside-mic { display: none; } .beside-talk > :first-child { justify-content: center; padding: 0; } }
 @media (hover: hover) { .beside :is(.beside-line:hover b, .beside-list :is(a, button):hover b) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } .kin-org:hover { transform: translateY(-4px); } }
+/* The panel stands over the work like something to be drawn off: its edge leans (85 degrees), is soft, and breathes. A press
+   on it, or a pull to the side, shows more of the work. */
+.beside-work[data-seam] { width: calc(var(--w0) + 128px); }
+.beside-ground[data-seam] { left: calc(var(--w0) - 48px - 8.75vh); padding: 0; mask-image: linear-gradient(95deg, transparent 8.75vh, rgb(0 0 0 / .55) calc(8.75vh + 14px), #000 calc(8.75vh + 36px)); translate: var(--pull, 0px) 0; transition: translate 420ms var(--ease), background-color 420ms var(--ease); animation: beside-draw 4.8s ease-in-out infinite; }
+.beside-seam { top: 0; bottom: 120px; left: calc(var(--w0) - 40px); width: 72px; cursor: ew-resize; pointer-events: auto; touch-action: none; }
+.beside:has(.beside-seam:hover, .beside-press:hover, .beside-play:hover) .beside-ground[data-seam] { --pull: 28px; }
+.beside-words, .beside > :is(.beside-acts, .beside-talk, .beside-again) { translate: var(--pull, 0px) 0; }
+.beside-words { transition: translate 420ms var(--ease), opacity .3s .12s; }
+.beside > :is(.beside-acts, .beside-talk, .beside-again) { transition: translate 420ms var(--ease); }
+.beside[data-pulling] :is(.beside-ground[data-seam], .beside-words, .beside-acts, .beside-talk, .beside-again) { transition: none; animation: none; }
+@keyframes beside-draw { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(18px); } }
+/* With room to spare, what the work is stands on the left, and its versions, family and talk beside it (sidework.ts seatOf). */
+.beside[data-two] .beside-words { display: grid; grid-template-columns: minmax(0, 1fr) var(--two); column-gap: 48px; align-content: start; align-items: start; }
+.beside[data-two] .beside-words > * { grid-column: 1; }
+.beside[data-two] .beside-words > .beside-under { grid-column: 2; grid-row: 1 / span 6; }
+.beside[data-two] .beside-under > :first-child { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .beside, .beside *, .beside::before { animation: none !important; transition: none !important; } }
 
 /* The index (Index.tsx): every work by its picture, over the Lounge and under the pill. */
