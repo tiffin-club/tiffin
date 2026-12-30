@@ -4,8 +4,8 @@
  * the work is touched as the finger lifts, never under a finger still down, so one that rested and then swipes only turns the page.
  */
 
-/** Held this long, the hand lights: lifted, the work is touched. As long as the phone's own long press. */
-export const HOLD_MS = 500;
+/** Held this long, the hand lights: lifted, the work is touched. Longer than a finger that only rests before it sweeps. */
+export const HOLD_MS = 700;
 /** A finger that moves farther than this is scrolling, not pressing (INTERACTION_SPEC's tap rule). */
 export const SLOP = 10;
 

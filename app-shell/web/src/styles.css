@@ -522,7 +522,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @media (prefers-reduced-motion: reduce) { .focus-hand[data-calls] i::after { animation: none; opacity: .9; } }
 /* In the work's hands only the way out of them is there, and Back. */
 .app[data-reel][data-focus]:not([data-back]) :is(.focus-more, .focus-sound, .focus-pause, .focus-say, .focus-turn) { opacity: 0; visibility: hidden; pointer-events: none; }
-.app:is([data-reel], [data-view]) :is(.held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
+.app:is([data-reel], [data-view]) :is(.face, .held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
 /* A like, where the finger was. */
 .like-here { --heart: #fff; position: absolute; z-index: 12; width: 72px; height: 72px; margin: -36px; color: #fff; pointer-events: none; animation: like-here 800ms var(--ease) both; filter: drop-shadow(0 2px 12px rgb(0 0 0 / .3)); }
 .app[data-lie='1'] .like-here { rotate: 90deg; }

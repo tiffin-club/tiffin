@@ -51,12 +51,12 @@ export function passTurn(el: Element, id: number, x: number, y: number): void {
   try { leaves.setPointerCapture(id); } catch { /* the finger is gone */ }
 }
 
-/** A swipe that begins on a name, on words or on a button over the work is the work's from ten pixels on: what was under the finger lets go, and the work turns. */
+/** A swipe that begins on a name, on words, on a button over the work or on the bare ground beside it is the work's from ten pixels on: what was under the finger lets go, and the work turns. */
 export function usePassTurn(over: string | null): void {
   useEffect(() => {
     if (!over) return;
     let q: { el: Element; id: number; x: number; y: number } | null = null, taken = false;
-    const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY } : null; };
+    const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) ?? (e.target.matches('.face') ? e.target : null) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY } : null; };
     const move = (e: PointerEvent): void => {
       if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) return;
       const p = q; q = null; taken = true; passTurn(p.el, p.id, p.x, p.y);
