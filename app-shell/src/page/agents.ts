@@ -1,4 +1,4 @@
-import { SHARED } from './copy.js';
+import { originalOf, SHARED } from './copy.js';
 import { branchesOf, type Branch } from './line.js';
 
 /*
@@ -8,6 +8,8 @@ import { branchesOf, type Branch } from './line.js';
 export interface AgentRecord {
   /** The app's name, as it connected. */ app: string; /** How many of their works it has put up or changed. */ n: number;
   work: { id: string; title: string; color: string; cover?: string };
+  /** What others made from it, to be brought into it: an ask with that work put to it (src/ask/asks.ts), `asked` while one is open. */
+  theirs: { id: string; title: string; maker: string; color: string; cover?: string; asked?: true }[];
   libs: { url: string; name: string }[]; branch?: Branch;
 }
 interface Row { app: string; id: string; title: string; color: string; cover: string | null }
@@ -21,10 +23,16 @@ export async function agentRecords(db: D1Database, person: string, place: string
   for (const r of rows) { const is = of.get(r.app) ?? { latest: r, works: new Set<string>() }; is.works.add(r.id); of.set(r.app, is); }
   if (!of.size) return [];
   const branches = await branchesOf(db, place, [...of.values()].map((x) => x.latest.id), person);
+  const open = new Set(await Promise.all((await db.prepare("SELECT with_id AS id FROM asks WHERE person_id = ? AND state IN ('waiting', 'taken') AND with_id IS NOT NULL").bind(person).all<{ id: string }>()).results.map((r) => originalOf(db, r.id))));
+  const theirs = async (b: Branch | undefined): Promise<AgentRecord['theirs']> => (await Promise.all((b?.kids ?? []).map(async (k) => {
+    const id = await originalOf(db, k.id), by = await db.prepare('SELECT made_by FROM pages WHERE id = ?').bind(id).first<{ made_by: string }>();
+    return by && by.made_by !== person ? [{ id: k.id, title: k.title, maker: k.maker, color: k.color, ...(k.cover ? { cover: k.cover } : {}), ...(open.has(id) ? { asked: true as const } : {}) }] : [];
+  }))).flat();
   return Promise.all([...of].map(async ([app, { latest: w, works }]) => ({
     app, n: works.size,
     work: { id: w.id, title: w.title, color: w.color, ...(w.cover ? { cover: `/play/${w.id}/assets/${w.cover}` } : {}) },
     libs: (await db.prepare('SELECT url, name FROM page_open_sources WHERE page_id = ? AND pos < 100 ORDER BY pos LIMIT ?').bind(w.id, LIBS).all<{ url: string; name: string }>()).results,
     ...(branches.has(w.id) ? { branch: branches.get(w.id)! } : {}),
+    theirs: await theirs(branches.get(w.id)),
   })));
 }

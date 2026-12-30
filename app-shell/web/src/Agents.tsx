@@ -15,6 +15,14 @@ export function Agents({ onPlay }: { onPlay: (ids: string[], id: string) => void
   return list.length ? <AgentList list={list} onPlay={onPlay} /> : null;
 }
 
+/** Asks their AI to bring what another added into their own work: a new version of it, under the same link. Said once while it is open. */
+function BringIn({ into, from }: { into: AgentRecord['work']; from: AgentRecord['theirs'][number] }): JSX.Element {
+  const [is, setIs] = useState<'no' | 'asking' | 'asked' | 'failed'>(from.asked ? 'asked' : 'no');
+  const ask = (): void => { setIs('asking'); void api.ask(into.id, `Bring what \u201c${from.title}\u201d added into \u201c${into.title}\u201d`, null, null, null, from.id).then((r) => setIs(r.ask ? 'asked' : 'failed'), () => setIs('failed')); };
+  return <button className="ag-in-btn tap" type="button" disabled={is === 'asking' || is === 'asked'} aria-label={`${is === 'asked' ? 'Asked to bring in' : 'Bring in'} ${from.title}, ${from.maker}`} onClick={ask}>
+    <i style={bg(from)} />{is === 'asked' ? 'Asked' : is === 'failed' ? 'Try again' : 'Bring in'}</button>;
+}
+
 export function AgentList({ list, onPlay }: { list: AgentRecord[]; onPlay: (ids: string[], id: string) => void }): JSX.Element {
   return <div className="ag">{list.map((r) => {
     const from = r.branch?.from, name = nameOf(r.app);
@@ -27,6 +35,7 @@ export function AgentList({ list, onPlay }: { list: AgentRecord[]; onPlay: (ids:
       <button className="ag-work tap" type="button" aria-label={`Play ${r.work.title}`} style={bg(r.work)} onClick={() => onPlay([r.work.id], r.work.id)} />
       <b className="ag-title">{r.work.title}</b>
       {r.branch && r.branch.kids.length > 0 && <Grown of={r.work.title} branch={r.branch} onPlay={onPlay} onAll={() => onPlay([r.work.id], r.work.id)} />}
+      {r.theirs.length > 0 && <div className="ag-bring">{r.theirs.map((t) => <BringIn key={t.id} into={r.work} from={t} />)}</div>}
     </section>;
   })}</div>;
 }

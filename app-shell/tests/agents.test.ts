@@ -1,3 +1,4 @@
+import { askOf } from '../src/ask/asks.js';
 import type { AgentRecord } from '../src/page/agents.js';
 import type { LineNode } from '../src/page/line.js';
 import { createHash } from 'node:crypto';
@@ -62,6 +63,19 @@ describe('an agent\'s record', () => {
     await shareCopy(w.env, 'p2', b);
     expect((await of(w, 'p1')).map((r) => [r.app, r.n, r.work.title, r.branch?.kids.map((k) => k.title)])).toEqual([['Claude', 1, 'Storm', ['Shore']]]);
     expect((await of(w, 'p2'))[0]!.branch?.from?.title).toBe('Storm');
+  });
+
+  it('offers what another made from it to be brought in, and says so while it is asked', async () => {
+    const w = await world(), a = await w.make('p1', 'Storm');
+    await shareCopy(w.env, 'p1', a); await allowRemix(w.env.DB, 'p1', a, true);
+    const b = await w.make('p2', 'Shore', { made_from: await copyIdOf(a), private: true });
+    await shareCopy(w.env, 'p2', b);
+    const [offer] = (await of(w, 'p1'))[0]!.theirs;
+    expect(offer).toMatchObject({ title: 'Shore' });
+    expect(offer!.asked).toBeUndefined();
+    expect('ask' in (await askOf(w.env as never, 'p1', a, 'Bring it in', null, null, null, offer!.id))).toBe(true);
+    expect((await of(w, 'p1'))[0]!.theirs[0]!.asked).toBe(true);
+    expect((await of(w, 'p2'))[0]!.theirs).toEqual([]);
   });
 
   it('is nothing for someone whose agents have made nothing', async () => {
