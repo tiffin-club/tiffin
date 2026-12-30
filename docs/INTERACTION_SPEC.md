@@ -66,8 +66,9 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    A finger that rests on the work is the same as the hand, as a shortcut: after 700 ms the hand lights, and the work is touched as the finger lifts; moving first only turns. The work never bends, sinks
    or blurs for a press, and no button goes (`shield.ts`). The very page that played goes on, now touched.
 **Where the buttons stand** (owner 12-27, 12-30; over every earlier word here on `✕`, `⋯` and the foot; `web/src/rowed.ts`): off the work. Over the whole screen, in the reel and in B, nothing of the
-app's lies on a work and every touch on the work is its own. The buttons stand in **one thin row over it**, on the app's own ground whatever plays (4 + 48 + 8 px under the device's own edge; 56 px ones from 1200 px): Back at the left, the hand
-beside it, then Pause; at the right the pen, `Sound` and `⋯`. The work is laid out under the row from the start, so nothing moves or is laid out anew when it goes into the hands and out. Its place goes by the size of the screen, never by what a work is.
+app's lies on a work and every touch on the work is its own. The buttons stand in **one thin row over it**, on the app's own ground whatever plays (4 + 48 + 8 px under the device's own edge; 56 px ones from 1200 px): three things in it, Back at the left,
+`⋯` at the right, and between them, in the middle of the screen, one glass with what one does to the work: the hand, Pause, `Sound` and the pen, each in its own place always. In B the hand's place is lit and the rest stays as it was, so how the work is touched and heard is
+read there at any time: waves, it is heard; crossed out, it is not; the bare speaker, faint, there is nothing in it to hear. A pen that is faint says that this work is not one's to change. The work is laid out under the row from the start, so nothing moves or is laid out anew when it goes into the hands and out. Its place goes by the size of the screen, never by what a work is.
 On its side the row stands at the end where the work begins. On a wide screen a work that stands upright has them **at its sides** and there is no row: Back and the hand at the top left, Pause at the bottom left, `⋯` and `Sound` at the
 top right, the pen at the bottom right. Slides that lie wide keep a room of their own for them. Under the row nothing comes over the work by itself, its name neither: a quick tap in the reel calls the name and its maker for a moment, and what was asked for (the line, a menu) may stand over it. Who paid for a work is told on it at all times.
 The hand goes into B and, pressed again, back to where it was pressed; it stands on the work's own screen too, left of Play, and there takes the work to the whole screen and into the hands in one press. Paused, it stays where it is and goes on in the hands;
@@ -77,7 +78,7 @@ On an upright screen a work is laid out once, as the whole screen has it, and is
 A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
 
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
-leaves the whole screen, out of the hands too. Over a game the row stands as it is, and takes no press while a finger is down on the game.
+leaves the whole screen, out of the hands too. Over a game the row stands as it is, and takes no press while a finger is down on the game. In B the row is swept from anywhere in it, from a button too: across, to the next or the previous work; down, out of the hands.
 **What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser
 asks for (a scroll alone is none); from then on each work sounds as it comes, with nothing to press. It goes on without a break into its card, the whole screen, the hands and back. One left
 goes out over about 110 ms and is then stopped; a page's own `<audio>` or `<video>` stops at once on an iPhone, which lets no page set its volume. Under a sheet, in Mine and in the Index it is silent.
@@ -209,7 +210,7 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 - **Hit area**: every control on a phone ≥ 44×44 px, whatever its drawn size; ≥ 24×24 px elsewhere (Vercel). Apple's
   floor is 28×28 pt and its default 44×44 pt; M3 asks 48×48 dp. Tiffin holds 44.
 - **Thumb zone**: the Stage's own controls (foot ‹/›, dots, rail, talk) sit in the lower third. Destructive actions
-  stand apart from them. In B the way back is `✕` at the top right (owner 12-19); a pull down or the system back are under the thumb.
+  stand apart from them. Over the whole screen the thumb's room is the work's own: a game's stick, a sheet, a player's keys are there, so the app's row is at the other end, and the ways out of it by a gesture (a pull down, the system back) are under the thumb.
 - **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay: 4 px in
   each way whatever the size, there within 190 ms, back as it is let go and never past its size (`web/src/press.ts`).
 - **Controls**: `touch-action: manipulation` (no double-tap zoom wait) (Vercel MUST); `-webkit-tap-highlight-color`

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { HELD_MS } from './Door.js';
 import { layDepth, laysDown, pinched, sweepOf, type Lie, type Point, type Two } from './gestures.js';
 
 /** The two fingers over the work (gestures.ts). While both are down nothing else hears them, and what the first had begun lets go. */
@@ -51,15 +52,15 @@ export function passTurn(el: Element, id: number, x: number, y: number): void {
   try { leaves.setPointerCapture(id); } catch { /* the finger is gone */ }
 }
 
-/** A swipe that begins on a name, on words, on a button over the work or on the bare ground beside it is the work's from ten pixels on: what was under the finger lets go, and the work turns. */
+/** A swipe that begins on a name, on words, on a button over the work or on the bare ground beside it is the work's from ten pixels on: what was under the finger lets go, and the work turns. A finger that rested on the way to say what to change is speaking (Door.tsx), and stays that button's. */
 export function usePassTurn(over: string | null): void {
   useEffect(() => {
     if (!over) return;
-    let q: { el: Element; id: number; x: number; y: number } | null = null, taken = false;
-    const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) ?? (e.target.matches('.face') ? e.target : null) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY } : null; };
+    let q: { el: Element; id: number; x: number; y: number; till: number } | null = null, taken = false;
+    const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) ?? (e.target.matches('.face') ? e.target : null) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY, till: el.matches('.focus-say') ? e.timeStamp + HELD_MS : Infinity } : null; };
     const move = (e: PointerEvent): void => {
       if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) return;
-      const p = q; q = null; taken = true; passTurn(p.el, p.id, p.x, p.y);
+      const p = q; q = null; if (e.timeStamp > p.till) return; taken = true; passTurn(p.el, p.id, p.x, p.y);
     };
     const end = (): void => { q = null; }, click = (e: MouseEvent): void => { if (taken && e.detail) { taken = false; e.stopPropagation(); e.preventDefault(); } };
     addEventListener('pointerdown', down, true); addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('click', click, true);

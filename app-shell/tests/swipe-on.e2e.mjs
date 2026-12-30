@@ -48,14 +48,12 @@ try {
     const press = async (ms) => { await p.send('touchStart', [[195, 420]]); await p.b.waitForTimeout(ms); await p.send('touchEnd', []); await p.b.waitForTimeout(500); }, hand = p.b.locator('.focus-hand');
     await press(560); check(!(await p.held()), 'a finger lifted after 0.56 s is not in it'); await press(820); check(await p.held(), 'one that rested 0.8 s is');
     await hand.click(); await p.b.waitForTimeout(400); check(!(await p.held()), 'and the hand is the way out'); await hand.click(); await p.b.waitForTimeout(400); check(await p.held(), 'and in');
-  })(), (async () => {
+  })(), ...[['in its card', false, [[195, 420], [10, 420], [380, 560], [195, 640], [195, 710], [240, 800], [240, 836]], [[195, 40], [30, 40], [195, 150]]],
+    ['over the whole screen', true, [[195, 830], [6, 420], [384, 420]], [[195, 40], [30, 40], [270, 40], [320, 40], [195, 12]]]].map(async ([where, whole, low, high]) => {
     const p = await phone(), UP = { by: 240, ms: 128 }, DOWN = { by: -240, ms: 128 };
-    for (const [where, whole, low, high] of [['in its card', false, [[195, 420], [10, 420], [380, 560], [195, 640], [195, 710], [240, 800], [240, 836]], [[195, 40], [30, 40], [195, 150]]],
-      ['over the whole screen', true, [[195, 830], [6, 420], [384, 420]], [[195, 40], [30, 40], [300, 40], [195, 12]]]]) {
-      await p.open(whole); await p.on(UP, undefined, 'to the second'); const second = await p.here(); await p.shot(where.replaceAll(' ', '-'));
-      for (const at of low) { await p.on(UP, at, `${where}: a sweep up from ${at} goes on`); await p.on(DOWN, [195, 300], 'and back'); }
-      for (const at of high) { await p.on(DOWN, at, `${where}: a sweep down from ${at} goes back`); await p.on(UP, undefined, 'and on'); }
-      check(await p.here() === second && !(await p.held()), `${where}, a sweep turns from wherever it begins: ${[...low, ...high].map((x) => x.join()).join(' | ')}`);
-    }
-  })()]);
+    await p.open(whole); await p.on(UP, undefined, 'to the second'); const second = await p.here(); await p.shot(where.replaceAll(' ', '-'));
+    for (const at of low) { await p.on(UP, at, `${where}: a sweep up from ${at} goes on`); await p.on(DOWN, [195, 300], 'and back'); }
+    for (const at of high) { await p.on(DOWN, at, `${where}: a sweep down from ${at} goes back`); await p.on(UP, undefined, 'and on'); }
+    check(await p.here() === second && !(await p.held()), `${where}, a sweep turns from wherever it begins: ${[...low, ...high].map((x) => x.join()).join(' | ')}`);
+  })]);
 } finally { await t.done(); }
