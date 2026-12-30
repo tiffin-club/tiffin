@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 export const check = (ok, m) => { console.log((ok ? 'ok   ' : 'FAIL ') + m); if (!ok) throw new Error(m); };
 export const until = async (f, m, ms = 15_000) => { const t = Date.now(); for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw new Error('waited for: ' + m); await new Promise((r) => setTimeout(r, 150)); } };
-/** New, in the drawer: the curtain comes down with the AIs to give it to. */
+/** The AIs to connect: New, in the drawer. */
 export const agents = async (app) => { await app.locator('.menu').click(); await app.locator('.drawer[data-on]').waitFor(); await app.waitForTimeout(450); await app.locator('.drawer-new').click(); };
 export const work = (name, ground, ink) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${name}</title><style>@keyframes d{to{transform:translateX(24px)}}</style></head><body style="margin:0;height:100vh;display:grid;place-items:center;background:${ground};color:${ink};font:600 32px Georgia,serif"><div style="text-align:center"><svg width="180" height="120" viewBox="0 0 180 120" fill="currentColor" style="animation:d 3s ease-in-out infinite alternate"><path d="M20 70h140l-24 30H44z"/><path d="M88 10v54H40z" opacity=".8"/></svg><h1 style="font-size:32px;margin:24px 0 0">${name}</h1><button style="font:inherit;font-size:18px;margin-top:24px;padding:12px 20px;background:none;color:inherit;border:1px solid;border-radius:12px" onclick="this.textContent='Rowed'">Row</button></div></body></html>`;
 
