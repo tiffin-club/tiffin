@@ -441,12 +441,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/iphone
+          sparse-checkout: |
+            tools/iphone
+            app-shell/tests
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Playwright, the version the image holds WebKit for
-        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0
+        run: npm i --no-save --no-audit --no-fund playwright-core@1.63.0 playwright@1.63.0
       - name: Signed out on staging
         env:
           PRIVATE: pg_606b30667115366j18
@@ -457,6 +459,12 @@ jobs:
           cat signed-out/signed-out.txt
           { echo "### Signed out · staging"; echo '```'; grep -E '^(PASS|FAIL|SIGNED-OUT-CHECK)|^  - ' signed-out/signed-out.txt || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      # Signed in, and who is here not answered (web/src/whohere.ts): the app as staging gives it, its asking answered here.
+      - name: Signed in on staging, they stay in
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p signed-out/stays-in
+          AT=https://staging.tiffin.club ENGINE=webkit SHOTS=$PWD/signed-out/stays-in node app-shell/tests/stays-in.e2e.mjs 2>&1 | tee signed-out/stays-in.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

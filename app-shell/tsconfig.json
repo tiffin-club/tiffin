@@ -37,6 +37,7 @@
     "tests/sound-engine.test.ts",
     "tests/talkplace.test.ts",
     "tests/tongue-app.test.ts",
-    "tests/turn-setting.test.ts"
+    "tests/turn-setting.test.ts",
+    "tests/whohere.test.ts"
   ]
 }
