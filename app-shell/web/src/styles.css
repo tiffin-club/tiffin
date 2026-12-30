@@ -4312,3 +4312,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .good-up i { width: 40px; height: 5px; border-radius: var(--r-full); background: color-mix(in srgb, var(--t2) 60%, transparent); }
 @media (orientation: landscape) and (max-height: 500px) { .good { flex-direction: row; flex-wrap: wrap; align-content: center; } .good-pic { width: min(36vw, 56dvh); } .good-say { max-width: 40vw; } .good-up { position: absolute; bottom: var(--safe-bottom); left: calc(50% - 48px); } }
 @media (prefers-reduced-motion: reduce) { .good { animation: none; transition: none; } }
+/* ---- What each agent did (Agents.tsx): what it took in, what it made, what grew of that. ---- */
+.ag { display: flex; flex-direction: column; gap: 32px; }
+.ag-one { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ag-one h3 { display: flex; gap: 8px; margin: 0; font-size: var(--fs-3); font-weight: 500; }
+.ag-one h3 span { color: var(--t2); font-weight: 400; }
+.ag-in { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding-bottom: 8px; }
+.ag-from { width: 48px; height: 60px; border-radius: var(--r-s); }
+.ag-lib { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t2) 45%, transparent); font-size: var(--fs-2); color: var(--t1); text-decoration: none; }
+.ag-work { width: min(60%, 200px); aspect-ratio: 4 / 5; border-radius: var(--r-m); }
+.ag-title { font-size: var(--fs-3); font-weight: 500; text-align: center; }
+.ag-one .grown { width: 100%; }
