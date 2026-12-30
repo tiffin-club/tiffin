@@ -1,5 +1,6 @@
 import { groupsOf, madeFrom } from './copy.js';
 import { countsFor } from './counts.js';
+import { branchesOf, type Branch } from './line.js';
 import { HELD, LISTED } from './report.js';
 import { paidFor } from './terms.js';
 import { slidesFor } from './slides.js';
@@ -21,7 +22,7 @@ export async function madeByOf(db: D1Database, pageId: string): Promise<string |
   return who?.made_by ?? null;
 }
 
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Who paid for it. */ paid?: string; /** Its moving cover, where it has one (loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Who paid for it. */ paid?: string; /** Its moving cover, where it has one (loop.ts). */ loop?: string; pinned?: true; /** What it came of and what grew of it (line.ts branchesOf). */ branch?: Branch }[]; views: number; remixes: number; /** The person asking is this maker: their page shows its pins as switches. */ own?: true; /** How many people follow this maker, and whether the person asking is one (followOf). */ followers: number; following?: true }
 
 /** How many works a maker pins to the top of their page. */
 export const PINS = 3;
@@ -38,10 +39,10 @@ export async function makerOf(db: D1Database, pageId: string, place = '', since 
   const groups = await groupsOf(db, rows.map((r) => r.id)), ids = [...new Set([...groups.values()].flat())], [paid, slid] = await Promise.all([paidFor(db, groups), slidesFor(db, rows.map((r) => r.id))]);
   const viewed = async (): Promise<number> => ids.length
     ? ((await db.prepare(`SELECT COUNT(*) AS n FROM page_views WHERE page_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).first<{ n: number }>())?.n ?? 0) : 0;
-  const [views, remixes, followers, following] = await Promise.all([viewed(), madeFrom(db, ids).then((m) => [...m.values()].reduce((a, b) => a + b, 0)),
+  const [branches, views, remixes, followers, following] = await Promise.all([branchesOf(db, place, rows.map((r) => r.id), viewer ?? ''), viewed(), madeFrom(db, ids).then((m) => [...m.values()].reduce((a, b) => a + b, 0)),
     db.prepare('SELECT COUNT(*) AS n FROM follows WHERE maker_id = ?').bind(who.made_by).first<{ n: number }>().then((r) => r?.n ?? 0),
     viewer ? db.prepare('SELECT 1 FROM follows WHERE person_id = ? AND maker_id = ?').bind(viewer, who.made_by).first() : null]);
-  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.loop ? { loop: `/play/${r.id}/${LOOP_FILE}?v=${r.loop}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
+  return { name: person.name, picture: person.picture, pages: rows.map((r) => ({ id: r.id, title: r.title, color: r.color, ...(branches.has(r.id) ? { branch: branches.get(r.id)! } : {}), ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(r.loop ? { loop: `/play/${r.id}/${LOOP_FILE}?v=${r.loop}` } : {}), ...(r.pinned_at ? { pinned: true as const } : {}) })), views, remixes, followers, ...(following ? { following: true as const } : {}), ...(viewer && viewer === who.made_by ? { own: true as const } : {}) };
 }
 
 /**
@@ -83,7 +84,7 @@ export async function followedOf(db: D1Database, person: string, ids: string[]):
  * the one half of them or more give it, and its own on GitHub where they give it many: a repository of many fonts is none of them. One that
  * only pages outside the Lounge stand on is as one nobody named.
  */
-export interface Built { url: string; name: string; works: number; makers: { page: string; name: string; picture: string; works: number; likes: number; comments: number; /** The most loved of theirs. */ top: string[] }[]; pages: { id: string; title: string; color: string; subtitle?: string; cover?: string; paid?: string; likes: number; comments: number; tr: string; tiffin: string; maker?: { name: string; picture: string } }[] }
+export interface Built { url: string; name: string; works: number; makers: { page: string; name: string; picture: string; works: number; likes: number; comments: number; /** The most loved of theirs. */ top: string[] }[]; pages: { id: string; title: string; color: string; subtitle?: string; cover?: string; paid?: string; likes: number; comments: number; tr: string; tiffin: string; maker?: { name: string; picture: string }; branch?: Branch }[] }
 /** How many of its works are looked at, and how many are listed. */
 const LOOKED = 400, LISTS = 60;
 export async function builtWith(db: D1Database, url: string, place = '', since = 0, asker: string | null = null, now = Date.now()): Promise<Built> {
@@ -101,9 +102,9 @@ export async function builtWith(db: D1Database, url: string, place = '', since =
     makers.set(r.made_by, { page: r.id, name: r.maker, picture: r.picture ?? '', works: theirs.length, likes: sum('likes'), comments: sum('comments'), top: theirs.slice(0, 3).map((x) => x.id) });
   }
   const lead = loved.find((r) => r.theirs) ?? loved[0], listed = lead ? [lead, ...rows.filter((r) => r !== lead)].slice(0, LISTS) : [];
-  const [paid, slid] = await Promise.all([paidFor(db, new Map(listed.map((r) => [r.id, groups.get(r.id)!]))), slidesFor(db, listed.map((r) => r.id))]);
+  const [paid, slid, branches] = await Promise.all([paidFor(db, new Map(listed.map((r) => [r.id, groups.get(r.id)!]))), slidesFor(db, listed.map((r) => r.id)), branchesOf(db, place, listed.map((r) => r.id), asker ?? '')]);
   return { url, name: (times > 1 ? times * 2 >= rows.length : rows.length < 2) ? most : repoName(url), works: rows[0]?.works ?? 0, makers: [...makers.values()].sort((a, b) => b.works - a.works),
-    pages: listed.map((r) => ({ id: r.id, title: r.title, color: r.color, ...count(r.id), ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), tr: r.tr, tiffin: r.subject, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.maker ? { maker: { name: r.maker, picture: r.picture ?? '' } } : {}) })) };
+    pages: listed.map((r) => ({ id: r.id, title: r.title, color: r.color, ...count(r.id), ...(branches.has(r.id) ? { branch: branches.get(r.id)! } : {}), ...(slid.has(r.id) ? { slides: slid.get(r.id)! } : {}), tr: r.tr, tiffin: r.subject, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...(r.cover ? { cover: `/play/${r.id}/assets/${r.cover}` } : {}), ...(paid.has(r.id) ? { paid: paid.get(r.id)! } : {}), ...(r.maker ? { maker: { name: r.maker, picture: r.picture ?? '' } } : {}) })) };
 }
 
 /** How many works of the Lounge stand on each of these projects, in their order. */
