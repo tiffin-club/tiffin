@@ -123,6 +123,7 @@ import { broad } from './Deck.js';
 import { useLie } from './useLie.js';
 import { usePassTurn } from './useTwain.js';
 import { ahead } from './ahead.js';
+import { asker, whenBack, without } from './whohere.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
 import type { Source } from './SourceName.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
@@ -374,7 +375,8 @@ export function App(): JSX.Element {
   const [turns, setTurns] = useState<Talk[]>([{ step: 'hello' }]);
   // The curtain's language: the person's last words, or the phone's before they said any (talked.ts).
   const ko = talksKorean(turns.findLast((x) => x.answer)?.answer ?? '', navigator.language);
-  const [me, setMe] = useState<Me | null>(null);
+  /** Who is here (whohere.ts); null: not known yet, which is not nobody. `onWho` is what is done with an answer. */
+  const [me, setMe] = useState<Me | null>(null), onWho = useRef<(m: Me) => void>(() => undefined), [who] = useState(() => asker(api.me, (m) => onWho.current(m), () => setAsked(true)));
   // Living (living.ts): hermes.tiffin.club alone, for a person signed in. Elsewhere nothing of it is drawn, and nothing asked.
   const agents = Boolean(me?.agents && me.person);
   const living = useLiving(agents, tab === 'living' && !focus && !profile), lives = living.items !== null;
@@ -542,7 +544,7 @@ export function App(): JSX.Element {
   const wayBack = (m: { google: boolean; test: boolean }, id: string): Way | undefined => {
     const then = addressOf(id, 'page');
     if (m.google) return { href: '/auth/google/start?then=' + encodeURIComponent(then) };
-    if (m.test) return { onTap: () => { void api.testIn(then).then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); setCurtain('open'); }); } };
+    if (m.test) return { onTap: () => { void api.testIn(then).then(async () => { await who.anew(); setTurns([{ step: 'born' }]); setCurtain('open'); }); } };
     return undefined;
   };
   /** Out of a shut stage: the address names no page any more. */
@@ -552,7 +554,7 @@ export function App(): JSX.Element {
   const [fresh, setFresh] = useState(0);
   /** Pulled down (pull.ts): who waits for the lists to be in again. Meanwhile what is shown stands, also where they do not come. */
   const renewing = useRef<(() => void)[]>([]), pullsOn = useRef<Record<'lounge' | 'mine', { renew: () => boolean } | null>>({ lounge: null, mine: null });
-  const renewed = (): Promise<unknown> => Promise.race([Promise.all([new Promise<void>((r) => { renewing.current.push(r); setFresh((f) => f + 1); }), me?.person ? coversNow().then((c) => { if (c) setCovers(c); }) : undefined]), new Promise((r) => { setTimeout(r, 15_000); })]);
+  const renewed = (): Promise<unknown> => Promise.race([Promise.all([me ? undefined : who.now(), new Promise<void>((r) => { renewing.current.push(r); setFresh((f) => f + 1); }), me?.person ? coversNow().then((c) => { if (c) setCovers(c); }) : undefined]), new Promise((r) => { setTimeout(r, 15_000); })]);
   useEffect(() => {
     const was = served.current;
     if (!was || !me?.person) return;
@@ -659,7 +661,9 @@ export function App(): JSX.Element {
 
   // Where the curtain goes forward: the answer shown (if any), then the next step.
   const advance = (answer: string | undefined, go: string): void => setTurns((t) => [...t.map((x, i) => (i === t.length - 1 ? { ...x, answer } : x)), { step: go }]);
-  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (!open) return; if (step === 'hello' && (me?.google || me?.test)) signIn(); else setCurtain('open'); };
+  const begin = (step: string, open = true): void => { setTurns((t) => startOver(t, { step: stepOr(step, (x) => x in steps, Boolean(me?.person)) })); setOver(false); if (!open) return; if (step === 'hello' && !me) { void who.now().then((m) => { if (m && !m.person) beginNow.current(step); }); return; } if (step === 'hello' && (me?.google || me?.test)) signIn(); else setCurtain('open'); };
+  /** Pressed before it is known who is here: the sign-in comes only once it is known that nobody is. */
+  const beginNow = useRef(begin); beginNow.current = begin;
   /** Signing in has a screen of its own; where its code does not come (a lost connection), the curtain has the same button. */
   const signIn = (to?: string): void => { setCurtain('closed'); void bringSignIn().then((m) => setSigning({ Page: m.default, first: false, ...(to ? { to } : {}) }), () => setCurtain('open')); };
   /**
@@ -704,12 +708,12 @@ export function App(): JSX.Element {
       test: { lines: ['One moment.'] },
       born: {
         lines: [WORDS.born],
-        body: <Wheels onDone={async (b) => { const r = await api.age(b); setMe(await api.me()); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
+        body: <Wheels onDone={async (b) => { const r = await api.age(b); await who.anew(); advance(bornSaid(b), r.ok ? 'agree' : 'young'); }} onSkip={() => advance('Skip', 'agree')} />,
       },
       young: { lines: ['Accounts open at a later age where you are.', 'The pages are still yours to watch.'], choices: [{ label: 'Keep watching', kind: 'quiet', fold: true }] },
       agree: {
         lines: [],
-        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } setMe(await api.me()); if (currentLook() === 'dark') advance('Agreed', 'tone'); else joined(); }} />,
+        body: <Agree onAgree={async () => { const r = await api.join(false); if (!r.ok) { begin('hello'); return; } if (r.then) { location.assign(r.then); return; } await who.anew(); if (currentLook() === 'dark') advance('Agreed', 'tone'); else joined(); }} />,
       },
       // Its tone, chosen right after the yes: the curtain the person stands in changes as they tap. The light look has none to choose.
       tone: { lines: ['Which tone for your tiffin?'], body: <Tones />, choices: [{ label: 'Keep this', kind: 'solid', go: 'home' }] },
@@ -733,26 +737,28 @@ export function App(): JSX.Element {
   const [marksIn, setMarksIn] = useState(false);
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined).then(() => setMarksIn(true)); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
-  useEffect(() => {
-    if (!mayBeFirst && sharedPage === null) lists.start();
-    void api.me().then((m) => {
-      setMe(m);
-      if (mayBeFirst && nobodyIn(m)) { void bringSignIn().then((x) => { if (!lift.current?.gone()) setSigning({ Page: x.default, first: true }); }, () => settle.current()); return; }
-      settle.current();
-      if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
-      if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
-      // Back from Google and not let in yet; or let in since they asked, with the one step left.
-      if (m.asking && !m.person && (arrival.ask || m.asking.state === 'approved' && sharedPage === null)) { begin('hello', false); signIn(); return; }
-      if (arrival.error) { heldAsk(sessionStorage); notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
-      if (arrival.share) notify({ title: refusal(arrival.share) });
-      if (arrival.share && !m.person) { begin('hello', false); if (m.google || m.test) signIn(); else setCurtain('open'); return; }
-      if (m.person) begin('home', false);
-      if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
-      if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
-      if (stewardIn && STEWARD[stewardIn]) notify(STEWARD[stewardIn]!(ofIn!));
-      if (arrival.google && m.person) notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' });
-    }).catch(() => undefined).finally(() => setAsked(true));
-  }, []);
+  const arrivedAs = useRef(false);
+  onWho.current = (m) => {
+    setMe((was) => (JSON.stringify(was) === JSON.stringify(m) ? was : m)); setAsked(true);
+    // What brought them is seen to once, with the first answer.
+    if (arrivedAs.current) return;
+    arrivedAs.current = true;
+    if (mayBeFirst && nobodyIn(m)) { void bringSignIn().then((x) => { if (!lift.current?.gone()) setSigning({ Page: x.default, first: true }); }, () => settle.current()); return; }
+    settle.current();
+    if (arrival.young || m.age === 'no' && m.joining === null && arrival.join) { begin('young'); return; }
+    if ((arrival.join || m.joining) && !m.person) { begin(m.age === 'ok' ? 'agree' : 'born'); return; }
+    // Back from Google and not let in yet; or let in since they asked, with the one step left.
+    if (m.asking && !m.person && (arrival.ask || m.asking.state === 'approved' && sharedPage === null)) { begin('hello', false); signIn(); return; }
+    if (arrival.error) { heldAsk(sessionStorage); notify({ title: 'Google sign-in did not finish' }); begin('hello', false); return; }
+    if (arrival.share) notify({ title: refusal(arrival.share) });
+    if (arrival.share && !m.person) { begin('hello', false); if (m.google || m.test) signIn(); else setCurtain('open'); return; }
+    if (m.person) begin('home', false);
+    if (arrival.ok && m.person) notify({ title: 'Signed in', line: m.person.email });
+    if (arrival.chatgpt && m.person) notify(CHATGPT[arrival.chatgpt] ?? { title: 'ChatGPT did not connect' });
+    if (stewardIn && STEWARD[stewardIn]) notify(STEWARD[stewardIn]!(ofIn!));
+    if (arrival.google && m.person) notify(GOOGLE[arrival.google] ?? { title: 'Google did not connect' });
+  };
+  useEffect(() => { if (!mayBeFirst && sharedPage === null) lists.start(); void who.now(); const off = whenBack(who.back); return () => { off(); who.stop(); }; }, []);
   // No answer to who is here: the Lounge.
   useEffect(() => { if (asked && !me) settle.current(); }, [asked]);
 
@@ -827,7 +833,7 @@ export function App(): JSX.Element {
     if (typeof c === 'string') return;
     if (c.copy) { void navigator.clipboard?.writeText(c.copy).then(() => notify({ title: 'Copied' }), () => undefined); return; }
     if (c.href) { location.href = c.href; return; }
-    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { setMe(await api.me()); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
+    if (c.go === 'test') { advance(c.label, 'test'); void api.testIn().then(async () => { await who.anew(); setTurns((t) => [...t.slice(0, -1), { step: 'born' }]); }); return; }
     if (c.go === 'home') { joined(); return; }
     if (c.go) advance(c.label, c.go);
     else setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, answer: c.label } : x)));
@@ -1943,8 +1949,8 @@ export function App(): JSX.Element {
             {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
             <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links, played, marks]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree && !menu} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onChange={changeCover} onVersion={versionOfCover} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
-              rows={played.length || savedOnes.length ? ofOthers : undefined} begins={loaded && from ? (at) => <Begins at={at} lead={from} lounge={lounge} here={tab === 'mine'} onMake={makeFrom} onOpen={(line, id) => openReel(id, true, line)}>{played.length || savedOnes.length ? ofOthers : undefined}</Begins> : undefined}
-              empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
+              rows={played.length || savedOnes.length ? ofOthers : undefined} begins={loaded && me && from ? (at) => <Begins at={at} lead={from} lounge={lounge} here={tab === 'mine'} onMake={makeFrom} onOpen={(line, id) => openReel(id, true, line)}>{played.length || savedOnes.length ? ofOthers : undefined}</Begins> : undefined}
+              empty={loaded && me && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
           </div>
         </div>
         {/* Opened from any other list, the reel stands over that one: the same reel, along its works. */}
@@ -1967,7 +1973,7 @@ export function App(): JSX.Element {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
     {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} out={me && !me.person ? () => signIn(`/?of=${maker.replace('https://github.com/', '')}`) : undefined} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} {...ofWhom(maker)} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => setProfile(true)} />
+      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => { setProfile(true); if (!me) void who.now(); }} />
       <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
         onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
         onSettings={() => { setMenu(false); setProfile(true); }}
@@ -2079,10 +2085,10 @@ export function App(): JSX.Element {
       onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)) ?? mine.find((m) => !m.kept && !m.journal); if (own) { fromSet.current = own.id; setMaker(own.id); } else setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
       sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
-      onChanged={async () => setMe(await api.me())}
-      onLogout={() => { setProfile(false); void api.out().then(async () => { forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Signed out' }); }); }}
-      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(await api.me()); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
-      onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { setMe(await api.me()); setTurns([{ step: 'born' }]); }); }}
+      onChanged={async () => { await who.anew(); }}
+      onLogout={() => { setProfile(false); void api.out().then(() => { forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(without); void who.anew(); notify({ title: 'Signed out' }); }, () => notify({ title: 'That did not go through' })); }}
+      onDelete={() => { setProfile(false); void api.wipe().then(async (r) => { if (r.error) { notify({ title: 'A page of yours is under review' }); return; } forgetKept(); forgetDrafts(); forgetPlayed(); void forgetGiven(); setMe(without); void who.anew(); notify({ title: 'Your data is deleted' }); }, () => notify({ title: 'That did not go through' })); }}
+      onTest={() => { setProfile(false); setTurns([{ step: 'test' }]); setCurtain('open'); void api.testIn().then(async () => { await who.anew(); setTurns([{ step: 'born' }]); }); }}
       onSay={(title) => notify({ title })} onMay={() => turner.current?.phone.recheck()} />}
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}

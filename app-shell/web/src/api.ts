@@ -13,6 +13,7 @@ import type { LivingAnswer, Moved } from './living.js';
 import type { Kept } from './stage-talk.js';
 /** What the app asks the worker for. */
 import { WIN, type Heard } from './talked.js';
+import { saysWho } from './whohere.js';
 /** One change to a page as it was told, version or not (src/page/changes.ts ChangeRow). */
 export type PageChange = { id: number; at: number; by: string; via: 'publish' | 'update' | 'data' | 'pipe' | 'restore' | 'system'; version: number | null; data_sha: string | null; line: string };
 /** One change to a page (src/page/bundle.ts History). */
@@ -232,7 +233,8 @@ export const api = {
   },
   /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
   publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
-  me: async (): Promise<Me> => (await sure('/api/me')).json() as Promise<Me>,
+  /** Thrown where it was not said, never answered as nobody (whohere.ts). */
+  me: async (): Promise<Me> => { const r = await sure('/api/me'), m: unknown = r.ok ? await r.json().catch(() => null) : null; if (!saysWho(m)) throw new Error('me ' + r.status); return m; },
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),

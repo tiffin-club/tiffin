@@ -104,6 +104,11 @@ jobs:
         if: ${{ !cancelled() }}
       - run: node tests/link.e2e.mjs
         if: ${{ !cancelled() }}
+      # Not told who is here is never taken for nobody (web/src/whohere.ts); in the iPhone's engine too.
+      - run: node tests/stays-in.e2e.mjs
+        if: ${{ !cancelled() }}
+      - run: npx playwright install --with-deps webkit && ENGINE=webkit node tests/stays-in.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node tests/carried.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node tests/open-host.e2e.mjs

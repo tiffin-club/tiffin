@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 describe('the feeds are asked once', () => {
   const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
   it('waits for who is here, answered or failed', () => {
-    expect(app).toMatch(/\.catch\(\(\) => undefined\)\.finally\(\(\) => setAsked\(true\)\);/);
+    expect(app).toMatch(/asker\(api\.me, \(m\) => onWho\.current\(m\), \(\) => setAsked\(true\)\)/);
+    expect(app).toMatch(/onWho\.current = \(m\) => \{\n    setMe\(.*\); setAsked\(true\);/);
     expect(app).toMatch(/if \(!landed \|\| !asked\) return;/);
   });
   it('asks Mine only for someone signed in', () => {
