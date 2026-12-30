@@ -523,7 +523,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .focus-hand[data-calls] i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px currentColor; opacity: 0; pointer-events: none; animation: hand-calls 900ms var(--ease) 2; }
 @keyframes hand-calls { 0% { opacity: 0; scale: 1; } 35% { opacity: .9; } 100% { opacity: 0; scale: 1.28; } }
 @media (prefers-reduced-motion: reduce) { .focus-hand[data-calls] i::after { animation: none; opacity: .9; } }
-.app:is([data-reel], [data-view]) :is(.held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
+.app:is([data-reel], [data-view]) :is(.face, .held, .focus-say, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
 /* A like, where the finger was. */
 .like-here { --heart: #fff; position: absolute; z-index: 12; width: 72px; height: 72px; margin: -36px; color: #fff; pointer-events: none; animation: like-here 800ms var(--ease) both; filter: drop-shadow(0 2px 12px rgb(0 0 0 / .3)); }
 .app[data-lie='1'] .like-here { rotate: 90deg; }

@@ -63,7 +63,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    It is one page all the way (owner 12-28, `lent.ts`): the card, the reel, the whole screen, the hands and the grid again show the same frame, never loaded again, so what it plays goes on.
    Where works turn as paper, a cube or a fade, with reduced motion, and for a work of slides, the reel loads its own.
    **Go deeper: Focus.** The hand is the way in, one press. A tap on a work that is only watched does nothing to it: its name comes, and the hand answers where it stands (a ring, twice).
-   A finger that rests on the work is the same as the hand, as a shortcut: after 500 ms the hand lights, and the work is touched as the finger lifts; moving first only turns. The work never bends, sinks
+   A finger that rests on the work is the same as the hand, as a shortcut: after 700 ms the hand lights, and the work is touched as the finger lifts; moving first only turns. The work never bends, sinks
    or blurs for a press, and no button goes (`shield.ts`). The very page that played goes on, now touched.
 **Where the buttons stand** (owner 12-27, 12-30; over every earlier word here on `✕`, `⋯` and the foot; `web/src/rowed.ts`): off the work. Over the whole screen, in the reel and in B, nothing of the
 app's lies on a work and every touch on the work is its own. The buttons stand in **one thin row over it**, on the app's own ground whatever plays (4 + 48 + 8 px under the device's own edge; 56 px ones from 1200 px): three things in it, Back at the left,

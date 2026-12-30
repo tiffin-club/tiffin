@@ -10,9 +10,9 @@ const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, impo
 const css = read('styles.css'), reel = read('Reel.tsx');
 
 describe('what a press comes to', () => {
-  it('as long as the phone\'s own long press, past a finger that only rests before it turns the page', () => {
-    expect(HOLD_MS).toBe(500);
-    expect(pressOf(499, 0, false)).toBe('hold'); expect(pressOf(500, 0, false)).toBe('focus');
+  it('longer than a finger only rests before it turns the page', () => {
+    expect(HOLD_MS).toBe(700);
+    expect(pressOf(699, 0, false)).toBe('hold'); expect(pressOf(700, 0, false)).toBe('focus');
   });
   it('a release before that is a tap; a finger that travels is a scroll, however long it had rested', () => {
     expect(pressOf(120, 2, true)).toBe('menu'); expect(pressOf(380, 4, true)).toBe('menu');
