@@ -1,4 +1,4 @@
-import { askOf } from '../src/ask/asks.js';
+import { askOf, takeAsk } from '../src/ask/asks.js';
 import type { AgentRecord } from '../src/page/agents.js';
 import type { LineNode } from '../src/page/line.js';
 import { createHash } from 'node:crypto';
@@ -75,7 +75,20 @@ describe('an agent\'s record', () => {
     expect(offer!.asked).toBeUndefined();
     expect('ask' in (await askOf(w.env as never, 'p1', a, 'Bring it in', null, null, null, offer!.id))).toBe(true);
     expect((await of(w, 'p1'))[0]!.theirs[0]!.asked).toBe(true);
+    // Their AI takes it: told it is their own page to change, with the other work put to it.
+    const id = (await w.env.DB.prepare('SELECT id FROM asks').first<{ id: string }>())!.id;
+    expect(await takeAsk(w.env as never, 'p1', 'Claude', id)).toMatchObject({ own: true, page: a, with: { own: false } });
+    await w.env.DB.prepare("UPDATE asks SET state = 'done', made_id = page_id, made_version = 2 WHERE id = ?").bind(id).run();
+    expect((await of(w, 'p1'))[0]!.theirs[0]).toMatchObject({ brought: true });
     expect((await of(w, 'p2'))[0]!.theirs).toEqual([]);
+  });
+
+  it('has every work it counts to open: the latest and the rest', async () => {
+    const w = await world();
+    await w.make('p1', 'One'); await w.make('p1', 'Two'); await w.make('p1', 'Three');
+    const [r] = await of(w, 'p1');
+    expect([r!.n, r!.rest.length]).toEqual([3, 2]);
+    expect(new Set([r!.work.id, ...r!.rest.map((x) => x.id)]).size).toBe(3);
   });
 
   it('is nothing for someone whose agents have made nothing', async () => {

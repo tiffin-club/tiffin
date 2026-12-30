@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
+/** As many as a work's line opens (LINE_WORKS, src/page/line.ts): past that no number is said. */
+const LINE_SHOWS = 24;
 import type { Branch, Twig } from './api.js';
 import { Who } from './Beside.js';
 
@@ -24,7 +26,7 @@ export function Grown({ of, branch, still, onPlay, onAll }: { /** The work above
       {k.next && <button className="grown-next tap" type="button" tabIndex={tab} aria-label={playOf(k.next)} style={bg(k.next)} onClick={() => onPlay(drawn, k.next!.id)} />}
       <span className="grown-by"><Who name={k.maker} picture={k.face ?? ''} /><b>{k.maker}</b></span>
     </li>)}</ul>
-    {more > 0 && <button className="grown-all tap" type="button" tabIndex={tab} onClick={onAll}>{more} more</button>}
+    {more > 0 && <button className="grown-all tap" type="button" tabIndex={tab} onClick={onAll}>{branch.n < LINE_SHOWS ? `${more} more` : 'More'}</button>}
   </section>;
 }
 

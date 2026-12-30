@@ -2122,7 +2122,7 @@ export function App(): JSX.Element {
       onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
       onToMine={(tab === 'lounge' || shows) && inLounge && page.id.startsWith('pg_') ? (hidden) => takeAway(page, 'mine', hidden) : undefined}
       onDelete={page.id.startsWith('pg_') ? () => takeAway(page, 'trash') : undefined} />}
-    {profile && me && <Profile onPlayed={(ids, id) => { setProfile(false); playGrown(ids, id); }} me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
+    {profile && me && <Profile onPlayed={(ids, id) => { setProfile(false); playGrown(ids, id); }} onLined={(id) => { const at = mine.find((x) => x.id === id) ?? lounge.find((x) => x.id === id); setProfile(false); if (at) lineUnder(at); else playGrown([id], id); }} me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
