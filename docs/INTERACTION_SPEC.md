@@ -220,6 +220,9 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
 ## 3. Drag and motion
 
 - **1:1 tracking**: a sheet, card or page follows the finger, and settles with the speed it was let go at.
+- **A field in a sheet rests on the keys**, from the first frame they rise to the last they fall, in a browser tab (the window stays, and the page may be
+  carried up) and in a Home Screen app (the visible area is said to be smaller first, and the window shrinks after with nothing said again): the sheet is
+  read on every frame while they come or go (`withkeys.ts`). Held by `tests/comment-keys.e2e.mjs`.
 - **Sheet release** (Vaul's numbers): it closes when let go faster than 0.4 px/ms toward closed, or past 25 % of its
   height; a drag that starts within 100 ms of the sheet's own scroll scrolls, never drags. It comes up, goes back
   and leaves on one spring that does not go over (`motion.ts` `SPRINGS.sheet`, 640 ms), on from the speed of the hand; caught on
