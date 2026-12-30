@@ -34,8 +34,9 @@ describe('what is news', () => {
     expect(newsOf(ask({ by: { name: 'Ana', picture: '' }, said: 'Snow falls' }))).toEqual({ kind: 'made', say: 'Ana made one from yours', said: 'Snow falls' });
     expect(newsOf(ask({ app: 'claude', said: 'It rains' }))).toEqual({ kind: 'changed', say: 'Claude changed it', said: 'It rains' });
     expect(newsOf(ask({ app: 'claude' }))?.said).toBe('Rain, not snow');
-    expect(newsOf(ask({ app: 'claude', state: 'taken', asking: { said: 'How hard?', answers: [], at: 2 } }))).toEqual({ kind: 'asks', say: 'Claude asks', said: 'How hard?' });
-    expect(newsOf(ask({ app: 'claude', state: 'failed', said: 'It is too large' }))).toEqual({ kind: 'asks', say: 'Claude stopped', said: 'It is too large' });
+    // A question and a stop are not brought on the cloth: it brings good news only.
+    expect(newsOf(ask({ app: 'claude', state: 'taken', asking: { said: 'How hard?', answers: [], at: 2 } }))).toBeNull();
+    expect(newsOf(ask({ app: 'claude', state: 'failed', said: 'It is too large' }))).toBeNull();
   });
   it('is not one still being made, one stopped by hand, or a like', () => {
     expect([newsOf(ask({ state: 'waiting' })), newsOf(ask({ state: 'taken' })), newsOf(ask({ state: 'stopped' })), newsOf(ask({ to: { name: 'Ben', shown: 1, liked: true } }))]).toEqual([null, null, null, null]);
