@@ -12,7 +12,7 @@ import { DeckFace } from './Deck.js';
 import { InPlace, useNear } from './InPlace.js';
 import { Sound } from './Sound.js';
 import { drifts, endLent, follow, lend, lentNow, onLent } from './lent.js';
-import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
+import { drawnIn, nearOf, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { GL } from './glass.js';
 import { isRowed, rowHigh } from './rowed.js';
 import { deviceInsets } from './stage.js';
@@ -88,6 +88,8 @@ export const Strip = forwardRef<HTMLDivElement, {
   const [count, setCount] = useState(FEW), shown = magazines.slice(0, count);
   /** How far each work is from playing, by its key; the first plays until the rows have been measured. */
   const [stages, setStages] = useState<ReadonlyMap<string, number> | null>(null);
+  /** How many have their picture asked for: those in sight and a screen on, and never fewer again. */
+  const [near, setNear] = useState(1);
   const pictures = (): HTMLElement[] => [...(box.current?.querySelectorAll<HTMLElement>('.slot') ?? [])];
   /** Laid out, not as it is seen: the face may still be turning with the cube. */
   const spots = (): Spot[] => pictures().map((e) => ({ top: e.offsetTop, height: e.offsetHeight }));
@@ -121,7 +123,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const next = new Map([...stagesOf(rows, r)].map(([i, far]) => [now.current[i]!.key, far] as const));
     setStages((was) => (was && was.size === next.size && [...next].every(([k, v]) => was.get(k) === v) ? was : next));
   };
-  const grow = (): void => { const el = box.current; if (el && el.clientHeight && el.scrollHeight - el.scrollTop - el.clientHeight * 2 < 0) setCount((c) => (c < magazines.length ? c + MORE : c)); };
+  const grow = (): void => { const el = box.current; if (el?.clientHeight) { const n = nearOf(spots(), el.scrollTop + el.clientHeight * 2); setNear((was) => Math.max(was, n)); } if (el && el.clientHeight && el.scrollHeight - el.scrollTop - el.clientHeight * 2 < 0) setCount((c) => (c < magazines.length ? c + MORE : c)); };
   useLayoutEffect(() => { place(); rest(); grow(); }, [keys, magazines.length]);
   useEffect(() => {
     const el = box.current; if (!el) return;
@@ -131,7 +133,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const bar = el.closest('.app')?.querySelector<HTMLElement>('.header:not([data-rides])'); let up = -1;
     const head = (): void => { const y = Math.min(200, Math.max(0, el.scrollTop)); if (y !== up) bar?.style.setProperty('--lounge-y', `${-(up = y)}px`); };
     head();
-    const scrolled = (): void => { head(); grow(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
+    const scrolled = (): void => { grow(); head(); clearTimeout(t); t = window.setTimeout(rest, RESTS_MS); };
     el.addEventListener('scroll', scrolled, { passive: true });
     const ro = new ResizeObserver(() => { place(); rest(); grow(); }); ro.observe(el);
     return () => { clearTimeout(t); bar?.style.removeProperty('--lounge-y'); el.removeEventListener('scroll', scrolled); ro.disconnect(); };
@@ -188,7 +190,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const far = stages ? stages.get(m.key) ?? 2 : i ? 2 : 0;
     const run = runIn(m.chapters), nth = run.findIndex((c) => c.id === p.id), next = run.length ? [2, 1].map((n) => run[nth + n] ?? run[nth - n]).flatMap((c, i) => (c ? [{ c, n: 2 - i }] : [])) : [], name = run.length ? p.tiffin : p.title;
     const slot = <div className="slot" data-lead={i === 0 ? '' : undefined} data-breath={breath ? '' : undefined} data-bare={p.cover ? undefined : ''} data-shot={isShot(p.cover) ? '' : undefined} style={{ '--tint': p.color } as CSSProperties}>
-      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p)}
+      <button className="card tap" type="button" tabIndex={quiet ? -1 : undefined} data-page={p.id} data-news={lit ? '' : undefined} aria-label={lit ? `${p.title}, played since you last looked` : p.title} style={cardLook(p, i < near)}
         onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!, onView); }}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
       {i === 0 && <button className="lead-play" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`Play ${p.title}`} ref={pressed} onClick={(e) => { gives(m, e.currentTarget.parentElement!); open(m.key, e.currentTarget.parentElement!); }}><LeadPlay />Play</button>}
       {!p.slides && <Staged.Provider value={over ? (lent?.key === m.key ? lent.far : AWAY) : far}><InPlace p={p} quiet={quiet} upTo={upTo} onNear={said} onStage={onStage} lends={lent?.key === m.key} onTone={lent?.key === m.key ? reeling.onTone : undefined} onFace={reeling.onFace} voice /></Staged.Provider>}

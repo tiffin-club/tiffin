@@ -65,7 +65,7 @@ describe('signals follow the person', () => {
   });
   it('is asked before the Lounge picks its first work, and sent a moment after it changes', () => {
     const app = read('../web/src/App.tsx');
-    expect(app).toMatch(/me\?\.person \? api\.signals\(\) : Promise\.resolve\(null\)/);
+    expect(app).toMatch(/me\?\.person \? was\?\.signals \?\? api\.signals\(\) : Promise\.resolve\(null\)/);
     expect(app).toMatch(/localStorage\.setItem\(READ, JSON\.stringify\(readOfSigs\([\s\S]*?readThen\.current = readOf\(localStorage\.getItem\(READ\)\)/);
     expect(app).toMatch(/const list = unsent\(sigs, was\);[\s\S]*?api\.sendSignals\(list\)/);
     expect(read('../src/app.ts')).toMatch(/\(await signals\(request, env\)\)/);

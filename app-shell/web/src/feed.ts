@@ -18,6 +18,9 @@ export function rowsOf(spots: readonly Spot[]): number[][] {
 /** Which work of a row plays: each row's is one further along than the last, so every column has its turn. */
 export const leadOf = (rows: readonly (readonly number[])[], r: number): number | undefined => { const row = rows[r]; return row?.[r % row.length]; };
 
+/** How many of the works, from the first, stand above `to`: their pictures are asked for, and those further down only as they are come to. */
+export const nearOf = (spots: readonly Spot[], to: number): number => { const i = spots.findIndex((s) => s.top >= to); return i < 0 ? spots.length : i; };
+
 /** How much of a work must be in sight for it to be the one that plays. */
 const IN_SIGHT = .6;
 

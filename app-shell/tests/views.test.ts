@@ -5,6 +5,7 @@ import { linkKey } from '../src/page/link.js';
 import { stores } from '../src/store/routes.js';
 import { keepViews, type ViewMsg } from '../src/page/views.js';
 import worker from '../src/worker.js';
+import { counted } from './rounds.js';
 import { d1 } from './d1.js';
 
 /*
@@ -205,18 +206,6 @@ describe('views wait in a queue and are written together', () => {
 });
 
 describe('a page and its Details are asked for in few rounds', () => {
-  /** `db`, counting how many times it was waited for one after another: what is asked together is one round. */
-  const counted = (db: D1Database) => {
-    let rounds = 0, open: Promise<void> | null = null;
-    const turn = (): Promise<void> => open ??= new Promise((r) => { setTimeout(() => { rounds++; open = null; r(); }, 8); });
-    const slow = (x: object): object => new Proxy(x, { get: (t, k) => {
-      const f = (t as Record<PropertyKey, unknown>)[k];
-      if (typeof f !== 'function') return f;
-      if (k === 'prepare' || k === 'bind') return (...a: unknown[]) => slow(f.apply(t, a) as object);
-      return async (...a: unknown[]) => { await turn(); return f.apply(t, a); };
-    } });
-    return { db: slow(db) as D1Database, of: async (work: () => Promise<Response>) => { rounds = 0; const r = await work(); expect(r.status).toBe(200); return rounds; } };
-  };
   it('for its owner and for someone with its link, remixed or not', async () => {
     const w = await world(), k = await linkKey(w.env, w.id, 1), [made] = await publishPage(w.env, (w.raw.prepare('SELECT made_by AS m FROM pages').get() as { m: string }).m, { subject: 'Banff', title: 'After it', html: HTML.replace('Banff', 'Later') });
     const later = (made as { id: string }).id;

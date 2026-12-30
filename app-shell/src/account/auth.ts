@@ -150,8 +150,12 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
   const minted = had ? [] : [bake(DEV, device, 365 * 86_400)];
 
   if (path === '/api/me' && request.method === 'GET') {
-    const person = await personOf(request, db);
-    const more = person && await db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>();
+    // The app waits for this before anything else, so it goes in two rounds: who it is, and then all that is said of them at once.
+    const [person, age] = await Promise.all([personOf(request, db), ageOf(db, device)]);
+    const [more, stays, spins, waits] = person ? await Promise.all([
+      db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>(),
+      byItselfOn(env) ? onlyMe(db, person.id) : null, spinsBy(db, person.id), changesWait(db, person.id),
+    ]) : [null, null, null, null];
     const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device), asking = person || joining || !isTwin(env) ? null : await askingOf(db, had);
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
@@ -162,17 +166,17 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       ...(asking ? { asking: { email: asking.email, state: asking.state } } : {}),
       // Somebody with no account may have a version made here, by a line to an AI of theirs (src/carried/carried.ts).
       ...(!person && visitsOn(env) ? { visits: true } : {}),
-      age: await ageOf(db, device), google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
+      age, google: googleOn(env), test: testLoginOn(env), ...(env.HOUSE_TURN ? { houseTurn: env.HOUSE_TURN } : {}),
       // A new account brings an agent before it goes on (owner 2026-12-27, web/src/OneAgent.tsx); the test sign-in's does not.
       ...(more && more.agent_at === null && !person!.email.endsWith('@' + TEST_DOMAIN) ? { needsAgent: true } : {}),
       // The agent version (owner 2026-12-21): Hermes and what only agents use are shown where this is true.
       ...(env.PLACE === 'hermes' ? { agents: true } : {}),
       // Whether this person's works stay in Mine; there only where works go to the Lounge by themselves (src/page/byitself.ts).
-      ...(person && byItselfOn(env) ? { onlyMe: await onlyMe(db, person.id) } : {}),
+      ...(person && byItselfOn(env) ? { onlyMe: stays! } : {}),
       // Whether their new works open to spin-offs in the Lounge (src/page/door.ts).
-      ...(person ? { spins: await spinsBy(db, person.id) } : {}),
+      ...(person ? { spins: spins! } : {}),
       // Whether a change an app sends to a work of theirs waits for their yes (src/page/confirm.ts).
-      ...(person ? { changesWait: await changesWait(db, person.id) } : {}),
+      ...(person ? { changesWait: waits! } : {}),
     }, 200, minted);
   }
 

@@ -41,8 +41,8 @@ const darkPhone = (): boolean => (globalThis as { matchMedia?: (q: string) => { 
 export const shotFor = (cover: string, dark = darkPhone()): string => (dark ? cover.replace(/\/tiffin-front\.jpg(?=\?|$)/, '/tiffin-front-dark.jpg') : cover);
 
 /** A card's look: its page's picture where it has one, else the page's tint. How the picture lies in the card is the card's own (styles.css `.card`). */
-export function cardLook(p: { color: string; cover?: string }): CSSProperties {
-  return p.cover
+export function cardLook(p: { color: string; cover?: string }, /** Its picture may be asked for: it is seen, or about to be. */ near = true): CSSProperties {
+  return p.cover && near
     ? { '--tint': p.color, backgroundImage: `url("${shotFor(p.cover)}")` } as CSSProperties
     : { '--tint': p.color } as CSSProperties;
 }

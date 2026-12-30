@@ -121,6 +121,7 @@ import { Paid } from './Paid.js';
 import { broad } from './Deck.js';
 import { useLie } from './useLie.js';
 import { usePassTurn } from './useTwain.js';
+import { ahead } from './ahead.js';
 import { isTwice, type Press as Tapped } from './gestures.js';
 import type { Source } from './SourceName.js';
 import { Over, shownBefore, Tell, Was, type Came } from './Came.js';
@@ -195,6 +196,8 @@ const linkHeld = (): string | null => { try { const h = JSON.parse(sessionStorag
 /** Signing in (opening/SignIn.tsx) is code of its own, brought only to someone who is not signed in. */
 const bringSignIn = (): Promise<typeof import('./opening/SignIn.js')> => import('./opening/SignIn.js'), bringReach = (): Promise<typeof import('./opening/Reach.js')> => import('./opening/Reach.js');
 /** This may be a first look at tiffin (opening/when.ts): the mark waits to hear who is here, and the sign-in is brought meanwhile. */
+/** The lists the app opens on. */
+const lists = ahead(() => { const all = { mine: feed('mine'), lounge: feed('lounge'), signals: api.signals() }; for (const p of Object.values(all)) void p.catch(() => undefined); return all; });
 const mayBeFirst = mayGreet({ kept: keptOf(localStorage.getItem(LOUNGE)).length > 0 || localStorage.getItem(GREETED) !== null, link: sharedPage !== null || stoodAt !== null || ofIn !== null, errand: toAgents || linkHeld() !== null, back: Object.values(arrival).some(Boolean) });
 if (mayBeFirst) void bringSignIn().catch(() => undefined);
 
@@ -560,12 +563,12 @@ export function App(): JSX.Element {
   useEffect(() => { if (!kind) return; let on = true; void feed('lounge', kind).then((ps) => { if (!on) return; further.current = [...new Map([...further.current, ...ps].map((p) => [p.id, p])).values()]; setLounge(withPast); }, () => undefined); return () => { on = false; }; }, [kind]);
   /** The feed has answered once; the first work on screen now. */
   const answered = useRef(false), featuredNow = useRef<string | undefined>(undefined);
-  // The feeds wait for who is here (P1-12, audit 12-21): asked before, they were asked again once /api/me answered.
+  // The feeds are shown once it is known who is here, and are asked for with that, once (P1-12, audit 12-21): they are the same person's by their session.
   const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (!landed || !asked) return;
-    let on = true;
-    void Promise.all([me?.person ? feed('mine').catch(() => null) : Promise.resolve([]), feed('lounge').catch(() => null), me?.person ? api.signals() : Promise.resolve(null)]).then(async ([m, l, g]) => {
+    let on = true; const was = lists.take();
+    void Promise.all([me?.person ? (was?.mine ?? feed('mine')).catch(() => null) : Promise.resolve([]), (was?.lounge ?? feed('lounge')).catch(() => null), me?.person ? was?.signals ?? api.signals() : Promise.resolve(null)]).then(async ([m, l, g]) => {
       if (!on) return;
       // The feed brings the newest of the Lounge: an older one the address names is asked for by itself, and stood on.
       if (l && !named.current && namesPage(stoodAt) && stay.current === stoodAt && ![...l, ...m ?? []].some((p) => p.id === stoodAt)) {
@@ -728,6 +731,7 @@ export function App(): JSX.Element {
   useEffect(() => { if (me?.person) void api.marks().then(setMarks, () => undefined).then(() => setMarksIn(true)); else setMarks({ like: [], favorite: [], report: [] }); }, [me?.person?.email]);
 
   useEffect(() => {
+    if (!mayBeFirst && sharedPage === null) lists.start();
     void api.me().then((m) => {
       setMe(m);
       if (mayBeFirst && nobodyIn(m)) { void bringSignIn().then((x) => { if (!lift.current?.gone()) setSigning({ Page: x.default, first: true }); }, () => settle.current()); return; }
