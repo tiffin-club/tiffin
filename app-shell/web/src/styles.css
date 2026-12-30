@@ -4104,6 +4104,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-house { width: 44px; height: 44px; margin: 16px 16px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
 .drawer-house svg { width: 22px; height: 22px; }
 .drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 92%, transparent) 56%); -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+/* On a short screen the names run under New: there the foot is solid paper behind its buttons. */
+@media (max-height: 500px) { .drawer-foot { padding-top: 16px; background: linear-gradient(transparent, var(--paper) 20%); } }
 .drawer-foot > * { pointer-events: auto; }
 .drawer-new { height: 52px; padding: 0 24px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: var(--t1); color: var(--deep); }
 .drawer-tools { display: flex; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
@@ -4181,6 +4183,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Swept from one of them, the row is (Pages.tsx Edge). */
 .app[data-row][data-focus] :is(.held, .focus-say) { touch-action: none; }
 .app[data-row] .focus-turn { top: var(--head-y); right: calc(var(--rim) + var(--cell) + 8px); }
+/* A work laid across the window has no free edge: the ways to the next one and the last stand in the row, not over the work. */
+@media (hover: hover) { .app[data-row] .reel-ways { top: var(--head-y); right: calc(var(--rim) + 2 * (var(--cell) + 8px)); display: flex; width: auto; height: var(--cell); }
+  .app[data-row] .reel-ways button { width: var(--cell); height: var(--cell); } }
 /* At its sides, drawn down: Turn between Sound and More, on neither. */
 @media (min-width: 900px) and (max-width: 1199px) { .app[data-small]:not([data-back]) .focus-turn { translate: 56px 0; } .app[data-small]:not([data-back]) .focus-turn ~ .focus-sound { translate: 82px 0; } }
 /* Opened by its link the work is alone, and the row over it has the way back from the first: it is never an empty band. */
