@@ -13,7 +13,7 @@ const TOP = 96, GAP = 48, UNDER = 300;
 export interface BenchAt { /** The window's height, by which its words and spaces grow. */ v: number; m: number; w: number; h: number; /** The shelf: how wide, how many hands across, and how many small ones. */ shelf: number; hands: number; small: number }
 export function benchOf(W: number, H: number, /** The only one there is: the bench is all. */ lone = false): BenchAt {
   const v = Math.max(.72, Math.min(1.2, H / 900)), m = Math.round(Math.max(40, (W - 1840) / 2)), least = Math.round(420 * v);
-  const h = Math.min(H - Math.round(TOP + UNDER * v), Math.round((W - 2 * m - GAP - least) / 1.6)), w = lone ? W - 2 * m : Math.round(h * 1.6), shelf = lone ? least : W - 2 * m - GAP - w;
+  const h = Math.min(H - Math.round(TOP + UNDER * v), Math.round((W - 2 * m - GAP - least) / 1.6)), w = Math.round(h * 1.6), shelf = lone ? least : W - 2 * m - GAP - w;
   const hands = Math.max(3, Math.floor((shelf + 16) / (168 * v + 16)));
   return { v, m, w, h, shelf, hands, small: Math.round(hands * 5 / 3) };
 }
