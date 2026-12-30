@@ -6,12 +6,14 @@ compatibility_date = "2025-11-01"
 workers_dev = false
 preview_urls = false
 
-# The app page, built from web/ by Vite (npm run build). The worker runs first on every request, so a twin's noindex
-# covers the static files too.
+# The app page, built from web/ by Vite (npm run build). A file of it goes out from the edge without the Worker, with the headers
+# web/public/_headers gives it, the ones src/app.ts `asset` gives; what is no file is the Worker's. It runs first for the files it has a word in: the
+# app's page, whatever is asked of a stylesheet of type, and what is kept by more than its path. Named here and never by what is left out ("!/assets/*"):
+# a file that is not there would be answered without the Worker too, and kept for a year as missing. A new file in web/public goes in one list or the other.
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-run_worker_first = true
+run_worker_first = ["/", "/index.html", "/tv", "/tv.html", "/tv/*", "/look.js", "/sounds/*", "/exemplars/*", "/assets/fonts/*.css"]
 
 # Production: app.tiffin.club on tiffin's own data (never Campsite's), kept in the eastern United States. Secrets as staging's, less
 # STAGING_PASS: the test sign-in is off. Released only by promoting a commit that passed on staging (release.yml), and only where

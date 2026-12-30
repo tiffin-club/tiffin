@@ -105,11 +105,16 @@ type Told = RunMsg | BeatMsg | DropMsg | LookMsg | GoMsg | ViewMsg | WordsMsg | 
 /** What the worker is given. Production sets none of the staging names. */
 export interface Env extends GateEnv, BellEnv, AccountEnv, TalkEnv, RunsEnv, MeterEnv, HearEnv, SquirrelEnv, LegalEnv, EngineEnv, StewardEnv, MembershipEnv, PolarEnv { /** 'on' where a request is carried with nobody signed in (src/carried/visit.ts). */ VISITS?: string; /** The host where an AI makes with nobody signed in (src/carried/open.ts). */ OPEN_HOST?: string; /** The translations queue (src/tongue/keep.ts). */ WORDS?: Queue<WordsMsg | FrontMsg>; /** The tools a place adds to the connector's own (src/connector/more.ts). */ MORE?: readonly MoreTools[]; VIEWS?: Queue<ViewMsg>; APP_ORIGIN?: string; DB?: D1Database; R2?: R2Bucket; ASSETS: Fetcher; /** The commit deployed, set by the release (.github/workflows/release.yml). */ RELEASE?: string; /** The looks queue (src/page/checks.ts). */ LOOKS?: Queue<LookMsg>; /** A twin's Lounge start, ms (loungeSince, src/page/bundle.ts). */ LOUNGE_SINCE?: string; /** A twin's day's makes, pages and uploads (wrangler.toml's env vars, #597 and the uploads); production sets none. */ MAKES_PER_DAY?: string; PAGES_PER_DAY?: string; UPLOADS_PER_DAY?: string; /** Who may open /admin (src/admin/settings.ts), set on the Worker by hand. */ ADMIN_EMAILS?: string; /** Which Worker on a shared D1 this is: 'hermes' on hermes.tiffin.club (src/page/bundle.ts placeOf). */ PLACE?: string }
 
-/** A static file of the app with the public hardening; the hashed build files are kept for a year. */
+/**
+ * A static file of the app with the public hardening; the hashed build files are kept for a year. Most of them go out from the edge without the
+ * Worker (wrangler.toml [assets]), with the same headers from web/public/_headers: tests/static-headers.test.ts holds the two together.
+ */
 async function asset(request: Request, env: Env, path: string, extra: Record<string, string> = {}): Promise<Response> {
   const r = await env.ASSETS.fetch(new Request(new URL(path, request.url), { method: 'GET' }));
   const h = new Headers(r.headers);
   for (const [k, v] of Object.entries({ ...PUBLIC, ...extra })) h.set(k, v);
+  // The rules of web/public/_headers are on what is missing too: never kept, or a phone that asks between two releases has it as missing for a year.
+  if (!r.ok) h.set('cache-control', 'no-store');
   // The page kit is not hashed: an hour, so a change to it reaches pages soon.
   if (path.startsWith('/assets/') && r.ok) h.set('cache-control', path === KIT_JS_PATH || path === KIT_CSS_PATH ? 'public, max-age=3600' : 'public, max-age=31536000, immutable');
   // The app's own sounds (tools/sound/ingest-suno.mjs) are not hashed either: an hour, so a new take reaches the app soon.
