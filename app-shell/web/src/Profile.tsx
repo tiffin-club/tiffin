@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { tintOf } from './initial.js';
+import { appsNow, YOUNG_MS } from './apps.js';
 import { chooseLook, currentChoice, currentLook, type Choice } from './look.js';
 import { GL } from './glass.js';
 import { onGlass, slideButtons, slideGlass } from './glassway.js';
@@ -80,8 +81,7 @@ export function Profile(p: ProfileProps): JSX.Element {
   useEffect(() => {
     if (page !== 'main' || !person) return;
     let on = true;
-    void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean }[] }>)
-      .then((c) => { if (on) setApps([...new Set(c.apps.filter((a) => a.live).map((a) => a.name))]); }, () => undefined);
+    void appsNow(YOUNG_MS).then((c) => { if (on && c) setApps([...new Set(c.filter((a) => a.live).map((a) => a.name))]); });
     return () => { on = false; };
   }, [page, person?.email]);
   // The works kept, asked for once the page is open; until they come their places stand.

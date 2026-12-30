@@ -31,6 +31,7 @@
     "tests/share-card.test.ts",
     "tests/sidework.test.ts",
     "tests/sound-engine.test.ts",
+    "tests/apps-asked.test.ts",
     "tests/starts.test.ts",
     "tests/talkplace.test.ts",
     "tests/tongue-app.test.ts",

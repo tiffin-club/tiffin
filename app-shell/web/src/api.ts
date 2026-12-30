@@ -1,3 +1,4 @@
+import { appsNow, appsOf, forgetApps } from './apps.js';
 import type { Build } from './took.js';
 import type { Carried, CarriedLine } from './guest.js';
 import type { Drawer } from '../../src/page/kinds.js';
@@ -234,7 +235,7 @@ export const api = {
   /** Publishes a made tiffin: the product that leads, and how many product pages; each one published is counted. */
   publish: (id: string, lead: string, pages: number) => post<Published>('/api/publish', { id, lead, pages }).catch((): Published => ({ error: 'NOT_PUBLISHED' })),
   /** Thrown where it was not said, never answered as nobody (whohere.ts). */
-  me: async (): Promise<Me> => { const r = await sure('/api/me'), m: unknown = r.ok ? await r.json().catch(() => null) : null; if (!saysWho(m)) throw new Error('me ' + r.status); return m; },
+  me: async (): Promise<Me> => { const r = await sure('/api/me'), m: unknown = r.ok ? await r.json().catch(() => null) : null; if (!saysWho(m)) throw new Error('me ' + r.status); appsOf(m.person?.email ?? ''); return m; },
   /** The test sign-in (staging); `then`, a page's own address, is where joining sends the person (src/account/auth.ts). */
   testIn: (then?: string) => post<{ ok: boolean }>('/auth/test' + (then ? '?then=' + encodeURIComponent(then) : '')),
   age: (born: { year: number; month?: number; day?: number }) => post<{ ok: boolean }>('/api/age', born),
@@ -351,7 +352,8 @@ export const api = {
   hideAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/hide`, {}).catch(() => null),
   stopAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/stop`, {}).catch(() => null),
   seenAsk: (id: string): Promise<unknown> => post(`/api/asks/${id}/seen`, {}).catch(() => null),
-  apps: async (): Promise<AiApp[]> => { const r = await fetch('/api/connectors', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as { apps: AiApp[] }).apps : []; },
+  /** `old`: how old an answer may be (apps.ts). */
+  apps: async (old = 0): Promise<AiApp[]> => (await appsNow(old)) ?? [],
   /** A one-time line for an agent that cannot open a sign-in page (src/connector/pair.ts). */
   pair: (/** The open source project its first work is made with. */ on?: string) => post<{ code: string; expires_at: number; prompt: string }>('/api/connectors/pair', on ? { on } : {}),
   /** Where on GitHub somebody says that a project is theirs to run (src/page/steward.ts). */
@@ -363,9 +365,9 @@ export const api = {
   stewardSays: (url: string, words: string) => post<{ words: string }>('/api/library/steward', { url, words }),
   /** Whether that line still waits; null, not told. */
   pairWaits: async (): Promise<{ waits: boolean; by?: string } | null> => { const r = await fetch('/api/connectors/pair', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? (await r.json()) as { waits: boolean; by?: string } : null; },
-  switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }),
+  switchApp: (name: string, on: boolean) => post<{ apps: AiApp[] }>('/api/connectors', { name, on }).finally(() => forgetApps()),
   /** Ends every token the app holds for the person: it must be connected again to act. */
-  dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
+  dropApp: async (name: string): Promise<{ apps: AiApp[] }> => { const r = await fetch('/api/connectors', { method: 'DELETE', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-tiffin': '1' }, body: JSON.stringify({ name }) }).finally(() => forgetApps()); if (!r.ok) throw new Error('disconnect ' + r.status); return (await r.json()) as { apps: AiApp[] }; },
   plan: (b: { use?: boolean; off?: boolean }) => post<{ chatgpt: PlanView | null }>('/api/plan', b),
   hermes: async (): Promise<HermesView | null> => { const r = await fetch('/api/hermes', { credentials: 'same-origin' }).catch(() => null); return r?.ok ? r.json() as Promise<HermesView> : null; },
   hermesLines: async (after: number): Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }> => (await fetch(`/api/hermes/lines?after=${after}`, { credentials: 'same-origin' })).json() as Promise<{ lines: HermesLine[]; working: boolean; step: string | null; cursor: number }>,
