@@ -2010,7 +2010,8 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72); }
 .maker-pin[aria-checked='true'] > span, span.maker-pin > span { background: #fff; color: #0f0f10; }
 /* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
-.maker .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
+.maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
+.maker .card-rest { display: block; }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
 
 /* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
