@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 const { GoodNews } = (await import(/* @vite-ignore */ new URL('../web/src/GoodNews.tsx', import.meta.url).href)) as { GoodNews: (p: Record<string, unknown>) => null };
-const html = (news: object): string => renderToStaticMarkup(createElement(GoodNews, { news: { at: 1, page: 'pg_a', title: 'Shore', color: '#000', ...news }, onPlay: () => {}, onLine: () => {}, onClose: () => {} }));
+const html = (news: object): string => renderToStaticMarkup(createElement(GoodNews, { news: { at: 1, page: 'pg_a', title: 'Shore', color: '#000', ...news }, onShown: () => {}, onPlay: () => {}, onLine: () => {}, onClose: () => {} }));
 
 /** The curtain the app opens on: one thing others did, its picture to play, and the way to the Lounge. */
 describe('good news', () => {
