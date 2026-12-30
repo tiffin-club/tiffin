@@ -93,4 +93,15 @@ describe('who sees it', () => {
     expect(src('index.html')).toMatch(/html\[data-open\]\[data-look\] #opening > \.name \{[^}]*height: 24px;/);
     expect(src('src/Header.tsx')).toMatch(/<img src=\{WORD\}/);
   });
+  it('and as far from the side as there, on every width: the drawer\'s button stands before it on a wide screen', () => {
+    const html = src('index.html'), css = src('src/styles.css'), n = (text: string, r: RegExp): number => Number(r.exec(text)?.[1] ?? NaN);
+    /** What is said for a width alone: all between the braces of its media queries. */
+    const at = (text: string, query: string): string => text.split('@media ' + query + ' {').slice(1).map((s) => { let deep = 1, i = 0; for (; deep && i < s.length; i++) deep += s[i] === '{' ? 1 : s[i] === '}' ? -1 : 0; return s.slice(0, i); }).join('\n');
+    const WIDE = '(min-width: 700px) and (min-aspect-ratio: 1001/1000)', WIDER = '(min-width: 1200px) and (min-aspect-ratio: 1001/1000)', NARROW = '(max-width: 359px)';
+    const name = /#opening > \.name \{[^}]*?left: (\d+)px/, side = /\.header \{[^}]*?left: (\d+)px/, room = /\.header \.mark \{[^}]*?padding: 0 (\d+)px/, off = /\.header \.mark \{ margin-left: (\d+)px/;
+    expect(n(html, name)).toBe(n(css, side) + n(css, room));
+    expect(n(at(html, NARROW), name)).toBe(n(css, side) + n(at(css, NARROW), room));
+    expect(n(at(html, WIDE), name)).toBe(n(at(css, WIDE), side) + n(at(css, WIDE), off) + n(css, room));
+    expect(n(at(html, WIDER), name)).toBe(n(at(css, WIDE), side) + n(at(css, WIDER), off) + n(css, room));
+  });
 });
