@@ -211,6 +211,8 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
   /** It has just changed. */ came?: Came; was?: boolean; onWas: (on: boolean) => void;
   onVersion: (n: LineNode) => void; onRestore: (n: LineNode) => void; onWork: (id: string) => void; onWhole: () => void;
 }): JSX.Element {
+  /** The way to say something draws out into the field, pulled as it is pressed (grows.ts). */
+  const held = useHeld(undefined, true);
   const [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), slides = version === null ? page.slides : undefined, round = useRound(page, slides), z = seatOf(...size, Boolean(slides));
   // The work's own frame, drawn by the Lounge or the stage, ends where the picture here does.
   useLayoutEffect(() => { document.documentElement.style.setProperty('--beside', `${z.x - 8}px`); }, [z.x]);
@@ -289,7 +291,7 @@ export function Beside({ page, viaKey, line, version, own, plays, liked, onLike,
         {onShare && <button type="button" aria-label="Share" title="Share" onClick={onShare}>{shared ? <Check /> : <Share size={22} />}</button>}
         {own ? onTrash && <button type="button" aria-label="Trash" title="Trash" onClick={() => setSure(true)}><Bin /></button> : <button type="button" aria-label={reported ? 'Reported' : 'Report'} title={reported ? 'Reported' : 'Report'} disabled={reported} onClick={onReport}>{reported ? <Check /> : <Flag />}</button>}</>}</div>}
     {talkTo && <div className="beside-talk" data-only={older || came ? '' : undefined}>
-      <button type="button" aria-label={andStands('Say what to change', talkTo.stands)} title="Say what to change" data-busy={busyOf(talkTo.stands)} onClick={talkTo.onSay}>{(busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app ? <Ai app={((busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app)!} bare /> : <Pen />}{busyOf(talkTo.stands) === 'on' ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
+      <button type="button" aria-label={andStands('Say what to change', talkTo.stands)} title="Say what to change" data-busy={busyOf(talkTo.stands)} onClick={talkTo.onSay} {...held}>{(busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app ? <Ai app={((busyOf(talkTo.stands) && talkTo.stands!.who) || talkTo.app)!} bare /> : <Pen />}{busyOf(talkTo.stands) === 'on' ? <Dots /> : talkTo.draft && <span>{talkTo.draft}</span>}</button>
       {talkTo.onSpeak && <button className="beside-mic" type="button" aria-label="Speak" title="Speak" onClick={talkTo.onSpeak}><Mic /></button>}
     </div>}
   </div>;

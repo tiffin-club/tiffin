@@ -293,10 +293,13 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .say-draws > svg:last-of-type path { fill: none; stroke-width: 2px; }
 .say-draws > .say-mark { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transform: none !important; transition: none !important; }
 .app .focus-say[data-grows] { opacity: 0 !important; transition: none; }
+.app :is(.focus-say, .beside-talk)[data-grown], .app .beside-talk[data-grows] { transition: none !important; }
+.app .beside-talk[data-grows] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .say-draws > .say-mark { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .say-draws > .say-mark svg { flex: none; width: 26px; height: 26px; }
 .app [data-melts] { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .tk .tk-bar[data-draws] { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tk .tk-bar[data-draws] { transition: none; }
 .tk-bar[data-draws] > * { opacity: var(--drawn, 0); }
 .app[data-talk] :is(.view-acts, .beside-acts) { transition-duration: 90ms; }
 /* Where a finger rests on a work's screen and on the talk, the phone picks out no words and offers no menu of its own: only where they write, and in what an AI said. */

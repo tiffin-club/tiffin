@@ -14,7 +14,7 @@ describe('where the talk stands', () => {
   });
   it('at a desk: in the place of the buttons, and in the talk beside the work', () => {
     expect(box(1440, 900, 'type')).toEqual([742, 808, 568, 64]);
-    expect(box(1440, 900, 'type', false, true)).toEqual([440, 808, 560, 64]);
+    expect(box(1440, 900, 'type', false, true)).toEqual([840, 808, 560, 64]);
     expect(box(1440, 900, 'room')).toEqual([742, 710, 568, 64]); expect(box(1440, 900, 'type', true)).toEqual([742, 710, 568, 64]);
     expect(talkAt(1440, 900, { mode: 'room', room: true, full: false, keys: 0 }).top).toBe(126);
   });

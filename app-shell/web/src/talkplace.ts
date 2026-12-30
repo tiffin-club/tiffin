@@ -28,7 +28,7 @@ export function talkAt(W: number, H: number, t: TalkAt): TalkPlace {
     return { side, big, e: s.e, b: s.b, h: s.h, x, w, tall: 64, low: keys ? keys + 10 : 28, rx: x, rw: w, top: s.head, ground: [(x - (big ? 180 : 120)) / W, (x - (big ? 32 : 16)) / W], across: true };
   }
   const z = seatOf(W, H), ch = H - 2 * (big ? 50 : 40), half = Math.round((H - Math.round(ch * .81)) / 2), talk = t.mode === 'room' || t.room;
-  const wide = t.full && !talk, x = wide ? W / 2 - 280 : z.x, w = wide ? 560 : z.w, low = keys ? keys + 10 : talk ? half : wide ? 28 : z.h - 32, at = (H - low - 64 - up) / H;
+  const wide = t.full && !talk, x = wide ? W - z.e - 560 : z.x, w = wide ? 560 : z.w, low = keys ? keys + 10 : talk ? half : wide ? 28 : z.h - 32, at = (H - low - 64 - up) / H;
   return { side, big, e: z.e, b: z.b, h: z.h, x, w, tall: keys ? 60 : 64, low, rx: z.x, rw: z.w, top: half, ...(talk && t.full ? { across: true as const } : {}), ground: talk ? (t.full ? [(z.x - 176) / W, (z.x - 36) / W] : [-.6, .2]) : type ? [at - .26, at - .06] : t.mode === 'yours' ? [at - .37, at - .08] : [at - .66, at - .26] };
 }
 

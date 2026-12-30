@@ -1,6 +1,7 @@
 import { useEffect, useRef, type JSX, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { markFor } from './agents.js';
 import type { Ai, Mate } from './ais.js';
+import { DRAW } from './draw.js';
 import { sayPulls } from './grows.js';
 import { Pen } from './icons.js';
 import { standSays, type TalkState } from './talkplace.js';
@@ -18,19 +19,24 @@ const WAITS_MS = 150;
 export const HELD_MS = 260, DRIFT = 10, UP = 72;
 /** A press that is held: `on` once it is, with the height it is at. What is let go of after that is no press. */
 export function useHeld(on: ((y: number) => void) | undefined, /** The button is pulled as it is pressed, and draws out into the field (grows.ts). */ grows = false): { onPointerDown: (e: ReactPointerEvent) => void; onContextMenu: (e: MouseEvent) => void; onClickCapture: (e: MouseEvent) => void } {
-  const was = useRef(false), stop = useRef<(() => void) | null>(null);
+  const was = useRef(false), passes = useRef(false), stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
   return {
     onPointerDown: (e) => {
       was.current = false; if ((!on && !grows) || e.button) return;
-      const { clientX: x, clientY: y, pointerId } = e, moved = (m: PointerEvent): void => { if (m.pointerId === pointerId && Math.hypot(m.clientX - x, m.clientY - y) > DRIFT) end(); }, let1 = grows ? sayPulls(e.currentTarget) : undefined;
-      const end = (): void => { clearTimeout(t); removeEventListener('pointermove', moved); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); stop.current = null; if (let1 && !was.current) setTimeout(let1, WAITS_MS); };
-      const t = !on ? 0 : window.setTimeout(() => { was.current = true; end(); on(y); if (let1) setTimeout(let1, WAITS_MS); }, HELD_MS);
+      const { clientX: x, clientY: y, pointerId } = e, button = e.currentTarget as HTMLElement, pull = grows ? sayPulls(button) : undefined; let drawn = false;
+      const moved = (m: PointerEvent): void => {
+        if (m.pointerId !== pointerId) return; const d = x - m.clientX;
+        // Drawn out to the left it goes with the finger, and let go of there it opens.
+        if (pull && (drawn || (d > DRAW.tug && d > Math.abs(m.clientY - y)))) { clearTimeout(t); drawn = true; pull.to(d); } else if (Math.hypot(d, m.clientY - y) > DRIFT) end();
+      };
+      const end = (u?: Event): void => { clearTimeout(t); removeEventListener('pointermove', moved); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); stop.current = null; if (pull && !was.current) setTimeout(pull.free, WAITS_MS); if (drawn && u?.type === 'pointerup') { passes.current = true; button.click(); passes.current = false; was.current = true; setTimeout(() => { was.current = false; }, 400); } };
+      const t = !on ? 0 : window.setTimeout(() => { was.current = true; end(); on(y); if (pull) setTimeout(pull.free, WAITS_MS); }, HELD_MS);
       addEventListener('pointermove', moved); addEventListener('pointerup', end); addEventListener('pointercancel', end); stop.current?.(); stop.current = end;
     },
     // A finger that is held asks the phone for its menu too: only where it is held for something.
     onContextMenu: (e) => { if (on) e.preventDefault(); },
-    onClickCapture: (e) => { if (was.current) { was.current = false; e.preventDefault(); e.stopPropagation(); } },
+    onClickCapture: (e) => { if (was.current && !passes.current) { was.current = false; e.preventDefault(); e.stopPropagation(); } },
   };
 }
 

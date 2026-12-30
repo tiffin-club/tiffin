@@ -11,7 +11,7 @@ export interface Drop { a: Ball; b: Ball; /** How far off two of them begin to m
 export interface Drawn extends Drop { box: Box }
 export const DRAW = {
   spring: { stiffness: 210.3, damping: 22.62 }, ms: 620, /** How much thinner the middle and the tip are where it runs fastest. */ thin: .16, tip: .3, /** Over the keys. */ gap: 10,
-  /** The pull of a press, in px and ms; past that it is held. */ press: 16, pressMs: 260,
+  /** The pull of a press, in px and ms; past that it is held. */ press: 16, pressMs: 260, /** A finger that has gone so far to the left draws it out, which gives by this much at the most. */ tug: 8, gives: 420,
   /** The glass itself, apart from its shape. */ rise: 380, shadow: [.09, .34], y: [3, 14], blur: [9, 24],
 } as const;
 
@@ -23,6 +23,8 @@ const TOP = goes.speed(Math.atan(d0 / a0) / d0 * 1000), fast = (ms: number): num
 function drop(x: number, r: number, c: number, h: number, thinner: number): Drawn { const root = h / 2, tip = root * (1 - thinner); return { box: [x, c - h / 2, r - x, h], a: [r - root, c, root], b: [x + tip, c, tip], k: 10 }; }
 /** Pressed for so many ms. */
 export function pullAt(ms: number, [x, y, bw, h]: Box): Drawn { const q = 1 - (1 - Math.min(1, Math.max(0, ms) / DRAW.pressMs)) ** 3.5; return drop(x - DRAW.press * q, x + bw, y + h / 2, h * (1 - q / h), .022 * q); }
+/** Drawn out to the left by a finger that has gone so far: the further, the less it gives, and no nearer the edge than `edge`. */
+export function tugAt(d: number, [x, y, bw, h]: Box, edge: number): Drawn { const far = Math.max(0, d), n = Math.min(x - edge, DRAW.press + (1 - 1 / (far * .55 / DRAW.gives + 1)) * DRAW.gives); return drop(x - n, x + bw, y + h / 2, h * (1 - Math.min(DRAW.thin, n / 900)), .24 * Math.min(1, n / 160)); }
 /** So many ms after it set out. `keys` is where the top of the keys is at that moment: it stands at the foot until they lift it. */
 export function drawAt(ms: number, from: Box, to: Box, keys: number | null = null, foot: Box = from): Drawn {
   const e = ms >= DRAW.ms ? 1 : goes.at(ms), u = ms >= DRAW.ms ? 0 : fast(ms), q = Math.min(1, e), x = mix(from[0], to[0], e), r = mix(from[0] + from[2], to[0] + to[2], q), h = mix(from[3], to[3], q);

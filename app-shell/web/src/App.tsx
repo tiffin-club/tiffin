@@ -1357,6 +1357,8 @@ export function App(): JSX.Element {
   const keepSmall = useRef(false);
   useEffect(() => { setSmall(keepSmall.current); keepSmall.current = false; }, [wide, focus]);
   useEffect(() => { if (!wide || small) return; const t = window.setTimeout(() => setSmall(true), 3200); return () => clearTimeout(t); }, [wide, focus, small, reel]);
+  // The line gone, the button it goes back into stands whole.
+  useLayoutEffect(() => { if (!saying) setSmall(false); }, [Boolean(saying)]);
   /** The work stands back (setback.ts): called so; in the reel, while its rail is up. While they say what to change it has the screen, but over its line. */
   const backed = Boolean(focus && page && !closed && !paused && around === 'called'), backedNow = useRef(false); backedNow.current = backed && !saying;
   // The sheet goes with the page it was asked on, and whenever something else takes the stage (the line, the pause menu, set back).
