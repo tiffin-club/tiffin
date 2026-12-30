@@ -2566,7 +2566,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
-  .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say, .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .face[data-face='profile'] > * { opacity: 0; pointer-events: none; }
+  .app:not([data-view]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view]):is([data-reel], [data-focus]) .strip .work-say, .app:not([data-view]):is([data-reel], [data-focus]) .face[data-face='profile'] > * { opacity: 0; pointer-events: none; }
   .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-sound, .focus-turn, .focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #fff !important; }
   /* Their marks are white here whatever is behind them: over a pale work or its pale sides the glass is dark enough for that. */
   :root:is([data-light-page], [data-light-foot]) .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-sound, .focus-turn, .focus-pause, .focus-hand) { --glass-fill: rgb(34 34 36 / .68); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
@@ -4223,6 +4223,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row]:has(.phone-lit button:nth-child(2)) { --tail: 88px; }
 .app[data-row]:has(.phone-lit button:nth-child(3)) { --tail-at: calc(2 * var(--cell)); --tail: 132px; }
 .app[data-row]:has(.phone-lit) :is(.focus-say, .focus-none), .app[data-row]:has(.phone-lit button:nth-child(3)) .focus-sound { display: none; }
+/* On a wide screen the row begins beside Back, where the hand is looked for. */
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .app[data-row]:not([data-ends], [data-lie]) { --dock-x: calc(40px + 56px * var(--q) + 12px); } }
 .focus-dock { position: absolute; z-index: 10; top: var(--head-y); left: var(--dock-x); width: var(--dock); height: var(--cell); border-radius: var(--r-full); background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .18); pointer-events: none; transition: opacity 200ms var(--ease); }
 :root[data-look='light'] .focus-dock { background: rgb(255 255 255 / .72); box-shadow: inset 0 0 0 .75px rgb(0 0 0 / .12); }
 .focus-none { position: absolute; z-index: 11; top: var(--head-y); left: calc(var(--dock-x) + var(--tail-at)); width: var(--cell); height: var(--cell); display: grid; place-items: center; color: #fff; opacity: .36; pointer-events: none; }
@@ -4410,15 +4412,12 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .ag { padding-top: 24px; }
 .ag-rest { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding-top: 8px; }
 .ag-rest button { flex: none; width: 48px; height: 60px; border-radius: var(--r-s); }
-/* Over the whole screen: two Esc keys, pressed one after the other, then gone. No words. */
+/* Over the whole screen: how to leave, said as a game says it, under where the browser says its own; then gone. */
 :fullscreen > iframe[aria-hidden='false'] { border-radius: 0; }
-.whole-keys { position: fixed; z-index: 2147483000; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 8px; pointer-events: none; animation: whole-gone 3200ms var(--ease) forwards; }
-.whole-keys kbd { display: grid; place-items: center; width: 44px; height: 40px; border-radius: var(--r-m); font: 500 var(--fs-2)/1 var(--font, system-ui); color: #fff; background: rgb(34 34 36 / .68); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 4px 0 rgb(0 0 0 / .4); }
-.whole-keys[data-at='both'] kbd { animation: whole-press 1100ms var(--ease) 2; }
-.whole-keys[data-at='both'] kbd:last-child { animation-delay: 260ms; }
-.whole-keys[data-at='one'] { animation-duration: 4000ms; }
-.whole-keys[data-at='one'] kbd:first-child { translate: 0 4px; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .2); opacity: .5; }
-.whole-keys[data-at='one'] kbd:last-child { animation: whole-press 900ms var(--ease) infinite; }
-@keyframes whole-press { 0%, 40%, 100% { translate: 0 0; } 18% { translate: 0 4px; background: rgb(255 255 255 / .92); color: #161614; box-shadow: 0 0 0 0 rgb(0 0 0 / .4); } }
-@keyframes whole-gone { 0% { opacity: 0; } 8%, 82% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .whole-keys kbd { animation: none !important; } }
+.whole-keys { position: fixed; z-index: 2147483000; left: 50%; top: 96px; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; border-radius: var(--r-m); background: rgb(20 20 22 / .72); color: #fff; font-size: var(--fs-3); line-height: 20px; white-space: nowrap; pointer-events: none; animation: whole-gone 5000ms var(--ease) forwards; }
+.whole-keys kbd { display: grid; place-items: center; min-width: 40px; height: 28px; border-radius: var(--r-s); font: 600 var(--fs-2)/1 system-ui; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .5), 0 3px 0 rgb(0 0 0 / .45); }
+.whole-keys[data-once] { animation-duration: 1500ms; }
+body > .whole-keys[data-once] { top: 24px; animation-duration: 4000ms; }
+.whole-keys[data-once] kbd { background: #fff; color: #161614; translate: 0 2px; box-shadow: 0 1px 0 rgb(0 0 0 / .45); }
+@keyframes whole-gone { 0% { opacity: 0; } 6%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .whole-keys { animation: none; } }

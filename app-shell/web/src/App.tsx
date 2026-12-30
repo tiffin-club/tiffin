@@ -318,8 +318,8 @@ export function App(): JSX.Element {
   /** The work screen: the work in its frame, with what is said and counted around it. */
   /** The work's own screen: the reel in a frame, with the work's words around it (WorkView.tsx). */
   const [viewing, setViewing] = useState(false), viewed = useRef(false), reelBox = useRef<HTMLDivElement>(null);
-  /** On a wide screen a work stands upright in the middle; turned, it takes the whole screen (styles.css). */
-  const [flat, setFlat] = useState(false);
+  /** On a wide screen a work takes the window from the first; turned, it stands upright in the middle (styles.css). */
+  const [flat, setFlat] = useState(true);
   const [indexed, setIndexed] = useState<Which | null>(null);
   /** The kind the Lounge is at (src/page/kinds.ts); none, all of it. And the drawer the kinds are in. */
   const [kind, setKind] = useState<Kind | null>(null), [menu, setMenu] = useState(false), [drawer, setDrawer] = useState<Drawer | null>(null);

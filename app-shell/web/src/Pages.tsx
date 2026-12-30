@@ -799,6 +799,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       // A tap on the page is the page's (owner 12-13): it turns over only by Turn over, and nothing pauses it but a sheet over it.
       else if (m.tiffin === 'drag' || m.tiffin === 'release') { watch(m); gestureRef.current(m); }
       // A key the page turn does not take (Ctrl or Cmd with left and right, for the line; Escape) goes on to the app, as if pressed outside the page.
+      // Over the whole screen Escape is the work's, and two of them lead out (fullscreen.ts): no menu comes under it.
+      else if (m.tiffin === 'key' && m.key === 'Escape' && document.fullscreenElement) return;
       else if (m.tiffin === 'key' && typeof m.key === 'string' && (m.key === 'Escape' || !pausedRef.current)) { if (!focusRef.current && !m.across && sideKey(m.key)) return; const s = focusRef.current || m.across ? 0 : keyStep(axis, m.key); if (s) key(s); else document.body.dispatchEvent(new KeyboardEvent('keydown', { key: m.key, ctrlKey: m.across === true, bubbles: true, cancelable: true })); }
     };
     addEventListener('message', on);

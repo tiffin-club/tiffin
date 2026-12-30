@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 
 /*
  * A work over the whole screen, where the browser can give it (not an iPhone). The screen is asked for the box that holds the
- * work's frame, so nothing of tiffin's stands over the work and the keys stay the work's. The browser's Esc leaves the screen;
- * a second Esc leaves the work. Two keycaps say so, with no words to read.
+ * work's frame, so nothing of tiffin's stands over the work and the keys stay the work's. Escape twice leaves the screen and
+ * the work. Where the browser keeps the first press for itself (not Chromium), it leaves the screen and the second the work.
  */
 type Doc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null };
 type El = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
@@ -20,45 +20,63 @@ export function stageFrame(): HTMLElement | null {
   return [...document.querySelectorAll<HTMLElement>('.pages > iframe[aria-hidden="false"]')].find((f) => { const r = f.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return r.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight; }) ?? null;
 }
 
-/** Two Esc keys: `both` pressed one after the other on the way in; `one`, the first gone down and the second waiting. */
-export function keys(into: HTMLElement, at: 'both' | 'one'): HTMLElement {
-  const box = into.ownerDocument.createElement('div');
-  box.className = 'whole-keys'; box.dataset['at'] = at; box.setAttribute('role', 'status'); box.setAttribute('aria-label', at === 'both' ? 'Press Escape twice to leave' : 'Press Escape once more to leave');
-  for (let i = 0; i < 2; i++) { const k = into.ownerDocument.createElement('kbd'); k.textContent = 'esc'; k.setAttribute('aria-hidden', 'true'); box.append(k); }
-  into.append(box);
+/** What says how to leave: the key, and twice. `once` when one of the two is already pressed. */
+export function keys(into: HTMLElement, once = false): HTMLElement {
+  const d = into.ownerDocument, box = d.createElement('div'), k = d.createElement('kbd'), say = d.createElement('span');
+  box.className = 'whole-keys'; box.setAttribute('role', 'status'); if (once) box.dataset['once'] = '';
+  k.textContent = 'esc'; say.textContent = once ? 'once more to exit' : '×2 to exit';
+  box.append(k, say); into.append(box);
   return box;
 }
 
-/** `frame` finds the work's frame on the stage; `leave` leaves the work. */
+/** Two presses this close together are the two that lead out. */
+export const TWICE_MS = 1500;
+type Lock = { lock?: (codes: string[]) => Promise<void>; unlock?: () => void };
+const keyboard = (): Lock | undefined => (navigator as Navigator & { keyboard?: Lock }).keyboard;
+
+/** `leave` leaves the work. */
 export function useFullScreen(frame: () => HTMLElement | null, leave: () => void): () => void {
-  const is = useRef({ full: false, until: 0, hint: null as HTMLElement | null, timer: 0, frame, leave });
+  const is = useRef({ full: false, pressed: 0, until: 0, out: false, hint: null as HTMLElement | null, timer: 0, frame, leave });
   is.current.frame = frame; is.current.leave = leave;
   useEffect(() => {
     const s = is.current;
     const clear = (): void => { s.hint?.remove(); s.hint = null; clearTimeout(s.timer); };
+    const show = (into: Element, once: boolean, ms: number): void => { clear(); if (!fine()) return; s.hint = keys(into as HTMLElement, once); s.timer = window.setTimeout(clear, ms); };
     const changed = (): void => {
       const now = isFull();
       if (now === s.full) return;
       s.full = now; clear();
-      // The hint goes into what took the screen: nothing outside it is shown.
-      if (now) { if (fine()) { const h = s.hint = keys((document.fullscreenElement ?? document.documentElement) as HTMLElement, 'both'); s.timer = window.setTimeout(() => h.remove(), 3200); } return; }
+      // Where the browser can keep Escape for the page (Chromium), one press stays with the work; held down, the browser still leaves.
+      if (now) { void keyboard()?.lock?.(['Escape']).catch(() => undefined); show(document.fullscreenElement ?? document.documentElement, false, 5000); return; }
+      keyboard()?.unlock?.();
       // The keys come back from the work, so the second Esc is heard here.
       (document.activeElement as HTMLElement | null)?.blur(); window.focus();
+      if (s.out) { s.out = false; s.leave(); return; }
       s.until = Date.now() + AGAIN_MS;
-      if (fine()) { s.hint = keys(document.body, 'one'); s.timer = window.setTimeout(clear, AGAIN_MS); }
+      show(document.body, true, AGAIN_MS);
+    };
+    /** A press of Escape over the whole screen: the second of two close together leaves the screen and the work. */
+    const press = (): void => {
+      const now = Date.now();
+      if (now - s.pressed > TWICE_MS) { s.pressed = now; show(document.fullscreenElement ?? document.documentElement, true, TWICE_MS); return; }
+      s.pressed = 0; s.out = true; void (document.exitFullscreen ?? (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen)?.call(document);
     };
     // Heard before any other: added when the app starts.
     const key = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.repeat || isFull() || Date.now() > s.until) return;
+      if (e.key !== 'Escape' || e.repeat) return;
+      if (isFull()) { e.preventDefault(); e.stopImmediatePropagation(); press(); return; }
+      if (Date.now() > s.until) return;
       e.preventDefault(); e.stopImmediatePropagation(); s.until = 0; clear(); s.leave();
     };
+    // Pressed inside the work, it is told by the work's frame (src/play/bridge.client.js).
+    const told = (e: MessageEvent): void => { if (isFull() && (e.data as { tiffin?: unknown } | null)?.tiffin === 'esc' && e.source === (s.frame() as HTMLIFrameElement | null)?.contentWindow) press(); };
     for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, changed);
-    addEventListener('keydown', key, true);
-    return () => { clear(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(n, changed); removeEventListener('keydown', key, true); };
+    addEventListener('keydown', key, true); addEventListener('message', told);
+    return () => { clear(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(n, changed); removeEventListener('keydown', key, true); removeEventListener('message', told); };
   }, []);
   return () => {
     const s = is.current, f = s.frame(), el = (f?.parentElement ?? document.documentElement) as El, ask = el.requestFullscreen ?? el.webkitRequestFullscreen;
-    s.until = 0;
+    s.until = 0; s.pressed = 0; s.out = false;
     void (async () => {
       try { await ask?.call(el); } catch { return; /* not given: the work stays where it is */ }
       f?.focus({ preventScroll: true });
