@@ -131,7 +131,7 @@ describe('a page kept without being played says why, first, so "unchecked" is re
 
 describe('the frame contract C-Side honours (optional for a page)', () => {
   it('settles at once when a page says its first frame is drawn, by either name', () => {
-    const box = readFileSync(new URL('../../cside/box/server.mjs', import.meta.url), 'utf8');
-    expect(box).toMatch(/window\.__campsiteDrawn \|\| window\.__frameReady === true/);
+    const box = readFileSync(new URL('../../cside/box/play.mjs', import.meta.url), 'utf8');
+    expect(box).toMatch(/window\.__tiffinDrawn \|\| window\.__frameReady === true/);
   });
 });

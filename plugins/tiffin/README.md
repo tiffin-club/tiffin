@@ -17,3 +17,6 @@ The craft skills (`tiffin-craft-catalog`, `tiffin-sound-gemjam`, `tiffin-vfx-mot
 `find_capabilities` with kind `craft`. Their `references/catalog.json` and `NOTICE.md` are put in as the plugin is built, from
 `app-shell/craft`, so there is one copy to change. Every path in a skill is relative: the same folders load from a Claude Code
 plugin and from `.agents/skills/` (Antigravity).
+
+see-it-play's `scripts/check.mjs` is built, not written: `check/check.mjs` here with the code tiffin plays, measures and judges a
+page by (`cside/box/play.mjs`, `app-shell/src/make/`), as one file. A change to that code changes it: run `npm run claude`.

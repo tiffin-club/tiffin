@@ -1,5 +1,5 @@
 /*
- * A finger on a page, and what it changed (server.mjs steps `touch`, load option `compare`).
+ * A finger on a page, and what it changed (play.mjs steps `touch`, load option `compare`).
  *
  * The touch goes in through the browser's own input (Chrome's Input.dispatchTouchEvent), as a phone's screen sends it: the
  * page gets trusted touch and pointer events, its touch-action and scrolling are honoured, and a pointer can be captured.
