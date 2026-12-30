@@ -14,6 +14,8 @@ try {
   await b.goto(BASE + '/'); await until(() => b.locator('.work .card').count(), 'the Lounge'); await b.waitForTimeout(1200); await b.locator('.work .card').first().click(); await b.locator('.beside-say').click();
   const note = b.getByRole('textbox', { name: 'Comment' }); await note.waitFor(); await typed(ben, note, 'a comment'); await b.keyboard.press('Enter');
   const text = b.locator('.c-text').first(); await text.waitFor(); await is(text, 'rtl', 'the comment, in the list'); await ben.shot('commented');
-  await b.locator('.beside-say').click(); await b.locator('.beside-remark').waitFor(); check((await lies(b.locator('.beside-remark')))[0] === 'rtl', 'and under the name, where every line begins at the same edge'); await ben.shot('remark');
+  await b.locator('.beside-say').click(); await b.locator('.beside-remark').waitFor();
+  // It is read anew as the list closes, so the line that stands there first makes way for the same one.
+  await until(async () => (await lies(b.locator('.beside-remark')))[0] === 'rtl', 'and under the name, where every line begins at the same edge'); await ben.shot('remark');
   const errors = [...ana.errors, ...ben.errors]; check(!errors.length, `no error in the app ${errors}`); console.log('words-lie: ok'); await t.done(); process.exit(0);
 } catch (e) { console.error(e); await Promise.all([ana, ben].map((x) => x.shot('failed'))); await t.done(); process.exit(1); }
