@@ -14,12 +14,15 @@ beforeEach(() => { vi.useFakeTimers({ now: T, toFake: ['Date'] }); });
 afterEach(() => { vi.useRealTimers(); });
 
 /** A box that answers, throws what `errors` says on the phone, or is down; `during` runs as it plays the phone. */
-function box(o: { /** What the phone saw, other than a page that moves. */ see?: Record<string, unknown>; errors?: string[]; down?: boolean; during?: () => Promise<unknown>; ms?: number } = {}) {
-  const n = { calls: 0 };
+function box(o: { /** What the phone saw, other than a page that moves. */ see?: Record<string, unknown>; errors?: string[]; down?: boolean; /** Too heavy for it: the page gets no answer, or one on the phone alone, and an empty page opens. */ heavy?: 'all' | 'wide'; during?: () => Promise<unknown>; ms?: number } = {}) {
+  const n = { calls: 0, /** Of the page, and not of an empty one. */ plays: 0 };
   const fetch = async (_u: string, init: { body: string }) => {
     n.calls++; pass(o.ms ?? 1000);
     if (o.down) return new Response('', { status: 504 });
     const loads = (JSON.parse(init.body) as { loads: { viewport: { width: number }; steps: unknown[] }[] }).loads;
+    if (!loads[0]!.steps.length) return Response.json({ outs: [{ ok: true, outputs: [] }] });
+    n.plays++;
+    if (o.heavy === 'all' || (o.heavy && loads.length > 1)) return new Response('', { status: 504 });
     if (loads.length === 1) await o.during?.();
     return Response.json({ outs: loads.map((l) => (l.viewport.width === 390 && l.steps.length === PHONE.steps.length
       ? { ok: true, outputs: PHONE.names.map((k) => ({ ...SAME, ...o.see })[k] ?? null), errors: o.errors ?? [] } : { ok: true, outputs: [true, [], true, []] })) });
@@ -112,6 +115,24 @@ describe('a page that waits for its look', () => {
     }
     expect(await checkPage(w.env(b), id)).toEqual({ state: 'stuck' });
     expect([w.row(id)!.state, w.meta(id).unchecked, w.looks()]).toEqual(['stuck', 1, 1]);
+  });
+
+  it('too heavy for a browser that is well, is tried once more and no more: a person opens it', async () => {
+    const w = world(), id = await w.page(), b = box({ heavy: 'all' });
+    expect(await checkPage(w.env(b), id)).toEqual({ state: 'waiting', next: Date.now() + RETRY_MS[0] });
+    const once = b.n.plays;
+    pass(RETRY_MS[0]);
+    expect(await checkPage(w.env(b), id)).toEqual({ state: 'stuck' });
+    expect([w.row(id)!.tries, w.meta(id).unchecked, b.n.plays]).toEqual([2, 1, once * 2]);
+    // Silent at first, then well and too heavy: the tries a silent browser had are not given again.
+    const late = await w.page('Late');
+    for (const wait of RETRY_MS.slice(0, 2)) { expect(await checkPage(w.env(box({ down: true })), late)).toMatchObject({ state: 'waiting' }); pass(wait); }
+    expect(await checkPage(w.env(b), late)).toEqual({ state: 'stuck' });
+    // Played on the phone alone both times, it stands by that.
+    const wide = await w.page('Wide'), c = box({ heavy: 'wide' });
+    expect(await checkPage(w.env(c), wide)).toMatchObject({ state: 'waiting' });
+    pass(RETRY_MS[0]);
+    expect([await checkPage(w.env(c), wide), w.row(wide)!.tries, w.meta(wide).unchecked]).toEqual([{ state: 'passed' }, 2, null]);
   });
 
   it('waits for the next day where its maker\'s day is spent, and that is no try', async () => {

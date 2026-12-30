@@ -19,9 +19,9 @@ import { recordGate } from './meta.js';
  * The looks kept pages wait for stand in `page_checks`, one row a page: asked for (`askCheck`), played one page at a time
  * (`checkPage`) by the looks queue or the clock (`checksDue`). The row is the only word on it: a queue message says "look at
  * this page now" and nothing more, so one lost, late or delivered twice changes nothing. What it finds takes no page down:
- * the gates are kept on the page's meta, for its maker. A page no box answers for is tried again, each time later, and
- * then stands as `stuck`: where it is to go to the Lounge, or is a change of a work there, a person at tiffin opens it on a
- * phone (`view`) and says whether it plays (`eye`).
+ * the gates are kept on the page's meta, for its maker. A page the box gives no answer for is tried once more where the box
+ * is well (`WELL_TRIES`), and each time later where it is silent, and then stands as `stuck`: where it is to go to the Lounge,
+ * or is a change of a work there, a person at tiffin opens it on a phone (`view`) and says whether it plays (`eye`).
  *
  * The look is of the page as it plays, or of the change on its way to take its place (`next`). A change that waits for its
  * owner's word (`yours`) rests beside the page (`restNext`): it is not played until they keep it, and the row still speaks of
@@ -36,6 +36,8 @@ export const isLook = (m: unknown): m is LookMsg => typeof m === 'object' && m !
 
 /** The waits before the second, third and fourth tries; past them the page is stuck. */
 export const RETRY_MS = [60_000, 5 * 60_000, 25 * 60_000] as const;
+/** The tries of a page while the browser is well: what it does not play twice is too heavy for it, and more of them say the same. The rest are for a browser that is silent. */
+export const WELL_TRIES = 2;
 /** How long one try holds its page: the phone, the other screens and the smoke, each to its own limit (src/make/critic.ts). */
 export const HOLD_MS = 6 * 60_000;
 /** The most pages one tick plays, one after another, and the most it hands to the queue. */
@@ -150,8 +152,7 @@ export async function checkPage(env: ChecksEnv, page: string, now = Date.now()):
   // A person saw it on a phone: their word is the look.
   if (row.eye) return settle(env, page, row, { faults: row.eye === 'fails' ? [{ code: 'LOOK' as const, at: 'phone', says: 'a person at tiffin opened it on a phone and it did not play' }] : [], looked: true, gates: { ...verdictOf({ html, look: null }), g2: row.eye === 'fails' ? 'fail' : 'pass' } });
   const seen = await played(forApp(env, row.sent_by?.startsWith('app:') ? row.sent_by.slice(4) : null), row.person, html, await filesOf(r2, page, row.next), undefined, { paid: row.paid === 1 });
-  await heard(env, seen);
-  return settle(env, page, row, seen);
+  return settle(env, page, row, seen, await heard(env, seen));
 }
 
 /** Whether the browser opens an empty page: what tells a browser that is silent from a page too heavy for it. */
@@ -166,11 +167,17 @@ const opensEmpty = async (env: ChecksEnv): Promise<boolean> => {
 /**
  * Whether the browser answered, for the system's health (src/beat/beat.ts). A page refused before it was played, one looked at
  * before, or one not played for its maker's day, says nothing of it; one that got no answer says so only if an empty page gets none either.
+ * Returns whether it is silent.
  */
-const heard = async (env: ChecksEnv, seen: Played): Promise<void> => { if (!seen.reused && (seen.looked || (!seen.over && !seen.faults.length))) await lookBeat(env, seen.looked || (await opensEmpty(env))); };
+const heard = async (env: ChecksEnv, seen: Played): Promise<boolean> => {
+  if (seen.reused || (!seen.looked && (seen.over || seen.faults.length))) return false;
+  const well = seen.looked || (await opensEmpty(env));
+  await lookBeat(env, well);
+  return !well;
+};
 
 /** Writes what a try found, and only while the page still waits for that try: one changed as it was played has asked again. */
-async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Promise<Tried> {
+async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played, silent = false): Promise<Tried> {
   const db = env.DB!, r2 = env.R2!, now = Date.now();
   const write = async (state: CheckState, next: number, paid: number, tries: number): Promise<boolean> =>
     (await db.prepare("UPDATE page_checks SET state = ?1, next_at = ?2, paid = ?3, tries = ?4, found = ?5, eye = NULL, view = CASE WHEN ?1 = 'stuck' THEN ?9 END WHERE page_id = ?6 AND at = ?7 AND tries = ?8 AND state = 'waiting' RETURNING page_id")
@@ -181,7 +188,7 @@ async function settle(env: ChecksEnv, page: string, ask: Ask, seen: Played): Pro
     return (await write('waiting', next, 0, ask.tries - 1)) ? { state: 'waiting', next } : IDLE;
   }
   // Played on the phone alone is played again for the other screens, and stands as it is once the tries are done.
-  const wait = RETRY_MS[ask.tries - 1], whole = seen.looked && !seen.partial;
+  const wait = silent || ask.tries < WELL_TRIES ? RETRY_MS[ask.tries - 1] : undefined, whole = seen.looked && !seen.partial;
   const state: CheckState = seen.faults.length ? 'failed' : whole ? 'passed' : wait !== undefined ? 'waiting' : seen.looked ? 'passed' : 'stuck';
   const next = now + (wait ?? 0);
   // A change that passed takes the page's place first, so its row says passed only of what plays. Asked again since, it is not
