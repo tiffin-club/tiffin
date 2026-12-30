@@ -13,7 +13,7 @@ import { keptBy, VISIT_S, visitCookie, visitKey } from './visit.js';
 export const NAMES: readonly (readonly [string, string])[] = [
   ['asks', 'shown_to'], ['follows', 'maker_id'], ['handoffs', 'fork_by'], ['handoffs', 'publisher_id'], ['page_views', 'viewer'], ['pages', 'made_by'], ['tiffins', 'made_by'],
   ...['app_pairs', 'app_paused', 'app_steps', 'app_tokens', 'ask_waits', 'asks', 'comment_reports', 'comment_votes', 'comments', 'datasets', 'event_subs',
-    'follows', 'forks', 'google_grants', 'handoffs', 'hermes_lines', 'hermes_seats', 'hooks', 'ingest_tokens', 'kept_pages', 'library_stewards', 'marks', 'memberships', 'mine_groups',
+    'follows', 'forks', 'google_grants', 'handoffs', 'hermes_lines', 'hermes_seats', 'hooks', 'ingest_tokens', 'kept_pages', 'library_stewards', 'marks', 'memberships', 'mine_groups', 'news_seen',
     'page_maintainer_triggers', 'page_seen', 'page_state', 'page_subscriptions', 'pair_misses', 'plans', 'published', 'runs', 'saved_tiffins', 'sessions',
     'signals', 'squirrel_events', 'squirrel_issues', 'squirrel_items', 'talk_lines', 'tracks', 'upload_appeals', 'upload_misses'].map((t) => [t, 'person_id'] as const),
 ];
