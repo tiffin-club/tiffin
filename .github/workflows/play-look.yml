@@ -1,0 +1,39 @@
+name: play-look
+on: { push: { branches: ['speed/play-look*'] } }
+permissions: { contents: read }
+concurrency: { group: 'look-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app-shell/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+        working-directory: app-shell
+      - run: |
+          . ./.look
+          for x in "before $BEFORE" "after $AFTER"; do set -- $x; git worktree add -q "$RUNNER_TEMP/$1" "$2"; ln -s "$PWD/app-shell/node_modules" "$RUNNER_TEMP/$1/app-shell/node_modules"
+            (cd "$RUNNER_TEMP/$1/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$1" >/dev/null && npx esbuild src/play/bridge.ts --bundle --format=esm --outfile="$GITHUB_WORKSPACE/built/$1.play.mjs" --log-level=error); done
+      - uses: actions/upload-artifact@v4
+        with: { name: built, path: built, retention-days: 3 }
+  look:
+    needs: build
+    strategy: { fail-fast: false, matrix: { mode: [sizes, works] } }
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: built, path: built }
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install chromium webkit
+      - run: |
+          . ./.look
+          (nohup node tools/look/serve.mjs built/before 4801 https://staging.tiffin.club old > a.log 2>&1 &); (nohup node tools/look/serve.mjs built/after 4802 https://staging.tiffin.club > b.log 2>&1 &); sleep 3
+          if [ ${{ matrix.mode }} = sizes ]; then node tools/look/look.mjs sizes http://localhost:4801 http://localhost:4802 $WORKS; else node tools/look/look.mjs works http://localhost:4801 http://localhost:4802 $COUNT; fi
+      - if: ${{ matrix.mode == 'sizes' }}
+        run: cd shots; for f in *.jpg; do sips -Z 480 "$f" >/dev/null; echo "PIC $f $(base64 -i "$f" | tr -d '\n')"; done
