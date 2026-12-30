@@ -3182,7 +3182,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .mshelves[data-bench]:has(.mbench) { overflow-anchor: none; padding: 0; background: var(--deep); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; overscroll-behavior: contain; }
 :root[data-bench] .header > .mark { translate: none; }
 .mshelf.mbench { height: auto; max-width: none; margin: 0; padding: 0 var(--m); display: grid; grid-template-columns: var(--bw) minmax(0, 1fr); column-gap: 48px; align-items: start; overflow-y: clip; }
-.mbench[data-lone] { grid-template-columns: minmax(0, 1fr); }
+.mbench[data-lone] { grid-template-columns: var(--bw); justify-content: center; }
 .bench { position: sticky; top: 0; min-width: 0; height: 100dvh; padding-top: 96px; }
 .bench-frame { position: relative; height: var(--fh); border-radius: var(--r-hero); overflow: hidden; box-shadow: 0 24px 64px -16px rgb(0 0 0 / .36); }
 .over, .bench-pic, .bench-flat, .bench-far { position: absolute; inset: 0; width: 100%; height: 100%; }
