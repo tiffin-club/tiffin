@@ -4,6 +4,7 @@ import { chaptersOf, mineTiffins, saveTiffin } from './chapters.js';
 import { waitingFirst } from './waiting.js';
 import type { By } from '../store/curator.js';
 import { followedOf, followOf, builtWith, makerOf } from './maker.js';
+import { goodNewsOf, sawNews } from './goodnews.js';
 import { LOUNGE_SEARCHED, loungePages, loungeSince, pagesOf as ownPages, placeOf } from './bundle.js';
 import { nest, takesOf } from './takes.js';
 import { linkKey, type LinkEnv } from './link.js';
@@ -80,6 +81,19 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
   if (path === '/api/drawer' && request.method === 'GET') {
     if (!env.DB) return json({ kinds: [], libs: [], people: [] });
     return json(await drawerOf(near(request, env.DB), placeOf(env), loungeSince(env), (await personOf(request, env.DB))?.id ?? null));
+  }
+  // The one piece of good news the curtain opens on (src/page/goodnews.ts), and that it has been shown.
+  if (path === '/api/news' && env.DB) {
+    const p = await personOf(request, env.DB);
+    if (request.method === 'GET') return json({ news: p ? await goodNewsOf(env.DB, p.id, placeOf(env)) : null });
+    if (request.method === 'POST') {
+      if (request.headers.get('x-tiffin') !== '1') return json({ error: 'FORBIDDEN' }, 403);
+      if (!p) return json({ error: 'SIGN_IN' }, 401);
+      const at = (await request.json().catch(() => null) as { at?: unknown } | null)?.at;
+      if (typeof at !== 'number' || !Number.isFinite(at)) return json({ error: 'BAD_WORDS' }, 400);
+      await sawNews(env.DB, p.id, at);
+      return json({ ok: true });
+    }
   }
   // Following a maker, asked by one of their works (src/page/maker.ts followOf): their page counts it, the Lounge brings them first.
   if (path === '/api/maker/follow' && request.method === 'POST' && env.DB) {
