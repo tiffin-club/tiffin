@@ -1,5 +1,5 @@
 import type { Fetch } from '../store/read.js';
-import type { McpEnv } from './mcp.js';
+import type { McpEnv } from './mcp/env.js';
 import type { Scope } from './oauth.js';
 
 /*

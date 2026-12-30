@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, aboutOf, categoryOf } from '../src/page/tags.js';
+import { AUDIENCE_MAX, CATEGORIES, TAGS_MAX, aboutLine, aboutOf, categoryOf } from '../src/page/tags.js';
 import { featOf } from '../src/page/feat.js';
+import { pageCall } from '../src/connector/mcp/send.js';
 import { publishPage, updatePage } from '../src/page/bundle.js';
 import { shareCopy } from '../src/page/copy.js';
 import { bucket } from './bucket.js';
@@ -79,9 +79,11 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER.replace(/YouTube, Spotify, Apple Music or SoundCloud/, '')).not.toMatch(/\b[A-Z][a-z]+[A-Z]\w*\b/);
   });
-  it('gives a page with no tags its tiffin\'s subject as its one tag, and tells the agent what was kept', () => {
+  it('gives a page with no tags its tiffin\'s subject as its one tag, and tells the agent what was kept', async () => {
     expect(aboutOf({}, '2026 F1 · Chapter 2', 'F1 2026')).toEqual({ cat: 'sports', tags: ['f1 2026'] });
-    expect(readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8')).toMatch(/'about' in out && out\.about \? `\\n\$\{aboutLine\(out\.about\)\}`/);
+    const { env } = await published();
+    const said = await pageCall(env as never, 'p1', 'app:Claude', 'publish_page', { subject: 'Banff', title: 'Banff at dusk', html: PAGE.replace('Banff<', 'Dusk<'), category: 'travel', change_description: 'x' }) as { content: { text: string }[] };
+    expect(said.content[0]!.text).toContain('\n' + aboutLine({ cat: 'travel', tags: ['banff'] }));
   });
   it('carries what a page is about into its Lounge copy, where the Lounge reads it', async () => {
     const { env, id, featAt } = await published();

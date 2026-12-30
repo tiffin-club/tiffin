@@ -1,4 +1,4 @@
-import { placeLine } from './mcp.js';
+import { placeLine } from './mcp/place.js';
 import { WHERE } from '../page/byitself.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, PRIVACY_CRAFT_DIRECTIVE, PRIVACY_PUBLISH_DIRECTIVE, SPIN_OFF_SWAP, VIRAL_RULES } from './directives.js';
 import { CONCEPT } from './concept.js';

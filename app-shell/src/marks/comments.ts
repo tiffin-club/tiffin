@@ -55,7 +55,7 @@ async function talk({ DB: db, R2 }: Env, page: string, asker: string | null) {
 }
 const list = async (env: Env, page: string, asker: string | null): Promise<Response> => json(await talk(env, page, asker));
 
-/** The talk under a page, as an agent reads it (src/connector/mcp.ts read_comments): what no version has answered first, of that the most liked, then the newest; and other people's words. */
+/** The talk under a page, as an agent reads it (src/connector/mcp/calls.ts read_comments): what no version has answered first, of that the most liked, then the newest; and other people's words. */
 export async function said(env: Env, page: string, asker: string) {
   if (!PAGE.test(page) || !(await open(env.DB, page))) return { error: 'NOT_FOUND' as const };
   const t = await talk(env, page, asker);

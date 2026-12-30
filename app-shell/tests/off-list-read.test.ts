@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CORE_TOOLS } from '../src/connector/mcp.js';
+import { CORE_TOOLS } from '../src/connector/mcp/list.js';
 import { fakeClock, html, world } from './look-world.js';
 
 /*

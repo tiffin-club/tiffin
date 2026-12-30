@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { CORE_TOOLS } from '../src/connector/mcp.js';
+import { CORE_TOOLS } from '../src/connector/mcp/list.js';
 import { HOSTS, twinWorld, type At } from './twin-world.js';
 
 /*

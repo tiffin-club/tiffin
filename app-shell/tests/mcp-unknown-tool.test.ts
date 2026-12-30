@@ -4,7 +4,7 @@ import { d1 } from './d1.js';
 
 /*
  * A tool tiffin does not have is answered "Unknown tool", whatever its name. The tables a call's name is looked up in
- * (NEED, PAGE_ARG in src/connector/mcp.ts) are plain objects, so a name every object carries (constructor, toString,
+ * (NEED, PAGE_ARG in src/connector/mcp/args.ts) are plain objects, so a name every object carries (constructor, toString,
  * __proto__, hasOwnProperty) was read as an entry: `need.some is not a function`, an uncaught 500 (attack test 12-24).
  */
 const ORIGIN = 'https://staging.tiffin.club', T = 'a'.repeat(32);

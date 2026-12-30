@@ -23,7 +23,7 @@ import { DROPS, dropPage, gonePage, keepWent, wentOf, type DropMsg, type State }
  * A sandbox that cannot reach tiffin leaves the put_url to the person: opened in their browser it is a page with one place
  * for the file, whose call is made on the runs queue (src/connector/drop.ts).
  * A put_url is its app's hand with no key in it, so it ends with the app: the upload remembers the app that started it,
- * and it is opened, given a file and run only while the person still lets that app make the call (`May`; mcp.ts mayStill).
+ * and it is opened, given a file and run only while the person still lets that app make the call (`May`; mcp/send.ts mayStill).
  * An app disconnected, switched off, or no longer allowed the call is answered APP_NOT_CONNECTED, and nothing is kept.
  */
 export const UPLOAD_HELD_MS = 24 * 60 * 60 * 1000;

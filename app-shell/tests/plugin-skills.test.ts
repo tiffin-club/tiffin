@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { KINDS } from '../src/connector/capabilities.js';
 import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { FRAME } from '../src/connector/frame.js';
+import { EYES, ON_HOLD, TOOLS } from '../src/connector/mcp/list.js';
 import { LIBRARIES, SESSION } from '../src/connector/tools.js';
 import { HOSTED_FONTS } from '../src/play/fonts.js';
 import { SCRIPT_HOSTS } from '../src/play/serve.js';
@@ -15,11 +16,12 @@ import { told } from './told.js';
 
 /*
  * The Claude plugin (plugins/tiffin) teaches only what the MCP server lists today. Since the upload pivot the tools put
- * on hold (src/connector/mcp.ts ON_HOLD) are not listed, so a skill that leads an agent to them leads nowhere.
+ * on hold (src/connector/mcp/list.ts ON_HOLD) are not listed, so a skill that leads an agent to them leads nowhere.
  */
 const root = new URL('../../plugins/tiffin/', import.meta.url);
-const mcp = readFileSync(new URL('../src/connector/mcp.ts', import.meta.url), 'utf8');
-const held = [...mcp.match(/const ON_HOLD = new Set\(\[([^\]]*)\]\)/)![1]!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
+const held = [...ON_HOLD];
+/** Every tool there is, listed or on demand (find_capabilities kind tools). */
+const every = [...TOOLS, ...EYES].map((t) => t.name);
 const skills = readdirSync(new URL('skills/', root)).map((d) => [d, readFileSync(new URL(`skills/${d}/SKILL.md`, root), 'utf8')] as const);
 
 describe('the Claude plugin', () => {
@@ -70,7 +72,7 @@ describe('the see-it-play skill', () => {
   const skill = readFileSync(new URL('skills/see-it-play/SKILL.md', root), 'utf8');
   it('runs its script in the session and names only tools the server lists', async () => {
     expect(skill).toMatch(/scripts\/frames\.mjs/);
-    for (const t of skill.matchAll(/`([a-z]+_[a-z_]+)[ `]/g)) expect(mcp, t[1]).toMatch(new RegExp(`name: '${t[1]}'`));
+    for (const t of skill.matchAll(/`([a-z]+_[a-z_]+)[ `]/g)) expect(every).toContain(t[1]);
     expect((await told()).instructions).toMatch(/IF your session runs a browser \(Playwright\) -> play the page there yourself at 390x844/);
   });
 

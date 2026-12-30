@@ -1,5 +1,5 @@
 /*
- * The groups a person's tiffins stand in on Mine. Their own agent makes them (group_tiffins, src/connector/mcp.ts): which go
+ * The groups a person's tiffins stand in on Mine. Their own agent makes them (group_tiffins, src/connector/mcp/library.ts): which go
  * together and what each group is called is its judgment, so nothing here sorts by itself and no screen does by hand. A tiffin
  * stands in one group; the rest of Mine stands under none.
  */

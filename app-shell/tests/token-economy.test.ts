@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mcp, CORE_TOOLS } from '../src/connector/mcp.js';
+import { mcp } from '../src/connector/mcp.js';
+import { CORE_TOOLS } from '../src/connector/mcp/list.js';
 import { MORE } from '../src/worker.js';
 import { deltaOf, loopOf, seenOf, type Seen } from '../src/page/delta.js';
 import type { Preview } from '../src/page/preview.js';

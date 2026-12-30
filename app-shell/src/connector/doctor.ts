@@ -135,7 +135,7 @@ function row(l: Link, csrf: string, /** Where it can be called (calls.ts): not y
 ${state === 'off' ? act('on', 'go', 'Switch on') : l.live && more.length ? act('allow', 'go', `Let it ${more.map((x) => MAY[x]).join(' and ')}`, more.join(' ')) : ''}${calls}<details><summary>Disconnect</summary>${act('disconnect', 'end', 'Disconnect this one')}</details></li>`;
 }
 
-/** GET: the page. POST: the person's own tap on one connection, switched on, let do what it was refused, or disconnected. `tools`: the list as it stands (mcp.ts listStamp). */
+/** GET: the page. POST: the person's own tap on one connection, switched on, let do what it was refused, or disconnected. `tools`: the list as it stands (mcp/list.ts listStamp). */
 export async function doctor(request: Request, env: { DB: D1Database; APP_ORIGIN?: string } & BellEnv & VaultEnv, tools: string): Promise<Response> {
   const db = env.DB, origin = env.APP_ORIGIN ?? '', person = await personOf(request, db);
   if (request.method === 'POST') {

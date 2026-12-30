@@ -1,5 +1,5 @@
 import { FRAME } from './frame.js';
-import { hostOf, placeLine } from './mcp.js';
+import { hostOf, placeLine } from './mcp/place.js';
 import { SKILL_PATH, skillText } from './skill.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, PRIVACY_PUBLISH_DIRECTIVE, SPIN_OFF_SWAP, VIRAL_RULES_BRIEF } from './directives.js';
 import { whereSaid, WHERE } from '../page/byitself.js';

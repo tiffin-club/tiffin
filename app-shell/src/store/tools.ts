@@ -1,4 +1,5 @@
-import { SAID, text } from '../connector/mcp.js';
+import { SAID } from '../connector/mcp/refusals.js';
+import { text } from '../connector/mcp/rpc.js';
 import type { MoreTools } from '../connector/more.js';
 import { storeUrl } from './read.js';
 import { makeTiffin, publishTiffin, spendMake } from './routes.js';
