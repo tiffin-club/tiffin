@@ -49,9 +49,9 @@ function madeInHtml(html: unknown): { model?: unknown; thinking?: unknown } {
  * undefined, so it takes the place of what was sent, and the page goes up without it (owner 2026-12-25).
  */
 export function madeSaid(args: Record<string, unknown>, app = ''): { model: string | undefined; thinking: string | undefined } {
-  const head = madeInHtml(args.html), meta = (args.meta && typeof args.meta === 'object' ? args.meta : {}) as { model?: unknown };
+  const head = madeInHtml(args.html), of = (v: unknown): { model?: unknown } => (v && typeof v === 'object' ? v : {});
   return {
-    model: [args.model, meta.model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m) && !UNSAID.test(m) && m.toLowerCase() !== app.toLowerCase()),
+    model: [args.model, of(args.build_meta).model, of(args.meta).model, head.model].map(saidModel).find((m) => m !== undefined && !APP_NAME.test(m) && !UNSAID.test(m) && m.toLowerCase() !== app.toLowerCase()),
     thinking: [args.thinking, head.thinking].map(saidLevel).find((t) => t !== undefined && !UNSAID.test(t)),
   };
 }

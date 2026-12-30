@@ -17,6 +17,7 @@ import { versionOf } from './versions.js';
 import { filesWeight } from './weight.js';
 import { worksOn } from './maker.js';
 import { placeOf } from './place.js';
+import type { Build } from './build.js';
 import { shownTerms, type Commerce, type OpenSource, type Provenance } from './terms.js';
 
 /** How long a page plays before the app counts it seen. */
@@ -87,6 +88,8 @@ export interface Details {
   repo?: string;
   /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. */
   openSource?: OpenSource[];
+  /** What it took to make (build.ts), as its maker said it of the work as it stands. */
+  build?: Build;
   /** What its code loads that the list does not name, as tiffin read it there (found.ts). */
   found?: OpenSource[];
   /** How many works of the Lounge stand on each of those, and then of these, in their order (maker.ts worksOn). */
@@ -123,6 +126,8 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; P
   // Its own code is read too: a list is as whole as whoever wrote it. That it could not be read keeps nobody from the rest.
   const list = v0 ? await stoodOn(db, page.id, version) ?? [] : held?.list;
   if (list?.length) out.openSource = list; else if (list) delete out.openSource;
+  // It is said of the work as it stands, and of no version before.
+  if (v0) delete out.build;
   const beside = besideList(held ? held.found : await (v0 ? foundAt(env, page as unknown as Parameters<typeof foundAt>[1], v0) : foundOf(env.R2, page.id, page.updated_at ?? 0)).catch(() => []), out.openSource ?? []);
   if (beside.length) { out.found = beside; if (!v0 && !held) await indexFound(db, ids[0], beside).catch(() => undefined); }
   const all = [...(out.openSource ?? []), ...(out.found ?? [])]; if (all.length) out.worksOn = await worksOn(db, all.map((o) => o.url), placeOf(env), since);

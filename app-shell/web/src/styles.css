@@ -1243,6 +1243,8 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .more-about .made-by a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 /* Many links on lines of their own: each line is as high as a finger needs, and no link lies over the next. */
 .more-menu .more-about .stands { line-height: 32px; }
+.more-menu .more-about .took-line { display: flex; flex-wrap: wrap; column-gap: 8px; justify-content: flex-start; text-align: left; }
+.more-menu .more-about button.took-line { min-height: 44px; margin: -12px 0; padding: 12px 0; }
 .more-menu .more-about .stands a { padding: 0; margin: 0; }
 .more-menu .row .row-tail { margin-left: auto; display: grid; place-items: center; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
@@ -2614,6 +2616,20 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-line > em { flex: 0 1 auto; }
 .beside-line > i[hidden] { display: none; }
 .beside-line:active { transform: scale(.985); }
+/* What a work took to make (Build.tsx): its numbers in one line, and the one that is an estimate marked as one. */
+.took { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.took b { font-weight: 500; }
+.took:has(+ .took)::after { content: '·'; margin-left: 8px; opacity: .6; }
+.est { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: var(--r-full); background: color-mix(in srgb, currentColor 14%, transparent); font-style: normal; font-size: var(--fs-1); line-height: 16px; }
+.build-more { display: grid; gap: 12px; animation: beside-tell .3s var(--ease) both; }
+.build-more :is(dl, dd, p) { margin: 0; }
+.build-more dl { display: flex; gap: 28px; }
+.build-more dl > div { display: flex; flex-direction: column-reverse; }
+.build-more dd { font-size: var(--fs-5); line-height: 24px; font-weight: 500; }
+.build-more dt, .build-more small { font-size: var(--fs-2); line-height: 18px; }
+.build-more dt, .build-more small { opacity: .8; }
+.build-more p { font-size: var(--fs-3); line-height: 20px; text-wrap: pretty; overflow-wrap: anywhere; }
+.build-more small > span { display: block; text-wrap: pretty; overflow-wrap: anywhere; }
 .beside :is(.beside-line, .beside-say) svg:last-child { transition: transform .24s var(--ease); }
 .beside :is(.beside-line, .beside-say)[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
 .beside-col > .paid { display: block; min-height: 0; margin: 0 0 8px; white-space: normal; }
@@ -3694,7 +3710,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .about .beside-meta { grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin-top: 10px; font-size: var(--fs-1); }
 .about .beside-list { grid-template-columns: 120px minmax(0, 1fr); margin-top: 14px; }
 .about .beside-list[data-of] { grid-template-columns: minmax(0, 1fr); }
-.about .beside-reach { margin-top: 14px; }
+.about :is(.beside-reach, .build-more) { margin-top: 14px; }
 .about-foot { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin-top: 14px; }
 .about-foot > button { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: 44px; min-width: 0; text-align: left; transition: transform .24s var(--ease); }
 .about-foot > button:only-child { grid-column: 1 / 3; }
