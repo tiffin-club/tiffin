@@ -8,6 +8,14 @@
 try { var t = localStorage.getItem('tiffin.tone'); if (t) document.documentElement.dataset.tone = t; } catch (e) {}
 /* A link that names a page (/?p=pg_…) opens on that page with no mark before it (owner 12-18, VC Lounge A1): index.html hides #opening. */
 if (/[?&]p=pg_[a-z0-9]{12,32}(?:&|$)/.test(location.search)) document.documentElement.dataset.arrive = 'page';
+/* The work it names is asked for now, not once the app's own code has been read (src/arrive.ts). One opened by a key kept on the device is asked for there. */
+try {
+  var q = new URLSearchParams(location.search), p = q.get('p') || '', k = q.get('k');
+  if (document.documentElement.dataset.arrive === 'page' && (k || !(localStorage.getItem('tiffin.tokeep') || '').includes(p))) {
+    var u = '/api/pages/' + p + (k ? '?k=' + encodeURIComponent(k) : ''); window.tiffinAsked = {}; window.tiffinAsked[u] = fetch(u, { credentials: 'same-origin' });
+    window.tiffinAsked[u].catch(function () {});
+  }
+} catch (e) {}
 /* The colour of the work the Lounge opens on, where the mark stood (src/opened.ts). Not for a link to a page, which has its own front. */
 try {
   var g = localStorage.getItem('tiffin.ground');
