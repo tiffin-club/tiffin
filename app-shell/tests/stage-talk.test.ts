@@ -105,7 +105,7 @@ describe('where it is', () => {
   it('keeps the page playing in Focus; the curtain about connecting still ends Focus', () => {
     expect(app).toMatch(/if \(\(curtain !== 'closed' && !over\) \|\| profile\) setFocused\(null\);/);
     expect(app).toMatch(/covered=\{\(stage === 'pushed' && !talking\)/);
-    expect(app).toMatch(/onNew=\{\(\) => \{ setMenu\(false\); setOver\(false\); setCurtain\('open'\); \}\}/);
+    expect(app).toMatch(/onNew=\{\(\) => \{ setMenu\(false\); begin\('new'\); \}\}/);
   });
   it('Escape and the system back fold it before they leave Focus', () => {
     expect(app).toMatch(/if \(talkNow\.current\) \{ setCurtain\('closed'\); return; \}/);
