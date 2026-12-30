@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CLASSES, judge, MODES, toTheLine } from './keyboard.mjs';
+import { aWork, CLASSES, judge, MODES, toTheLine } from './keyboard.mjs';
 
 const box = (top, over = {}) => ({ top, bottom: top + 44, width: 44, height: 44, seen: true, ...over });
 const calm = { line: { bottom: 820 } }, on = { vv: { top: 0, bottom: 500 }, line: { bottom: 490 }, field: box(440, { width: 260, height: 24, bottom: 464 }), send: box(438), back: box(12), typing: true, sideways: 0 };
@@ -60,4 +60,11 @@ test('the signed-out check and the iPhone classes keep the real Lounge: no page 
   // The one route it has passes every call on, with the version of the app asked for.
   assert.equal(src.match(/\.route\(/g).length, 1);
   assert.doesNotMatch(src, /\.fulfill\(/);
+});
+
+test('it is measured on a work that takes words, and a host that shows none is said to have none', async () => {
+  const of = (pages, may) => async (u) => ({ ok: () => true, status: () => 200, json: async () => (u.endsWith('/api/feed') ? { pages } : { may: may.includes(u.split('/').at(-2)) }) });
+  assert.equal(await aWork(of([{ id: 't-shop' }, { id: 'pg_shut' }, { id: 'pg_open' }], ['pg_open']), ''), 'pg_open');
+  assert.equal(await aWork(of([{ id: 't-shop' }, { id: 'weather' }], []), ''), null);
+  await assert.rejects(aWork(async () => ({ ok: () => false, status: () => 500 }), ''), /answered 500/);
 });

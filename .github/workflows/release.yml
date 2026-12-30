@@ -411,7 +411,9 @@ jobs:
           mkdir -p keyboard
           rc=0
           for host in staging hermes; do
-            node tools/iphone/keyboard.mjs https://$host.tiffin.club --engine webkit --out "keyboard/$host" > "keyboard/$host.txt" 2>&1 || rc=1
+            node tools/iphone/keyboard.mjs https://$host.tiffin.club --engine webkit --out "keyboard/$host" > "keyboard/$host.txt" 2>&1 && code=0 || code=$?
+            # Hermes shows only works that take no words (3): the line there is the same bundle's, measured on staging.
+            [ "$code" = 0 ] || { [ "$host" = hermes ] && [ "$code" = 3 ]; } || rc=1
             cat "keyboard/$host.txt"
             { echo "### Keyboard · $host"; echo '```'; grep -E '^(PASS|FAIL|KEYBOARD-CHECK)|^  - ' "keyboard/$host.txt" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
