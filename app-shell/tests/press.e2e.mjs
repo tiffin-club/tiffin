@@ -17,9 +17,10 @@ try {
       check(held && Math.abs(g.w - held[1] - 4) < .35 && Math.abs(g.h - held[2] - 4) < .35, `${name}: ${what}, ${Math.round(g.w)} by ${Math.round(g.h)}, goes in by ${held ? (g.w - held[1]).toFixed(1) : '-'} and ${held ? (g.h - held[2]).toFixed(1) : '-'} px`);
       check(into < 230 && Math.abs(last[1] - g.w) < .1 && Math.max(...g.at.map((x) => x[1])) < g.w + .1, `${name}: ${what} is in after ${Math.round(into)} ms, back in its place, and never larger than it is`);
     };
-    await app.goto(BASE + '/'); await hold('play', '.lead-play'); await hold('like', '.work-counts button[aria-label="Like"]');
+    await app.goto(BASE + '/'); await hold('places', '.tabs'); await hold('play', '.lead-play'); await hold('like', '.work-counts button[aria-label="Like"]');
     await app.locator('.lead-play').first().click(); await app.locator('.focus-exit').waitFor({ timeout: 12_000 }); await app.mouse.move(200, 400);
     await hold('back', '.focus-exit', '.focus-exit i');
+    await app.locator('.focus-pause').click(); await hold('paused', '.pause-play', '.pause-play i');
     check(p.errors.length === 0, `${name}: no error on the page ${p.errors.join(' | ')}`);
   }
 } finally { await done(); }

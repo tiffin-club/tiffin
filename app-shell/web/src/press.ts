@@ -11,12 +11,12 @@ export const goesIn = (ms: number): number => { const q = Math.sqrt(PRESS.stiffn
 /** The same as the style reads it. */
 export const pressEase = (n = 12): string => `linear(${Array.from({ length: n + 1 }, (_, i) => (i === n ? 1 : +goesIn(PRESS.ms * i / n).toFixed(3))).join(', ')})`;
 
-/** Every button and link of the app is measured as it is pressed: the glass it is drawn as, where it is drawn on a part of itself. */
+/** Every button and link of the app is measured as it is pressed: the glass it is drawn as, where it is drawn on a part of itself or shares one with others. */
 export function presses(root: Document): void {
   if (globalThis.CSS?.supports('transition-timing-function', 'linear(0, 1)')) root.documentElement.style.setProperty('--press', pressEase());
   root.addEventListener('pointerdown', (e) => {
     const b = (e.target as Element | null)?.closest?.<HTMLElement>('button, a, [role="button"], .tap'); if (!b) return;
-    const on = b.querySelector<HTMLElement>(':scope > i') ?? b, [x, y] = givesAt(on.offsetWidth || b.offsetWidth, on.offsetHeight || b.offsetHeight);
-    b.style.setProperty('--gx', x.toFixed(4)); b.style.setProperty('--gy', y.toFixed(4));
+    const on = b.closest<HTMLElement>('.tabs') ?? b.querySelector<HTMLElement>(':scope > i') ?? b, [x, y] = givesAt(on.offsetWidth || b.offsetWidth, on.offsetHeight || b.offsetHeight);
+    const to = on.matches('.tabs') ? on : b; to.style.setProperty('--gx', x.toFixed(4)); to.style.setProperty('--gy', y.toFixed(4));
   }, { capture: true, passive: true });
 }
