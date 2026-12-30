@@ -62,7 +62,7 @@ export const Strip = forwardRef<HTMLDivElement, {
   reel: string | null;
   onReel: (key: string) => void;
   /** What the reel needs of its own (Reel.tsx). */
-  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'picked' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'onFace' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
+  reeling: Pick<ComponentProps<typeof Reel>, 'turn' | 'playing' | 'onOpen' | 'onMove' | 'onTone' | 'onFace' | 'hand'> & { onRail: ComponentProps<typeof Reel>['onMenu'] };
   /** A work changed since the person last looked breathes once in a while (living pages design: one slow cycle). */
   since?: number;
   /** A tap on a work's maker: their page (Maker.tsx). */

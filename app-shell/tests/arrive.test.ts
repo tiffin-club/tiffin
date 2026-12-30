@@ -59,7 +59,7 @@ describe('the app on a link that names a page', async () => {
     expect(app).toMatch(/const unshut = \(\): void => \{ setClosed\(null\); wanted\.current = null; setLanded\(true\); history\.replaceState\(null, '', '\/'\); \};/);
   });
   it('mounts no page while the stage is shut, and keeps the address it came by', () => {
-    expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage" data-torn=/);
+    expect(app).toMatch(/\{focused && page && !closed && <div className="player-stage">/);
     expect(app).toMatch(/if \(!loaded \|\| closed\) return;/);
     expect(app).toMatch(/\{closed && <Shut why=\{closed\}/);
   });

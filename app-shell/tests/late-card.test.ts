@@ -49,7 +49,7 @@ describe('only where the wait is a wait', () => {
   it('stands in a layer of its own, over the work and under what lies on it, or Safari hides Play while it fades', () => {
     const css = src('src/styles.css'), z = (of: string): number => Number(new RegExp(`(?:^|\\n)${of.replace(/[.>]/g, '\\$&')} \\{[^}]*z-index: (\\d+);`).exec(css)?.[1]);
     expect(z('.slot > .waits')).toBeGreaterThan(0);
-    for (const over of ['.glass', '.lead-play', '.slot > .membrane']) expect(z(over), over).toBeGreaterThan(z('.slot > .waits'));
+    for (const over of ['.glass', '.lead-play']) expect(z(over), over).toBeGreaterThan(z('.slot > .waits'));
   });
   it('the making of one is not taken for a machine too slow to move it', () => {
     expect(src('src/opening/waits.ts')).toMatch(/if \(slow < 0 \|\| still \|\| !o\.drawn\) draw\(o\);/);

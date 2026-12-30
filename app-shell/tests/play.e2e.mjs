@@ -77,8 +77,8 @@ try {
     await app.locator(STRIP).evaluate((s) => { s.scrollTop = 0; }); await app.waitForTimeout(1200);
   }
   if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/0-lounge.png` });
-  // A tap opens the reel on the work (Reel.tsx), over the whole screen, with no rail; there the shield (shield.ts): a 120 ms tap gives under
-  // the finger and brings up the work's rail, and a 1 s hold breaks through to Focus.
+  // A tap opens the reel on the work (Reel.tsx), over the whole screen, with no rail; there (shield.ts) a 120 ms tap calls the work's name,
+  // and a finger that rests on it and is let go touches the work, which never moves for it.
   const press = async (pg, sel, ms) => { const b = await pg.locator(sel).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(ms); await pg.mouse.up(); };
   const FIRST = '.reel .leaf[data-rel="0"] [data-page="first"]';
   // The work has all of the screen under the row of the app's buttons (rowed.ts), and nothing of theirs lies on it.
@@ -99,10 +99,8 @@ try {
   await reel(app);
   {
     const b = await app.locator(FIRST).boundingBox(); await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down();
-    await app.waitForTimeout(100);
-    const gave = await app.evaluate((sel) => { const c = document.querySelector(sel); return c.hasAttribute('data-held') && getComputedStyle(c.parentElement).transform !== 'none'; }, FIRST);
-    await app.waitForTimeout(20); await app.mouse.up();
-    if (!gave) fail('a quick tap showed no give within 100 ms');
+    await app.waitForTimeout(120); await app.mouse.up();
+    if (!await app.evaluate(() => document.querySelector('.focus-hand').hasAttribute('data-calls'))) fail('the hand did not answer a tap on a work that is only watched');
   }
   // The work's name brings up its see-through rail (owner 2026-12-20), not a list; Escape puts it away.
   await app.locator('.reel-name').click();
@@ -111,10 +109,14 @@ try {
   if (await app.evaluate(() => document.querySelector('.app').hasAttribute('data-focus'))) fail('a quick tap went into Focus');
   await app.keyboard.press('Escape');
   await app.locator('.rail').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not put the work\'s rail away'));
-  await press(app, FIRST, 1000);
-  // The surface the press bends and tears is drawn by a shader (membrane.ts): one that does not build is a fault.
-  if ((await app.evaluate(() => document.documentElement.dataset.membrane)) === 'broken') fail('the membrane\'s shader did not build');
-  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a slow press did not break through to Focus'));
+  // A finger rests on it: the work stays as it stood, no button goes, and the hand is lit with its mark in sight.
+  {
+    const b = await app.locator(FIRST).boundingBox(), seen = () => app.evaluate((sel) => { const c = document.querySelector(sel).closest('.slot'), r = c.getBoundingClientRect(), h = getComputedStyle(document.querySelector('.focus-hand i')); return { at: [r.x, r.y, r.width, r.height].join(), filter: getComputedStyle(c).filter, on: ['.focus-exit', '.focus-hand', '.focus-pause', '.focus-more'].map((q) => getComputedStyle(document.querySelector(q)).opacity).join(), hand: h.backgroundColor, mark: h.color }; }, FIRST), was = await seen();
+    await app.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await app.mouse.down(); await app.waitForTimeout(900); const is = await seen(); await app.mouse.up();
+    if (is.at !== was.at || is.filter !== was.filter || is.on !== was.on) fail(`a finger that rests on the work moved something ${JSON.stringify([was, is])}`);
+    if (is.hand !== 'rgb(255, 255, 255)' || is.mark === is.hand) fail(`the hand is not lit with its mark in sight ${JSON.stringify(is)}`);
+  }
+  await app.waitForFunction(() => document.querySelector('.app').hasAttribute('data-focus'), null, { timeout: 3000 }).catch(() => fail('a finger that rested on the work and was let go did not touch it'));
   const frame = app.frameLocator(FOCUSED('Low tide, first light'));
   await frame.locator('h1').waitFor();
   if (!new URL(app.url()).search.includes('p=first')) fail('the address does not name the page in Focus: ' + app.url());

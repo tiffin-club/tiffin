@@ -447,7 +447,7 @@ _Avoid_: Discover, explore
 
 **Reel**:
 The Lounge played one work at a time over the whole screen, up and down, entered by a tap on a card of its grid
-(`Reel.tsx`). The works play there and are not touched; a slow press through one leads into Focus, and the way out leads
+(`Reel.tsx`). The works play there and are not touched; the hand leads into Focus, and the way out leads
 back to the grid.
 _Avoid_: feed, Shorts, player
 

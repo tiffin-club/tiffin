@@ -514,8 +514,12 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-lean][data-view] .leaf .slot { background-image: none !important; }
 /* While the hand turns it, or goes in, what stands over the work makes room. */
 .app[data-lean] :is(.held, .focus-say, .reel-name, .phone-lit), .app[data-lean] .view > * { opacity: 0 !important; transition-duration: 160ms; }
-.app[data-press] :is(.held:not(.focus-hand), .focus-say, .reel-name, .phone-lit) { opacity: 0 !important; transition-duration: 240ms; }
-.app[data-press='may'] .focus-hand.held i { opacity: 1; scale: none; background: #fff; color: #161614; }
+/* A finger has rested on the work long enough: the hand is lit as it is once the work is touched, and nothing else changes. */
+.app[data-press] .focus-hand.held i { background: #fff; color: #161614 !important; }
+/* A tap on a work that is only watched did nothing to it: the hand, which is the way to touch it, answers from where it stands. */
+.focus-hand[data-calls] i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px currentColor; opacity: 0; pointer-events: none; animation: hand-calls 900ms var(--ease) 2; }
+@keyframes hand-calls { 0% { opacity: 0; scale: 1; } 35% { opacity: .9; } 100% { opacity: 0; scale: 1.28; } }
+@media (prefers-reduced-motion: reduce) { .focus-hand[data-calls] i::after { animation: none; opacity: .9; } }
 /* In the work's hands only the way out of them is there, and Back. */
 .app[data-reel][data-focus]:not([data-back]) :is(.focus-more, .focus-sound, .focus-pause, .focus-say, .focus-turn) { opacity: 0; visibility: hidden; pointer-events: none; }
 .app:is([data-reel], [data-view]) :is(.held, .reel-name, .view button, .view-head, .view-said) { touch-action: none; }
@@ -1756,13 +1760,10 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .card[data-news] { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--deep), 0 0 0 4px var(--accent); }
 .work .card[data-news] { box-shadow: inset 0 0 0 2px var(--accent); }
 /* Focus's stage, over the strip: the page with the whole screen. */
-/* It never comes in smaller than it stays (owner 12-20: "왜 화면이 전채에서 작아지는가"): it fades in at its own size; through the
-   torn shield (membrane.ts) it comes up from behind, a little larger and soft, and settles sharp as the hole opens (shield.ts TEAR_MS). */
+/* It never comes in smaller than it stays (owner 12-20: "왜 화면이 전채에서 작아지는가"): it fades in at its own size. */
 .player-stage { position: absolute; inset: 0; z-index: 3; background: var(--tone, var(--deep)); animation: player-in 280ms var(--ease) both; }
 @keyframes player-in { from { opacity: 0; } }
-.player-stage[data-torn] { animation: player-torn 620ms cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes player-torn { from { scale: 1.04; filter: blur(10px); } to { scale: 1; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .player-stage, .player-stage[data-torn] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .player-stage { animation: none; } }
 /* The reasons a page is reported, in the menu's place (More.tsx): the list scrolls on a short screen and never the page under it. */
 .more-menu .reasons { max-height: calc(100dvh - var(--safe-bottom, 0px) - 220px); overflow-y: auto; overscroll-behavior: contain; }
 /* The rail (Rail.tsx, owner 2026-12-20: the icon rail back, not an eleven-row menu): bare icons beside the work set back, on tiffin's own
@@ -1785,36 +1786,16 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .cube[data-turning] > .face::after { content: ''; position: absolute; inset: 0; z-index: 99; background: #000; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .cube, .face { transition: none !important; } }
 .scene[data-behind] :is(.rail, .place) { opacity: 0; pointer-events: none; }
-/* The shield over a work in the Lounge's reel (shield.ts; owner 2026-12-20: taut and weighty; "뚫고 들어간다는 감흥"). The card gives at once
-   under the finger and sinks as one body while held, its shadow deepening; near the end membrane.ts draws the membrane in
-   toward the finger, so the picture bends into it. At about 600 ms a ragged hole tears there and opens past the screen.
-   --p is the press's depth (0 to 1), written every frame by Reel.tsx. */
-.reel .slot { transform-origin: var(--sx, 50%) var(--sy, 50%); transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
-/* The picture, the page playing in it and membrane.ts's canvas sink as one, toward the finger (owner 12-23). A large one is drawn in from its own size. */
-.reel .slot:has(> .card[data-held]) { transform: scale(calc(1 - .055 * var(--p, 0))); transition-duration: 90ms; }
-/* It fills the screen: a step it gave at once drew its edges in at the start of every swipe (owner 12-23), so only the press sinks it. */
+/* It fills the screen, and no press on it moves it (shield.ts). */
 .reel .card:active { transform: none; opacity: 1; }
 /* In the grid the picture gives under the finger, and a tap opens it. */
 .work .slot { transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
 .work .slot:has(> .card:active) { transform: scale(.985); transition-duration: 90ms; }
 .work .card:active { transform: none; opacity: 1; }
-/* The surface membrane.ts draws: over the card while the ripple or the pull runs; over the whole screen while the hole opens. */
-.membrane { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; z-index: 1; }
-.membrane[data-screen] { position: fixed; z-index: 60; border-radius: 0; }
-/* The glass the hole opens in, over a page that plays (membrane.ts veil). */
-.membrane-glass { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-  :is(.work, .reel) .slot, .work .slot:has(> .card:active), .reel .slot:has(> .card[data-held]) { transform: none; transition: none; }
-  .reel .card[data-held]::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(110, 150, 230, calc(.08 + .2 * var(--p, 0))); }
-  .membrane { display: none; }
-}
+@media (prefers-reduced-motion: reduce) { .work .slot, .work .slot:has(> .card:active) { transform: none; transition: none; } }
 /* The card menu stands at the foot, under the thumb, when it comes from a card rather than the rail's ⋯. */
 .rail button { transition: scale 120ms cubic-bezier(.22, 1, .36, 1); }
-/* The quick tap's ripple (wave.ts; owner 2026-12-20: "너무 방사형이고 빠르다", far from the finger felt more than seen): drawn by
-   membrane.ts as the work's own picture bent along the water's slope, no rim and no shade; the whole card gives a little
-   as the crests leave and comes back; the rail's icons rise in its order (Rail.tsx). */
-.reel .slot:has(> .card[data-thud]) { animation: card-thud 520ms cubic-bezier(.33, 1, .68, 1); }
-@keyframes card-thud { 0% { scale: 1; } 30% { scale: .985; } 100% { scale: 1; } }
+/* The rail's icons rise in the order of their distance from the tap (wave.ts, Rail.tsx). */
 .rail[data-arrive] > * { animation: rail-rise 220ms var(--ease) backwards; }
 @keyframes rail-rise { from { opacity: 0; scale: .8; } }
 /* A card's rail comes and goes at one tempo (owner 12-23: "느리게 로딩됐다가 빠르게 사라지고"): glass and icons together, whole in about
@@ -1823,7 +1804,7 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 /* One transition both ways, never an animation: put away while it still comes, it turns round where it is. */
 @starting-style { .app:not([data-focus]) .rail { opacity: 0; translate: 0 12px; } }
 .app:not([data-focus]) .rail[data-leaving] { opacity: 0; translate: 0 12px; pointer-events: none; transition-timing-function: cubic-bezier(.4, 0, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .reel .slot:has(> .card[data-thud]) { animation: none; } .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rail[data-arrive] > * { animation: none; } .app:not([data-focus]) .rail { transition: none; } }
 /* The reel (Reel.tsx): the work chosen in the grid over the whole screen, out of its card and back into it; the header is away, and its ✕ is
    Focus's own. */
 /* Opened from any other list than the Lounge, it stands over all of the stage. */
@@ -1889,7 +1870,6 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .slot:has(> .waits):not(:has(> .card-live[data-drawn])) > .lead-play::before { display: block; }
 @media (prefers-reduced-motion: no-preference) { .strip[data-opening] .slot[data-lead]:not([data-bare]) > .card { animation: card-late 360ms var(--ease) both; } }
 @keyframes card-late { from { opacity: 0; } }
-.slot > .membrane { z-index: 2; }
 /* Focus goes on with the page in place (inplace.ts; owner 12-21: the press into Focus loaded the page again from its start):
    Focus's stage is clear over the Lounge's own frame, which takes the touches; what lies over it in the Lounge steps aside. */
 .app[data-taken] .player-stage { background: transparent; animation: none; pointer-events: none; }
@@ -2537,7 +2517,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-view]:has(> .view-wash) { background: var(--deep); }
 .app[data-view] :is(.scene, .face) { background: transparent !important; }
 .app:is([data-view], [data-reel]) .strip::before { opacity: 0; }
-.app[data-view] .strip .work, .app[data-view] .strip .work-say { opacity: 0; pointer-events: none; }
+/* Nothing of the grid is under a work on its own screen, nor as that goes on to the whole one: its neighbours showed past the edges as it grew. */
+.app:is([data-view], [data-reel]) .strip .work, .app:is([data-view], [data-reel]) .strip .work-say { opacity: 0; pointer-events: none; }
 .app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + var(--card-low)); left: var(--card-in); right: var(--card-in); border-radius: var(--r-card); isolation: isolate; --cast: .34; box-shadow: 0 14px 12px rgb(0 0 0 / calc(.154 * var(--cast))), 0 14px 40px rgb(0 0 0 / calc(.887 * var(--cast))), 0 14px 96px rgb(0 0 0 / calc(.956 * var(--cast))); }
 :root[data-look='light'] .app[data-view] .reel { --cast: .16; }
 /* A turn under way: only the work and the ways round it are looked at. */
