@@ -29,7 +29,7 @@ import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opene
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, coversNow, mineTiffins, type Marks, type Me, type PageInfo } from './api.js';
+import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, coversNow, mineTiffins, type Marks, type Me, type PageInfo , type GoodNews as GoodNewsSaid } from './api.js';
 import { Pull } from './Pull.js';
 import { listOn } from './pull.js';
 import { CardRows, More } from './More.js';
@@ -136,6 +136,7 @@ import { LOOKED, lookedOf } from './looked.js';
 import { Player, playerUp } from './Player.js';
 import { clothOver } from './cloth.js';
 import { News } from './News.js';
+import { GoodNews } from './GoodNews.js';
 import { inFront, newsOf as cameBack, type NewsItem } from './news.js';
 import { OneAgent } from './OneAgent.js';
 import { bringsOne, noneLeft } from './one-agent.js';
@@ -1152,6 +1153,19 @@ export function App(): JSX.Element {
     if (!is) { notify({ ...of, title: askLine(a), line: a.title, ms: 10_000, onTap: () => void openAsk(a) }); return; }
     setBacks((l) => inFront(l, { ...is, ...of, work, on: [work, a.as], ...(a.by ? { who: a.by } : {}), ...(a.app ? { app: a.app } : {}), seen: () => { if (!isOpen(a)) void api.seenAsk(a.id).then(() => told.again()); }, go: (change) => void openAsk(a).then(() => { if (change) setTimeout(() => sayNext.current(work), 360); }) }));
   });
+  /** Good news, asked for once as the app opens on the Lounge (GoodNews.tsx): an arrival that goes somewhere of its own has none. */
+  const [good, setGood] = useState<GoodNewsSaid | null>(null), askedGood = useRef(false);
+  useEffect(() => {
+    if (!me?.person || askedGood.current) return;
+    askedGood.current = true;
+    if (location.search || location.pathname !== '/') return;
+    // Someone already at work in the app is not covered: the news waits for the next opening.
+    let touched = false;
+    const touch = (): void => { touched = true; };
+    addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
+    void api.news().then((n) => { removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); if (n && !touched) setGood(n); });
+  }, [me?.person]);
+  const goodShown = useRef(false), goodUp = good !== null && (goodShown.current || (tab === 'lounge' && !focus && reel === null && curtain === 'closed' && !signing));
   /** What came back and has not been looked at (News.tsx), the last first: opened there, or its work on stage, it is no news any more. */
   const [backs, setBacks] = useState<NewsItem[]>([]), [calls, setCalls] = useState(0), sayNext = useRef((_: string): void => {}); sayNext.current = (id) => { if (askPage?.id === id) askOver(); };
   useEffect(() => { if (focus && page) setBacks((l) => (l.some((x) => x.on.includes(page.id)) ? l.filter((x) => !x.on.includes(page.id)) : l)); }, [focus && page?.id, backs]);
@@ -1960,7 +1974,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
-            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} onPlay={playGrown} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null || goodUp} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} onPlay={playGrown} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
@@ -2120,6 +2134,7 @@ export function App(): JSX.Element {
     {pinning && page?.id === pinning.id && <PinWay key={pinning.id} title={page.title} color={page.color} cover={page.cover ?? null} from={pinning.from} onClose={() => setPinning(null)} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
+    {good && goodUp && <GoodNews news={good} onShown={() => { goodShown.current = true; void api.sawNews(good.at); }} onClose={() => { goodShown.current = false; setGood(null); }} onPlay={() => playGrown([good.page], good.page)} onLine={() => void api.lone(good.page).then((r) => { if (r) lineUnder(r.page); })} />}
     <News list={backs} calls={calls} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
