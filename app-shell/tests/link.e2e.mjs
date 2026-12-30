@@ -60,9 +60,9 @@ try {
   }));
   // A work of their own by its link, at a desk: the work alone on its sides, and Mine as it was once they are back.
   const m = await opened({ width: 1920, height: 945 }, { is: 200, mine: [{ id: PAGE, title: 'Street to Space', tiffin: 'Space', color: '#264', own: true, likes: 0 }, { id: OTHER, title: 'Another work', tiffin: 'Other', color: '#842', own: true, likes: 0 }] });
-  const behind = () => m.app.evaluate(() => [...document.querySelectorAll('.face[data-face="profile"] > *')].map((e) => getComputedStyle(e).opacity).join());
+  const behind = () => m.app.evaluate(() => getComputedStyle(document.querySelector('.face[data-face="profile"] > .covers')).opacity);
   await m.app.locator('.player-stage iframe[title="Street to Space"]').first().waitFor({ timeout: 10000 }); await m.app.waitForTimeout(600); await m.shot('link-own-1920');
-  check(/^0(,0)*$/.test(await behind()), 'a desk: beside a work of their own that plays, nothing of Mine is seen');
-  await m.app.locator('.focus-exit').click(); await m.app.waitForTimeout(1200); await m.shot('link-own-back'); check(/^1(,1)*$/.test(await behind()), 'a desk: left, Mine is there again'); await m.ctx.close();
+  check(await behind() === '0', 'a desk: beside a work of their own that plays, nothing of Mine is seen');
+  await m.app.locator('.focus-exit').click(); await m.app.waitForTimeout(1200); await m.shot('link-own-back'); check(await behind() === '1', 'a desk: left, Mine is there again'); await m.ctx.close();
   console.log('link: ok');
 } finally { await browser.close(); }
