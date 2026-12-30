@@ -4092,13 +4092,11 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-places, .drawer-group { display: grid; }
 .drawer-place, .drawer-row { display: flex; align-items: center; gap: 20px; min-width: 0; width: 100%; padding: 0 56px 0 28px; text-align: left; color: inherit; transition: opacity 160ms var(--ease), transform 160ms var(--ease); transform-origin: 28px 50%; }
 .drawer-place { min-height: 52px; font-size: var(--fs-11); line-height: 28px; }
-.drawer-place b { font-size: inherit; }
-.drawer-place b { font-weight: 500; }
+.drawer-place b { font-size: var(--fs-11); font-weight: 500; }
 .drawer-place em { margin-left: auto; font-style: normal; font-size: var(--fs-3); color: var(--t2); font-variant-numeric: tabular-nums; }
 .drawer-place svg { flex: none; width: 24px; height: 24px; }
 .drawer-row { min-height: 44px; font-size: var(--fs-4); line-height: 24px; }
-.drawer-row b { font-size: inherit; }
-.drawer-row b { min-width: 0; font-weight: 400; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.drawer-row b { min-width: 0; font-size: var(--fs-4); font-weight: 400; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .drawer-kinds button { padding-left: 72px; }
 .drawer-row :is(img, span, svg) { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .drawer-row span { display: grid; place-items: center; font-size: var(--fs-2); font-weight: 500; color: #fff; }
