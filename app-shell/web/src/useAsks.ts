@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type AiApp, type PageInfo } from './api.js';
+import { YOUNG_MS } from './apps.js';
 import { allOf, isOpen, paceOf, type Ask, type AsksOn, type Sent, type Told } from './asking.js';
 
 /** The asks of the page on stage, asked after while it is there and the app is in sight; `again` reads them now. */
@@ -63,8 +64,9 @@ export function useApps(why: string): AiApp[] | null {
   const [apps, setApps] = useState<AiApp[] | null>(null);
   useEffect(() => {
     if (!why) return;
-    const read = (): void => { if (!document.hidden) void api.apps().then(setApps, () => undefined); };
-    read(); const t = setInterval(read, why === 'comes' ? COMES_MS : APPS_MS); document.addEventListener('visibilitychange', read);
+    const ask = (old?: number): void => { if (!document.hidden) void api.apps(old).then(setApps, () => undefined); }, read = (): void => ask();
+    // Wanted for something else than a moment ago, they are the same ones; not where one is just being connected.
+    ask(why === 'comes' ? 0 : YOUNG_MS); const t = setInterval(read, why === 'comes' ? COMES_MS : APPS_MS); document.addEventListener('visibilitychange', read);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', read); };
   }, [why]);
   return apps;

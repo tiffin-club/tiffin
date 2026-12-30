@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { arrived } from './arrived.js';
+import { appsNow, YOUNG_MS } from './apps.js';
 import { AGENT_LINKS, markFor, type AgentLink } from './agents.js';
 
 /*
@@ -45,13 +46,14 @@ export function Connect({ still = false, bare = false, row, onApp }: { still?: b
   // An app that is live now and was not at the last reading has just been connected: the talk is told, so the agent speaks first (App.tsx).
   const live = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const read = (): void => { if (document.visibilityState === 'visible') void fetch('/api/connectors', { credentials: 'same-origin' }).then((r) => r.json() as Promise<{ apps: { name: string; live: boolean; at?: number }[] }>).then((c) => {
-      const { now, fresh } = arrived(live.current, c.apps);
+    const ask = (old?: number): void => { if (document.visibilityState === 'visible') void appsNow(old).then((c) => {
+      if (!c) return;
+      const { now, fresh } = arrived(live.current, c);
       if (fresh) window.dispatchEvent(new Event(CONNECTED));
       live.current = now;
-      setApps(c.apps);
-    }, () => undefined); };
-    read();
+      setApps(c);
+    }); }, read = (): void => ask();
+    ask(YOUNG_MS);
     document.addEventListener('visibilitychange', read);
     return () => { document.removeEventListener('visibilitychange', read); clearTimeout(timer.current); };
   }, []);
