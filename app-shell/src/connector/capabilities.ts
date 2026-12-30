@@ -44,12 +44,13 @@ import { GUIDE_LINE, modelGuide, type ModelGuide } from './guide.js';
  * - brand: a Brand Kit and its remix policy as typed JSON Schema with an anonymous example (src/connector/brand.ts).
  * - guide: the model guide — concept, Viral Pacing & Retention Rules, free audio, Brand Kit, recipes, Liquid Glass tokens
  *   (src/connector/guide.ts); the get_model_guide tool answers the same.
- * - glossary: an optional multi-domain craft vocabulary — 3D, WebGL and post-processing; product UI and editorial;
- *   kinetic motion; sound and micro-acoustics; 2D, SVG and data; game feel; robotics; architecture; physics and weather;
- *   music theory; racing and ray-traced realism; cinema; luxury and fashion; culinary; finance and quant; science and
- *   medical — terms in twenty groups, each with what it looks like and its cue (src/connector/glossary.ts); in a line in
- *   every whole answer, and about "glossary: audio|ui|motion|racing|cinema|fashion|food|finance|bio" narrows kind
- *   glossary to that domain.
+ * - glossary: an optional multi-domain craft vocabulary — art direction and restraint; spatial guidance and
+ *   affordance; 3D, WebGL and post-processing; product UI and editorial; kinetic motion; sound and micro-acoustics; 2D,
+ *   SVG and data; game feel; robotics; architecture; physics and weather; music theory; racing and ray-traced realism;
+ *   cinema; luxury and fashion; culinary; finance and quant; science and medical — terms in twenty-two groups, each
+ *   with what it looks like and its cue (src/connector/glossary.ts); in a line in every whole answer, and about
+ *   "glossary: art direction|spatial|audio|ui|motion|racing|cinema|fashion|food|finance|bio" narrows kind glossary to
+ *   that domain.
  */
 export const KINDS = ['frame', 'quality', 'components', 'reading', 'data', 'pictures', 'sound', '3d', 'motion', 'design', 'craft', 'brand', 'guide', 'glossary'] as const;
 export type Kind = (typeof KINDS)[number];

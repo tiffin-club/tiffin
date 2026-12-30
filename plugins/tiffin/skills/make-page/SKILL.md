@@ -14,7 +14,9 @@ play, its shape in the card, how people read it, what it can ask of the app, and
 
 1. Call `find_capabilities` with what the page is about, once with kind `frame` and once without a kind: where the
    subject can be read, live data, real pictures, and what a page can load.
-2. Gather the real material, then make the page. Nothing made up: what cannot be read now is left out.
+2. Gather the real material, then make the page. Nothing made up: what cannot be read now is left out. For how it looks,
+   ask `find_capabilities` with kind `glossary` and about `art direction`: what leads and what stays quiet, and how light
+   and shape show a hand where to go with no arrow or label.
 3. See it play before it goes up (the see-it-play skill), and make it again until it is what you meant.
 4. Send it with `publish_page`; its description says how files, a built app and a large upload go. A subject the person
    already keeps goes into its own tiffin: `my_tiffins` finds it, and `tiffin_pages` shows where it left off.

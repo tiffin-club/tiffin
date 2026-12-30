@@ -15,7 +15,7 @@ import { isTwin, siblingsOf, TEST_DOMAIN, testLoginOn } from '../gate.js';
  *   Google first; for someone new, nothing is kept of Google's answer but who it was, on this device for ten minutes,
  *   while they give their birth date and agree to the Terms and the Privacy Policy. Only then is the account made and
  *   signed in. Someone too young is not asked again for a year, and nothing of them is kept.
- * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. On staging, behind the gate, a
+ * A sign-in's token lives only in its HttpOnly cookie; the database keeps its SHA-256. It goes on as it is used, a year at most. On staging, behind the gate, a
  * test sign-in stands in for Google so the whole way in can be walked without a Google account.
  * One twin hands a person on to the other with a code good once, for a minute, on that origin alone: the session cookie
  * stays each host's own, for a cookie of tiffin.club's would reach production too (owner 2026-12-22).
@@ -26,7 +26,9 @@ export interface Person { id: string; email: string; name: string; googleName: s
 
 const DEV = 'tf_dev';
 export const SESS = 'tf_sess';
-const SESSION_S = 30 * 86_400, JOIN_S = 600, OAUTH_S = 600, AGE_OK_S = 30 * 86_400, AGE_NO_S = 365 * 86_400;
+/** A sign-in lasts so long from when it was last used, moved on once a day at most, and never longer than the last from when it was made. */
+const SESSION_S = 30 * 86_400, MOVED_S = 86_400, SESSION_MOST_S = 365 * 86_400;
+const JOIN_S = 600, OAUTH_S = 600, AGE_OK_S = 30 * 86_400, AGE_NO_S = 365 * 86_400;
 export const TOPICS = ['sports', 'music', 'film', 'games', 'tech', 'science', 'food', 'travel', 'style', 'art', 'money', 'news'] as const;
 
 export { bake, cookieOf, sessionHash };
@@ -93,21 +95,36 @@ const unfinished = async (db: D1Database, env: AccountEnv, device: string | null
   return then && THEN.test(then) ? new Response(null, { status: 302, headers: { location: `${env.APP_ORIGIN ?? ''}${then}${then.includes('?') ? '&' : '?'}${query}`, 'cache-control': 'no-store' } }) : back(env, query);
 };
 
-/** The person signed in on this request, if any. */
-export async function personOf(request: Request, db: D1Database, now = Date.now()): Promise<Person | null> {
+/** A sign-in as it is kept, and whose it is. */
+interface Session { person: Person; hash: string; until: number; began: number }
+async function sessionOf(request: Request, db: D1Database, now: number): Promise<Session | null> {
   const token = cookieOf(request, SESS);
   if (!token) return null;
-  const row = await db.prepare('SELECT p.id, p.email, p.name, p.picture, p.about, p.shown_name, p.photo FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.expires_at > ?')
-    .bind(await hash(token), now).first<{ id: string; email: string; name: string; picture: string; about: string | null; shown_name: string | null; photo: string | null }>();
+  const kept = await hash(token);
+  const row = await db.prepare('SELECT p.id, p.email, p.name, p.picture, p.about, p.shown_name, p.photo, s.expires_at, s.began_at FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .bind(kept, now).first<{ id: string; email: string; name: string; picture: string; about: string | null; shown_name: string | null; photo: string | null; expires_at: number; began_at: number | null }>();
   if (!row) return null;
   const about = row.about ? JSON.parse(row.about) as { topics?: string[] } : {};
   const picture = row.photo === 'none' ? '' : row.photo ? '/photo/' + row.photo : row.picture;
-  return { id: row.id, email: row.email, name: row.shown_name || row.name, googleName: row.name, picture, topics: about.topics ?? [] };
+  return { person: { id: row.id, email: row.email, name: row.shown_name || row.name, googleName: row.name, picture, topics: about.topics ?? [] }, hash: kept, until: row.expires_at, began: row.began_at ?? row.expires_at - SESSION_S * 1000 };
+}
+/** The person signed in on this request, if any. */
+export const personOf = async (request: Request, db: D1Database, now = Date.now()): Promise<Person | null> => (await sessionOf(request, db, now))?.person ?? null;
+
+/**
+ * Someone who keeps coming back stays signed in: their sign-in is moved on, and the cookie with it, under the same token (a new one would sign
+ * out whatever else this browser has open and asking). Only a session still kept moves: signed out or erased meanwhile, it stays gone.
+ */
+async function goesOn(request: Request, db: D1Database, s: Session, now: number): Promise<string[]> {
+  const until = Math.min(now + SESSION_S * 1000, s.began + SESSION_MOST_S * 1000);
+  if (until - s.until < MOVED_S * 1000) return [];
+  const moved = await db.prepare('UPDATE sessions SET expires_at = ?, began_at = ? WHERE token_hash = ? AND expires_at = ? RETURNING expires_at').bind(until, s.began, s.hash, s.until).first().catch(() => null);
+  return moved ? [bake(SESS, cookieOf(request, SESS)!, Math.floor((until - now) / 1000))] : [];
 }
 
 async function signIn(db: D1Database, personId: string, now = Date.now()): Promise<string> {
   const token = randomId(32);
-  await db.prepare('INSERT INTO sessions (token_hash, person_id, expires_at) VALUES (?, ?, ?)').bind(await hash(token), personId, now + SESSION_S * 1000).run();
+  await db.prepare('INSERT INTO sessions (token_hash, person_id, expires_at, began_at) VALUES (?, ?, ?, ?)').bind(await hash(token), personId, now + SESSION_S * 1000, now).run();
   return bake(SESS, token, SESSION_S);
 }
 
@@ -151,11 +168,11 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
 
   if (path === '/api/me' && request.method === 'GET') {
     // The app waits for this before anything else, so it goes in two rounds: who it is, and then all that is said of them at once.
-    const [person, age] = await Promise.all([personOf(request, db), ageOf(db, device)]);
-    const [more, stays, spins, waits] = person ? await Promise.all([
+    const now = Date.now(), [session, age] = await Promise.all([sessionOf(request, db, now), ageOf(db, device)]), person = session?.person ?? null;
+    const [more, stays, spins, waits, moved] = session && person ? await Promise.all([
       db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>(),
-      byItselfOn(env) ? onlyMe(db, person.id) : null, spinsBy(db, person.id), changesWait(db, person.id),
-    ]) : [null, null, null, null];
+      byItselfOn(env) ? onlyMe(db, person.id) : null, spinsBy(db, person.id), changesWait(db, person.id), goesOn(request, db, session, now),
+    ]) : [null, null, null, null, []];
     const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device), asking = person || joining || !isTwin(env) ? null : await askingOf(db, had);
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
@@ -177,7 +194,7 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
       ...(person ? { spins: spins! } : {}),
       // Whether a change an app sends to a work of theirs waits for their yes (src/page/confirm.ts).
       ...(person ? { changesWait: waits! } : {}),
-    }, 200, minted);
+    }, 200, [...minted, ...moved]);
   }
 
   // A twin's closed sign-in: asking to be let in. Only for the address Google just verified on this device.

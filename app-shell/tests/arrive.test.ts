@@ -52,7 +52,7 @@ describe('the app on a link that names a page', async () => {
     expect(app.match(/if \(!landed \|\| !asked\) return;/g)?.length).toBe(1);
   });
   it('with no answer asks for no feed, keeps the page wanted, and asks again at a press or as the network or the person comes back', () => {
-    expect(app).toMatch(/if \(a\.closed === 'unanswered'\) return; wanted\.current = null; \}\s+setLanded\(true\);/);
+    expect(app).toMatch(/if \(a\.closed === 'unanswered'\) return; wanted\.current = null; setLanded\(true\);/);
     expect(app).toMatch(/again=\{closed === 'unanswered' \? \{ onTap: askAgain, going: asking \} : undefined\}/);
     expect(app).toMatch(/addEventListener\('online', back\); document\.addEventListener\('visibilitychange', back\);/);
     // Only their own way out leads to the Lounge.

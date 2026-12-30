@@ -1,10 +1,11 @@
 // Someone signed in stays in, on a phone, whatever becomes of the question who is here (web/src/whohere.ts): cut, answered 503, or answered with
 // something else, it is never taken for nobody. They are signed out only where tiffin says so, or by their own hand.
-//   vite build && node tests/stays-in.e2e.mjs        (ENGINE=webkit for the iPhone's engine; SHOTS=<dir> to keep screenshots)
+//   vite build && node tests/stays-in.e2e.mjs        (ENGINE=webkit for the iPhone's engine; SHOTS=<dir> to keep screenshots;
+//   AT=https://staging.tiffin.club for the app as it stands there, with what it asks still answered here: nobody's account is touched)
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const { [process.env.ENGINE ?? 'chromium']: engine } = createRequire(import.meta.url)('playwright');
-const DIST = new URL('../dist', import.meta.url).pathname, BASE = 'https://stays.test', ONLY = process.env.ONLY?.split(',');
+const DIST = new URL('../dist', import.meta.url).pathname, AT = process.env.AT, BASE = AT ?? 'https://stays.test', ONLY = process.env.ONLY?.split(',');
 const TYPES = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/json', woff2: 'font/woff2', png: 'image/png' };
 const failed = [], check = (ok, what) => { console.log(ok ? 'ok' : 'NOT', what); if (!ok) failed.push(what); };
 const ANA = { person: { name: 'Ana', googleName: 'Ana', email: 'ana@tiffin.test', picture: '', topics: ['x'], turn: null }, joining: null, age: 'ok', google: true, test: false }, NOBODY = { person: null, joining: null, age: null, google: true, test: false };
@@ -33,6 +34,7 @@ async function opened(now) {
     if (p === '/api/marks') return i ? r.fulfill({ json: { like: [], favorite: [], report: [] } }) : r.fulfill({ status: 401, json: { error: 'SIGN_IN' } });
     if (p === '/api/connectors') return r.fulfill({ json: { apps: [] } });
     if (p.startsWith('/api/')) return r.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
+    if (AT && !p.startsWith('/auth/') && !p.startsWith('/play/')) return r.continue();
     if (p.startsWith('/play/')) return r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0;height:100vh;background:#357">' });
     try { const f = p === '/' ? '/index.html' : p; return await r.fulfill({ contentType: TYPES[f.split('.').pop()] ?? 'application/octet-stream', body: readFileSync(DIST + f) }); } catch { return r.fulfill({ status: 404, body: '' }); }
   });
