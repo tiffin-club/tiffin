@@ -83,7 +83,7 @@ async function turned(play, engine, url, many, slow) {
     await sleep(2500); await page.locator('.lead-play, .view-play').first().click(); await sleep(2500);
     const cut = () => page.evaluate('__play.mark = performance.now()'), since = () => page.evaluate('__play.beats.filter((t) => t >= __play.mark)');
     // Which work has the screen, and whether it shows itself yet.
-    const on = () => page.evaluate(() => { const f = document.elementsFromPoint(195, 380).find((e) => e.tagName === 'IFRAME'); return f ? [(f.src.match(/pg_\\w+/) ?? [''])[0], f.hasAttribute('data-drawn')] : ['', false]; });
+    const on = () => page.evaluate(() => { const f = [...document.querySelectorAll('iframe')].find((e) => { const r = e.getBoundingClientRect(); return r.width > 300 && r.height > 600 && Math.abs(r.top) < 60 && Math.abs(r.left) < 30 && getComputedStyle(e).visibility !== 'hidden'; }); return f ? [(f.src.match(/pg_\w+/) ?? [''])[0], f.hasAttribute('data-drawn')] : ['', false]; });
     for (let k = 0; k < many; k++) {
       const [was] = await on(); await cut(); const at = Date.now();
       await page.mouse.move(195, 640); await page.mouse.down(); for (let i = 1; i <= 8; i++) { await page.mouse.move(195, 640 - i * 50); await sleep(16); } await page.mouse.up();
