@@ -3,7 +3,6 @@ import { ENDING_DIRECTIVE } from '../make/ending.js';
 import { BRAND_KIT } from './brand.js';
 import { CONCEPT, GLASS } from './concept.js';
 import { GLOSSARY_LINE } from './glossary.js';
-import { LOOK, RETOUCH } from './look.js';
 import { CRAFT_DIRECTIVE, GATHER_CRAFT_PUBLISH, PRIVACY_INIT_DIRECTIVE, PRIVACY_PUBLISH_DIRECTIVE, SPIN_OFF_SWAP, VIRAL_PACING, VIRAL_RULES } from './directives.js';
 import { TRANSLATION_FACT } from '../tongue/which.js';
 
@@ -40,13 +39,13 @@ const ORDER = [
   { do: 'Study works near the subject', with: 'find_in_lounge({about}) — read the 3 to study, look at their frames; say in one line what they do and where yours goes past' },
   { do: 'Read the rules that change', with: 'find_capabilities({about, kind: "quality"}) then kind "frame"; this guide is kind "guide"' },
   { do: 'Gather the subject', with: 'find_capabilities({about, kind: "data" | "reading" | "sound" | "pictures"}) and the person\'s notes, feed or dataset (get_dataset)' },
-  { do: 'Craft one edition', with: `one html file; preview_page({html, assets, data, at, touch}) at 390x844 touch until the worst-first rows are zero; then ${RETOUCH}` },
+  { do: 'Craft one edition', with: 'one html file; preview_page({html, assets, data, at, touch}) at 390x844 touch until the worst-first rows are zero' },
   { do: 'Publish', with: 'publish_page({title, subject|tiffin, html|upload_id, assets, data, personal, ...}) — brand_kit where the person gave one' },
   { do: 'Update it in place', with: 'update_page({id, edits|html, change_description}) or set_page_data({id, data}) under the same link; never a second page' },
   { do: 'Leave a note under another work', with: 'comment_page({id, saw, better}) once you have played it; read_comments({id}) after' },
 ];
 
-const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nCraft: ${CRAFT_DIRECTIVE}\nLook: ${LOOK.join(' ')}\nPrivacy: ${PRIVACY_INIT_DIRECTIVE} ${PRIVACY_PUBLISH_DIRECTIVE}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\nVisual craft: ${g.glossary}\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
+const saidOf = (g: Omit<ModelGuide, 'said'>): string => `${g.concept}\n${g.viral_pacing}\nTranslation: ${g.translation}\nEnding: ${ENDING_DIRECTIVE}\nAudio: ${TTS_DIRECTIVE} ${g.audio.bgm} ${g.audio.synth}\nCraft: ${CRAFT_DIRECTIVE}\nPrivacy: ${PRIVACY_INIT_DIRECTIVE} ${PRIVACY_PUBLISH_DIRECTIVE}\nBrand Kit: find_capabilities kind brand (schema, remix_policy, example); hand it to publish_page as brand_kit.\nVisual craft: ${g.glossary}\n${GATHER_CRAFT_PUBLISH}\n${SPIN_OFF_SWAP}\nOrder: ${g.order.map((x, i) => `${i + 1}. ${x.do} — ${x.with}`).join('; ')}.`;
 
 /** The guide in one line, for the whole find_capabilities answer (kind guide or the get_model_guide tool gives it whole). */
 export const GUIDE_LINE = 'kind guide, or the tool get_model_guide: what an edition is (touchable, one visible Line, Liquid Glass), the Viral Pacing & Retention Rules, zero-key open TTS and CC0 BGM, the Brand Kit and remix_policy schema, Gather → Craft → Publish, the Spin-off input swap, and the order of calls.';
