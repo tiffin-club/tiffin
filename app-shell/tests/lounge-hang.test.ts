@@ -14,3 +14,12 @@ describe('the wide Lounge', () => {
     for (let n = 4; n <= 11; n++) expect(rule(`.work:nth-child(9n+${n})`)).toMatch(/var\(--col\).*\/ (1\.618|1\.414|\.707)\)/);
   });
 });
+describe('what follows the app and the screen', () => {
+  it('ends the first card above the fold on a short screen', () => {
+    expect(css).toMatch(/@media \(max-height: 500px\) \{ \.work:first-child \.slot\[data-lead\] \{ --tall: min\(.*calc\(100dvh - 120px\)\); \} \}/);
+  });
+  it('takes the cloth\'s colours from the app\'s look, not the device\'s', () => {
+    expect(css).toContain(":root[data-look='light'] .good { --cloth0: #fff;");
+    expect(css).not.toMatch(/prefers-color-scheme: dark\) \{ \.good/);
+  });
+});

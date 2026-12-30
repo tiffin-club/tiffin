@@ -2411,6 +2411,8 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .work:first-child .work-words b { font-size: max(var(--fs-7), 40 * var(--ux)); line-height: 1.18; margin-right: 0; }
   .work:first-child .work-line { letter-spacing: -.015em; }
   .work:first-child .slot[data-lead] { --tall: calc((var(--col) * 8 + var(--gap) * 7) / 1.618); }
+  /* On a short screen the first card ends above the fold, its Play in sight. */
+  @media (max-height: 500px) { .work:first-child .slot[data-lead] { --tall: min(calc((var(--col) * 8 + var(--gap) * 7) / 1.618), calc(100dvh - 120px)); } }
   .work .work-more { display: none; }
   .work:nth-child(n+2) { margin-top: 0; display: flex; align-items: stretch; grid-column: 1 / -1; }
   .work:nth-child(n+2) .work-say { padding-top: 14px; }
@@ -4305,8 +4307,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .grown li, .grown ul::before { opacity: 1 !important; translate: none !important; transition: none !important; } }
 
 /* ---- Good news, let down over the Lounge as the app opens (GoodNews.tsx). ---- */
-.good { --cloth0: #fff; --cloth1: #f3f2ee; position: fixed; left: 0; right: 0; top: 0; z-index: 60; height: var(--cloth-h); touch-action: none; overscroll-behavior: contain; transition: translate 420ms var(--ease); animation: good-down 720ms var(--ease); }
-@media (prefers-color-scheme: dark) { .good { --cloth0: #242426; --cloth1: #1d1d1f; } }
+.good { --cloth0: #242426; --cloth1: #1d1d1f; position: fixed; left: 0; right: 0; top: 0; z-index: 60; height: var(--cloth-h); touch-action: none; overscroll-behavior: contain; transition: translate 420ms var(--ease); animation: good-down 720ms var(--ease); }
+:root[data-look='light'] .good { --cloth0: #fff; --cloth1: #f3f2ee; }
 .good[data-going] { translate: 0 -101%; }
 .good:focus, .good:focus-visible { outline: none; }
 @keyframes good-down { from { translate: 0 -101%; } }
