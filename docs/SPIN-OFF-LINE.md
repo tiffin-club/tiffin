@@ -33,6 +33,8 @@ A work with others of its line in the Lounge stands on them: their covers come o
 - The pile holds only works that stand in the Lounge, whoever asks: a private spin-off, one shown to its maker alone or one taken back is neither in it nor counted.
 - The reel has the same on its rail. In an AI app's message the Lounge row (`src/connector/picker.ts`) stands works on their piles too, and a press plays the work with its line open.
 
+The Lounge feed, a maker's page and a project's page also carry each work's **branch** (`branchesOf`, `line.ts`): what it was made from, the first four made from it, each with the first made from that, and `n`, every work that came of it. Only works that play for everyone are of it, so `n` is the number that opens, whoever asks.
+
 ## In Mine
 
 A tiffin whose pages are all one line is one card there: the latest work of it, on the pile of the others (`mineTiffins`, `app-shell/src/page/chapters.ts`; `pilesOf` asked for its person).

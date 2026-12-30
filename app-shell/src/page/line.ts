@@ -1,7 +1,7 @@
 import { shownName, shownPicture } from '../account/shown.js';
 import { saidOf } from '../ask/asks.js';
 import { historyOf, rowOf, type PageEnv, type Row } from './bundle.js';
-import { copyIdOf, originalOf, SHARED } from './copy.js';
+import { copyIdOf, groupsOf, originalOf, SHARED } from './copy.js';
 import { filesAt, type LinkEnv } from './link.js';
 import { handleOf } from './node.js';
 import { HELD } from './report.js';
@@ -215,6 +215,40 @@ export async function pilesOf(db: D1Database, place: string, ids?: readonly stri
   }
   for (const [top, works] of lines) for (const w of works.length > 1 ? works : []) if (!asked || asked.has(as(w)))
     out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, shown).map(face) });
+  return out;
+}
+
+/** One work of a branch, as a list draws it: it plays by its id. */
+export interface Twig { id: string; title: string; color: string; cover?: string; maker: string; face?: string }
+/** What stands above and below one work: what it was made from, and the works made from it, each with the first made from it in turn. */
+export interface Branch { from?: Twig; /** The first of them: the asker's own, then the most loved. */ kids: (Twig & { next?: Twig })[]; /** Every work that came of it, however far down: what the list opens. */ n: number }
+const KIDS = 4;
+
+/**
+ * The branch of each of these works, in one read, for a list that draws it under the work (the Lounge, a maker's page, a project's).
+ * Only works that play for everyone are of it, so the number and what opens are the same for whoever asks; an unchanged copy is one only
+ * where something was made from it. A work with nothing above or below it is left out. `ids`: originals' or their Lounge copies'.
+ */
+export async function branchesOf(db: D1Database, place: string, ids: readonly string[], asker = ''): Promise<Map<string, Branch>> {
+  const all = new Map((await db.prepare(`${told()} AND q.id IS NOT NULL AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind('', place).all<Work>()).results.map((w) => [w.id, w]));
+  const under = new Map<string, Work[]>();
+  for (const w of all.values()) if (w.remixed_from) under.set(w.remixed_from, [...(under.get(w.remixed_from) ?? []), w]);
+  for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && !under.get(w.id)?.length));) { all.delete(bare.id); under.set(bare.remixed_from!, under.get(bare.remixed_from!)!.filter((o) => o !== bare)); }
+  const groups = await groupsOf(db, ids), mine = asker ? new Set((await db.prepare('SELECT id FROM pages WHERE made_by = ?').bind(asker).all<{ id: string }>()).results.map((r) => r.id)) : new Set<string>();
+  const roots = new Map(ids.map((id) => [id, groups.get(id)![0]]));
+  const loved = await lovedOf(db, [...new Set([...roots.values()].flatMap((r) => (under.get(r) ?? []).map((w) => w.id)))]);
+  const sorted = (of: string): Work[] => [...(under.get(of) ?? [])].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || (loved.get(b.id)?.likes ?? 0) - (loved.get(a.id)?.likes ?? 0) || b.made_at - a.made_at);
+  const twig = (w: Work): Twig => ({ id: w.seen!, title: w.seen_title, color: w.color, ...(w.seen_cover ? { cover: `/play/${w.seen}/assets/${w.seen_cover}` } : {}), maker: w.maker, ...(w.face ? { face: w.face } : {}) });
+  const count = (of: string): number => { const seen = new Set([of]); for (const at of seen) for (const w of under.get(at) ?? []) seen.add(w.id); return seen.size - 1; };
+  // The one a work was made from is told where it plays for everyone, whether or not it came of anything itself.
+  const ups = [...new Set([...roots.values()].flatMap((r) => all.get(r)?.remixed_from ?? []))].filter((u) => !all.has(u));
+  for (let i = 0; i < ups.length; i += 90) for (const w of (await db.prepare(`${told()} AND q.id IS NOT NULL AND p.id IN (${ups.slice(i, i + 90).map((_, n) => `?${n + 3}`).join(',')})`).bind('', place, ...ups.slice(i, i + 90)).all<Work>()).results) all.set(w.id, w);
+  const out = new Map<string, Branch>();
+  for (const [id, root] of roots) {
+    const up = all.get(all.get(root)?.remixed_from ?? ''), kids = sorted(root).slice(0, KIDS);
+    if (!up && !kids.length) continue;
+    out.set(id, { ...(up ? { from: twig(up) } : {}), kids: kids.map((w) => { const next = sorted(w.id)[0]; return { ...twig(w), ...(next ? { next: twig(next) } : {}) }; }), n: count(root) });
+  }
   return out;
 }
 
