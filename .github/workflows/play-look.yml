@@ -21,7 +21,7 @@ jobs:
         with: { name: built, path: built, retention-days: 3 }
   look:
     needs: build
-    strategy: { fail-fast: false, matrix: { mode: [sizes, works] } }
+    strategy: { fail-fast: false, matrix: { mode: [390x844, 844x390, 1920x945] } }
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -34,6 +34,6 @@ jobs:
       - run: |
           . ./.look
           (nohup node tools/look/serve.mjs built/before 4801 https://staging.tiffin.club old > a.log 2>&1 &); (nohup node tools/look/serve.mjs built/after 4802 https://staging.tiffin.club > b.log 2>&1 &); sleep 3
-          if [ ${{ matrix.mode }} = sizes ]; then node tools/look/look.mjs sizes http://localhost:4801 http://localhost:4802 $WORKS; else node tools/look/look.mjs works http://localhost:4801 http://localhost:4802 $COUNT; fi
-      - if: ${{ matrix.mode == 'sizes' }}
+          if [ ${{ matrix.mode }} != works ]; then SIZE=${{ matrix.mode }} node tools/look/look.mjs sizes http://localhost:4801 http://localhost:4802 $WORKS; else node tools/look/look.mjs works http://localhost:4801 http://localhost:4802 $COUNT; fi
+      - if: ${{ matrix.mode != 'works' }}
         run: cd shots; for f in *.jpg; do sips -Z 480 "$f" >/dev/null; echo "PIC $f $(base64 -i "$f" | tr -d '\n')"; done

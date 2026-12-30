@@ -13,11 +13,17 @@ async function opened(browser, size, url) {
 const drew = async (page, id, ms) => { const end = Date.now() + ms; while (Date.now() < end) { for (const f of page.frames()) if (f !== page.mainFrame() && (!id || f.url().includes('/play/' + id))) { const d = await f.evaluate('window.__d?.drew || (document.readyState === "complete" && document.body && document.body.innerText.trim().length > 20 ? Date.now() : 0)').catch(() => 0); if (d) return d; } await sleep(100); } return 0; };
 if (mode === 'sizes') {
   const browser = await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
-  for (const size of SIZES) for (const [what, path, id] of [['lounge', '/?at=lounge', ''], ...ids.map((id) => ['link-' + id.slice(3, 9), `/?p=${id}`, id])]) for (const [name, at] of builds) for (const go of [0, 1]) {
-    const { ctx, page, t } = await opened(browser, size, at + path), d = await drew(page, id, 25000); await sleep(4000);
-    // The first go is for what is made on being asked for; the second is the one that counts.
-    if (go) { await page.screenshot({ path: `shots/${size.join('x')}-${what}-${name}.jpg`, type: 'jpeg', quality: 50 }).catch(() => undefined); console.log(`| ${size.join('×')} | ${what} | ${name} | ${d ? d - t.from : '-'} | ${Math.round(t.bytes / 1024)} | ${Math.round(t.pics / 1024)} | ${t.asked} | ${t.errors.length} ${[...new Set(t.errors)].slice(0, 2).join(' ; ')} |`); }
-    await ctx.close();
+  // The first go of each is for what is made on being asked for, and counts for nothing; then five of each, one build after the other, and the middle one is told.
+  const only = process.env.SIZE, mid = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
+  for (const size of SIZES.filter((x) => !only || x.join('x') === only)) for (const [what, path, id] of [['lounge', '/?at=lounge', ''], ...ids.map((id) => ['link-' + id.slice(3, 9), `/?p=${id}`, id])]) {
+    const got = { before: [], after: [] };
+    for (let go = 0; go < 6; go++) for (const [name, at] of go % 2 ? builds : [...builds].reverse()) {
+      const { ctx, page, t } = await opened(browser, size, at + path), d = await drew(page, id, 25000); await sleep(4000);
+      if (go) got[name].push({ ms: d ? d - t.from : 25000, kb: t.bytes / 1024, pics: t.pics / 1024, asked: t.asked, errors: t.errors });
+      if (go === 5) await page.screenshot({ path: `shots/${size.join('x')}-${what}-${name}.jpg`, type: 'jpeg', quality: 50 }).catch(() => undefined);
+      await ctx.close();
+    }
+    for (const [name] of builds) { const g = got[name], errors = g.flatMap((x) => x.errors); console.log(`| ${size.join('×')} | ${what} | ${name} | ${mid(g.map((x) => x.ms))} (${g.map((x) => x.ms).join(' ')}) | ${Math.round(mid(g.map((x) => x.kb)))} | ${Math.round(mid(g.map((x) => x.pics)))} | ${mid(g.map((x) => x.asked))} | ${errors.length} ${[...new Set(errors)].slice(0, 2).join(' ; ')} |`); }
   }
   await browser.close();
 } else {
