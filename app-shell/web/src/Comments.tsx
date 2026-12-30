@@ -3,6 +3,7 @@ import { tintOf } from './initial.js';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
 import { Close, Dots, Heart, Person, Send, ThumbDown, Trash } from './icons.js';
 import { lift } from './keyboard.js';
+import { withKeys } from './withkeys.js';
 import { ReportRow } from './More.js';
 import { ARMED_FOR, reportTap } from './report.js';
 import { useDragToClose } from './drag-close.js';
@@ -57,14 +58,14 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
       if (!typing) calm = Math.max(innerHeight, vv.height);
       const l = lift({ calm, inner: innerHeight, vvHeight: vv.height, vvTop: vv.offsetTop, typing });
       el.style.bottom = l ? l.bottom + 'px' : '';
-      el.style.maxHeight = l ? l.height + 'px' : '';
+      // Under the work it stands from its top to the keys; a page the phone carried up carries its top as well.
+      el.style.maxHeight = l && !under ? l.height + 'px' : '';
+      if (l && under && innerHeight - vv.height > 2) el.style.setProperty('--carried', `${Math.max(0, vv.offsetTop)}px`); else el.style.removeProperty('--carried');
       // Over the keys there is no home bar under the field: no room is left for it.
       if (l) el.dataset.keys = ''; else delete el.dataset.keys;
       if (l && under) setTall(true);
     };
-    vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
-    field.current?.addEventListener('focus', follow); field.current?.addEventListener('blur', follow);
-    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); };
+    return withKeys(follow);
   }, []);
   /** Each answer to the person's own act, so a list asked for before it is not laid over it. */
   const acts = useRef(0);

@@ -1266,7 +1266,7 @@ body[data-player-full] { overflow: hidden; }
 .app[data-view][data-said] :is(.view-said, .view-foot, .focus-say, .view-hand, .view-play, .view-sound) { opacity: 0; pointer-events: none; }
 .veil.under { top: calc(var(--head-y, max(var(--safe-top), 12px)) + 60px); background: none; animation: none; }
 .comments[data-under] { --top: calc(max(var(--safe-top), 12px) + 72px + round(29dvh, 1px)); top: var(--top); height: auto; border-radius: var(--r-card) var(--r-card) 0 0; }
-.comments[data-under][data-tall] { --top: calc(max(var(--safe-top), 12px) + 60px); }
+.comments[data-under][data-tall] { --top: calc(var(--carried, 0px) + max(var(--safe-top), 12px) + 60px); }
 /* Over the work, the comments leave a small picture of it where More stood: a press goes back to it. */
 .c-work { position: fixed; z-index: 41; right: 16px; top: max(var(--safe-top), 12px); width: 40px; height: 48px; border-radius: var(--r-old); opacity: 0; scale: .8; pointer-events: none; touch-action: manipulation; transition: opacity 200ms var(--ease), scale 340ms var(--ease); }
 .c-work::after { content: ''; position: absolute; inset: 0 -4px; }

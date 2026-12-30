@@ -4,6 +4,7 @@ import { Bubble, Close, Copy, Down, Eye, Flag, Going, Heart, Hide, Info, Keep, K
 import { forkLabel } from './fork.js';
 import { copySoon } from './copy-soon.js';
 import { lift } from './keyboard.js';
+import { withKeys } from './withkeys.js';
 import { repoName, repoOf } from '../../src/page/repo.js';
 import { publishSays } from './Rail.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
@@ -76,8 +77,8 @@ function RepoRow({ repo, onRepo }: { repo?: string | undefined; onRepo: (repo: s
       el.style.bottom = l ? `${l.bottom + 8}px` : ''; el.style.maxHeight = l ? `${l.height}px` : '';
       box.current?.scrollIntoView({ block: 'nearest' });
     };
-    follow(); vv.addEventListener('resize', follow); vv.addEventListener('scroll', follow);
-    return () => { vv.removeEventListener('resize', follow); vv.removeEventListener('scroll', follow); el.style.bottom = ''; el.style.maxHeight = ''; };
+    follow(); const off = withKeys(follow);
+    return () => { off(); el.style.bottom = ''; el.style.maxHeight = ''; };
   }, [editing]);
   // What was wrong with it is said under it, in sight.
   useEffect(() => { if (wrong) box.current?.scrollIntoView({ block: 'nearest' }); }, [wrong]);
