@@ -1,14 +1,16 @@
 /*
  * The craft vocabulary an agent picks from when it lifts a plain page into a cinematic, tactile one (find_capabilities,
  * kind glossary, 2026-12-28; widened to every major creation domain 2026-12-29, then racing, cinema, luxury, culinary,
- * finance and science): 3D, WebGL, Canvas and post-processing; product UI and editorial typography; kinetic web and AI
- * motion; sound design and micro-acoustics; interactive 2D, SVG and data craft; game feel; robotics; architecture;
- * physics and weather; music theory; racing and ray-traced realism; cinema and virtual production; luxury and fashion
- * lookbook; culinary craft; finance, quant and systems diagrams; science, bio and medical visualization. Grouped, each
- * term with what it looks like when it works and one cue that makes it. Optional, never a checklist: two or three terms
- * that serve the subject read clean, all of them at once are restless, and every extra shader, pass, canvas or audio
- * node is paid on a phone. `about: "glossary: audio"` (or ui, motion, racing, cinema, fashion, food, finance, bio)
- * narrows the answer to the matching domain groups.
+ * finance and science; art direction and spatial guidance 2026-12-30): 3D, WebGL, Canvas and post-processing; product
+ * UI and editorial typography; kinetic web and AI motion; sound design and micro-acoustics; interactive 2D, SVG and
+ * data craft; game feel; robotics; architecture; physics and weather; music theory; racing and ray-traced realism;
+ * cinema and virtual production; luxury and fashion lookbook; culinary craft; finance, quant and systems diagrams;
+ * science, bio and medical visualization; and, over all of them, art direction and spatial guidance: what to judge a
+ * picture by once the techniques are in it. Grouped, each term with what it looks like when it works and one cue that
+ * makes it. Optional, never a checklist: two or three terms that serve the subject read clean, all of them at once are
+ * restless, and every extra shader, pass, canvas or audio node is paid on a phone. `about: "glossary: audio"` (or art
+ * direction, spatial, ui, motion, racing, cinema, fashion, food, finance, bio) narrows the answer to the matching
+ * domain groups.
  *
  * Plain data from a fixed list, like design.ts and scroll.ts: no model, no fetch. The 3D cues are the open three.js
  * build tiffin serves (src/play/three.ts) and standard GLSL; the other domains use standard CSS, Web APIs, SVG and Web
@@ -269,13 +271,33 @@ export const GLOSSARY_CATEGORIES: readonly GlossCategory[] = [
       { term: 'Kaplan–Meier & dose–response curves', shows: 'survival or response told honestly: a step curve with censor ticks and a confidence band, an at-risk table beneath, or a sigmoid dose–response with its EC50 marked and the data points shown on the line', cue: 'Kaplan–Meier: step the curve down at each event, vertical ticks for censoring, shaded 95% CI, an at-risk count row at each time tick; dose–response: four-parameter Hill fit y = bottom + (top-bottom)/(1+(EC50/x)^h), mark EC50, faint confidence band and the raw points' },
     ],
   },
+  {
+    name: 'Art direction & restraint',
+    terms: [
+      { term: 'Mid-tone base & tonal headroom', shows: 'surfaces that still have somewhere to go: the lit side climbs, the shaded side sinks, and the highlight stays the brightest thing in the frame; a base already at pure white, pure black or full saturation goes flat the moment light lands on it', cue: 'take base colours (albedo, fills) from the middle of the range and let light, roughness and the final grade make the extremes; look at a frame in greyscale: where the form disappears without its colour, pull the base back before adding another light' },
+      { term: 'Big–medium–small hierarchy & rest area', shows: 'a picture that reads in order: one large silhouette at a glance, middle shapes that give it rhythm, and small telling marks (a chip, a crack, a worn edge) gathered where the eye stops, with calm area around them; detail spread evenly everywhere is what reads as generated', cue: 'block the large masses in flat colour and check them at thumbnail size before any texture; mask fine noise, decals and wear to the narrow area round the focus, and lower their contrast or drop them elsewhere; when a frame feels busy, enlarge the calm area rather than add a frame round the lead' },
+      { term: 'Lead vs. ground chromatic hierarchy', shows: 'the lead found at once because it alone is pure in colour and strong in light and dark, while ground and supporting pieces step back in quieter, neighbouring hues over larger areas; two things at full strength cancel each other', cue: 'choose the ground as a family of close hues at low chroma, then give the lead the one clear hue and the widest light-to-dark range (in oklch, chroma and lightness move apart from hue); blur or squint at the frame: the lead is the last thing still standing out, or the ground is still too loud' },
+      { term: 'Tinted shadows & bounded bounce light', shows: 'shade that belongs to its place: cool under an open sky, warm in a lamplit room, still holding a little form, and never as bright as the side the light falls on; flat black holes, or an underside that glows, break the volume', cue: 'mix the ambient colour into the shade (a hemisphere or environment fill in 3D, a dark tint of the ground in box-shadow, canvas or SVG) in place of #000; then compare fill with key: where a shaded face competes with a lit one, lower the fill, not the key' },
+      { term: 'One-prop variation & instanced reuse', shows: 'a rich, irregular crowd that is really one well-made piece: turned to another side, sunk, cut, broken or stretched so no two neighbours show the same outline, and the whole place shares one hand', cue: 'shape one part with clearly different sides, derive a cut or broken second from it, then place them by hand-picked clusters with turn, uneven scale and tint per copy (instances in 3D, <use> in SVG, one sprite on canvas); spend the page\'s 3D budget on that part, and check outlines from the opening view' },
+    ],
+  },
+  {
+    name: 'Spatial guidance & affordance',
+    terms: [
+      { term: 'Lighting contrast over UI arrows', shows: 'the eye goes to the thing that matters because the light is there: the path or the part to touch is the clearest contrast in the frame, and even a lovingly made ornament sits in shade when it would pull the eye away', cue: 'cover every label and look at the first frame: name where the eye lands; if it is not the first touch, dim what won (lower its light, contrast or saturation) before brightening the target; keep the strongest light-dark edge for the target alone, and move it on as the next step opens' },
+      { term: 'Environmental leading lines & funneling', shows: 'a place that points by itself: a cable, a pipe, the run of floor tiles, a leaning post or a row of lamps all tend toward the next goal, and a wide way in narrows to where it happens', cue: 'draw lines over a frame along its strongest edges: turn, tilt or move pieces so most of them meet at the goal and none runs out of the frame past it; set spacing wide at the entrance and tighter toward the goal, on a flat page with alignment and shrinking gaps' },
+      { term: 'Visual affordance & color separation', shows: 'form that says what a hand can do: a ledge to grip, a switch that stands proud, a door with its handle and its gap; and one accent colour that means it answers, never lent to a flower, a sign or an ornament nearby', cue: 'give what can be used a form cue (raised edge, wear where hands go, a small idle movement) as well as the accent, so it reads without colour; search the frame for the accent and recolour everything that does not answer a touch; keep a name in the markup (aria-label) for who cannot see it' },
+      { term: 'Blocking affordance & plausible barriers', shows: 'a way that is closed for a reason the place gives: boards across a door, a thicket, water, a drop into dark; nobody walks into an invisible wall or reads that something cannot be pressed', cue: 'put a thing of that world at each limit, set across the line of travel, plainly solid and duller than the open way; on a control that is not ready, show the missing part or the shut state, and let a touch on it answer (it rattles, it gives a little) instead of nothing' },
+      { term: 'Readable landmarks & occluded reveal', shows: 'one tall or odd shape known from anywhere, seen early, lost behind something on the way, then met again larger and from a new side: the distance covered is felt with no map or progress bar', cue: 'give the landmark an outline unlike all else and keep it clear against its ground; along the camera or scroll path place one thing that hides it for a stretch, then open the view at a turn; check three moments (first sight, hidden, found again) as stills' },
+    ],
+  },
 ];
 
 /** Every term, flat, in the order it is told. */
 export const GLOSSARY_TERMS: readonly GlossTerm[] = GLOSSARY_CATEGORIES.flatMap((c) => c.terms);
 
 export const GLOSSARY = {
-  how: 'An optional visual vocabulary across the domains a page can be made in: 3D, WebGL and post-processing; product UI and editorial typography; kinetic web and AI motion; sound design and micro-acoustics; music theory and synthesis; interactive 2D, SVG and data craft; game feel; robotics and mechatronics; architecture and spatial craft; physics, nature and weather; racing, vehicles and ray-traced realism; cinema and virtual production; luxury, fashion and editorial lookbook; culinary, hospitality and tactile craft; finance, quant and systems diagrams; science, bio and medical visualization. Pick the two or three terms that serve this subject and this page, not all of them on every page, and do not force an unrelated domain for its own sake. Each term says what it looks like when it works and one cue that makes it. Using any, or none, is as welcome; how the page is made stays the agent\'s own.',
+  how: 'An optional visual vocabulary across the domains a page can be made in: art direction and restraint; spatial guidance and affordance; 3D, WebGL and post-processing; product UI and editorial typography; kinetic web and AI motion; sound design and micro-acoustics; music theory and synthesis; interactive 2D, SVG and data craft; game feel; robotics and mechatronics; architecture and spatial craft; physics, nature and weather; racing, vehicles and ray-traced realism; cinema and virtual production; luxury, fashion and editorial lookbook; culinary, hospitality and tactile craft; finance, quant and systems diagrams; science, bio and medical visualization. Pick the two or three terms that serve this subject and this page, not all of them on every page, and do not force an unrelated domain for its own sake. Each term says what it looks like when it works and one cue that makes it. Using any, or none, is as welcome; how the page is made stays the agent\'s own.',
   budget: 'Every shader, pass, texture, canvas, audio node or filter is paid on a phone: keep 60 fps (a frame under 16.7 ms), pixelRatio at 1.5 or less, 3D files 2 MB or less in total, pause a 3D scene and any Web Audio graph off screen, and drop a heavy pass (SSR, depth of field, bloom) when a frame runs long.',
   categories: GLOSSARY_CATEGORIES,
 } as const;
@@ -288,10 +310,20 @@ export type Glossary = typeof GLOSSARY & { readonly narrowed_to?: readonly strin
  * "glossary: architecture" or "glossary: weather" answers only the matching groups, while a subject that names no domain
  * ("glossary: a tide pool at dusk") gets the whole glossary.
  */
-export interface GlossDomain { readonly name: string; readonly words: readonly string[]; readonly categories: readonly string[] }
+export interface GlossDomain {
+  readonly name: string;
+  /** Narrows wherever it stands in the subject. */
+  readonly words: readonly string[];
+  /** Narrows only as the whole subject: words too common in a plain sentence ("a pixel art museum", "how a level crossing works"). */
+  readonly alone?: readonly string[];
+  readonly categories: readonly string[];
+}
 const VISUAL_CRAFT = ['Surface & tactile detail', 'Lighting & atmosphere', 'Water, glass & reflections', 'Motion, particles & camera', 'Post-processing & color'] as const;
 export const GLOSSARY_DOMAINS: readonly GlossDomain[] = [
   { name: '3D, WebGL & post-processing', words: ['3d', '3d visual', 'visual', 'visual craft', 'webgl', 'three', 'three js', 'post processing', 'post-processing', 'shader', 'glsl', 'scene', 'cinematic'], categories: VISUAL_CRAFT },
+  { name: 'Art direction, with the guidance it leads by', words: ['art direction', 'art directing'], alone: ['art', 'direction', 'look', 'composition', 'hierarchy', 'visual hierarchy', 'focal point'], categories: ['Art direction & restraint', 'Spatial guidance & affordance'] },
+  { name: 'Art direction & restraint', words: ['value structure', 'tonal range'], alone: ['restraint', 'ai look', 'retouch', 'retouching', 'negative space', 'silhouette', 'palette'], categories: ['Art direction & restraint'] },
+  { name: 'Spatial guidance & affordance', words: ['spatial guidance', 'affordance', 'affordances', 'level design', 'environmental storytelling', 'wayfinding', 'leading lines'], alone: ['spatial', 'level', 'levels', 'guidance', 'landmark', 'landmarks', 'signifier', 'signifiers'], categories: ['Spatial guidance & affordance'] },
   { name: 'Product UI & Editorial Craft', words: ['ui', 'ui craft', 'product', 'product ui', 'editorial', 'editorial craft', 'typography', 'type', 'interface', 'layout'], categories: ['Product UI & Editorial Craft'] },
   { name: 'Kinetic Web & AI Motion Sites', words: ['kinetic', 'kinetic web', 'kinetic motion', 'web motion', 'ai motion', 'animation', 'animated'], categories: ['Kinetic Web & AI Motion Sites'] },
   { name: 'Motion, particles & camera + kinetic motion', words: ['motion'], categories: ['Motion, particles & camera', 'Kinetic Web & AI Motion Sites'] },
@@ -322,14 +354,14 @@ export function glossaryFor(subject: string): Glossary {
   const q = flatWords(String(subject ?? ''));
   if (!q) return GLOSSARY;
   const padded = ` ${q} `, picked = new Set<string>();
-  for (const d of GLOSSARY_DOMAINS) if (d.words.some((w) => padded.includes(` ${flatWords(w)} `))) for (const c of d.categories) picked.add(c);
+  for (const d of GLOSSARY_DOMAINS) if (d.words.some((w) => padded.includes(` ${flatWords(w)} `)) || d.alone?.some((w) => flatWords(w) === q)) for (const c of d.categories) picked.add(c);
   if (!picked.size) return GLOSSARY;
   const categories = GLOSSARY_CATEGORIES.filter((c) => picked.has(c.name));
   return { ...GLOSSARY, categories, narrowed_to: categories.map((c) => c.name) };
 }
 
 /** The same in a line, where the whole answer was asked for: the core terms by name, and where the rest is. */
-export const GLOSSARY_LINE = `Optional vocabulary: Procedural noise, Normal map, Roughness map, Ambient occlusion (AO/SSAO), HDRI sky, Soft shadows, Planar reflection, Subsurface scattering (SSS), Particles, Volumetric light (God rays), Motion blur, Color grading; product UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science (${GLOSSARY_TERMS.length} terms/${GLOSSARY_CATEGORIES.length} groups). Pick two or three; kind glossary or about "glossary:" (e.g. "glossary: audio") gives look and cue.`;
+export const GLOSSARY_LINE = `Optional: Procedural noise, Normal map, Roughness map, Ambient occlusion (AO/SSAO), HDRI sky, Soft shadows, Planar reflection, Subsurface scattering (SSS), Particles, Volumetric light (God rays), Motion blur, Color grading; art direction, spatial, product UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science (${GLOSSARY_TERMS.length} terms/${GLOSSARY_CATEGORIES.length} groups). Pick two or three; look + cue: kind glossary or about "glossary:" ("glossary: audio").`;
 
 /** The glossary whole, as find_capabilities kind glossary answers it. */
 export const GLOSSARY_CHAPTER = GLOSSARY;
