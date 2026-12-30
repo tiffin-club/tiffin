@@ -8,7 +8,7 @@ try {
   for (const [n, c] of [['Harbour', '#23405a'], ['Meadow', '#2f5a3a'], ['Kiln', '#6a3322']]) ids.push((await ana.j('/api/pages', 'POST', { title: n, subject: n, color: c, html: work(n, c, '#fff').replace('</body>', count) })).id);
   ids.forEach((id, i) => sql(`UPDATE pages SET lounge_at = ${now - i * 1000}, link_gen = 1 WHERE id = '${id}'`));
   const PHONE = { hand: '99,12,48,48', pause: '147,12,48,48', small: '147,12,48,48', play: '12,760,64,64', again: '88,764,56,56', card: '28,584,64,64', cardPlay: '104,584,128,64' };
-  const DESK = { hand: '108,28,56,56', pause: '40,812,60,60', small: '32,828,28,28', play: '38,810,64,64', again: '116,812,60,60', card: '40,812,60,60', cardPlay: '112,812,128,60' };
+  const DESK = { hand: '108,28,56,56', pause: '164,28,56,56', small: '164,28,56,56', play: '38,810,64,64', again: '116,812,60,60', card: '40,812,60,60', cardPlay: '112,812,128,60' };
   for (const [who, p, w] of [['a phone', ana, PHONE], ['a desk', ben, DESK]]) {
     const b = p.app, desk = w === DESK, onCard = desk ? '.beside-hand' : '.view-hand', cardPlay = desk ? '.beside-play' : '.view-play', id = ids[0];
     const at = (e) => b.evaluate((q) => { const r = document.querySelector(q)?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height].map(Math.round).join() : null; }, e);
@@ -26,7 +26,7 @@ try {
     await b.locator('.focus-hand').click(); await home('the hand again'); await b.locator(onCard).click(); await b.waitForTimeout(900); await b.locator('.focus-exit').click(); await home('Back out of the hands');
     await b.locator(cardPlay).click(); await b.waitForTimeout(900); if (await b.evaluate(() => document.querySelector('.app').hasAttribute('data-small'))) await (desk ? b.mouse.move(700, 400) : b.touchscreen.tap(195, 300));
     await stands('.focus-hand', w.hand, 'over the whole screen'); await stands('.focus-pause', w.pause, 'over the whole screen'); await p.shot('whole');
-    if (desk) await b.mouse.move(700, 405); await (desk ? until(() => b.evaluate(() => document.querySelector('.app').hasAttribute('data-small')), 'the rest drawn down', 9000) : b.waitForTimeout(4200)); check(desk || !await b.evaluate(() => document.querySelector('.app').hasAttribute('data-small')), `${who}: in the row nothing has to draw down`); await stands('.focus-pause', w.small, 'at rest'); await stands('.focus-hand', w.hand, 'at rest'); check(await plain('.focus-hand'), `${who}: it is whole and plain at rest`); await p.shot('rest');
+    if (desk) await b.mouse.move(700, 405); await b.waitForTimeout(4200); check(!await b.evaluate(() => document.querySelector('.app').hasAttribute('data-small')), `${who}: in the row nothing has to draw down`); await stands('.focus-pause', w.small, 'at rest'); await stands('.focus-hand', w.hand, 'at rest'); check(await plain('.focus-hand'), `${who}: it is whole and plain at rest`); await p.shot('rest');
     // Paused: it does not leave its place, and what starts the work over is nowhere near it.
     await b.locator('.focus-pause').click(); await b.locator('.pause').waitFor(); await b.waitForTimeout(500);
     await stands('.focus-hand', w.hand, 'paused'); check(await plain('.focus-hand'), `${who}: paused, a finger there reaches the hand`); await stands('.pause-play', w.play, 'paused'); await stands('.pause-again', w.again, 'paused'); check((await is()).pressed === 'false', `${who}: paused, it is in nobody's hands`); await p.shot('paused');

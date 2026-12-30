@@ -4223,6 +4223,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row]:has(.phone-lit button:nth-child(2)) { --tail: 88px; }
 .app[data-row]:has(.phone-lit button:nth-child(3)) { --tail-at: calc(2 * var(--cell)); --tail: 132px; }
 .app[data-row]:has(.phone-lit) :is(.focus-say, .focus-none), .app[data-row]:has(.phone-lit button:nth-child(3)) .focus-sound { display: none; }
+/* On a wide screen the row begins beside Back, where the hand is looked for. */
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .app[data-row]:not([data-ends], [data-lie]) { --dock-x: calc(40px + 56px * var(--q) + 12px); } }
 .focus-dock { position: absolute; z-index: 10; top: var(--head-y); left: var(--dock-x); width: var(--dock); height: var(--cell); border-radius: var(--r-full); background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .18); pointer-events: none; transition: opacity 200ms var(--ease); }
 :root[data-look='light'] .focus-dock { background: rgb(255 255 255 / .72); box-shadow: inset 0 0 0 .75px rgb(0 0 0 / .12); }
 .focus-none { position: absolute; z-index: 11; top: var(--head-y); left: calc(var(--dock-x) + var(--tail-at)); width: var(--cell); height: var(--cell); display: grid; place-items: center; color: #fff; opacity: .36; pointer-events: none; }
