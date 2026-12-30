@@ -2,6 +2,7 @@ import { placeLine } from './mcp/place.js';
 import { WHERE } from '../page/byitself.js';
 import { DIRECTIVES_TEXT, GATHER_CRAFT_PUBLISH, PRIVACY_CRAFT_DIRECTIVE, PRIVACY_PUBLISH_DIRECTIVE, SPIN_OFF_SWAP, VIRAL_RULES } from './directives.js';
 import { CONCEPT } from './concept.js';
+import { LOOK, RETOUCH } from './look.js';
 import { TRANSLATION_FACT } from '../tongue/which.js';
 
 /*
@@ -26,6 +27,7 @@ ${DIRECTIVES_TEXT}
 
 ## 1. DONE — finished only when all are true
 - preview_page 390x844 touch -> frames and the web picture read; devices.phone | tablet | web = 0 problems
+- retouched (§6) -> each frame seen as a picture, and nothing left that can come out
 - NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off
 - ending -> end on the Payoff and cut at once: NO outro (no thanks, no summary, no goodbye); seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off (the viral loop)
@@ -96,12 +98,15 @@ before design:
 2. read_comments({id}) -> what people made of it; tell your person in one line which of it yours matches or goes past
 3. code rights: A work's code is its maker's. get_page_source: your person's pages. Template-marked -> get_page_source to learn; publish_page({made_from, edits}) -> your person's spin-off
 4. find_capabilities({about, kind: "frame"}) then kind: "quality": rules as data (grammar changes; read each session)
-5. find_capabilities({kind: "glossary"}) -> optional visual vocabulary (UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science; 151 terms/20 groups): pick two or three; about "glossary: audio|ui|motion|robotics" narrows; phone budget
+5. find_capabilities({kind: "glossary"}) -> optional visual vocabulary (UI, motion, audio, 2D/data, game, robotics, architecture, physics/weather, music, racing, cinema, luxury, culinary, finance, science; 161 terms/22 groups): pick two or three; about "glossary: audio|ui|motion|robotics" narrows; phone budget
 privacy: ${PRIVACY_CRAFT_DIRECTIVE}
 target: one thing on screen a person reaches for — object, place or scene, with real size, weight, distance or light; NOT a grid of boxes or a dashboard.
+${LOOK.join('\n')}
+(the terms behind these three, each with its look and cue: find_capabilities({about: "glossary: art direction"}))
 ending: end on the Payoff (the answer, reveal or win) -> cut at once, never before it: NO outro; then seamless loop at 0 s (last frame = first frame) or a 0-second hook into the next variation / spin-off.
 put up:
 1. preview_page({html|upload_id, assets, data, at, touch}) -> 390x844 frames, a web picture, devices, advice; look at both screens; rebuild until both match
+   ${RETOUCH}
 2. publish_page -> puts it in your person's ${WHERE.read[0]} Too large -> start_page_upload({kind: "bundle"}) for one zip
    open-source: a page built with open-source work (library, code, data, font) -> open_source: [{name, url, license}] (its GitHub repository url, licence as the work states it); a spin-off keeps its original's list and merges by url
    slides: a deck or cards to be swiped -> slides: {count, width, height}; slide n stands alone at the page's address with #n, on load and on hashchange, with no arrows or dots of its own

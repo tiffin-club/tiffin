@@ -51,18 +51,23 @@ const NEW_DOMAINS: Record<string, readonly string[]> = {
   'Culinary, Hospitality & Tactile Craft': ['Steam / aroma curl-noise plume', 'Specular glaze & condensation droplets', 'Warm candlelight flicker (2200K–2700K)', 'Menu tasting-course pacing', 'Viscous pour & sauce ribbon', 'Knife-cut & plated composition'],
   'Finance, Quant & Systems Diagrams': ['Waterfall & Sankey flow conservation', 'Candlestick / order-book depth heatmap', 'Scenario sensitivity matrix (2×2 / 5-axis)', 'Clean tabular delta & monospace tick alignment', 'Monte Carlo fan chart & confidence band', 'Efficient frontier & drawdown path'],
   'Science, Bio & Medical Visualization': ['Cellular / lipid membrane fresnel translucency', 'Molecular ball-and-stick / ribbon instancing', 'Cross-section clipping plane (clippingPlanes)', 'Phase-space / vector field streamlines', 'Pathway network & signalling cascade', 'Kaplan–Meier & dose–response curves'],
+  'Art direction & restraint': ['Mid-tone base & tonal headroom', 'Big–medium–small hierarchy & rest area', 'Lead vs. ground chromatic hierarchy', 'Tinted shadows & bounded bounce light', 'One-prop variation & instanced reuse'],
+  'Spatial guidance & affordance': ['Lighting contrast over UI arrows', 'Environmental leading lines & funneling', 'Visual affordance & color separation', 'Blocking affordance & plausible barriers', 'Readable landmarks & occluded reveal'],
 };
 
+const ART = 'Art direction & restraint', GUIDANCE = 'Spatial guidance & affordance';
+
 describe('the multi-domain craft glossary: its content', () => {
-  it('keeps the five visual groups and adds fifteen domains: 151 terms in 20 groups', () => {
+  it('keeps the five visual groups, fifteen domains, art direction and spatial guidance: 161 terms in 22 groups', () => {
     expect(GLOSSARY_CATEGORIES.map((c) => c.name)).toEqual([
       'Surface & tactile detail', 'Lighting & atmosphere', 'Water, glass & reflections', 'Motion, particles & camera', 'Post-processing & color',
       'Product UI & Editorial Craft', 'Kinetic Web & AI Motion Sites', 'Sound Design & Micro-Acoustics', 'Interactive 2D, SVG & Data Craft', 'Game Feel & Toyetic Juice',
       'Robotics & Mechatronics', 'Architecture & Spatial Craft', 'Physics, Nature & Weather', 'Music Theory & Synthesis',
       'Racing, Vehicles & Ray-Traced Realism', 'Cinema & Virtual Production', 'Luxury, Fashion & Editorial Lookbook', 'Culinary, Hospitality & Tactile Craft',
       'Finance, Quant & Systems Diagrams', 'Science, Bio & Medical Visualization',
+      ART, GUIDANCE,
     ]);
-    expect(GLOSSARY_TERMS.length).toBe(151);
+    expect(GLOSSARY_TERMS.length).toBe(161);
     expect(GLOSSARY_TERMS.length).toBe(GLOSSARY_CATEGORIES.reduce((n, c) => n + c.terms.length, 0));
     for (const c of GLOSSARY_CATEGORIES) expect(c.terms.length, c.name).toBeGreaterThanOrEqual(5);
     const names = GLOSSARY_TERMS.map((t) => t.term);
@@ -84,6 +89,13 @@ describe('the multi-domain craft glossary: its content', () => {
     const cues = GLOSSARY_CATEGORIES.filter((c) => c.name in NEW_DOMAINS).flatMap((c) => c.terms).map((t) => t.cue).join(' ');
     for (const cue of ['font-optical-sizing', 'backdrop-filter', 'feTurbulence', 'font-variation-settings', 'clip-path', 'AnalyserNode', 'BiquadFilterNode', 'StereoPannerNode', 'stroke-dashoffset', 'd3-delaunay', 'prefers-reduced-motion', 'lastGroundedTime', 'Jacobian', 'OrthographicCamera', 'DirectionalLight', 'simplex noise', 'Verlet integration', 'Kepler', 'OscillatorNode', 'ConvolverNode', 'Bjorklund', 'getByteFrequencyData', 'clearcoat', 'Pacejka', 'GodRays', 'BokehPass', 'RectAreaLight', 'CatmullRomCurve3', 'curl-noise', 'tabular-nums', 'clippingPlanes', 'InstancedMesh', 'Hill fit']) expect(cues, cue).toContain(cue);
     expect(cues).not.toMatch(/https?:\/\//);
+  });
+
+  it('says art direction and spatial guidance as what to see and how to judge it, with no number to hit', () => {
+    for (const t of GLOSSARY_CATEGORIES.filter((c) => c.name === ART || c.name === GUIDANCE).flatMap((c) => c.terms)) {
+      expect(`${t.shows} ${t.cue}`.replaceAll('#000', ''), t.term).not.toMatch(/\d+(?:\.\d+)?\s*(?:%|px|ms|MB|fps|°)|\b0?\.\d/);
+      expect(`${t.shows} ${t.cue}`, t.term).not.toMatch(/\b(?:must|always)\b/i);
+    }
   });
 
   it('holds the twelve core terms verbatim: procedural noise, normal map, roughness map, AO/SSAO, HDRI sky, soft shadows, planar reflection, SSS, particles, god rays, motion blur, color grading', () => {
@@ -192,6 +204,26 @@ describe('the multi-domain craft glossary: narrowing by domain', () => {
   });
 });
 
+describe('art direction and spatial guidance: asked by name, never by a word in passing', () => {
+  const to = (about: string): readonly string[] | undefined => glossaryFor(about).narrowed_to;
+  it('answers about "glossary: art", "direction", "spatial" and "level" with the groups that hold them', async () => {
+    for (const about of ['art', 'direction', 'art direction', 'art direction for a quiet library']) expect(to(about), about).toEqual([ART, GUIDANCE]);
+    for (const about of ['restraint', 'retouching', 'AI look', 'value structure']) expect(to(about), about).toEqual([ART]);
+    for (const about of ['level', 'level design', 'affordance', 'leading lines', 'landmarks']) expect(to(about), about).toEqual([GUIDANCE]);
+    // "spatial" keeps the architecture it always gave, beside the new group.
+    expect(to('spatial')).toEqual(['Architecture & Spatial Craft', GUIDANCE]);
+    for (const about of ['glossary: art', 'glossary: direction', 'glossary: spatial', 'glossary: level']) expect((await ask({ about })).glossary, about).toEqual(JSON.parse(JSON.stringify(glossaryFor(about.slice(10)))));
+  });
+  it('gives the whole glossary for a subject that only happens to say one of those words', () => {
+    for (const about of ['a pixel art museum at night', 'how a level crossing works', 'which direction swallows turn in autumn', 'the look of old ferries', 'a composition for left hand', 'landmarks of Lisbon', 'guidance for new parents', 'a family tree hierarchy']) expect(glossaryFor(about), about).toBe(GLOSSARY);
+  });
+  it('narrows every subject it narrowed before to the same groups', () => {
+    expect(to('spatial craft')).toEqual(['Architecture & Spatial Craft']);
+    expect(to('a spatial study of a house')).toEqual(['Architecture & Spatial Craft']);
+    expect(to('lighting')).toEqual(['Lighting & atmosphere']);
+  });
+});
+
 describe('the multi-domain craft glossary: where an agent reads it', () => {
   it('is a kind of its own, answered whole by find_capabilities kind glossary and by about opening "glossary:"', async () => {
     expect(KINDS).toContain('glossary');
@@ -211,7 +243,7 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     expect(GLOSSARY_LINE).toMatch(/two or three/);
     expect(GLOSSARY_LINE).toMatch(/product UI/);
     expect(GLOSSARY_LINE).toMatch(/glossary: audio/);
-    expect(GLOSSARY_LINE).toContain('151 terms/20 groups');
+    expect(GLOSSARY_LINE).toContain('161 terms/22 groups');
     for (const d of ['robotics', 'architecture', 'physics/weather', 'music', 'racing', 'cinema', 'luxury', 'culinary', 'finance', 'science']) expect(GLOSSARY_LINE, d).toContain(d);
     const whole = await ask({ about: 'a tide pool at dusk' });
     expect(whole.glossary).toBe(GLOSSARY_LINE);
@@ -228,9 +260,9 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     for (const n of ['procedural noise', 'normal map', 'roughness map', 'ambient occlusion (AO/SSAO)', 'HDRI sky', 'soft shadows', 'planar reflection', 'subsurface scattering (SSS)', 'particles', 'volumetric light (God rays)', 'motion blur', 'color grading']) expect(fc.description.toLowerCase(), n).toContain(n.toLowerCase());
     expect(fc.inputSchema.properties.kind!.description!).toMatch(/glossary \(optional visual vocabulary.*three\.js cue.*two or three/);
     for (const text of [fc.description, fc.inputSchema.properties.kind!.description!]) {
-      for (const w of ['product UI', 'kinetic', 'sound', '2D/SVG/data', 'game feel', 'robotics', 'architecture', 'physics', 'music', 'racing', 'cinema', 'luxury', 'culinary', 'finance', 'science', 'glossary: audio', 'glossary: robotics']) expect(text, w).toContain(w);
+      for (const w of ['product UI', 'kinetic', 'sound', '2D/SVG/data', 'game feel', 'robotics', 'architecture', 'physics', 'music', 'racing', 'cinema', 'luxury', 'culinary', 'finance', 'science', 'art direction', 'spatial guidance', 'glossary: audio', 'glossary: robotics']) expect(text, w).toContain(w);
     }
-    expect(fc.description).toContain('139 more across 20 groups');
+    expect(fc.description).toContain('149 more across 22 groups');
     expect(fc.inputSchema.properties.kind).toMatchObject({ type: 'string', maxLength: 20 });
     expect(fc.inputSchema.properties.kind!.enum).toBeUndefined();
     expect(fc.description.length).toBeLessThan(4096);
@@ -244,7 +276,7 @@ describe('the multi-domain craft glossary: where an agent reads it', () => {
     expect(skill).toContain('robotics, architecture, physics/weather, music');
     expect(skill).toContain('glossary: audio|ui|motion|robotics');
     expect(skill).toContain('racing, cinema, luxury, culinary, finance, science');
-    expect(skill).toContain('151 terms/20 groups');
+    expect(skill).toContain('161 terms/22 groups');
     for (const line of skill.split('\n')) expect(line.length).toBeLessThan(320);
     expect(spec).toMatch(/design \| glossary \|/);
     expect(spec.length).toBeLessThan(13500);

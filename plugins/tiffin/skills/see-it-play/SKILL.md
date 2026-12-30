@@ -27,6 +27,8 @@ and the best you can do, is for you to see, here, before you publish. Only the l
 3. **Make it again,** and play it again. Stop when the frames show what you meant, not when the page runs. If a difference
    stays because the session lacks a means (a model, a texture, a sound), say which. `find_capabilities` with kind `motion`
    or `3d` names open tools for taking a reference apart and for making what a page needs, with today's versions.
+   Then one pass that only takes away: see each frame as a picture, and remove what it does not miss. Kind `glossary`
+   with about `art direction` says what to look for.
 4. **Once more, as tiffin plays it.** `preview_page` plays the page in tiffin's own browser with all that tiffin serves it,
    puts a real finger on it, and publishes nothing. It is the only look where Playwright cannot run here. Its time is
    limited each day, so do the looking again and again here.
