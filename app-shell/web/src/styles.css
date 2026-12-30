@@ -818,7 +818,7 @@ html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display
 .new-sent [data-play] { background: var(--t1); color: var(--on-t1); box-shadow: none; }
 .new-sent[data-is='at'] .by-ai svg { animation: at-work 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .new-kinds i { transition: none; } .new-sent .by-ai svg { animation: none !important; } }
-@media (max-height: 700px) { .new { gap: 12px; } .new-in, .new-out { gap: 12px; } .new-kinds i { height: 68px; } }
+@media (max-height: 700px) { .new { gap: 12px; } .new-in, .new-out { gap: 12px; } .new-kinds i { height: 60px; } }
 /* On a wide window it comes down over all of it, as a phone's does, the line and its kinds at the left and where it goes at the right. */
 html:not([data-posture='compact']) .curtain[data-broad] { left: 0; right: 0; top: 0; width: auto; --out: 8px; }
 html:not([data-posture='compact']) .curtain[data-broad] .curtain-body { padding: calc(var(--safe-top) + 12px) 0 12px; max-height: calc(100dvh - 72px); border-radius: 0; box-shadow: none; }
