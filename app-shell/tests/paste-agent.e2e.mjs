@@ -1,4 +1,4 @@
-// Paste to any agent in the curtain, Connect your agents, in a real browser over the real worker (web/src/PasteAgent.tsx): only a person
+// Paste to any agent in a person's own settings, and the way in the curtain gives one signed out, in a real browser over the real worker (web/src/PasteAgent.tsx): only a person
 // signed in has it, only a tap makes a code, the line hangs on the cloth and leaves four ways, and an agent that hands the code in is seen to be in.
 //   node tests/paste-agent.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { agents } from './two.mjs';
@@ -19,6 +19,8 @@ const codeIn = (text) => /[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}/.exec(text)?.[0] ?? '';
 /** The agent, elsewhere, does what the line says. */
 const hand = async (code, tag, client_name) => { const r = await fetch(BASE + '/oauth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, client_name }) }); if (!r.ok) fail(`${tag}: the code on screen was refused, ${r.status}`); };
 
+/** Their own settings, which have the line. */
+const settings = async (p) => { await p.locator('.header button').last().click(); await p.locator('.set .pair').waitFor(); };
 async function at([name, width, height], signed, look = 'dark') {
   const tag = `${name}-${signed ? 'in' : 'out'}-${look}`, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 900 });
   // No clipboard: the line on screen is all there is.
@@ -29,7 +31,7 @@ async function at([name, width, height], signed, look = 'dark') {
   // Before the page is opened: its own first calls would each be given a device, and the sign-in begun on another.
   if (signed) for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) { const r = await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data }); if (!r.ok()) fail(`${tag}: not signed in, ${path} ${r.status()}`); }
   await p.goto(BASE + '/');
-  const box = p.locator('.curtain-body'), pair = box.locator('.pair'), open = async () => { await agents(p); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500); };
+  const box = p.locator(signed ? '.set' : '.curtain-body'), pair = box.locator('.pair'), open = async () => { if (signed) await settings(p); else { await agents(p); await p.locator('.curtain[data-state="open"]').waitFor(); } await p.waitForTimeout(500); };
   /** Nothing runs out of the curtain sideways, and no two of its parts lie on each other. */
   const whole = async (when) => { const bad = await p.evaluate(() => {
     const c = document.querySelector('.curtain-body'), t = c.querySelector('.talk'), b = c.getBoundingClientRect(), out = [];
@@ -39,13 +41,13 @@ async function at([name, width, height], signed, look = 'dark') {
     if (t.scrollHeight <= t.clientHeight + 1) for (let i = 1; i < parts.length; i++) if (parts[i][1].top < parts[i - 1][1].bottom - 1 && parts[i - 1][0] !== '.curtain-top') out.push(`${parts[i][0]} lies on ${parts[i - 1][0]}`);
     return out; }); if (bad.length) fail(`${tag}, ${when}: ${bad.join(', ')}`); };
 
-  await open(); await whole('open'); await shot('open');
+  await open(); if (!signed) await whole('open'); await shot('open');
   // An agent that cannot use the line sends its person to this address: the curtain is open on what needs no line, and the address left clean. Folded and opened anew, it is the curtain as ever.
   { const q = await ctx.newPage(), line = q.locator('.curtain-body .pair'); q.setDefaultTimeout(8000); await q.goto(BASE + '/?agents'); await q.locator('.curtain[data-state="open"] .mcp').waitFor(); await q.waitForTimeout(500);
     if (new URL(q.url()).searchParams.has('agents')) fail(`${tag}: the address still asks for the curtain`);
     if (await line.count()) fail(`${tag}: sent here by an agent that cannot use a line, a line is offered`);
     if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/paste-${tag}-agents.png` });
-    if (signed) { await q.keyboard.press('Escape'); await q.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' }); await agents(q); await line.waitFor(); }
+    if (signed) { await q.keyboard.press('Escape'); await q.locator('.curtain[data-state="closed"]').waitFor({ state: 'attached' }); await agents(q); await q.locator('.curtain-body .new').waitFor(); }
     await q.close(); }
   if (!signed) {
     if (await pair.count()) fail(`${tag}: signed out, a code is offered`);
@@ -66,21 +68,14 @@ async function at([name, width, height], signed, look = 'dark') {
   // Back, a press under it, Escape and a pull up: four ways out, and each time the same line comes back, for the one pasted already would end with a new one.
   await cl.locator('.cl-back').click(); await gone('Back');
   await down(pair); await p.mouse.click(width / 2, height - 12); await gone('a press under it');
-  await down(pair); await p.keyboard.press('Escape'); await gone('Escape'); if (!(await p.locator('.curtain[data-state="open"]').count())) fail(`${tag}: Escape closed what is under it too`);
+  await down(pair); await p.keyboard.press('Escape'); await gone('Escape'); if (!(await box.count())) fail(`${tag}: Escape closed what is under it too`);
   await down(pair); { const y = laid.hem - 12; await p.mouse.move(width / 2 + 40, y); await p.mouse.down(); for (let i = 1; i <= 8; i++) await p.mouse.move(width / 2 + 40, y - i * 16, { steps: 2 }); await p.mouse.up(); } await gone('a pull up');
   await down(pair); if (calls.filter((c) => c === 'POST').length !== 1 || codeIn(await cl.innerText()) !== code) fail(`${tag}: opened again it is another line: ${calls}`);
   await hand(code, tag, 'Pickle');
   await cl.getByText('Pickle is here').first().waitFor(); await shot('connected'); await gone('an agent coming in');
 
-  // Profile > AI apps has the same one, and the agent's row comes by itself.
+  // Closed, it asks for nothing.
   const n = calls.length; await p.waitForTimeout(4500); if (calls.length !== n) fail(`${tag}: closed, it still asks`);
-  if (width < 900) { await p.keyboard.press('Escape'); await p.waitForTimeout(500); }
-  await p.locator('.header [aria-label="You"]').click(); await p.locator('.pf-row', { hasText: 'AI apps' }).click();
-  const apps = p.locator('.linkup'); await down(apps.locator('.pair')); await shot('profile');
-  if (await cl.count() !== 1) fail(`${tag}: two lines are on the page, and one code is dead`);
-  if (await apps.locator('.conns li', { hasText: 'Muse' }).count()) fail(`${tag}: an agent is listed before it came`);
-  await hand(codeIn(await cl.innerText()), tag, 'Muse');
-  await apps.locator('.conns li', { hasText: 'Muse' }).waitFor(); await gone('an agent coming in');
   await ctx.close();
 }
 /** One press on a face: the line is copied, narrows into the face and is gone, the place to paste it stands there, the AI opens 820 ms after the press, and coming back with nobody in a file can be added. */
@@ -90,8 +85,8 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
   await ctx.route(/chatgpt\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'Codex' }));
   const p = await ctx.newPage(); p.setDefaultTimeout(8000); const shot = (n) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${tag}-${n}.png` }) : undefined);
   for (const [path, data] of [['/auth/test', {}], ['/api/age', { year: 1990 }], ['/api/join', {}]]) await ctx.request.post(BASE + path, { headers: { 'x-tiffin': '1' }, data });
-  await p.goto(BASE + '/'); await agents(p); await p.locator('.curtain[data-state="open"]').waitFor(); await p.waitForTimeout(500);
-  await p.locator('.curtain-body .pair').click(); const cl = p.locator('.cl-paste'); await cl.waitFor(); await p.waitForTimeout(3200); await shot('1');
+  await p.goto(BASE + '/'); await settings(p); await p.waitForTimeout(500);
+  await p.locator('.set .pair').click(); const cl = p.locator('.cl-paste'); await cl.waitFor(); await p.waitForTimeout(3200); await shot('1');
   const came = ctx.waitForEvent('page'); came.catch(() => undefined);
   const way = await p.evaluate(() => new Promise((done) => {
     const s = document.querySelector('.cl-slip'), a = s.getBoundingClientRect(), l = []; let t0 = performance.now(); const was = window.open; window.open = (...x) => { l.opened = performance.now() - t0; return was.apply(window, x); };
@@ -113,7 +108,7 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
   if (await cl.locator('.cl-add').count()) fail(`${tag}: the file is asked for before they came back`);
   await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await cl.locator('.cl-add').waitFor(); await shot('late');
   const sent = p.waitForRequest((r) => r.url().includes('/api/upload')); await cl.locator('input[type=file]').setInputFiles({ name: 'work.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><title>Work</title><h1>Work</h1>') }); await sent; await cl.waitFor({ state: 'detached' });
-  await p.locator('.curtain-body .pair').click(); await cl.waitFor(); await p.waitForTimeout(900); if (await cl.locator('h2').textContent() !== 'Open and paste') fail(`${tag}: opened anew it is not the choice`);
+  await p.locator('.set .pair').click(); await cl.waitFor(); await p.waitForTimeout(900); if (await cl.locator('h2').textContent() !== 'Open and paste') fail(`${tag}: opened anew it is not the choice`);
   // All of the line, unfolded over its code, and folded again.
   await cl.locator('.cl-code').click(); await p.waitForTimeout(700); await shot('3');
   const all = await p.evaluate(() => { const f = document.querySelector('.cl-fold').getBoundingClientRect(), b = document.querySelector('.cl-body').getBoundingClientRect(), c = document.querySelector('.cl-copy').getBoundingClientRect(); return { h: f.height, top: b.top, foot: c.bottom, y: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });
