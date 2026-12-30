@@ -27,3 +27,8 @@ export function Grown({ of, branch, still, onPlay, onAll }: { /** The work above
     {more > 0 && <button className="grown-all tap" type="button" tabIndex={tab} onClick={onAll}>{more} more</button>}
   </section>;
 }
+
+/** What a work came of, over it: its picture plays. */
+export function CameFrom({ from: f, onPlay }: { from: NonNullable<Branch['from']>; onPlay: (ids: string[], id: string) => void }): JSX.Element {
+  return <button className="maker-from tap" type="button" aria-label={`From ${f.title}, ${f.maker}`} onClick={() => onPlay([f.id], f.id)}><i style={{ background: f.cover ? `${f.color} center / cover url("${f.cover}")` : f.color }} /><span>From {f.maker}</span></button>;
+}

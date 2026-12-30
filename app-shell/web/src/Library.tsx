@@ -1,4 +1,5 @@
 import { keepAsking } from './keep-asking.js';
+import { CameFrom, Grown } from './Grown.js';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { cloth } from './cloth.js';
 import { MakeFirst } from './PasteAgent.js';
@@ -45,7 +46,7 @@ function Stage(): JSX.Element {
  * (src/page/steward.ts), a mark stands beside the name, and a press on it says who. The people who made the works stand at the top right.
  * With no work yet a curtain hangs there, over the name and a way to make the first.
  */
-export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, onPlay, onMenu, onMaker, acts }: { url: string; /** There is room beside a work. */ wide: boolean; /** A work opened from here stands over it. */ hidden?: boolean; was?: Stood | null; /** Signed out: the way in, and back to here. */ out?: () => void; onClose: () => void; onOpen: (pages: PageInfo[], id: string) => void; onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** Somebody's page, by one of their works. */ onMaker: (id: string, stood: Stood) => void; acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
+export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, onPlay, onMenu, onGrown, onLine, onMaker, acts }: { url: string; /** There is room beside a work. */ wide: boolean; /** A work opened from here stands over it. */ hidden?: boolean; was?: Stood | null; /** Signed out: the way in, and back to here. */ out?: () => void; onClose: () => void; onOpen: (pages: PageInfo[], id: string) => void; onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** A work of a branch is played; the whole line of one is opened. */ onGrown: (ids: string[], id: string) => void; onLine: (p: PageInfo) => void; /** Somebody's page, by one of their works. */ onMaker: (id: string, stood: Stood) => void; acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
   const [b, setB] = useState<Built | null | undefined>(() => held.get(url)), [who, setWho] = useState(false), [list, setList] = useState(was?.list ?? false), box = useRef<HTMLDivElement>(null);
   const room: Room = useSyncExternalStore(onSize, () => (wide ? (innerWidth >= 1200 ? 'big' : 'side') : innerWidth >= 600 ? 'mid' : 'small'));
   useEffect(() => keepAsking(() => api.built(url), (x) => { held.set(url, x); setB(x); }, () => setB((h) => h ?? null)), [url]);
@@ -69,7 +70,10 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
       {p === lead && <button className="lib-play" type="button" ref={pressed} aria-label={`Play ${p.title}`} onClick={() => onPlay(works, p.id)}><LeadPlay />Play</button>}</div></div>; };
   const [asking, setAsking] = useState(false), claim = (): void => { if (out) { out(); return; } setAsking(true); void api.steward(url).then((r) => location.assign(r.go), () => setAsking(false)); };
   const yours = b?.asks && <button className="lib-yours" type="button" aria-busy={asking} aria-label={`Is ${b.name} yours? Say so on GitHub`} onClick={claim}>Yours?</button>;
-  const slot = (p: PageInfo): JSX.Element => <div key={p.id} className="slot">{pic(p)}{words(p)}</div>;
+  // The same branch as the Lounge and a maker's page draw (Grown.tsx).
+  const came = (p: PageInfo): JSX.Element | null => (p.branch?.from ? <CameFrom from={p.branch.from} onPlay={onGrown} /> : null);
+  const grew = (p: PageInfo): JSX.Element | null => (p.branch?.kids.length ? <Grown of={p.title} branch={p.branch} still={hidden} onPlay={onGrown} onAll={() => onLine(p)} /> : null);
+  const slot = (p: PageInfo): JSX.Element => <div key={p.id} className="slot">{came(p)}{pic(p)}{words(p)}{grew(p)}</div>;
   const head = b && <header className="lib-head"><span>{b.works ? `${b.works.toLocaleString('en-US')} work${b.works === 1 ? '' : 's'} made with` : 'Made with'}</span>
     <h2>{b.name}{run.length > 0 && <button className="lib-is" type="button" aria-expanded={who} aria-label={`Maintained by ${run.map((s) => s.name).join(', ')}, as GitHub says`} onClick={() => setWho(!who)}><Check /></button>}</h2>
     {who && <div className="lib-who">{run.map((s) => <button key={s.name + s.picture} type="button" disabled={!s.page} onClick={() => go(s.page!)}><Face p={s} /><span><b>{s.name}</b><em>Maintainer on GitHub</em></span></button>)}</div>}
@@ -79,7 +83,8 @@ export function Library({ url, wide, hidden = false, was, out, onClose, onOpen, 
     <button className="maker-close tap" type="button" aria-label="Back" onClick={onClose}><Back /></button>
     {b === null ? <section className="lib-none"><header className="lib-head"><span>Made with</span><h2>{repo}</h2>{hub(owner, `${owner} on GitHub`)}</header></section> : b && !lead ? <><Stage /><section className="lib-none">{head}<div className="lib-acts"><MakeFirst url={url} out={out} />{yours}</div></section></> : b && lead && <>
       {b.makers.length > 1 && <button className="lib-hands tap" type="button" aria-label="Who made them" aria-expanded={list} onClick={() => setList(true)}>{b.makers.slice(0, wide ? 4 : 2).map((m) => <Face key={m.page} p={m} />)}</button>}
-      <section className="lib-cover">{wide ? <><div className="lib-side">{head}{words(lead)}</div>{pic(lead)}</> : <>{head}{pic(lead)}{words(lead)}</>}</section>
+      <section className="lib-cover">{wide ? <><div className="lib-side">{head}{words(lead)}{came(lead)}</div>{pic(lead)}</> : <>{head}{came(lead)}{pic(lead)}{words(lead)}</>}</section>
+      {grew(lead)}
       {run.some((s) => s.me) && <Heard url={url} name={b.name} works={works} onOpen={(id) => onOpen(works, id)} />}
       {room === 'small' ? spreadOf(rest).map((s) => <section key={s.of[0]!.id} className="lib-set" data-as={s.as}>{s.of.map(slot)}</section>)
         : rowsOf(rest, room).map((r) => <section key={r[0]!.id} className="lib-row" data-few={r.length < 3 ? '' : undefined} style={{ '--n': r.length } as CSSProperties}>{r.map(slot)}</section>)}
