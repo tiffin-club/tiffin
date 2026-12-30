@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { Lie } from './gestures.js';
 import { useTwain } from './useTwain.js';
@@ -6,13 +6,18 @@ import { useTwain } from './useTwain.js';
 /** The page's own frame, in the reel or in Focus: it is turned where it stands, never put elsewhere, or it would load again. */
 const frameOf = (): HTMLElement | null => document.querySelector('.reel .leaf[data-rel="0"] :is(.deck, .slot > .card-live)') ?? document.querySelector('.player-stage iframe[aria-hidden="false"]');
 
+const onSize = (f: () => void): (() => void) => { addEventListener('resize', f); return () => removeEventListener('resize', f); };
+/** The screen itself stands upright: only there is a work laid on its side. */
+const stands = (): boolean => innerHeight >= innerWidth;
+
 /**
  * A work on its side (gestures.ts): over a phone's or an upright tablet's whole screen, a quarter turn to either side. It follows
- * two fingers, and goes the rest of the way by itself. Its frame is laid out as wide as the screen is high only once it lies.
+ * two fingers, and goes the rest of the way by itself. A phone that turns its own screen as it is turned has done it already: the work
+ * stands up in that, or it would lie on its side again. Its frame is laid out as wide as the screen is high only once it lies.
  */
-export function useLie({ full, card, may, onFull, onCard }: { /** The work has the whole screen. */ full: boolean; /** It stands in its card, and may go to the whole screen from there. */ card: boolean; /** Two fingers are heard. */ may: boolean; onFull: () => void; onCard: () => void }): { lie: Lie; turn: (way?: 1 | -1) => void; stand: () => void } {
-  const [lie, setLie] = useState<Lie>(0), low = useRef(false), busy = useRef(false), at = useRef(0), laid = full ? lie : 0;
-  useEffect(() => { if (!full) { setLie(0); low.current = false; } }, [full]);
+export function useLie({ full, card, may, onFull, onCard }: { /** The work has the whole screen. */ full: boolean; /** It stands in its card, and may go to the whole screen from there. */ card: boolean; /** Two fingers are heard. */ may: boolean; onFull: () => void; onCard: () => void }): { /** The screen lets it lie. */ can: boolean; lie: Lie; turn: (way?: 1 | -1) => void; stand: () => void } {
+  const [lie, setLie] = useState<Lie>(0), low = useRef(false), busy = useRef(false), at = useRef(0), can = useSyncExternalStore(onSize, stands), laid = full && can ? lie : 0;
+  useEffect(() => { if (!full || !can) { setLie(0); low.current = false; } }, [full, can]);
   // The screen as the app has it: on the home screen the window is reported shorter than it is.
   useEffect(() => { const a = document.querySelector<HTMLElement>('.app'); if (!a) return; const ro = new ResizeObserver(() => { a.style.setProperty('--sw', `${a.clientWidth}px`); a.style.setProperty('--sh', `${a.clientHeight}px`); }); ro.observe(a); return () => ro.disconnect(); }, []);
   const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches, small = (): number => innerWidth / innerHeight;
@@ -47,7 +52,7 @@ export function useLie({ full, card, may, onFull, onCard }: { /** The work has t
       if (to !== null) frameOf()?.animate([{ scale: String(small()) }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(.32, .72, 0, 1)' });
     } catch { rests(); put(); } finally { busy.current = false; }
   };
-  const turn = (way: 1 | -1 = 1): void => { if (full || card) void settle(laid ? 0 : way); };
-  useTwain({ may: () => may && !busy.current && (full || card), lie: laid, onLean: lean, onLet: (to) => void settle(to) });
-  return { lie: laid, turn, stand: () => void settle(0) };
+  const turn = (way: 1 | -1 = 1): void => { if (can && (full || card)) void settle(laid ? 0 : way); };
+  useTwain({ may: () => may && can && !busy.current && (full || card), lie: laid, onLean: lean, onLet: (to) => void settle(to) });
+  return { can, lie: laid, turn, stand: () => void settle(0) };
 }

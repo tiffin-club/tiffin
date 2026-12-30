@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { HELD_MS } from './Door.js';
-import { layDepth, laysDown, pinched, sweepOf, type Lie, type Point, type Two } from './gestures.js';
+import { layDepth, laysDown, pinched, sweepOf, turnsTo, type Lie, type Point, type Two } from './gestures.js';
 
 /** The two fingers over the work (gestures.ts). While both are down nothing else hears them, and what the first had begun lets go. */
 export function useTwain(on: { may: () => boolean; lie: Lie; /** How far it is turned under the hand, and to which side; null once let go. */ onLean: (k: number, to: Lie) => void; onLet: (to: Lie | null) => void }): void {
@@ -30,7 +30,7 @@ export function useTwain(on: { may: () => boolean; lie: Lie; /** How far it is t
       if (!way) {
         const s = sweepOf(from, pair(), now.current.lie);
         if (s.is === 'no') { live = 'over'; return; } if (s.is === 'wait') return;
-        way = { to: now.current.lie ? 0 : s.way, sg: s.way, axis: s.axis, at: s.at };
+        way = { to: now.current.lie ? 0 : turnsTo(s.way, (from[0][1] + from[1][1]) / 2, innerHeight / 2), sg: s.way, axis: s.axis, at: s.at };
       }
       if (pinched(from, pair())) { stop(false); return; }
       const at = mid(way.axis); trail.push([at, e.timeStamp]); while (trail.length > 2 && e.timeStamp - trail[0]![1] > 90) trail.shift();

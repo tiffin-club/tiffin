@@ -39,7 +39,7 @@ describe('the box the app tells a page', () => {
     const pages = read('../web/src/Pages.tsx');
     expect(pages).toMatch(/if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);\n/);
     expect(pages).not.toMatch(/calmRef/);
-    expect(pages).toMatch(/return boxOf\(marks, at\.w, at\.h, focusRef\.current \? clearOf\(insets, row, lieNow\(stage\.current\)\) : \{ \.\.\.insets, top: 0 \}\);/);
+    expect(pages).toMatch(/return boxOf\(marks, at\.w, at\.h, focusRef\.current \? clearOf\(insets, row && app\.hasAttribute\('data-ends'\) \? 'ends' : row, lieNow\(stage\.current\)\) : \{ \.\.\.insets, top: 0 \}\);/);
   });
   // Staging 30 (local 12-13): a page's name on two lines lifted the caption over the box's foot. One line keeps it inside.
   it('shows the page\'s own colour round the box, not black', () => {

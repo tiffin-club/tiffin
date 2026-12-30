@@ -4155,6 +4155,40 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row]:not([data-back]) .focus-ask { bottom: var(--foot); }
 .app[data-row][data-focus]:not([data-reel], [data-back], [data-alone]) .focus-say { opacity: 1; visibility: visible; pointer-events: auto; }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .app[data-row] { --cell: 56px; } }
+/*
+ * A phone that lies has them at its two ends, under the thumbs that hold it, where the device keeps room for itself: Back over the hand and Pause at the left, More over Sound and the
+ * pen at the right, clear of the middle, where the camera is. The work has all of the height.
+ */
+.app[data-ends] { --end: max(64px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --row: 0px; --edge-x: calc((var(--end) - var(--cell)) / 2); --high: max(12px, var(--safe-top)); --low: max(12px, var(--safe-bottom)); --tail: var(--cell); }
+.app[data-ends] :is(.reel, .player-stage) { left: var(--end); right: var(--end); }
+.app[data-ends] .work .card-live[data-focus] { left: calc(var(--end) - var(--x, 0px)); width: calc(var(--w) - 2 * var(--end)); }
+.app[data-ends] .scene::before { inset: 0; height: auto; background: linear-gradient(var(--deep), var(--deep)) 0 0 / var(--end) 100% no-repeat, linear-gradient(var(--deep), var(--deep)) 100% 0 / var(--end) 100% no-repeat; }
+.app[data-ends][data-back] .stage { clip-path: none; }
+.app[data-ends]:not([data-back]) .focus-exit { top: var(--high); left: var(--edge-x); }
+.app[data-ends]:not([data-back]) .focus-more { top: var(--high); right: var(--edge-x); }
+.app[data-ends] .focus-dock { top: auto; bottom: var(--low); left: var(--edge-x); width: var(--cell); height: calc(2 * var(--cell)); }
+.app[data-ends] .focus-dock[data-far] { left: auto; right: var(--edge-x); height: calc(var(--cell) + var(--tail)); }
+.app[data-ends]:not(:has(:is(.focus-say, .focus-none))) { --tail: 0px; }
+.app[data-ends]:not(:has(.focus-hand)) .focus-dock:not([data-far]) { height: var(--cell); }
+.app[data-ends][data-visit] .focus-dock:not([data-far]) { display: none; }
+.app[data-ends]:not([data-back]) .focus-hand { inset: auto auto calc(var(--low) + var(--cell)) var(--edge-x); }
+.app[data-ends]:not([data-back]) .focus-pause { inset: auto auto var(--low) var(--edge-x); }
+.app[data-ends]:not([data-back]) .focus-sound { inset: auto var(--edge-x) calc(var(--low) + var(--tail)) auto; }
+.app[data-ends]:not([data-back], :has(.keepit)) .focus-say { inset: auto var(--edge-x) var(--low) auto; width: var(--cell); }
+.app[data-ends] .focus-say i > :not(:first-child), .app[data-ends] .visit-door i > span { display: none; }
+.app[data-ends] .visit-door i > svg { display: block; }
+.app[data-ends] .focus-none { inset: auto var(--edge-x) var(--low) auto; }
+.app[data-ends]:not([data-back]) .phone-lit { top: calc(var(--high) + var(--cell) + 8px); left: auto; right: calc((var(--end) - 44px) / 2); flex-direction: column; }
+.app[data-ends]:has(.phone-lit) .focus-say { display: grid; }
+.app[data-ends] .focus-dock[data-far]:has(~ .phone-lit) { height: calc(var(--cell) + var(--tail)); }
+.app[data-ends]:not([data-back]) .reel-name { left: calc(var(--end) + 20px); right: calc(var(--end) + 20px); bottom: calc(var(--low) + 8px); }
+.app[data-ends] .reel-name::before { left: -20px; right: -20px; bottom: calc(-8px - var(--low)); height: 180px; }
+.app[data-ends] .pause-leave { top: var(--high); left: var(--edge-x); width: var(--cell); height: var(--cell); }
+.app[data-ends] .pause-play { left: calc(var(--end) + 12px); }
+.app[data-ends] .pause-again { left: calc(var(--end) + 84px); }
+.app[data-ends] .pause-camera { left: calc(var(--end) + 152px); }
+/* Swept, down or across, from the end under the left hand (Pages.tsx Edge). */
+.app[data-ends] .pages .edge[data-side='top'] { inset: 0 100% 0 auto; width: var(--end); height: auto; }
 /* On its side it stands at the end of the screen where the work begins. */
 .app[data-row][data-lie] { --row: calc(var(--la) + 56px); --lh: calc(var(--sh) - var(--row)); }
 .app[data-row][data-lie='-1'] { --row: calc(var(--lz) + 56px); }

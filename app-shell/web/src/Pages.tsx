@@ -379,7 +379,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
     // What is laid right on the work (inplace.ts layOver): Stop, and who can see a work that just changed.
     const its = stage.current?.getBoundingClientRect(); if (its) marks.push(...laidIn(its));
-    return boxOf(marks, at.w, at.h, focusRef.current ? clearOf(insets, row, lieNow(stage.current)) : { ...insets, top: 0 });
+    return boxOf(marks, at.w, at.h, focusRef.current ? clearOf(insets, row && app.hasAttribute('data-ends') ? 'ends' : row, lieNow(stage.current)) : { ...insets, top: 0 });
   };
   /** How far up ✕ and ⋯ stand over a game now, on this size of the screen. */
   const sides = useRef<{ of: string; up: number[] } | null>(null);

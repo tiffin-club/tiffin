@@ -41,6 +41,8 @@ const COPIED_MS = 2400;
 const onBig = (f: () => void): (() => void) => { const m = matchMedia(BIG); m.addEventListener('change', f); return () => m.removeEventListener('change', f); };
 /** The most that lie behind one picture on the wall: each keeps a finger's width. */
 const BEHIND = 3;
+/** A work this near to being whole on the screen, in px, is not scrolled to. */
+const NEAR = 72;
 
 export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
@@ -161,7 +163,9 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     const to = laidOn(played.current, covers, received.map((p) => p.id), boards.length ? groups.map((g) => [g.key, g.covers.map((c) => c.tr)] as const) : [['all', list.map((c) => c.key)]], (row) => (!boards.length ? holds : row === 'new' ? 1 : 0));
     if (!to) return;
     const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
-    el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
+    const y = floor?.scrollTop ?? 0; el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
+    // All but there already, on a phone that lies: the few px would only leave half the header over the edge.
+    if (floor && Math.abs(floor.scrollTop - y) < NEAR) floor.scrollTop = y;
     if (to.laid) { setMark(played.current.id); setLaid(to.cover); } else if (to.open) { setMark(to.cover); setOpen(to.open); }
   }, [shows, awake, covers, received.length]);
   /** Where a list opens at, and its card ringed: the work just left. */

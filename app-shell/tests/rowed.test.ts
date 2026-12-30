@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clearOf, isRowed, rowHigh } from '../web/src/rowed.js';
+import { atEnds, clearOf, endWide, isRowed, rowHigh } from '../web/src/rowed.js';
 
 describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)', () => {
   it('stands them in a row over the work where it fills the screen, and at its sides where there is room', () => {
@@ -25,5 +25,13 @@ describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)'
     expect(clearOf(d, true)).toEqual({ ...d, top: 0 });
     expect(clearOf(d, true, 1)).toEqual({ ...d, top: 0 });
     expect(clearOf(d, true, -1)).toEqual({ ...d, bottom: 0 });
+  });
+  it('stands at the two ends of a phone that lies, clear of what the device takes there, and the work has all of its height', () => {
+    expect([atEnds(844, 390), atEnds(932, 430), atEnds(667, 375)]).toEqual([true, true, true]);
+    // Upright, on a screen high enough for a row, on its side in the hand, or slides, which keep their own room: not.
+    expect([atEnds(390, 844), atEnds(951, 669), atEnds(1920, 945), atEnds(844, 390, { lie: 1 }), atEnds(844, 390, { slides: true })]).toEqual([false, false, false, false, false]);
+    const d = { top: 0, right: 59, bottom: 21, left: 59 };
+    expect(clearOf(d, 'ends')).toEqual({ ...d, right: 0, left: 0 });
+    expect([endWide({ left: 0, right: 0 }), endWide({ left: 59, right: 0 }), endWide({ left: 59, right: 68 })]).toEqual([64, 64, 68]);
   });
 });
