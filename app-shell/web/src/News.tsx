@@ -76,13 +76,12 @@ function Opened({ list, to, light, onClose }: { list: NewsItem[]; to?: string | 
     addEventListener('keydown', key, true); const back = backCloses(() => up());
     return () => { removeEventListener('keydown', key, true); back(); if (!gone.current) { still(false); c.drop(u, 1); } if (was?.isConnected && !was.matches('.nw-hem')) was.focus({ preventScroll: true }); };
   }, []);
-  const asks = x.kind === 'asks';
   return createPortal(<>
     <button className="cloth-veil" type="button" aria-hidden="true" tabIndex={-1} onClick={() => up()} />
     {createPortal(<div className="nw" role="dialog" aria-label="What came back" translate="no" ref={box}>
-      <button className="nw-pic" type="button" aria-label={`${asks ? 'Answer' : 'Play'} ${x.title}`} onClick={() => up({ x, change: false })}><i style={bg(x)} /><span data-t={asks || undefined}>{asks ? 'Answer' : <><LeadPlay />Play</>}</span></button>
+      <button className="nw-pic" type="button" aria-label={`Play ${x.title}`} onClick={() => up({ x, change: false })}><i style={bg(x)} /><span><LeadPlay />Play</span></button>
       <div className="nw-on"><p className="nw-who">{x.who ? <Who {...x.who} /> : <Ai app={x.app ?? ''} />}<b>{x.say}</b></p><h2>{x.title}</h2><p>{x.said}</p>
-        {!asks && <button className="nw-change" type="button" onClick={() => up({ x, change: true })}><Ai app={to ?? x.app ?? ''} />Change it</button>}
+        <button className="nw-change" type="button" onClick={() => up({ x, change: true })}><Ai app={to ?? x.app ?? ''} />Change it</button>
         {all.length > 1 && <div className="nw-more">{all.slice(1, 4).map((q) => <button key={q.work} type="button" onClick={() => up({ x: q, change: false })}><i style={bg(q)} /><span><b>{q.say}</b><em>{q.title}</em></span></button>)}</div>}
       </div>
       <button className="tap cl-back" type="button" aria-label="Back" onClick={() => up()}><Back /></button>
