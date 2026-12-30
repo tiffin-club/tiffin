@@ -1,6 +1,6 @@
 /*
  * What a hand means over a work that has the screen. Two fingers going the same way across it lay it on its side, a quarter turn
- * the way they go, and stand it up again; two quick presses in one place are a like. Pure: useTwain.ts hears the fingers, App.tsx acts.
+ * the way a sheet of paper under them would go, and stand it up again; two quick presses in one place are a like. Pure: useTwain.ts hears the fingers, App.tsx acts.
  */
 export type Point = readonly [number, number];
 export type Two = readonly [Point, Point];
@@ -21,6 +21,8 @@ export const asOne = (from: Two, to: Two): boolean => {
 };
 
 export type Sweep = { is: 'wait' } | { is: 'no' } | { is: 'lay'; /** Which way across it began. */ way: 1 | -1; axis: 0 | 1; at: number };
+/** The way a sheet of paper goes round its middle, `mid` down the screen, under fingers that push it across from here: over the middle its top goes along with them, under it its foot does. */
+export const turnsTo = (way: 1 | -1, y: number, mid: number): 1 | -1 => (y < mid ? way : way === 1 ? -1 : 1);
 /** What two fingers are doing, from where they came down. One that lies is swept either way; an upright one across. */
 export function sweepOf(from: Two, to: Two, lie: Lie): Sweep {
   const a = mid(from), b = mid(to), dx = b[0] - a[0], dy = b[1] - a[1], axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1;

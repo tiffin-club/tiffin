@@ -14,7 +14,7 @@ import { Sound } from './Sound.js';
 import { drifts, endLent, follow, lend, lentNow, onLent } from './lent.js';
 import { drawnIn, rowAt, rowsOf, stagesOf, type Spot } from './feed.js';
 import { GL } from './glass.js';
-import { isRowed, rowHigh } from './rowed.js';
+import { atEnds, endWide, isRowed, rowHigh } from './rowed.js';
 import { deviceInsets } from './stage.js';
 import { workOf, type Magazine } from './magazine.js';
 import { cardOf, runIn } from './row.js';
@@ -97,7 +97,7 @@ export const Strip = forwardRef<HTMLDivElement, {
     const stage = { w: el.clientWidth, h: el.clientHeight };
     el.style.setProperty('--w', `${stage.w}px`); el.style.setProperty('--h', `${stage.h}px`); el.style.setProperty('--shape', String(stage.w / stage.h));
     // Over the whole screen the work ends under the row of the app's buttons (rowed.ts): in its card it is laid out as large as that, so that nothing in it moves as it opens.
-    const on = isRowed(innerWidth, innerHeight) ? { w: stage.w, h: stage.h - rowHigh(deviceInsets().top, GL.q) } : stage;
+    const on = atEnds(innerWidth, innerHeight) ? { w: stage.w - 2 * endWide(deviceInsets()), h: stage.h } : isRowed(innerWidth, innerHeight) ? { w: stage.w, h: stage.h - rowHigh(deviceInsets().top, GL.q) } : stage;
     // Read all, then write all.
     const all = pictures().map((e, i) => ({ e, x: e.offsetLeft, y: e.offsetTop - el.scrollTop, w: e.offsetWidth, h: e.offsetHeight, lead: i === 0 }));
     for (const c of all) {

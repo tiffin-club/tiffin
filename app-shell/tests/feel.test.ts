@@ -31,7 +31,7 @@ describe('what the hand feels', () => {
 describe('a quick tap in the reel brings up its work\'s rail', () => {
   const app = read('App.tsx');
   it('the tap sets the rail up with its beats, and the same tap again puts it away', () => {
-    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    setPick\(\{ id, shelf: 'lounge' \}\); setTap\(at \?\? null\); setCalled\(null\); setRailUp\(true\); feel\(.rail.\);/);
+    expect(app).toMatch(/if \(railUp && pick\?\.id === id\) \{ setRailUp\(false\); return; \}\n    \/\/[^\n]*\n    if \(reel !== null && atEnds\([^\n]*\n    setPick\(\{ id, shelf: 'lounge' \}\); setTap\(at \?\? null\); setCalled\(null\); setRailUp\(true\); feel\(.rail.\);/);
     // The grid has none: its dots open the menu (owner 12-25: "액션 레일이 떠가지고 그것도 이상하고").
     expect(app).toMatch(/onMenu=\{\(id\) => \{ setPick\(\{ id, shelf: 'lounge' \}\); setMore\(true\); \}\}/);
     expect(read('Strip.tsx')).not.toMatch(/tapped|setRailUp/);
