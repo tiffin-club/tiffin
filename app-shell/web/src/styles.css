@@ -4167,7 +4167,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer .drawer-saved button { flex: none; touch-action: pan-x pan-y; }
 .drawer-saved i { position: relative; overflow: hidden; display: block; width: 56px; height: 72px; border-radius: var(--r-pic); background-size: cover !important; background-position: center !important; }
 .drawer-channels button { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: var(--r-m); text-align: left; min-width: 0; }
-.drawer-channels b { font-size: var(--fs-4); font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long name goes onto a second line before it is cut. */
+.drawer-channels b { min-width: 0; font-size: var(--fs-4); line-height: 20px; font-weight: 400; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .drawer-channels :is(img, span, svg) { flex: none; width: 28px; height: 28px; border-radius: 50%; }
 .drawer-channels span { display: grid; place-items: center; font-size: var(--fs-2); font-weight: 500; color: #fff; }
 .drawer-channels svg { padding: 4px; border-radius: 0; }
