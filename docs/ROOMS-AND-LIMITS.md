@@ -149,21 +149,22 @@ pushed back down.
 | Frames from one player | by pace, above; 4,096 bytes each, JSON |
 | Free makers, all together | 10,000 room-minutes a month (UTC), let out in equal days; what a day leaves is there the next |
 | One Free maker | 60 room-minutes a day, one room at a time |
-| A member | their own month (D5), whatever anybody else has used |
+| A member | their own minutes (D5) for each month paid for, from the day it began, whatever anybody else has used |
 
 **Two purses.** What everyone who is Free may use is one number, however many they are. A member's minutes are their own: they are not taken from the shared ones, and the shared ones running out stops no member's room. So the most that
 can ever be open is the shared month and the sum of the members' own, both known before the month begins.
 
-**The circuit breaker** holds a room's whole life before it opens and gives back what it did not use when it closes, to the day and the purse it came from. Run against 0135 for a whole month, with 1,000 Free makers asking every half hour and 28 members
+**The circuit breaker** holds a room's whole life before it opens and gives back what it did not use when it closes, to the day and the purse it came from. Run against 0135 for 31 days across the end of a month, with 1,000 Free makers asking every half hour and 28 members
 opening all they may: the shared purse never passed what was let out, and no member was refused with minutes left.
 
 ```sql
--- One D1 batch, so both or neither. :free_so_far is freeSoFar(now); a member's :day_own is their month.
+-- One D1 batch, so both or neither. :free_so_far is freeSoFar(now). A member's :day_own is their whole month, and :own_from to :own_to the days of
+-- the month they paid for; a Free maker's are the UTC month's.
 INSERT INTO rooms (id, page_id, version, person_id, people, pace, purse, opened_at, until)
 SELECT :id, :page, :version, :who, :people, :pace, :purse, :now, :now + :mins * 60000
 WHERE (SELECT COUNT(*) FROM rooms WHERE person_id = :who AND closed_at IS NULL AND until > :now) < :open_own
   AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day = :day) + :mins <= :day_own
-  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :month_own
+  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day BETWEEN :own_from AND :own_to) + :mins <= :month_own
   AND (:purse = 'own' OR (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:free' AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :free_so_far);
 INSERT INTO spend (key, day, n)
 SELECT k.key, :day, :mins FROM (SELECT 'room:' || :who AS key UNION ALL SELECT 'room:free' WHERE :purse = 'free') k WHERE EXISTS (SELECT 1 FROM rooms WHERE id = :id)
