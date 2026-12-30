@@ -21,8 +21,8 @@ export const codeOf = (files: readonly { name: string; bytes?: Uint8Array }[]): 
 export function phoneAdvice(html: string, code: readonly string[] = []): string | null {
   const text = [html, ...code].join('\n');
   const says: string[] = [], port = VIEWPORT.exec(html)?.[0];
-  if (!port) says.push('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">, or a phone lays it out as a desktop page');
-  else if (!/viewport-fit\s*=\s*cover/i.test(port)) says.push('viewport-fit=cover in its viewport, or it stops short of the screen\'s edges');
+  if (!port) says.push('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">, or a phone lays it out as a desktop page where it is opened by itself');
+  else if (!/viewport-fit\s*=\s*cover/i.test(port)) says.push('viewport-fit=cover in its viewport, or it stops short of the screen\'s edges where it is opened by itself');
   if (/["'](?:pointermove|touchmove)["']|\bon(?:pointer|touch)move\b/.test(text) && !/touch-?action/i.test(text)) says.push('touch-action: none on what a finger drags, or the phone scrolls instead');
   if (/<video\b|createElement\(\s*["']video["']/i.test(text) && !/playsinline/i.test(text)) says.push('playsinline on its video, or an iPhone opens it over everything');
   if (/getContext\(\s*["'](?:webgl2?|experimental-webgl)["']/.test(text) && !/WebGLRenderer/.test(text) && !/webglcontextlost/.test(text)) says.push('webglcontextlost heard (preventDefault) and the scene drawn again on webglcontextrestored, since a phone takes the canvas from a page that is left');
