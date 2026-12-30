@@ -3776,9 +3776,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-lines > .tk-said:first-child { animation: tk-said 380ms var(--ease) backwards; }
 .tk-said > p { flex: 1; min-width: 0; font-size: var(--fs-9); line-height: 24px; }
 .tk-said > p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.tk-said > em { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 44px; font-style: normal; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tk-said .tk-too { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 46px; height: 44px; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tk:not([data-across]) .tk-of { left: calc(var(--x) + 8px); width: calc(var(--w) - 16px); top: auto; bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--grown) + 32px + 56px * var(--rows))); animation: tk-said 380ms var(--ease) backwards; }
+.tk:not([data-across]) .tk-of h2 { font-size: var(--fs-7); line-height: 36px; }
+.tk:not([data-across]) .tk-of p { display: none; }
+.tk .tk-on { font-size: var(--fs-9); }
+.tk:not([data-side]) .tk-on { left: auto; right: var(--e); top: var(--head-y); width: 104px; height: var(--b); }
 .tk-of { left: var(--x); width: var(--w); top: var(--head-y); display: grid; justify-items: start; gap: 4px; }
-.tk-of h2 { margin: 0; font-size: var(--fs-19); line-height: 40px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tk-of h2 { margin: 0; font-size: var(--fs-20); line-height: 48px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .tk-of > span { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-4); }
 .tk-of .who { width: 20px; height: 20px; border-radius: var(--r-full); display: grid; place-items: center; font-size: var(--fs-1); font-style: normal; color: #fff; }
 .tk-of p { font-size: var(--fs-9); line-height: 26px; text-wrap: pretty; }
