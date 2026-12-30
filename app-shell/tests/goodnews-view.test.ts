@@ -11,7 +11,8 @@ describe('good news', () => {
     const h = html({ kind: 'made', who: { name: 'Bo', picture: '' }, of: { id: 'pg_b', title: 'Storm' } });
     expect(h).toContain('Bo made one from yours');
     expect(h).toContain('aria-label="Play Shore"');
-    expect(h).toContain('From Storm');
+    expect(h).toContain('aria-label="From Storm. See the family"');
+    expect(h).toContain('good-cloth');
     expect(h).toContain('aria-label="To the Lounge"');
   });
   it('quotes a comment, and counts likes with no face', () => {
