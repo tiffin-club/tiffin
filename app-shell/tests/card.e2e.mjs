@@ -36,6 +36,10 @@ try {
       const now = { page: DAY }, c = await opened(now, { before: 'Make me a page of the tide where I grew up', after: 'It is in your Mine, private.' }), v = c.view;
       await until('the page playing', async () => (await is(v)) === 'day');
       await shot(c, 'message');
+      // An app folds a long message to its first 280 px or so: the way to tiffin stands in them, whole, over nothing of the work.
+      const go = await v.locator('#go').boundingBox(), card = await c.page.locator('#v').boundingBox(), stage = await v.locator('#stage').boundingBox();
+      same([go.y + go.height <= stage.y, go.y - card.y < 60, go.height >= 44, await v.locator('#go').innerText()], [true, true, true, 'Open in tiffin'], 'the way to tiffin, above the work');
+      await v.locator('#go').click(); same([(await c.said('ui/open-link')).map((l) => l.url), (await c.said('ui/request-display-mode')).length], [[DAY.url], 0], 'and one press goes there');
       // In the message nothing on the page is pressed: the first press is the card's own.
       same(await v.locator('#stage').evaluate((s) => { const r = s.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).id; }), 'enter', 'what a finger meets in the message');
       await v.getByRole('button', { name: 'Play Low tide' }).click();

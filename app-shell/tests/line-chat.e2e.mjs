@@ -86,14 +86,14 @@ try {
       await until('in their hands', async () => { await v.frameLocator('#stage iframe').locator('#b').click(); return (await v.frameLocator('#stage iframe').locator('#b').textContent()) !== '0'; });
       // Another work of the line, theirs and then someone else's, comes up in place.
       await spread(v); await v.getByRole('radio', { name: 'Harbour at night, version 2' }).click(); await v.getByRole('button', { name: 'Play', exact: true }).click();
-      await until('another of theirs', async () => (await is(v)) === 'b' && (await v.locator('#under .name').textContent()) === 'Harbour at night');
+      await until('another of theirs', async () => (await is(v)) === 'b' && (await v.locator('.name').textContent()) === 'Harbour at night');
       await spread(v); await v.getByRole('radio', { name: 'Harbour under snow, by mina' }).click();
       same(await v.getByRole('button', { name: 'Spin off from here' }).count(), 0, 'no spin-off where its maker lets none');
       await v.locator('.step[aria-checked=true]').click();
       await until('someone else\'s', async () => (await is(v)) === 'c' && (await v.locator('#under .said').textContent()) === '');
       await until('told whose', async () => (await heard(c)).startsWith(`The person is watching ${C}, a work in the Lounge.`));
       await v.getByRole('button', { name: 'Back' }).click();
-      await until('the message has its own page again', async () => (await is(v)) === 'a' && (await v.locator('#under .name').textContent()) === 'Harbour');
+      await until('the message has its own page again', async () => (await is(v)) === 'a' && (await v.locator('.name').textContent()) === 'Harbour');
       await c.page.context().close();
     }),
     (async () => {
