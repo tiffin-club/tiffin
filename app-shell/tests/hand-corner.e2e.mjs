@@ -1,4 +1,4 @@
-// The hand's place (owner 12-29, 12-30): bottom left of a work on its own screen, and over the whole one beside Back, off the work, in the hands and paused too. One press takes
+// The hand's place (owner 12-29, 12-30): bottom left of a work on its own screen, and over the whole one in the middle of the row on a phone, beside Back on a wide screen, off the work, in the hands and paused too. One press takes
 // the work in hand, the next leads back to where it was pressed, and a paused work goes on from where it stood, never from its start.
 //   node tests/hand-corner.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { check, two, until, work } from './two.mjs';
@@ -7,7 +7,7 @@ try {
   const count = '<script>window.__id=Math.random();window.__n=0;setInterval(()=>window.__n++,50)<\/script></body>', now = Date.now(), ids = [];
   for (const [n, c] of [['Harbour', '#23405a'], ['Meadow', '#2f5a3a'], ['Kiln', '#6a3322']]) ids.push((await ana.j('/api/pages', 'POST', { title: n, subject: n, color: c, html: work(n, c, '#fff').replace('</body>', count) })).id);
   ids.forEach((id, i) => sql(`UPDATE pages SET lounge_at = ${now - i * 1000}, link_gen = 1 WHERE id = '${id}'`));
-  const PHONE = { hand: '76,12,48,48', pause: '136,12,48,48', small: '136,12,48,48', play: '12,760,64,64', again: '88,764,56,56', card: '28,584,64,64', cardPlay: '104,584,128,64' };
+  const PHONE = { hand: '99,12,48,48', pause: '147,12,48,48', small: '147,12,48,48', play: '12,760,64,64', again: '88,764,56,56', card: '28,584,64,64', cardPlay: '104,584,128,64' };
   const DESK = { hand: '108,28,56,56', pause: '40,812,60,60', small: '32,828,28,28', play: '38,810,64,64', again: '116,812,60,60', card: '40,812,60,60', cardPlay: '112,812,128,60' };
   for (const [who, p, w] of [['a phone', ana, PHONE], ['a desk', ben, DESK]]) {
     const b = p.app, desk = w === DESK, onCard = desk ? '.beside-hand' : '.view-hand', cardPlay = desk ? '.beside-play' : '.view-play', id = ids[0];

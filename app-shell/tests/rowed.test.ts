@@ -16,7 +16,7 @@ describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)'
   });
   it('is as high as the styles draw it, and a work is laid out in its card as large as it will be under it (web/src/Strip.tsx)', () => {
     const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
-    expect(css).toContain(".app[data-row] { --head-y: calc(var(--safe-top) + 4px); --step: calc(48px * var(--q) + 8px); --row: calc(var(--head-y) + var(--step)); }"); expect(css).toContain('--safe-top: max(8px, env(safe-area-inset-top))');
+    expect(css).toContain(".app[data-row] { --head-y: calc(var(--safe-top) + 4px); --cell: calc(48px * var(--q)); --row: calc(var(--head-y) + var(--cell) + 8px); }"); expect(css).toContain('--safe-top: max(8px, env(safe-area-inset-top))');
     expect([rowHigh(0, 1), rowHigh(59, 1), rowHigh(0, 1.25)]).toEqual([68, 119, 80]);
   });
   it('takes the device\'s edge under the row, and leaves the work the others', () => {
