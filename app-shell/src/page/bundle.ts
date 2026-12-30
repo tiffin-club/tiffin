@@ -1793,7 +1793,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const k = url.searchParams.get('k');
     if (what !== 'view') {
       const [row, viewer] = await Promise.all([rowOf(env.DB, id, here), personOf(request, env.DB)]);
-      return row && await sees(row, viewer?.id ?? null, k) ? json(what === 'line' ? await lineOf(store, id, viewer?.id ?? null) : await detailsOf(store, row, viewer?.id ?? null, loungeSince(env))) : json({ error: 'NOT_FOUND' }, 404);
+      return row && await sees(row, viewer?.id ?? null, k) ? json(what === 'line' ? await lineOf(store, id, viewer?.id ?? null) : await detailsOf(store, row, viewer?.id ?? null, loungeSince(env), Number(url.searchParams.get('v')) || 0)) : json({ error: 'NOT_FOUND' }, 404);
     }
     const row = await playNow(env.DB, request, id);
     if (!row || row.gone || row.held || row.place !== here || !(await sees(row, row.viewer, k))) return json({ error: 'NOT_FOUND' }, 404);

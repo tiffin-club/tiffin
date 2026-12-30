@@ -1,3 +1,4 @@
+import { keepAsking } from './keep-asking.js';
 import { useEffect, useState, type JSX } from 'react';
 import { api, type Line, type LineNode } from './api.js';
 import type { Kept } from './asking.js';
@@ -17,9 +18,7 @@ export function useLine(page: string | null, key: string | null, news: string): 
   const [had, setHad] = useState<{ of: string; line: Line } | null>(null);
   useEffect(() => {
     if (!page) return;
-    let is = true;
-    void api.line(page, key).then((l) => { if (is && l) setHad({ of: page, line: l }); });
-    return () => { is = false; };
+    return keepAsking(() => api.line(page, key), (line) => setHad({ of: page, line }));
   }, [page, key, news]);
   return had && page && (had.of === page || had.line.nodes.some((n) => n.page_id === page)) ? had.line : null;
 }

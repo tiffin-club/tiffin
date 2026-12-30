@@ -1,8 +1,10 @@
 import { landNext, rowOf, type PageEnv, type Row } from './bundle.js';
 import { askCheck, grant, OWN_MS, sendLook } from './checks.js';
 import { latest } from './versions.js';
+import { foundNext } from './found.js';
 import { reportedOf } from './meta.js';
 import { changeOf, dropNext, enough, lookOf, nextFile, shownOf, uponOf } from './next.js';
+import type { OpenSource } from './terms.js';
 
 /*
  * A new work goes to the Lounge by itself (src/page/byitself.ts); a change an app sends to a page someone else can reach
@@ -59,6 +61,13 @@ export async function waitsFor(env: Env, p: Row): Promise<Kept | null> {
   const [c, look, now] = await Promise.all([changeOf<Said>(env.R2, p.id, name), lookOf(env.R2, p.id, name), latest(env.DB, p.id)]);
   const made = c && reportedOf(c.b?.meta, c.b?.model, c.b?.thinking);
   return c && { change: name, ...(made?.model ? { model: made.model, ...(made.thinking ? { thinking: made.thinking } : {}) } : {}), at: c.at ?? r!.at, ...((c.coverGiven && c.cover) || look?.card ? { picture: `/api/pages/${p.id}/versions/0/picture?at=${name}` } : {}), ...(c.message ? { said: c.message } : {}), ...(c.by.startsWith('app:') ? { app: c.by.slice(4) } : {}), before: c.upon?.[0] ?? now?.version ?? 1, ready: enough(look, p.lounge_at !== null) };
+}
+
+/** What the change its owner is shown stands on: the list it brought, where it brought one, and what its own code loads. Null where none waits. */
+export async function heldStands(env: Env, p: Row): Promise<{ list?: OpenSource[]; found: OpenSource[] } | null> {
+  const k = await waitsFor(env, p); if (!k) return null;
+  const [c, found] = await Promise.all([changeOf<{ terms?: { open_source?: OpenSource[] | null } }>(env.R2, p.id, k.change), foundNext(env.R2, p.id, k.change)]), list = c?.terms?.open_source;
+  return { ...(list === undefined ? {} : { list: list ?? [] }), found };
 }
 
 /** The change its owner undid last is let go of: another came, or that one was undone too. */

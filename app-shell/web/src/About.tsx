@@ -8,6 +8,7 @@ import { api, type Line, type PageInfo } from './api.js';
 import { Facts, groundFrom, groundHad, lightOn, num, Opened, readWhole, useFacts, useRemark, Who, type Level, type Reach, type RunOf } from './Beside.js';
 import { DeckFace, useRound, useSlide } from './Deck.js';
 import { Back, Bin, Bookmark, Check, Flag, Heart, LeadPlay, Letters, Pen, Share } from './icons.js';
+import { keepAsking } from './keep-asking.js';
 import { kinOf, type Ground } from './sidework.js';
 import { titleParts } from './titleparts.js';
 import type { Source } from './SourceName.js';
@@ -22,7 +23,7 @@ export function About({ page, viaKey, own, liked, onLike, saved, onSave, onShare
 }): JSX.Element {
   const f = useFacts(page, viaKey, undefined, reach, onReach), remark = useRemark(page.id, comments?.count ?? 0, null), [line, setLine] = useState<Line | null>(null), [ground, setGround] = useState<Ground | null>(() => (page.slides ? null : groundHad(page.cover))), [open, setOpen] = useState<'reach' | 'models' | 'built' | 'say' | 'run' | null>(() => (unfolded.id === page.id ? 'built' : null)), [sure, setSure] = useState(false);
   const at = useSlide(page.id), round = useRound(page, page.slides), [y, setY] = useState(() => innerHeight * .56), box = useRef<HTMLDivElement>(null), down = useRef<[number, number] | null>(null), name = titleParts(page.title).name, words = page.subtitle ?? f.details?.subtitle ?? '', likes = page.likes + (liked ? 1 : 0);
-  useEffect(() => { let is = true; void api.line(page.id, viaKey).then((l) => { if (is) setLine(l); }, () => undefined); return () => { is = false; }; }, [page.id, viaKey]);
+  useEffect(() => keepAsking(() => api.line(page.id, viaKey), setLine), [page.id, viaKey]);
   useEffect(() => { if (page.slides) { if (round) setGround({ c: round.tray, ink: round.ink as Ground['ink'] }); return; } let is = true; void groundFrom(page.cover, page.color).then((g) => { if (is) setGround(g); }); return () => { is = false; }; }, [page.cover, page.color, page.slides, round]);
   useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t); }, [sure]);
   useEffect(() => { unfolded.id = undefined; }, []);

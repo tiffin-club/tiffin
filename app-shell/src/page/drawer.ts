@@ -2,14 +2,14 @@ import { shownName, shownPicture } from '../account/shown.js';
 import { featRead } from './feat.js';
 import { fansOf, kindsOf, type Drawer } from './kinds.js';
 import { followedOf } from './maker.js';
-import { isEverydaySource } from './opensource.js';
+import { FOUND, isEverydaySource } from './opensource.js';
 import { LISTED } from './report.js';
 import { slidesFor } from './slides.js';
 
-/** The open source each work lists, by the work's id: a copy in the Lounge has its original's. */
+/** The open source each work says it stands on, by the work's id, without what is only read in its code: a copy in the Lounge has its original's. */
 export async function sourcesFor(db: D1Database, ids: readonly string[]): Promise<Map<string, { url: string; name: string }[]>> {
   const out = new Map<string, { url: string; name: string }[]>(), parts = Array.from({ length: Math.ceil(ids.length / 90) }, (_, i) => ids.slice(i * 90, i * 90 + 90));
-  for (const { results } of await Promise.all(parts.map((part) => db.prepare(`SELECT p.id, s.url, s.name FROM pages p JOIN page_open_sources s ON s.page_id = COALESCE(p.copy_of, p.id) WHERE p.id IN (${part.map(() => '?').join(',')}) ORDER BY s.pos`).bind(...part).all<{ id: string; url: string; name: string }>())))
+  for (const { results } of await Promise.all(parts.map((part) => db.prepare(`SELECT p.id, s.url, s.name FROM pages p JOIN page_open_sources s ON s.page_id = COALESCE(p.copy_of, p.id) WHERE s.pos < ${FOUND} AND p.id IN (${part.map(() => '?').join(',')}) ORDER BY s.pos`).bind(...part).all<{ id: string; url: string; name: string }>())))
     for (const r of results) out.set(r.id, [...(out.get(r.id) ?? []), { url: r.url, name: r.name }]);
   return out;
 }
