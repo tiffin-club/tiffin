@@ -1,6 +1,6 @@
 // The rail over the Lounge's reel coming and going, measured frame by frame in a real browser on the real worker (owner 2026-12-23: it "loaded
 // slowly and went fast"). A tap near the rail and one far from it bring it whole in the same short time; the same tap again
-// lets it go over about as long, with its caption and shade, and no ripple is left running after it.
+// lets it go over about as long, with its caption and shade.
 //   vite build && node tests/rail-tempo.e2e.mjs        (SHOTS=<dir> keeps the frames; ASIS=1 only measures and says what happens)
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -22,13 +22,13 @@ const CSP = "sandbox allow-scripts allow-pointer-lock; default-src 'none'; scrip
 /** Watches every frame from the finger's lift: how much of each part is seen. */
 const watch = () => {
   window.__seen = [];
-  addEventListener('pointerup', (e) => {
-    const t0 = performance.now(), run = [], slot = e.target.closest('.slot'); // none for the press on the work set back (BackTo.tsx)
+  addEventListener('pointerup', () => {
+    const t0 = performance.now(), run = [];
     window.__seen.push(run);
     const see = (el) => (el ? Number(getComputedStyle(el).opacity) : 0);
     const look = () => {
       const rail = document.querySelector('.rail'), pill = see(rail);
-      run.push({ t: Math.round(performance.now() - t0), pill, icons: rail ? [...rail.querySelectorAll('button')].map((b) => pill * see(b)) : [], water: Boolean((slot ?? document).querySelector('.membrane')) });
+      run.push({ t: Math.round(performance.now() - t0), pill, icons: rail ? [...rail.querySelectorAll('button')].map((b) => pill * see(b)) : [] });
     };
     look();
     const frame = () => {
@@ -45,7 +45,7 @@ const came = (run) => ({
 });
 const went = (run) => {
   const seen = (f) => Math.max(0, ...f.icons), gone = run.find((f) => seen(f) < 0.02);
-  return { gone: gone?.t, between: run.filter((f) => seen(f) >= 0.02 && seen(f) < 0.98).length, water: run.filter((f) => f.water).at(-1)?.t ?? 0 };
+  return { gone: gone?.t, between: run.filter((f) => seen(f) >= 0.02 && seen(f) < 0.98).length };
 };
 
 const fixtures = async (ctx) => {
@@ -85,7 +85,6 @@ try {
       check(i.first - i.pill <= 100, at + `the first icon comes with its glass (${i.first - i.pill} ms after)`);
       check(i.whole - i.pill <= 340, at + `the rail is whole within 340 ms of being seen (${i.whole - i.pill})`);
       check(o.between >= 4 && o.gone >= 140 && o.gone <= 320, at + `it goes over 140 to 320 ms, not in one frame (${o.gone} ms, ${o.between} frames between)`);
-      check(o.water <= 60, at + `no ripple runs after the rail is put away (${o.water} ms)`);
     }
     // Put away while it still comes, and asked for again while it goes: it turns round where it is, with no jump and one rail.
     const x = w * 0.5, y = h * 0.4, tapQuick = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await p.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };

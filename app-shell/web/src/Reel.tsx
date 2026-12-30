@@ -4,9 +4,8 @@ import { cardLook } from './badge.js';
 import { Passing } from './Passing.js';
 import { groundUnder, isShot } from './ready.js';
 import { feel } from './feel.js';
-import { durationOf, reachOf, type Tap } from './wave.js';
-import { ARMED, depthOf, AWAY_AT, GIVE_AT, liftUnheard, pressOf } from './shield.js';
-import { hold, ripple, type Hold } from './membrane.js';
+import type { Tap } from './wave.js';
+import { HOLD_MS, liftUnheard, pressOf } from './shield.js';
 import { Leaves, type Hand } from './Leaves.js';
 import { Hole, InPlace, useNear } from './InPlace.js';
 import { drifts, lentNow, onLent } from './lent.js';
@@ -17,24 +16,20 @@ import type { Turning } from './turning.js';
 import type { Lie } from './gestures.js';
 import { WAYS, dresses, goes, boundsOf, type Bounds } from './sidework.js';
 
-/** The press's depth (--p), on the work's slot: the page that plays in it (InPlace.tsx) and the membrane's canvas sink with it (styles.css). */
-const depthOn = (el: HTMLElement, p: number): void => { el.parentElement?.style.setProperty('--p', String(p)); };
-
 /**
  * The Lounge's reel: the work chosen in the grid (Strip.tsx) with the whole screen, the next a swipe up and the one before a
- * swipe down (Leaves.tsx), each playing as it comes. A quick tap brings the work's rail and its place (App.tsx); a slow press,
- * let go, breaks through the membrane into Focus, where the page is touched (shield.ts). The way out leads to the grid.
+ * swipe down (Leaves.tsx), each playing as it comes. A quick tap brings the work's rail and its place (App.tsx); a finger that rests
+ * on it, let go, goes into its hands as the hand's button does (shield.ts), and the work itself never moves for it. The way out leads to the grid.
  */
-export function Reel({ magazines, start, from, turn, quiet, picked, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box, lie = 0, onFace }: { onFace?: (id: string, back: boolean) => void; /** The works lie on their side. */ lie?: Lie;
+export function Reel({ magazines, start, from, turn, quiet, playing, onAt, onOpen, onMenu, onMove, onStage, onTone, news, hand, box, lie = 0, onFace }: { onFace?: (id: string, back: boolean) => void; /** The works lie on their side. */ lie?: Lie;
   /** The Lounge's works, in the grid's order and without an end. */ magazines: Magazine<PageInfo>[];
   /** The key of the work it opens on. */ start: string;
   /** Where the card it was chosen by stands: it comes out of it, to its own screen or the whole one. */ from?: Bounds | null;
   /** How a work turns to the next, as the person chose (turning.ts). */ turn: Turning;
   /** Something covers it (Focus, the curtain, a sheet): what plays is held. */ quiet: boolean;
-  /** The work whose rail is up. */ picked?: string;
   /** The page in Focus: when it is left, the reel stands on it. */ playing?: string;
   /** The work on stage, by its key. */ onAt: (key: string) => void;
-  /** Broke through: the page in Focus; `torn`, it comes up from behind the torn membrane (membrane.ts). */ onOpen: (id: string, torn: boolean) => void;
+  /** A finger rested on it and was let go: the work is touched. */ onOpen: (id: string) => void;
   /** A quick tap, Enter or Space: the work's rail; a tap says where, so the rail rises in its wave's order. */ onMenu: (id: string, tap?: Tap) => void;
   /** A turn began under the finger, the wheel or a key. */ onMove: () => void;
   onStage: (id: string) => void;
@@ -69,75 +64,27 @@ export function Reel({ magazines, start, from, turn, quiet, picked, playing, onA
     const own = off((m) => workOf(m).id === id), to = own >= 0 ? own : off((m) => m.chapters.some((c) => c.id === id));
     if (to >= 0) hand.current?.to(magazines[to]!.key);
   }, [playing]);
-  // The press under way: one at a time. Its depth is written straight onto the slot (--p), every frame, so nothing waits on React.
-  /** On the way in the name and the buttons make room, and the hand lights up when it is time (styles.css). */
-  const told = (is: 'goes' | 'may' | null): void => { const a = box.current?.closest('.app'); if (is) a?.setAttribute('data-press', is); else a?.removeAttribute('data-press'); };
-  const press = useRef<{ el: HTMLElement; pid: number; id: string; t0: number; x: number; y: number; moved: number; frame: number; skin: Hold } | null>(null);
-  const end = (keep = false): void => {
-    const q = press.current; if (!q) return;
-    cancelAnimationFrame(q.frame); press.current = null; told(null);
-    if (!keep) { q.skin.drop(); q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0); }
-  };
+  // The press under way: one at a time. The work stays as it is under it; only the hand's button lights once it may be let go (styles.css).
+  const lit = (is: boolean): void => { box.current?.closest('.app')?.toggleAttribute('data-press', is); };
+  const press = useRef<{ el: HTMLElement; pid: number; id: string; t0: number; x: number; y: number; moved: number; timer: number } | null>(null);
+  const end = (): void => { const q = press.current; if (!q) return; clearTimeout(q.timer); press.current = null; lit(false); };
   useEffect(() => () => end(), []);
   const down = (e: Press<HTMLButtonElement>, id: string): void => {
     if (e.button !== 0 || !e.isPrimary) return;
     end();
-    const el = e.currentTarget, r = el.getBoundingClientRect();
-    // Where the finger is: the work sinks about it.
-    el.parentElement?.style.setProperty('--sx', `${e.clientX - r.left}px`); el.parentElement?.style.setProperty('--sy', `${e.clientY - r.top}px`);
-    depthOn(el, 0);
-    el.setAttribute('data-held', '');
-    const skin = still.current ? { depth: () => undefined, tear: () => undefined, drop: () => undefined } : hold(el, e.clientX - r.left, e.clientY - r.top);
-    const q = { el, pid: e.pointerId, id, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, frame: 0, skin };
-    press.current = q;
-    const t0 = performance.now();
-    let gave = false;
-    const tick = (now: number): void => {
-      if (press.current !== q) return;
-      const ms = now - t0;
-      const p = depthOf(ms);
-      depthOn(el, p); skin.depth(p);
-      if (ms >= AWAY_AT && ms < AWAY_AT + 100) told('goes');
-      if (!gave && ms >= GIVE_AT) { gave = true; feel('give'); }
-      if (pressOf(ms, q.moved, false) === 'focus') {
-        // Armed: the work sinks one step more and ticks, and waits. Nothing opens under a finger still down; one that moves now
-        // was turning all along (owner 12-23: a swipe after a rest went into Focus).
-        el.setAttribute('data-armed', ''); depthOn(el, ARMED); told('may'); feel('give');
-        return;
-      }
-      q.frame = requestAnimationFrame(tick);
-    };
-    q.frame = requestAnimationFrame(tick);
+    press.current = { el: e.currentTarget, pid: e.pointerId, id, t0: e.timeStamp, x: e.clientX, y: e.clientY, moved: 0, timer: window.setTimeout(() => { lit(true); feel('give'); }, HOLD_MS) };
   };
   const move = (e: Press<HTMLButtonElement>): void => {
     const q = press.current; if (!q) return;
     q.moved = Math.max(q.moved, Math.hypot(e.clientX - q.x, e.clientY - q.y));
     if (pressOf(0, q.moved, false) === 'none') end();
   };
-  /** The quick tap's ripple (wave.ts, drawn by membrane.ts): from the finger out to the far corner; the work gives a little as it leaves. */
-  const wave = (el: HTMLElement, cx: number, cy: number): void => {
-    const r = el.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, reach = reachOf(x, y, r.width, r.height);
-    if (!still.current) {
-      ripple(el, x, y, reach);
-      el.removeAttribute('data-thud'); void el.offsetWidth; el.setAttribute('data-thud', '');
-      window.setTimeout(() => el.removeAttribute('data-thud'), durationOf(reach));
-    }
-  };
   const up = (e: Press<HTMLButtonElement>): void => {
     const q = press.current; if (!q) return;
     const did = pressOf(e.timeStamp - q.t0, q.moved, true);
-    end(did === 'focus');
-    if (did === 'focus') {
-      // Torn: one heavy beat, the hole opens over the screen, and Focus is under it at once, coming up from behind.
-      if (e.pointerType === 'touch') liftUnheard(q.el);
-      feel('breach'); q.skin.tear();
-      q.el.removeAttribute('data-held'); q.el.removeAttribute('data-armed'); depthOn(q.el, 0);
-      onOpen(q.id, !still.current);
-    } else if (did === 'menu') {
-      // The tap that puts the rail away sends no ripple: it ran on for a second after the rail had gone (12-23).
-      if (picked !== q.id) wave(q.el, e.clientX, e.clientY);
-      onMenu(q.id, { x: e.clientX, y: e.clientY });
-    }
+    end();
+    if (did === 'focus') { if (e.pointerType === 'touch') liftUnheard(q.el); onOpen(q.id); }
+    else if (did === 'menu') onMenu(q.id, { x: e.clientX, y: e.clientY });
   };
   const card = (m: Magazine<PageInfo>): JSX.Element => {
     const p = workOf(m), shot = isShot(p.cover) ? '' : undefined;
