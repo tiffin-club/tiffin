@@ -73,6 +73,7 @@ top right, the pen at the bottom right. Slides that lie wide keep a room of thei
 The hand goes into B and, pressed again, back to where it was pressed; it stands on the work's own screen too, left of Play, and there takes the work to the whole screen and into the hands in one press. Paused, it stays where it is and goes on in the hands;
 Play and From the start have the bottom left corner, so that no press meant for the hand starts the work over (owner 12-29). In the row nothing grows small or goes. At the sides a finger's quick tap makes them small or large again; the rail is by the
 name, once a quick tap has called it, and by the keys. Pause also pauses in the reel.
+On an upright screen a work is laid out once, as the whole screen has it, and is seen from its top in its card and on its own screen: neither Play, the hand nor the way home lays it out anew (`sidework.ts` `fromTop`, `tests/laid-once.e2e.mjs`).
 A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
 
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it

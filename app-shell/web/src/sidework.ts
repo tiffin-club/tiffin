@@ -103,11 +103,13 @@ export function laidAt(e: Element): Bounds {
 /** Out of its card it is there early and settles; to the whole screen, and back, it starts softly. Neither goes past where it ends. */
 export const WAYS = { open: { ms: 380, on: (t: number) => 1 - (1 - t) ** 4 }, whole: { ms: 400, on: swell }, back: { ms: 380, on: swell } } as const;
 function swell(t: number): number { return (1 - (1 + 9 * t) * Math.exp(-9 * t)) / (1 - 10 * Math.exp(-9)); }
+/** On an upright screen a work is one page all the way: laid out as the whole screen has it, in its card, on its own screen (styles.css `--fit`) and on the whole one, and seen from its top. */
+export const fromTop = (): boolean => typeof innerWidth === 'number' && !sideOf(innerWidth, innerHeight);
 /** `el`, laid out at `laid`, is seen going from one place to the other; whatever was on its way is there. */
 export function goes(el: HTMLElement, from: Bounds, to: Bounds, laid: Bounds, way: keyof typeof WAYS, fill: FillMode = 'none'): Animation {
-  const N = 24, { ms, on } = WAYS[way], mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+  const N = 24, top = fromTop(), { ms, on } = WAYS[way], mix = (a: number, b: number, k: number): number => a + (b - a) * k;
   going?.cancel();
-  return going = el.animate(Array.from({ length: N + 1 }, (_, i) => { const k = on(i / N); return { ...growFrom({ x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), w: mix(from.w, to.w, k), h: mix(from.h, to.h, k), r: mix(from.r, to.r, k) }, laid), transformOrigin: '50% 50%', /* It is cut at its own edge all the way, so its shadow is not seen: not painted either, where it would be at every step. */ boxShadow: 'none' }; }), { duration: ms, fill });
+  return going = el.animate(Array.from({ length: N + 1 }, (_, i) => { const k = on(i / N); return { ...growFrom({ x: mix(from.x, to.x, k), y: mix(from.y, to.y, k), w: mix(from.w, to.w, k), h: mix(from.h, to.h, k), r: mix(from.r, to.r, k) }, laid, top), transformOrigin: '50% 50%', /* It is cut at its own edge all the way, so its shadow is not seen: not painted either, where it would be at every step. */ boxShadow: 'none' }; }), { duration: ms, fill });
 }
 
 let left: HTMLElement[] = [];
@@ -128,8 +130,8 @@ export function dresses(way: 'open' | 'whole', fresh: string): void {
   }
 }
 
-/** The way a work grows from one place to another on the screen: it covers the first as a picture covers a card, cut to it, and ends whole. */
-export function growFrom(from: { x: number; y: number; w: number; h: number; r: number }, to: { x: number; y: number; w: number; h: number }): { transform: string; clipPath: string } {
-  const s = Math.max(from.w / to.w, from.h / to.h), x = from.x + from.w / 2 - (to.x + to.w / 2), y = from.y + from.h / 2 - (to.y + to.h / 2), cx = Math.max(0, (to.w - from.w / s) / 2), cy = Math.max(0, (to.h - from.h / s) / 2), n = (v: number): number => Math.round(v * 100) / 100;
-  return { transform: `translate(${n(x)}px, ${n(y)}px) scale(${Math.round(s * 1e4) / 1e4})`, clipPath: `inset(${n(cy)}px ${n(cx)}px round ${n(from.r / s)}px)` };
+/** The way a work grows from one place to another on the screen: it covers the first as a picture covers a card, by its middle or from its top, cut to it, and ends whole. */
+export function growFrom(from: { x: number; y: number; w: number; h: number; r: number }, to: { x: number; y: number; w: number; h: number }, top = false): { transform: string; clipPath: string } {
+  const s = Math.max(from.w / to.w, from.h / to.h), x = from.x + from.w / 2 - (to.x + to.w / 2), y = from.y + (top ? to.h * s : from.h) / 2 - (to.y + to.h / 2), cx = Math.max(0, (to.w - from.w / s) / 2), cy = Math.max(0, (to.h - from.h / s) / 2), n = (v: number): number => Math.round(v * 100) / 100;
+  return { transform: `translate(${n(x)}px, ${n(y)}px) scale(${Math.round(s * 1e4) / 1e4})`, clipPath: `inset(${top ? 0 : n(cy)}px ${n(cx)}px${top ? ` ${n(2 * cy)}px` : ''} round ${n(from.r / s)}px)` };
 }

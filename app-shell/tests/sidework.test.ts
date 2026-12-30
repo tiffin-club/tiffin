@@ -1,13 +1,19 @@
 import { rowsOf } from '../web/src/Maker.js';
 import { describe, expect, it } from 'vitest';
 import type { LineNode } from '../web/src/api.js';
-import { bandsOf, clearestOf, handOf, partedAt, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
+import { bandsOf, clearestOf, growFrom, handOf, partedAt, kinOf, seatOf, sideOf, underOf } from '../web/src/sidework.js';
 
 it('stands the work left and its words right, where the design has them', () => {
   expect(seatOf(1440, 900)).toMatchObject({ big: true, e: 40, b: 56, h: 60, x: 742, w: 568, head: 48, foot: 812 });
   expect(seatOf(1194, 834)).toMatchObject({ big: false, x: 577, w: 568 });
   expect(seatOf(1440, 900, true)).toMatchObject({ e: 40, sheet: 794, x: 882, w: 518 });
   expect([sideOf(1440, 900), sideOf(951, 669), sideOf(669, 951), sideOf(844, 390), sideOf(390, 844)]).toEqual([true, true, false, true, false]);
+});
+it('grows a work out of its card by its middle, and from its top where it is laid out once, never stretched', () => {
+  const card = { x: 12, y: 60, w: 366, h: 592, r: 28 }, all = { x: 0, y: 60, w: 390, h: 784 }, s = 366 / 390;
+  const at = (top: boolean): { y: number; h: number } => { const g = growFrom(card, all, top), [, ty] = g.transform.match(/[-\d.]+/g)!.map(Number), [t, , b] = g.clipPath.match(/[-\d.]+(?=px)/g)!.map(Number), foot = top ? b! : t!; return { y: all.y + all.h / 2 + ty! - all.h * s / 2 + t! * s, h: (all.h - t! - foot) * s }; };
+  for (const top of [false, true]) { expect(at(top).y).toBeCloseTo(60, 0); expect(at(top).h).toBeCloseTo(592, 0); }
+  expect(growFrom(card, all, true).clipPath).toMatch(/^inset\(0px /);
 });
 it('takes the clearest colour, moved until words on it read 7 to 1', () => {
   const px = (c: number[], n: number): number[] => Array.from({ length: n }, () => [...c, 255]).flat();

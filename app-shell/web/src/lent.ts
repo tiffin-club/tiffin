@@ -1,3 +1,5 @@
+import { fromTop } from './sidework.js';
+
 /*
  * One work, one frame, from the Lounge's grid to the whole screen and back (owner 12-28: its sound goes on without a break). An iframe
  * put elsewhere loads again, so the grid's card lends its frame: the reel's leaf for that work holds a hole (InPlace.tsx Hole), and
@@ -55,7 +57,7 @@ export function follow(): void {
   const k0 = Math.atan2(m, a) || lent.far ? null : drifted(), v0 = (n: string): number => parseFloat(lent!.slot.style.getPropertyValue(n)), card = k0 === null ? null : drift?.was ?? (v0('--fw') && v0('--fh') ? { w: v0('--fw'), h: v0('--fh') } : null);
   if (card) {
     const s0 = Math.max((t.r - t.l) / card.w, (t.b - t.t) / card.h); w = card.w; h = card.h; a = d = s0; m = n = 0;
-    mx = (t.l + t.r) / 2; my = t.t + (t.b - t.t - h * s0) / 2 * k0! + h * s0 / 2;
+    mx = (t.l + t.r) / 2; my = t.t + (fromTop() ? 0 : (t.b - t.t - h * s0) / 2 * k0!) + h * s0 / 2;
   }
   const css = { left: px(mx - o.x - w / 2), top: px(my - o.y - h / 2), width: `${w}px`, height: `${h}px`, rotate: `${Math.round(Math.atan2(m, a) * 57295.78) / 1000}deg`, scale: `${Math.hypot(a, m).toFixed(5)} ${Math.hypot(n, d).toFixed(5)}` };
   // On its way home the grid is seen around it, and it is cut by itself; until then nothing of the grid is seen, and a work on its side is cut upright.

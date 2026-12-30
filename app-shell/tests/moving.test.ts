@@ -66,7 +66,8 @@ describe('a work while the app moves', () => {
     vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { tell = f; } observe() {} disconnect() { watching = false; } });
     const place = { clientWidth: 369, clientHeight: 407 }, style: Record<string, unknown> = { removeProperty: (k: string) => { delete style[k]; } }, size = (): unknown => [style.width, style.height];
     let hand = null as ((e: unknown) => void) | null; vi.stubGlobal('addEventListener', (_: string, f: (e: unknown) => void) => { hand = f; }); vi.stubGlobal('removeEventListener', () => { hand = null; });
-    const off = pins({ parentElement: place, style } as never); expect(size()).toEqual(['369px', '407px']);
+    // As a browser has it: the size it was given, else its place's.
+    const off = pins({ parentElement: place, style, get offsetWidth() { return parseInt(String(style.width)) || place.clientWidth; }, get offsetHeight() { return parseInt(String(style.height)) || place.clientHeight; } } as never); expect(size()).toEqual(['369px', '407px']);
     moves(); Object.assign(place, { clientWidth: 393, clientHeight: 659 }); tell(); expect(size()).toEqual(['369px', '407px']);
     vi.advanceTimersByTime(SETTLES_MS); expect(size()).toEqual(['393px', '659px']);
     // Gone and back before the app was still: nothing is laid out at all.
