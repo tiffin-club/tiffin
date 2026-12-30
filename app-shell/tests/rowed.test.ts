@@ -19,6 +19,10 @@ describe('where the app\'s buttons stand over a whole screen (web/src/rowed.ts)'
     expect(css).toContain(".app[data-row] { --head-y: calc(var(--safe-top) + 4px); --cell: calc(48px * var(--q)); --row: calc(var(--head-y) + var(--cell) + 8px); }"); expect(css).toContain('--safe-top: max(8px, env(safe-area-inset-top))');
     expect([rowHigh(0, 1), rowHigh(59, 1), rowHigh(0, 1.25)]).toEqual([68, 119, 80]);
   });
+  it('goes whole: whatever puts the buttons away puts away the glass they stand in, and what keeps a place in it', () => {
+    const away = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8').split('\n').filter((l) => ['.focus-hand', '.focus-pause', '.focus-sound', '.focus-say'].every((b) => l.includes(b)) && /\{[^}]*opacity: 0[^}]*\}/.test(l));
+    expect(away.length).toBeGreaterThan(5); for (const l of away) { expect(l).toContain('.focus-dock'); expect(l).toContain('.focus-none'); }
+  });
   it('takes the device\'s edge under the row, and leaves the work the others', () => {
     const d = { top: 59, right: 0, bottom: 34, left: 0 };
     expect(clearOf(d, false)).toEqual(d);
