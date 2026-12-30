@@ -17,6 +17,7 @@ import { standalone, usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
+import { PinWay } from './PinWay.js';
 import { ShareSheet } from './ShareSheet.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import type { Opening } from './opening/open.js';
@@ -947,7 +948,8 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [page?.id]);
   // Opened to be put on the Home Screen: the rest is the browser's own menu, which no page may open.
-  const toHome = (p: PageInfo): void => notify({ title: 'Add to Home Screen', line: 'In your browser’s Share menu', color: p.color, cover: p.cover, ms: 8000 });
+  const [pinning, setPinning] = useState<{ id: string; from: DOMRect | null } | null>(null);
+  const toHome = (p: PageInfo, from: DOMRect | null = null): void => { setMore(false); setFocused((f) => (f?.view === 'seat' ? { ...f, view: 'full' } : f)); setPinning({ id: p.id, from }); };
   useEffect(() => { if (focused && page && pinAsked(page.id)) toHome(page); }, [focused !== null, page?.id]);
   // Their own page in full as long is an opening of theirs, which is no view (src/page/views.ts opened).
   const ownOn = focused && !closed && page && mine.some((p) => p.id === page.id && !p.kept) ? page.id : null;
@@ -1536,7 +1538,7 @@ export function App(): JSX.Element {
     const how = pin(p.id, addressOf(p.id, 'page', ownOf(p) ? null : p.key ?? (p.id === sharedPage ? sharedKey : null)));
     // Kept whole by the browser and come back to, this document is where a back landed: the sheet over it closes as for any back (opener.ts).
     if (how === 'opened') return addEventListener('pageshow', () => dispatchEvent(new PopStateEvent('popstate', { state: history.state })), { once: true });
-    setSharing(null); if (how === 'here') toHome(p);
+    const card = document.querySelector('.share-card i')?.getBoundingClientRect() ?? null; setSharing(null); if (how === 'here') toHome(p, card);
   };
   /** It went: the button they shared it from says so for a moment, and a link that plays it as it was before says that. */
   const wentOut = (p: PageInfo, how: string): void => {
@@ -1918,7 +1920,7 @@ export function App(): JSX.Element {
   /** The earlier version that stands on a work's screen, and what was said for it. */
   const older = framed && standing !== null ? theLine?.nodes.find((n) => n.page_id === beheld?.id && n.version === standing) : undefined, saidOf = older ? older.words ?? older.changed ?? undefined : beheld?.subtitle;
   const reelIs = { lie, onFace: (id: string, b: boolean) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b))), turn: pageTurn, playing: focused && !focused.view ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: (id: string, at?: Tap): void => { if (framed) playView(); else tapped(id, at); }, onOpen: (id: string): void => { if (framed) playView(); else setFocused({ line: row ? reelMags.map(workOf) : 'lounge', id }); } };
-  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
+  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-pinning={pinning && page?.id === pinning.id ? '' : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     {/* The work's own picture, spread far out of focus behind its screen. */}
     {framed && !side && beheld?.cover && <Wash picture={beheld.cover} light={document.documentElement.dataset['look'] === 'light'} />}
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed' || aboutLounge} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
@@ -2085,6 +2087,7 @@ export function App(): JSX.Element {
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
       onSignIn={() => { keepPageAsk(pageAsk); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
+    {pinning && page?.id === pinning.id && <PinWay key={pinning.id} title={page.title} color={page.color} cover={page.cover ?? null} from={pinning.from} onClose={() => setPinning(null)} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <News list={backs} calls={calls} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
