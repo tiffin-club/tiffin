@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetPerson } from '../src/account/forget.js';
 import { erasePage } from '../src/page/bundle.js';
-import { record, type Next } from '../src/page/versions.js';
 import { ROOM, capabilitiesOf } from '../src/room/limits.js';
 import { d1 } from './d1.js';
+import { fakeClock, html, world } from './look-world.js';
+import { pressKeep } from './press-keep.js';
 
 /*
  * A room (CONTEXT.md, Room; docs/ROOMS-AND-LIMITS.md), its first step: what is kept of one, and the numbers it is held to.
@@ -21,24 +22,29 @@ const base = () => {
   return { db, raw, rooms };
 };
 const r2 = { list: async () => ({ objects: [], truncated: false }), delete: async () => undefined } as unknown as R2Bucket;
-const next = (html: string): Next => ({ title: 'T', subtitle: null, cover: null, color: '#000', html, sent: null, data: null, files: {}, by: 'person', via: 'http', message: null });
 
 describe('what a version says it can do', () => {
+  beforeEach(fakeClock);
+  afterEach(() => { vi.useRealTimers(); });
   it('is a list of names tiffin knows, and nothing for a page that says none', () => {
     expect(capabilitiesOf('["room"]')).toEqual(['room']);
     expect(capabilitiesOf('["room","room","teleport",7]')).toEqual(['room']);
     for (const none of [null, '', '[]', '{}', '"room"', 'null', 'room', '["ROOM"]']) expect(capabilitiesOf(none), String(none)).toEqual([]);
   });
 
-  it('is kept with that version alone: the one before it still plays by itself, under the same page and link', async () => {
-    const { db, raw } = base();
-    await record(db, 'pg_g_1', next('a'));
-    await record(db, 'pg_g_1', next('b'));
-    const page = (): unknown => raw.prepare("SELECT id, link_gen, remixed_from FROM pages WHERE id = 'pg_g_1'").get(), was = page();
-    raw.prepare("UPDATE page_versions SET capabilities = '[\"room\"]' WHERE page_id = 'pg_g_1' AND version = 2").run();
-    const kept = raw.prepare("SELECT capabilities FROM page_versions WHERE page_id = 'pg_g_1' ORDER BY version").all() as { capabilities: string | null }[];
-    expect(kept.map((v) => capabilitiesOf(v.capabilities))).toEqual([[], ['room']]);
-    expect(page()).toEqual(was);
+  it('comes with a change and moves nothing else: the link of v1 plays v2, and a spin-off of v1 is still that', async () => {
+    const w = world({ phone: 1000, rest: 1000 }, { VAULT_SECRET: btoa('7'.repeat(32)) });
+    const up = async (name: string, args: object): Promise<string> => { const { out } = await w.call(name, { subject: 'Tides', title: 'Tides', model: 'unknown', ...args }); await w.rest(); return out.content[0]!.text; };
+    const first = await up('publish_page', { html: html('v1') }), id = /id: (pg_[a-z0-9]+)/.exec(first)![1]!, key = /[?&]k=([^\s&]+)/.exec(first)![1]!;
+    const spin = /id: (pg_[a-z0-9]+)/.exec(await up('publish_page', { title: 'Shore', html: html('spin'), made_from: `${id}@1` }))![1]!;
+    const link = async (): Promise<[number, string]> => { const r = await w.web(`/play/${id}?k=${encodeURIComponent(key)}`, {}, null); return [r.status, /<h1>(\w+)<\/h1>/.exec(await r.text())?.[1] ?? '']; };
+    const kept = (): object[] => w.raw.prepare('SELECT id, link_gen, remixed_from, remixed_version FROM pages WHERE id IN (?, ?) ORDER BY id').all(id, spin).map((r) => ({ ...r })), was = kept();
+    expect(was).toContainEqual({ id: spin, link_gen: 1, remixed_from: id, remixed_version: 1 });
+    expect(await link()).toEqual([200, 'v1']);
+    await up('update_page', { id, html: html('v2'), change_description: 'Play it together' }); await pressKeep(w.env, id); await w.rest();
+    w.raw.prepare("UPDATE page_versions SET capabilities = '[\"room\"]' WHERE page_id = ? AND version = 2").run(id); // what publishing will write
+    expect((w.raw.prepare('SELECT capabilities AS c FROM page_versions WHERE page_id = ? ORDER BY version').all(id) as { c: string | null }[]).map((v) => capabilitiesOf(v.c))).toEqual([[], ['room']]);
+    expect([await link(), kept()]).toEqual([[200, 'v2'], was]);
   });
 });
 

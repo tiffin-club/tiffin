@@ -17,7 +17,7 @@ export function capabilitiesOf(kept: string | null): Capability[] {
 export const ROOM = {
   /** In one room at once. */ people: 8,
   /** A room is over this long after it opened. */ life_ms: 60 * 60_000,
-  /** A room nobody has said anything in for this long is over. */ idle_ms: 5 * 60_000,
+  /** A room where nobody has touched their own screen or keys for this long is over, whatever their pages go on sending. */ idle_ms: 5 * 60_000,
   /** A token opens one connection, once, within this long. */ token_ms: 60_000,
   /** One frame, as sent. */ frame_bytes: 4096,
   /** Frames a second from one player, and as many at once after a pause. */ frames_s: 10, frames_burst: 20,
