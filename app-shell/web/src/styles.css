@@ -2010,7 +2010,7 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72); }
 .maker-pin[aria-checked='true'] > span, span.maker-pin > span { background: #fff; color: #0f0f10; }
 /* A title in its own two lines (titleparts.ts): the name, then what follows its separator, quieter and on one line. */
-.maker-works .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
+.maker .card-rest { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--t3); }
 .maker-none { margin: 30vh 0 0; text-align: center; color: var(--t3); }
 
 /* Journal tokens (Profile.tsx Tokens): the new token shown once, in full, to copy. */
@@ -4172,7 +4172,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-channels svg { padding: 4px; border-radius: 0; }
 .drawer-house { width: 44px; height: 44px; margin: 12px 4px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
 .drawer-house svg { width: 22px; height: 22px; }
-.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; background: linear-gradient(transparent, var(--paper) 56%); }
+.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; background: linear-gradient(transparent, var(--paper) 56%); }
 .drawer-foot > * { pointer-events: auto; }
 .drawer-new { height: 52px; padding: 0 24px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: var(--t1); color: var(--deep); }
 .drawer-tools { display: flex; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
