@@ -18,8 +18,10 @@ async function opened(size, now, at = `/?p=${PAGE}`) {
     const u = new URL(r.request().url()), p = u.pathname;
     if (p === '/api/pages/' + PAGE) { now.asked++; return now.is === 'cut' ? r.abort('connectionreset') : now.is === 503 ? r.fulfill({ status: 503, body: 'no' }) : now.is === 403 ? r.fulfill({ status: 403, json: { error: 'NOT_PUBLIC' } }) : r.fulfill({ json: { look: { title: 'Street to Space', tiffin: 'Scale', color: '#224' } } }); }
     if (p === '/api/pages/' + OLDER) return r.fulfill({ json: { look: { title: 'Older', tiffin: 'Older', color: '#264' } } });
-    if (p === '/api/feed') { now.feeds++; return r.fulfill({ json: { pages: u.searchParams.get('tab') === 'mine' ? [] : [{ id: OTHER, title: 'Another work', tiffin: 'Other', color: '#842', likes: 0 }] } }); }
-    if (p === '/api/me') return r.fulfill({ json: { person: null, google: true, test: false } });
+    if (p === '/api/feed') { now.feeds++; return r.fulfill({ json: { pages: u.searchParams.get('tab') === 'mine' ? now.mine ?? [] : [{ id: OTHER, title: 'Another work', tiffin: 'Other', color: '#842', likes: 0 }] } }); }
+    if (p === '/api/me') return r.fulfill({ json: { person: now.mine ? { name: 'Ana', googleName: 'Ana', email: 'ana@tiffin.test', picture: '', topics: ['x'], turn: null } : null, age: 'ok', google: true, test: false } });
+    if (p === '/api/marks') return r.fulfill({ json: { like: [], favorite: [], report: [] } });
+    if (p === '/api/connectors') return r.fulfill({ json: { apps: [] } });
     if (p.startsWith('/api/')) return r.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
     if (p.startsWith('/play/')) return r.fulfill({ contentType: 'text/html', body: p.includes(PAGE) ? work('Street to Space', 230) : work('Another work', 28) });
     try { const f = p === '/' ? '/index.html' : p; return await r.fulfill({ contentType: TYPES[f.split('.').pop()] ?? 'application/octet-stream', body: readFileSync(DIST + f) }); } catch { return r.fulfill({ status: 404, body: '' }); }
@@ -56,5 +58,11 @@ try {
     const o = await opened(size, { is: 200 }, `/?at=${OLDER}`); await o.app.locator('.face[data-face="lounge"][data-on] .card').first().waitFor({ timeout: 10000 }); await o.app.waitForTimeout(800);
     check(await o.app.locator('.face[data-face="lounge"][data-on] .card').first().getAttribute('data-page') === OLDER && await o.at() === `/?at=${OLDER}`, `${on}: an older work the address names is the one the Lounge opens on`); await o.ctx.close();
   }));
+  // A work of their own by its link, at a desk: the work alone on its sides, and Mine as it was once they are back.
+  const m = await opened({ width: 1920, height: 945 }, { is: 200, mine: [{ id: PAGE, title: 'Street to Space', tiffin: 'Space', color: '#264', own: true, likes: 0 }, { id: OTHER, title: 'Another work', tiffin: 'Other', color: '#842', own: true, likes: 0 }] });
+  const behind = () => m.app.evaluate(() => [...document.querySelectorAll('.face[data-face="profile"] > *')].map((e) => getComputedStyle(e).opacity).join());
+  await m.app.locator('.player-stage iframe[title="Street to Space"]').first().waitFor({ timeout: 10000 }); await m.app.waitForTimeout(600); await m.shot('link-own-1920');
+  check(/^0(,0)*$/.test(await behind()), 'a desk: beside a work of their own that plays, nothing of Mine is seen');
+  await m.app.keyboard.press('Escape'); await m.app.waitForTimeout(1200); await m.shot('link-own-back'); check(/^1(,1)*$/.test(await behind()), 'a desk: left, Mine is there again'); await m.ctx.close();
   console.log('link: ok');
 } finally { await browser.close(); }
