@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FRAME } from '../src/connector/frame.js';
-import { codeOf, PHONE_FLOOR, phoneAdvice } from '../src/make/phonefloor.js';
+import { codeOf, PHONE_FLOOR, phoneAdvice, startAdvice } from '../src/make/phonefloor.js';
 
 /* What lets a work play in the hand is in one place: told before one is made, and read back from what is sent, as advice. */
 const PORT = '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">';
@@ -23,5 +23,9 @@ describe('the floor of a phone', () => {
     const all = phoneAdvice('<meta name="viewport" content="width=device-width"><video src="a.mp4"></video>', ['el.ontouchmove = go; c.getContext("webgl")'])!;
     for (const x of ['viewport-fit=cover', 'touch-action: none', 'playsinline', 'webglcontextlost']) expect(all).toContain(x);
     expect(all.split('\n')).toHaveLength(1);
+  });
+  it('tells whoever changes a work how long it held the phones it played on, where that was long', () => {
+    expect([startAdvice(null), startAdvice(400), startAdvice(1000)]).toEqual([null, null, null]);
+    expect(startAdvice(5230)).toMatch(/^START_LONG: .*about 5\.2 s as it started, before this change\. .*50 ms or less/);
   });
 });

@@ -28,3 +28,7 @@ export function phoneAdvice(html: string, code: readonly string[] = []): string 
   if (/getContext\(\s*["'](?:webgl2?|experimental-webgl)["']/.test(text) && !/WebGLRenderer/.test(text) && !/webglcontextlost/.test(text)) says.push('webglcontextlost heard (preventDefault) and the scene drawn again on webglcontextrestored, since a phone takes the canvas from a page that is left');
   return says.length ? `PHONE_FLOOR: on a phone it still needs ${says.join('; ')}` : null;
 }
+/** A start that stands still longer than this is told to whoever changes the work (ms). */
+export const START_TOLD_MS = 1000;
+/** How long phones stood still as the work started, as they timed it before this change (src/page/starts.ts); null where it was short, or never timed. */
+export const startAdvice = (ms: number | null): string | null => (ms !== null && ms > START_TOLD_MS ? `START_LONG: on the phones it has played on, everything stood still for about ${(ms / 1000).toFixed(1)} s as it started, before this change. ${PHONE_FLOOR.start}` : null);

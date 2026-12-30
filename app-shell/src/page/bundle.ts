@@ -1,4 +1,4 @@
-import { startMs, started } from './starts.js';
+import { startMs, started, startTold } from './starts.js';
 import { featOf, featRead, type Feat } from './feat.js';
 import { audioAdvice, isRealAudioDataUri } from '../make/audio.js';
 import { genreOf } from '../make/genre.js';
@@ -42,7 +42,7 @@ const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Arra
 import { withOwnImports } from '../play/imports.js';
 import { ownThree, pinnedThree } from '../play/three.js';
 import { THREE_OWN } from '../make/gate.js';
-import { codeOf, phoneAdvice } from '../make/phonefloor.js';
+import { codeOf, phoneAdvice, startAdvice } from '../make/phonefloor.js';
 import { withFloor } from '../make/safe.js';
 import { freshFor, looked, seenOf, withoutFresh } from './fresh.js';
 import { bake, cookieOf, personOf } from '../account/auth.js';
@@ -686,6 +686,8 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const own = codeOf([...assets, ...(stay ?? [])]), floor = phoneAdvice(html, own);
     if (!advice.includes(THREE_OWN) && own.some(ownThree)) advice.push(THREE_OWN);
     if (floor) advice.push(floor);
+    const long = was ? startAdvice(await startTold(env.DB, was.id)) : null;
+    if (long) advice.push(long);
   }
   const line = finished ? inShort(devices) : null;
   if (line) advice.push(line);
