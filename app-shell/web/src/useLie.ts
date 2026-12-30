@@ -18,25 +18,26 @@ export function useLie({ full, card, may, onFull, onCard }: { /** The work has t
   const still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches, small = (): number => innerWidth / innerHeight;
   const pose = (k: number, to: Lie): Keyframe => ({ rotate: `${(laid + (to - laid) * k) * 90}deg`, scale: String(1 - k * (1 - small())) });
   /** Out of its card, `k` of the way to the whole screen: the card grows, and the work turns inside it and always fills it. */
-  const grown = (k: number, to: Lie, box: HTMLElement): [Keyframe, Keyframe] => {
-    const w = box.offsetWidth, h = box.offsetHeight, x = box.offsetLeft + w / 2, y = box.offsetTop + h / 2, W = w + (innerWidth - w) * k, H = h + (innerHeight - h) * k, a = Math.PI / 2 * k, s = Math.max((W * Math.cos(a) + H * Math.sin(a)) / w, (W * Math.sin(a) + H * Math.cos(a)) / h);
-    return [{ transform: `translate(${(innerWidth / 2 - x) * k}px, ${(innerHeight / 2 - y) * k}px) scale(${W / w}, ${H / h})` }, { transform: `scale(${w / W}, ${h / H}) rotate(${to * 90 * k}deg) scale(${s})` }];
+  const grown = (k: number, to: Lie, box: HTMLElement, f: HTMLElement): [Keyframe, Keyframe] => {
+    // Laid out as the whole screen has it, it is seen from its top in its card (sidework.ts fromTop), and comes to its middle as it turns.
+    const fw = f.offsetWidth, fh = f.offsetHeight, w = box.offsetWidth, h = box.offsetHeight, low = Math.max(0, fh * Math.max(w / fw, h / fh) - h) / 2 * (1 - k), x = box.offsetLeft + w / 2, y = box.offsetTop + h / 2, W = w + (innerWidth - w) * k, H = h + (innerHeight - h) * k, a = Math.PI / 2 * k, s = Math.max((W * Math.cos(a) + H * Math.sin(a)) / fw, (W * Math.sin(a) + H * Math.cos(a)) / fh);
+    return [{ transform: `translate(${(innerWidth / 2 - x) * k}px, ${(innerHeight / 2 - y) * k}px) scale(${W / w}, ${H / h})` }, { transformOrigin: '0 0', transform: `translate(${w / 2}px, ${h / 2 + low}px) scale(${w / W}, ${h / H}) rotate(${to * 90 * k}deg) scale(${s}) translate(${-fw / 2}px, ${-fh / 2}px)` }];
   };
   const boxOf = (f: HTMLElement): HTMLElement | null => f.closest('.reel, .player-stage');
   const lean = (k: number, to: Lie): void => {
     at.current = k; const f = frameOf(), a = document.querySelector<HTMLElement>('.app'); if (!f || busy.current) return;
     a?.setAttribute('data-lean', ''); (f as HTMLElement & { leans?: Lie }).leans = to;
-    const box = card ? boxOf(f) : null; if (box) { const [b, i] = grown(k, to, box); box.style.transform = String(b.transform); f.style.transform = String(i.transform); return; }
+    const box = card ? boxOf(f) : null; if (box) { const [b, i] = grown(k, to, box, f); box.style.transform = String(b.transform); f.style.transformOrigin = '0 0'; f.style.transform = String(i.transform); return; }
     const p = pose(k, to); f.style.setProperty('rotate', String(p.rotate)); f.style.setProperty('scale', String(p.scale));
   };
   const settle = async (to: Lie | null): Promise<void> => {
     const f = frameOf() as (HTMLElement & { leans?: Lie }) | null, a = document.querySelector<HTMLElement>('.app'), k = at.current, go = to ?? f?.leans ?? 0; at.current = 0;
-    const rests = (): void => { a?.removeAttribute('data-lean'); for (const e of [f, f && boxOf(f)]) for (const s of ['rotate', 'scale', 'transform']) e?.style.removeProperty(s); };
+    const rests = (): void => { a?.removeAttribute('data-lean'); for (const e of [f, f && boxOf(f)]) for (const s of ['rotate', 'scale', 'transform', 'transform-origin']) e?.style.removeProperty(s); };
     const put = (): void => { if (to === null) return; const down = to !== 0, up = !down && low.current; flushSync(() => { setLie(to); if (down && card) { low.current = true; onFull(); } else if (down) low.current = false; if (up) { low.current = false; onCard(); } }); };
     if (busy.current) return; if (!f || still()) { rests(); put(); return; }
     busy.current = true; a?.setAttribute('data-lean', '');
     const far = low.current && !card && to === 0, ease = 'cubic-bezier(.32, .72, 0, 1)', both = (f1: HTMLElement, k0: number, k1: number, lean: Lie, ms: number): Animation[] => {
-      const box = boxOf(f1); if (!box) return []; const steps = Array.from({ length: 13 }, (_, i) => grown(k0 + (k1 - k0) * i / 12, lean, box)), how = { duration: ms, easing: ease, fill: 'forwards' } as const;
+      const box = boxOf(f1); if (!box) return []; const steps = Array.from({ length: 13 }, (_, i) => grown(k0 + (k1 - k0) * i / 12, lean, box, f1)), how = { duration: ms, easing: ease, fill: 'forwards' } as const;
       return [box.animate(steps.map(([b]) => b), how), f1.animate(steps.map(([, i]) => i), how)];
     };
     try {

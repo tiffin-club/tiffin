@@ -2521,6 +2521,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app:is([data-view], [data-reel]) .strip .work, .app:is([data-view], [data-reel]) .strip .work-say { opacity: 0; pointer-events: none; }
 .app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + var(--card-low)); left: var(--card-in); right: var(--card-in); border-radius: var(--r-card); isolation: isolate; --cast: .34; box-shadow: 0 14px 12px rgb(0 0 0 / calc(.154 * var(--cast))), 0 14px 40px rgb(0 0 0 / calc(.887 * var(--cast))), 0 14px 96px rgb(0 0 0 / calc(.956 * var(--cast))); }
 :root[data-look='light'] .app[data-view] .reel { --cast: .16; }
+/* What plays there is laid out as the whole screen will have it, and is seen from its top as in the grid (sidework.ts fromTop): Play lays nothing out anew, so a game's picture is not made again just as it is pressed. */
+.app[data-view]:not([data-side], [data-lie], [data-said]) { --fit: tan(atan2(calc(var(--sw) - 2 * var(--card-in)), var(--sw))); --fit-h: calc(var(--sh) - var(--safe-top) - 12px - 48px * var(--q)); }
+.app[data-view]:not([data-side], [data-lie], [data-said]) :is(.reel .slot > .card-live, .player-stage .pages:not(:has(.deck))) { inset: 0 auto auto 0; width: var(--sw); height: var(--fit-h); transform-origin: 0 0; transform: scale(var(--fit)); }
 /* A turn under way: only the work and the ways round it are looked at. */
 .app[data-view]:has(.reel .leaves[data-turning]) :is(.view-head, .view-said), .app[data-side]:has(.reel .leaves[data-turning]) .beside-words { opacity: .18; transition: opacity .16s; }
 .app:has(.reel .leaves[data-turning]) :is(.view-hand, .view-play, .view-sound, .beside-hand, .beside-play, .beside-sound) { opacity: 0; pointer-events: none; }

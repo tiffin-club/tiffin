@@ -39,7 +39,8 @@ export const small = (): boolean => typeof matchMedia === 'function' && matchMed
  * or as a finger begins to draw it in while its place has grown: it would come in short of its edges. Undone, it fits its place.
  */
 export function pins(f: HTMLElement): () => void {
-  const place = f.parentElement, size = (): [number, number] => [f.parentElement?.clientWidth ?? 0, f.parentElement?.clientHeight ?? 0];
+  /** As its place would have it now: on an upright screen the same in a card and over the whole of it (sidework.ts fromTop). */
+  const place = f.parentElement, size = (): [number, number] => { const { width, height } = f.style; f.style.width = f.style.height = ''; const is: [number, number] = [f.offsetWidth, f.offsetHeight]; f.style.width = width; f.style.height = height; return is; };
   if (!place || typeof ResizeObserver !== 'function') return () => undefined;
   let at = size(), off = (): void => undefined;
   const lay = (): void => { at = size(); if (at[0] && at[1]) { f.style.width = `${at[0]}px`; f.style.height = `${at[1]}px`; } };
