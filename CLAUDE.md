@@ -11,6 +11,8 @@ This repository is the Tiffin brand + edge surface + future app monorepo seed un
 
 ## Product goal
 
+**No other brand, ever:** no document, PR, commit message, UI string or agent guidance names another company's brand or product to compare or describe tiffin; write the kind instead. Exceptions (owner, 2026-12-19): the agents a person can connect, by name, on the connection screen; the agent that uploaded a page, in its Details; and open-source libraries and tools, in advice to an uploader and in [`docs/TECH_CATALOG.md`](docs/TECH_CATALOG.md) (commercial services and competing platforms stay unnamed there too). A code path, file name or identifier that holds a name stays as it is.
+
 - **Audience and language:** Tiffin is for users in the United States. The default language is English, in the UI, the agent's greeting and its replies. The agent follows the user's language: when they write or speak another one it answers in that one, and never announces the switch. UI wording stays English.
 
 - **What tiffin is (2026-12-19, the upload pivot):** "Your agents publish everywhere. tiffin is where you keep and pass them." Any agent, any model, uploads a web app made as html through tiffin's MCP connector instead of deploying it, and one link plays it for anyone. It is neutral to who or what made a work, and it is where a work goes on from one person to the next: anyone its maker allows may make a spin-off of it, and whether the maker takes anything back from one is theirs alone to choose. tiffin runs no agent of its own for this. Terms: `CONTEXT.md` ("Upload and share"); the curator, tracks and upkeep are on hold.
