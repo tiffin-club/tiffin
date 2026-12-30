@@ -11,7 +11,6 @@ import { directorRows, WORST_HEAD, WORST_MAX, worstLines } from '../src/make/dir
 import { qualityOf, type Quality } from '../src/make/reads.js';
 import { motionOf, proseOf, sceneOf, slopOf, slopFix, SLOP_CHARS } from '../src/make/slop.js';
 import { askOf, previewLoad, previewOf } from '../src/page/preview.js';
-import { rememberPreview, wasPreviewed } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
 import { twinWorld } from './twin-world.js';
 
@@ -19,8 +18,7 @@ import { twinWorld } from './twin-world.js';
  * The MCP quality hard gates (2026-12-27, handbook Parts 1, 4, 9, 10, 11; owner after "22만 GPU의 진짜 의미"):
  * - a long scroll of prose alone, with no scene and nothing that moves, is refused by publish_page (AI_SLOP_ESSAY),
  *   with the one line to fix first; a page with a scene or motion is not;
- * - an app's publish_page must have gone through preview_page (the same page, person and files, within a day): it is
- *   refused with PREVIEW_FIRST and kept:false until it has;
+ * - preview_page is asked for where the agent has no browser, and publish_page never waits for it (2026-12-30);
  * - Web Audio synth sound counts as sound (no NO_AUDIO_ASSET); a page with no sound at all is still named NO_AUDIO_ASSET;
  * - preview_page and refusals answer worst problem / where / exact fix, five rows at most, worst first;
  * - the directives and find_capabilities (frame, quality, craft) carry one lead object, the MUST NOT APPEAR slop bans,
@@ -79,8 +77,8 @@ describe('the AI-slop essay gate (src/make/slop.ts)', () => {
   });
 });
 
-describe('preview_page before publish_page (src/page/previewed.ts)', () => {
-  it('refuses a page never played by preview_page where preview_page is listed, and passes the same page after it', async () => {
+describe('preview_page is asked for, never owed', () => {
+  it('keeps a page nobody previewed, and one that was previewed as it was', async () => {
     // C-Side answering both preview_page's steps and the look publish_page plays: a phone screen that moves.
     let shots = 0;
     const fake = { fetch: async (_u: string, init: RequestInit) => {
@@ -112,44 +110,26 @@ describe('preview_page before publish_page (src/page/previewed.ts)', () => {
     const html = '<!doctype html><html><head><title>Tide</title></head><body><main><h1>Tide table</h1><p>High 06:12</p></main></body></html>';
     const call = async (name: string, args: Record<string, unknown>) => ((await (await mcp(new Request('https://staging.tiffin.club/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json()) as { result: { content: { type: string; text?: string }[]; isError?: boolean; structuredContent?: Record<string, unknown> } }).result;
 
-    const refused = await call('publish_page', { subject: 'Tides', title: 'Tide table', html });
-    expect(refused.isError).toBe(true);
-    expect(refused.content[0]!.text).toMatch(/The page was not kept: it has not been through preview_page/);
-    expect(refused.content[0]!.text).toContain('preview_page');
-    expect(refused.structuredContent).toMatchObject({ kept: false, refused: 'PREVIEW_FIRST' });
-    expect(raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 0 });
+    const first = await call('publish_page', { subject: 'Tides', title: 'Low water', html: html.replace('06:12', '00:04') });
+    expect(first.isError, first.content[0]!.text).toBeUndefined();
+    expect(first.content[0]!.text).toMatch(/id: pg_/);
+    expect(raw.prepare('SELECT COUNT(*) AS n FROM pages').get()).toEqual({ n: 1 });
 
     const seen = await call('preview_page', { html, at: [1.5] });
     expect(seen.isError, seen.content[0]!.text).toBeUndefined();
     expect(seen.content[0]!.text).toContain(WORST_HEAD);
 
     const up = await call('publish_page', { subject: 'Tides', title: 'Tide table', html });
-    expect(up.content[0]!.text, JSON.stringify(up)).not.toMatch(/PREVIEW_FIRST|has not been through preview_page/);
     expect(up.content[0]!.text).toMatch(/id: pg_/);
   });
-  it('a preview_page whose box did not answer says nothing about the page, and still counts as the preview before publish_page', async () => {
+  it('a preview_page whose box did not answer says nothing about the page, and keeps nothing from going up', async () => {
     const w = await twinWorld({ CSIDE: { fetch: async () => new Response('', { status: 504 }) } as unknown as Fetcher });
     const html = '<!doctype html><html><head><title>Tide</title></head><body><main><h1>Tide table</h1><p>High 06:12</p></main></body></html>';
     const seen = await w.tool('staging', 'preview_page', { html });
     expect(seen.text).toMatch(/did not answer/);
     expect(seen.error).toBe(true);
     const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide table', html });
-    expect(up.text).not.toMatch(/has not been through preview_page/);
     expect(up.text).toMatch(/id: pg_/);
-  });
-  it('holds a page that has been previewed, keyed by person, html, data and files, for a day', async () => {
-    const { db } = d1();
-    const html = '<!doctype html><html><body><p>Same page</p></body></html>';
-    await rememberPreview(db, 'p1', { html, data: { a: 1 } });
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 1 } })).toBe(true);
-    expect(await wasPreviewed(db, 'p2', { html, data: { a: 1 } })).toBe(false);
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 2 } })).toBe(false);
-    expect(await wasPreviewed(db, 'p1', { html: html + ' ', data: { a: 1 } })).toBe(false);
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 1 }, assets: [{ name: 'a.js', base64: 'eA==' }] })).toBe(false);
-    await rememberPreview(db, 'p1', { html, data: { a: 1 }, assets: [{ name: 'a.js', base64: 'eA==' }] });
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 1 }, assets: [{ name: 'a.js', base64: 'eA==' }] })).toBe(true);
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 1 }, assets: [{ name: 'a.js', base64: 'eQ==' }] })).toBe(false);
-    expect(await wasPreviewed(db, 'p1', { html, data: { a: 1 } }, Date.now() + 25 * 3600_000)).toBe(false);
   });
 });
 

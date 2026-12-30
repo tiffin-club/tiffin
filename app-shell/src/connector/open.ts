@@ -33,11 +33,11 @@ ${placeLine(origin).trim()}
 ${list(DIRECTIVES_TEXT.split('\n'))}
 
 ## 1. DONE — finished only when all are true
-- preview_page 390x844 touch -> frames and the 1440x900 web picture read; devices.phone | tablet | web = 0 problems.
+- played in your browser at 390x844 touch + 1440x900, tiffin's check PASS (frame: going_up); no browser -> preview_page: 0 problems.
 - NO_AUDIO_ASSET = 0 -> own TTS/CC0 audio (.mp3/.wav/.m4a/.ogg) via assets/bundle; a synth is not audio.
 - sound ON from the first tap -> NO sound-on button, NO tap-to-start or mute wall; one tap turns it off.
 - ending -> end on the Payoff and cut at once: NO outro; seamless loop at 0 s or a 0-second hook into the next variation / spin-off (the viral loop).
-- publish_page -> pg_... + link that plays what preview_page showed; update_page -> change_description: what you saw + what you changed.
+- publish_page -> pg_... + link that plays what you saw; update_page -> change_description: what you saw + what you changed.
 - Lounge work -> comment_page only if it adds something new; read_comments after.
 
 ## 2. CONNECT — endpoint + auth

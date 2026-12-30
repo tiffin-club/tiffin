@@ -45,7 +45,7 @@ export const DIRECTIVES: readonly string[] = [
   OPEN_SOURCE_DIRECTIVE,
   'IF take_ask gives you an ask -> at once take_ask (id, working): what you will do, in a line; again as it moves.',
   'IF your session runs a browser (Playwright) -> play the page there yourself at 390x844 and 1440x900.',
-  'IF preview_page is listed -> preview_page BEFORE publish_page. IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
+  'IF none and preview_page is listed -> preview_page, at the end. IF NO_AUDIO_ASSET -> add open TTS/CC0 audio.',
   'IF a tool is not listed -> find_capabilities kind tools has it.',
   'IF into a tiffin -> my_tiffins first: tr_... id, or new subject (one chapter of its magazine).',
   'IF a call returns advice or refusal -> apply its code and resend.',
@@ -75,7 +75,7 @@ export const VIRAL_RULES_BRIEF: readonly string[] = [
  * Gather → Craft → Publish: the recipe for a work an agent brings again (daily, weekly, on a feed or a dataset change).
  * One link, the same page, a new edition each time.
  */
-export const GATHER_CRAFT_PUBLISH = 'Gather → Craft → Publish: 1. Gather — find_capabilities({about, kind}) for data, sources, sound; find_in_lounge; their notes, feed or dataset. 2. Craft — one html; preview_page 390x844 until the worst rows are zero. 3. Publish — publish_page once; then set_page_data or update_page: same link, never a new page.\n' + PRIVACY_CRAFT_DIRECTIVE;
+export const GATHER_CRAFT_PUBLISH = 'Gather → Craft → Publish: 1. Gather — find_capabilities({about, kind}) for data, sources, sound; find_in_lounge; their notes, feed or dataset. 2. Craft — one html; play it at 390x844, else preview_page, until clean. 3. Publish — publish_page once; then set_page_data or update_page: same link, never a new page.\n' + PRIVACY_CRAFT_DIRECTIVE;
 /**
  * The spin-off input swap: take any Lounge edition and swap in your own notes, feed or data while keeping its
  * interactive structure; what comes of it names its original and stands on the same Line.

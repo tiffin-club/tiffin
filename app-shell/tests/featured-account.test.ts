@@ -74,15 +74,15 @@ const ESSAY = page(Array.from({ length: 24 }, (_, i) => `<section><h2>Part ${i}<
 const WORK = { subject: 'Tides', title: 'Tide table', provenance: { sponsor: 'Harbour Watches' } };
 
 describe('a Featured account uploads its finished work as it is', () => {
-  it('goes up with no preview first, where an ordinary account is asked for one', async () => {
+  it('goes up with no preview, as an ordinary account\'s does', async () => {
     const w = await world();
     const ana = await w.call('ana', 'publish_page', { ...WORK, html: PLAIN });
-    expect(ana.got).toMatchObject({ kept: false, refused: 'PREVIEW_FIRST' });
-    expect(w.pages()).toBe(0);
+    expect(ana.error, ana.text).toBe(false);
+    expect(w.pages()).toBe(1);
     const star = await w.call('star', 'publish_page', { ...WORK, html: PLAIN });
     expect(star.error, star.text).toBe(false);
     idOf(star.text);
-    expect(w.pages()).toBe(1);
+    expect(w.pages()).toBe(2);
   });
 
   it('no word of its own craft comes back: not an essay refused, not sent back once, no score, no sound or pacing to add', async () => {
@@ -214,9 +214,9 @@ describe('what a Featured account\'s agent reads', () => {
     expect(star).toMatch(/Put it up as it is/);
     expect(star).toMatch(/30 MB/);
     expect(star).toMatch(/unpaid/);
-    expect(star).not.toMatch(/preview_page BEFORE|NO_AUDIO|Payoff|sound ON|find_in_lounge|best work|LEAD|ONE lead object|MUST NOT APPEAR/);
+    expect(star).not.toMatch(/preview_page|NO_AUDIO|Payoff|sound ON|find_in_lounge|best work|LEAD|ONE lead object|MUST NOT APPEAR/);
     expect(star.length).toBeLessThanOrEqual(4096);
-    expect(ana).toMatch(/preview_page BEFORE publish_page/);
+    expect(ana).toMatch(/preview_page, at the end/);
     expect(ana).not.toMatch(/unpaid/);
   });
   it('where works go to the Lounge by themselves, it is told so as anyone is', async () => {
@@ -231,7 +231,7 @@ describe('what a Featured account\'s agent reads', () => {
     const w = await world(), listOf = async (p: string) => (await w.ask(p, 'tools/list') as { tools: { name: string; description: string }[] }).tools;
     const star = await listOf('star'), ana = await listOf('ana'), names = star.map((t) => t.name);
     expect(ana.map((t) => t.name).filter((n) => !names.includes(n)).sort()).toEqual(['find_in_lounge', 'get_model_guide', 'preview_page']);
-    expect(JSON.stringify(star)).not.toMatch(/PREVIEW_FIRST|NO outro|Kokoro|best work|sound-on button|keep_as_is|worth a person's time|Playwright|before publishing|before sending/);
+    expect(JSON.stringify(star)).not.toMatch(/NO outro|Kokoro|best work|sound-on button|keep_as_is|worth a person's time|Playwright|before publishing|before sending/);
     expect(JSON.stringify(star.find((t) => t.name === 'publish_page'))).toMatch(/unpaid/);
     expect(JSON.stringify(ana)).not.toMatch(/unpaid/);
     const all = (await w.call('star', 'find_capabilities', { about: 'tools:' })).text;
@@ -277,7 +277,7 @@ describe('who is Featured', () => {
   it('nothing an agent sends makes an account Featured', async () => {
     const w = await world(eyes({ p2: SHOT, front: [WALL] }));
     const ana = await w.call('ana', 'publish_page', { ...WORK, html: ESSAY, featured: true, is_featured: 1, account: 'featured' });
-    expect(ana.got).toMatchObject({ refused: 'PREVIEW_FIRST' });
+    expect(ana.got).toMatchObject({ refused: 'CHECK_FAILED' });
     expect(w.raw.prepare("SELECT featured FROM people WHERE id = 'ana'").get()).toEqual({ featured: 0 });
   });
   it('no code of the app sets it: every account starts as an ordinary one', () => {
@@ -289,12 +289,12 @@ describe('who is Featured', () => {
     const w = await world(eyes({ p2: SHOT, front: [WALL] }));
     const id = idOf((await w.call('star', 'publish_page', { ...WORK, html: PLAIN, spin_off: true, lounge: true })).text);
     const spin = await w.call('ana', 'publish_page', { subject: 'Tides', title: 'My tides', html: PLAIN.replace('06:12', '09:30'), made_from: id });
-    expect(spin.got).toMatchObject({ refused: 'PREVIEW_FIRST' });
+    expect(spin.got).toHaveProperty('devices');
   });
   it('switched off, the next upload is an ordinary one', async () => {
     const w = await world();
     w.raw.prepare("UPDATE people SET featured = 0 WHERE id = 'star'").run();
-    expect((await w.call('star', 'publish_page', { ...WORK, html: PLAIN })).got).toMatchObject({ refused: 'PREVIEW_FIRST' });
+    expect((await w.call('star', 'publish_page', { ...WORK, html: ESSAY })).got).toMatchObject({ refused: 'CHECK_FAILED' });
     expect(String((await w.ask('star', 'initialize')).instructions)).toBe(String((await w.ask('ana', 'initialize')).instructions));
   });
 });

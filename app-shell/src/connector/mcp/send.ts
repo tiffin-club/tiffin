@@ -3,7 +3,6 @@ import { cameTo, notSent, sending, sentKey, wasSent, type Came } from '../../ask
 import { idsSaid, underIt } from '../../marks/answered.js';
 import { madeSaid, sourceOf } from '../../page/meta.js';
 import { aboutLine } from '../../page/tags.js';
-import { wasPreviewed } from '../../page/previewed.js';
 import { cameFrom, joinsLine } from '../../page/line.js';
 import { byItselfOn, kindsSaid, resay, saidOf } from '../../page/byitself.js';
 import { isFeatured } from '../../page/featured.js';
@@ -197,12 +196,6 @@ export async function pageCall(env: McpEnv, person: string, by: string, name: st
     const lacks = name === 'publish_page' && direct && by.startsWith('app:') ? lacksOf({ tool: name, arguments: args }) : [];
     if (lacks.length) return text(`Not kept yet: publish_page needs ${lacks.join(' and ')} too. Send the same page again with ${lacks.length > 1 ? 'them' : 'it'}.`, true);
     if (name === 'publish_page') { const whole = await spunOf(at, person, up.args); if ('refused' in whole) return text(whole.refused, true); up.args = whole.args; }
-    // The page must have been played by preview_page first (src/page/previewed.ts): the same page, person and files, within
-    // a day. Only where preview_page is listed (C-Side is bound) and on the app's own direct call; a person's upload, a
-    // put_url's `then`, sent after the agent could last preview it, and a Featured account's are not held to it.
-    if (name === 'publish_page' && direct && by.startsWith('app:') && env.CSIDE && env.DB && !(await wasPreviewed(env.DB, person, up.args)) && !(await isFeatured(env.DB, person))) {
-      return refusedWith({ error: 'PREVIEW_FIRST' }, [SAID.PREVIEW_FIRST!]);
-    }
     const made = name === 'publish_page' ? madeSaid(up.args, sourceOf(by)) : null;
     const given: Record<string, unknown> = { ...up.args, ...made };
     // A file the person put up themself says its own name, and is a tiffin of that name (src/connector/filein.ts).

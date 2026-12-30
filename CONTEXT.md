@@ -341,11 +341,8 @@ _Avoid_: harness, guide, playbook, recipe
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
-names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
-also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
-data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, or a look
-that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the time went, still count);
-a person's own upload and a put_url's `then` are not held to it.
+names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It is for an agent with no browser of its own: one that has a browser plays the page there and runs tiffin's check on it
+(Look). It keeps nothing, and `publish_page` waits for none.
 _Avoid_: draft, dry run
 
 **Loop guard**:
@@ -361,8 +358,7 @@ maker and keeper. What is safe, what plays and what a finger does are checked th
 exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). It
 refuses only what is not safe or never plays: a page that reaches a server, throws, shows nothing, or wears tiffin's own glass
 controls. What code can read of that is read as the page is sent, and refuses it then; the rest is the **Look**'s to find. A connected app's new page is also refused, before the look, when it is a long scroll of
-prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
-`preview_page` (`PREVIEW_FIRST`); a Featured account's is held to neither. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts); a Featured account's is not held to it. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review

@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import worker, { type Env } from '../src/worker.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
-import { rememberPreview } from '../src/page/previewed.js';
 
 /*
  * The twin as it runs: staging.tiffin.club and hermes.tiffin.club, two Workers on one D1 and one R2, and the same people
@@ -60,9 +59,7 @@ export async function twinWorld(extra: Partial<Env> = {}, people: readonly strin
     if (!id || !tiffin) throw new Error(r.text);
     return { id, tiffin };
   };
-  /** Records that preview_page played this page, as the preview_page call itself does (publish_page of an app's page is refused until then). */
-  const saw = (args: Record<string, unknown>, person = 'p1'): Promise<void> => rememberPreview(db, person, args);
-  return { db, raw, store, envOf, send, go, tool, page, saw };
+  return { db, raw, store, envOf, send, go, tool, page };
 }
 export type TwinWorld = Awaited<ReturnType<typeof twinWorld>>;
 /** A Hermes seat's token, one a person. */

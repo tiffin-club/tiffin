@@ -3,7 +3,6 @@ import { mcp } from '../src/connector/mcp.js';
 import { hold, looksADay, take, HELD_MS, LOOKS_PER_DAY } from '../src/make/held.js';
 import { d1 } from './d1.js';
 import { floorPage, stated } from './floor.js';
-import { rememberPreview } from '../src/page/previewed.js';
 
 /*
  * The eyes tiffin lends a connected agent where C-Side is set up: look at a page, watch a clip, then
@@ -95,13 +94,11 @@ describe('the eyes tiffin lends a connected agent', () => {
     const w = await world({ CSIDE: cside() });
     const id = (await w.tool('look_at_page', { url: 'https://f1.example/' })).result.content![1]!.text!.slice(0, 25);
     const html = floorPage('<img src="assets/lake.jpg">');
-    await rememberPreview(w.env.DB, 'p1', { html, assets: [{ name: 'lake.jpg', capture: id }] });
     const out = (await w.tool('publish_page', { subject: 'F1', title: 'Miami', html, assets: [{ name: 'lake.jpg', capture: id }], cover: 'lake.jpg' })).result;
     expect(out.isError).toBeUndefined();
     const page = out.content![0]!.text!.match(/id: (pg_[a-z0-9]+)/)![1]!;
     expect(w.kept.has(`pages/${page}/assets/lake.jpg`)).toBe(true);
     // An id nobody holds is not an asset.
-    await rememberPreview(w.env.DB, 'p1', { html, assets: [{ name: 'lake.jpg', capture: 'cap_000000000aaaaaaaaaaaa' }] });
     const gone = (await w.tool('publish_page', { subject: 'F1', title: 'Miami 2', html, assets: [{ name: 'lake.jpg', capture: 'cap_000000000aaaaaaaaaaaa' }] })).result;
     expect(gone.isError).toBe(true);
     expect(gone.content![0]!.text).toContain('not held any more');

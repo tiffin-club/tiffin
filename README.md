@@ -34,7 +34,7 @@ tiffin has no agent of its own.
   </picture>
 </p>
 
-1. **Your AI publishes over MCP.** It plays the page with `preview_page` and sends it up with `publish_page`;
+1. **Your AI publishes over MCP.** It plays the page in its own browser, or with `preview_page` where it has none, and sends it up with `publish_page`;
    `update_page` changes it under the same link. `open_source` names each project the page stands on.
 2. **tiffin keeps, plays and passes it on.** One link plays the page, signed in or not, until its maker stops it.
    Where its maker allows it, anyone can make a spin-off — a page made from it that carries the credits on.
