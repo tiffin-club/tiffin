@@ -7,6 +7,8 @@ import { lift } from './keyboard.js';
 import { withKeys } from './withkeys.js';
 import { repoName, repoOf } from '../../src/page/repo.js';
 import { publishSays } from './Rail.js';
+import { Says } from './Build.js';
+import { EST, tookOf } from './took.js';
 import { madeByLine, nameOf, type MadeBy } from './madeby.js';
 import { categoryName } from './category.js';
 import { LineRow } from './LineStrip.js';
@@ -102,6 +104,13 @@ function RepoRow({ repo, onRepo }: { repo?: string | undefined; onRepo: (repo: s
   </div>;
 }
 
+/** What it took to make, as one line of its facts; what Est. means comes under it as it is pressed. */
+function Took({ b }: { b: NonNullable<Details['build']> }): JSX.Element {
+  const [open, setOpen] = useState(false), says = tookOf(b).map((t) => <Says key={t.key} t={t} />);
+  if (b.est_cost_usd === undefined) return <small className="made-by took-line">{says}</small>;
+  return <><button className="made-by took-line" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{says}</button>{open && <small className="made-by took-est">{EST}{b.pricing_basis && ` · ${b.pricing_basis}`}</small>}</>;
+}
+
 /**
  * A page's Details (the upload pivot, D6), in the menu's own place: its numbers in a row of figures, who uploaded it and
  * its files; its owner alone sees views and people, and stops or renews its link (a stop takes two taps, as a report does).
@@ -135,6 +144,7 @@ export function DetailsView({ d, cat, line, onLine, onLink, exportFrom, onAllowR
       {d.found && <small className="made-by stands">Open source in its code · {d.found.map((o, i) => <Fragment key={o.url}>{i ? ', ' : ''}<a href={o.url} target="_blank" rel="noopener noreferrer nofollow ugc">{o.name}</a>{o.license ? ` (${o.license})` : ''}</Fragment>)}</small>}
       {cat && <small className="made-by">{cat}</small>}
       {models.length > 0 && <small className="made-by">Made with {models.map((m, i) => <Fragment key={m}>{i ? ' + ' : ''}<span>{m}</span></Fragment>)}</small>}
+      {d.build && <Took b={d.build} />}
       {d.provenance?.attribution && <small className="made-by">Credits · {d.provenance.attribution}</small>}
       <small className="made-by">{who ? <span>Uploaded by {who}</span> : null}{who ? ' · ' : ''}<span>{d.files.n} {d.files.n === 1 ? 'file' : 'files'} · {sizeOf(d.files.bytes)}</span></small>
     </div>

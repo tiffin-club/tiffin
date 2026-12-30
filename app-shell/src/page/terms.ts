@@ -2,6 +2,7 @@ import { originalOf } from './copy.js';
 import type { Get } from '../safety/get.js';
 import { changeOf, nextOf, putChange } from './next.js';
 import { besides, listable, type LeftOut } from './listed.js';
+import { buildOf, type Build } from './build.js';
 import { isSpinOff, mergeOpenSource, stoodOn, withList } from './opensource.js';
 import { repoOf } from './repo.js';
 import { slidesOf, type Slides } from './slides.js';
@@ -13,7 +14,8 @@ import { slidesOf, type Slides } from './slides.js';
  * change the page to the same brief. The repository it is built from (repo.ts) is linked in Details too, and so is the open source it stands
  * on (open_source): what each project is called, where it is kept and its licence, as the maker or their agent says it. tiffin asks GitHub that the
  * project is there (listed.ts), and nobody whether the page stands on it. A project is known by its address, whatever it was called. Said of the original; its Lounge copy reads them there. A spin-off
- * carries the credits (provenance.attribution, remix.ts) and the open source (bundle.ts), since what they name is in it too, and nothing else of these.
+ * carries the credits (provenance.attribution, remix.ts) and the open source (bundle.ts), since what they name is in it too, and nothing else of these:
+ * what a work took to make (build_meta, build.ts) is of that work alone.
  */
 
 export const FOR_WHOM_MAX = 300, LINE_MAX = 200, NAME_MAX = 80, LICENSE_MAX = 60, OPEN_SOURCE_MAX = 24;
@@ -22,7 +24,7 @@ export interface Provenance { sponsor?: string; attribution?: string; disclosure
 /** An open source project a page stands on: its own name, its repository on GitHub, and its licence where that was said. */
 export interface OpenSource { name: string; url: string; license?: string }
 /** What an upload sent: a field left out stays as it was, null lets go of it. */
-export interface Terms { commerce?: Commerce | null; provenance?: Provenance | null; for_whom?: string | null; repo?: string | null; open_source?: OpenSource[] | null; /** What a work of slides says of them (slides.ts). */ slides?: Slides | null }
+export interface Terms { commerce?: Commerce | null; provenance?: Provenance | null; for_whom?: string | null; repo?: string | null; open_source?: OpenSource[] | null; /** What a work of slides says of them (slides.ts). */ slides?: Slides | null; /** What it took to make (build.ts). */ build_meta?: Build | null }
 
 /** One line of plain words: no control, no markup, no character that turns the line around. */
 const line = (v: unknown, max: number): string | null => {
@@ -92,11 +94,13 @@ export function termsOf(b: Record<string, unknown>): Terms | { error: 'BAD_COMME
   if (b.repo !== undefined) { const none = b.repo === null || b.repo === ''; out.repo = none ? null : repoOf(b.repo); if (!none && !out.repo) return { error: 'BAD_REPO' }; }
   if (b.open_source !== undefined) { const l = b.open_source === null || b.open_source === '' ? [] : openSourceOf(b.open_source); if (!l) return { error: 'BAD_OPEN_SOURCE' }; out.open_source = l.length ? l : null; }
   if (b.slides !== undefined) { const none = b.slides === null || b.slides === ''; out.slides = none ? null : slidesOf(b.slides); if (!none && !out.slides) return { error: 'BAD_SLIDES' }; }
+  // Nothing in it keeps a page back: what is no number is left out, and with none the page says what it did (build.ts).
+  if (b.build_meta !== undefined) { const none = b.build_meta === null || b.build_meta === '', { build } = none ? { build: null } : buildOf(b.build_meta); if (none || build) out.build_meta = build; }
   return out;
 }
 
 export async function keepTerms(db: D1Database, page: string, t: Terms, now: number): Promise<void> {
-  const cols = (['commerce', 'provenance', 'for_whom', 'repo', 'open_source', 'slides'] as const).filter((k) => t[k] !== undefined);
+  const cols = (['commerce', 'provenance', 'for_whom', 'repo', 'open_source', 'slides', 'build_meta'] as const).filter((k) => t[k] !== undefined);
   if (!cols.length) return;
   const of = (k: (typeof cols)[number]): string | null => { const v = t[k]; return v === null || v === undefined ? null : typeof v === 'string' ? v : JSON.stringify(v); };
   const row = db.prepare(`INSERT INTO page_terms (page_id, at, ${cols.join(', ')}) VALUES (?, ?${', ?'.repeat(cols.length)}) ON CONFLICT (page_id) DO UPDATE SET at = excluded.at, ${cols.map((k) => `${k} = excluded.${k}`).join(', ')}${t.slides !== undefined ? ', slides_ok = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_ok ELSE 0 END, slides_at = CASE WHEN page_terms.slides IS excluded.slides THEN page_terms.slides_at END' : ''}`)
@@ -106,9 +110,9 @@ export async function keepTerms(db: D1Database, page: string, t: Terms, now: num
 }
 
 /** What a page's Details say of it; never the brief. */
-export async function shownTerms(db: D1Database, page: string): Promise<{ commerce?: Commerce; provenance?: Provenance; repo?: string; openSource?: OpenSource[] }> {
-  const r = await db.prepare('SELECT commerce, provenance, repo, open_source FROM page_terms WHERE page_id = ?').bind(await originalOf(db, page)).first<{ commerce: string | null; provenance: string | null; repo: string | null; open_source: string | null }>();
-  return { ...(r?.commerce ? { commerce: JSON.parse(r.commerce) as Commerce } : {}), ...(r?.provenance ? { provenance: JSON.parse(r.provenance) as Provenance } : {}), ...(r?.repo ? { repo: r.repo } : {}), ...(r?.open_source ? { openSource: JSON.parse(r.open_source) as OpenSource[] } : {}) };
+export async function shownTerms(db: D1Database, page: string): Promise<{ commerce?: Commerce; provenance?: Provenance; repo?: string; openSource?: OpenSource[]; build?: Build }> {
+  const r = await db.prepare('SELECT commerce, provenance, repo, open_source, build_meta FROM page_terms WHERE page_id = ?').bind(await originalOf(db, page)).first<{ commerce: string | null; provenance: string | null; repo: string | null; open_source: string | null; build_meta: string | null }>();
+  return { ...(r?.commerce ? { commerce: JSON.parse(r.commerce) as Commerce } : {}), ...(r?.provenance ? { provenance: JSON.parse(r.provenance) as Provenance } : {}), ...(r?.repo ? { repo: r.repo } : {}), ...(r?.open_source ? { openSource: JSON.parse(r.open_source) as OpenSource[] } : {}), ...(r?.build_meta ? { build: JSON.parse(r.build_meta) as Build } : {}) };
 }
 /** Who paid for each of these pages, by the ids asked for: said wherever its maker's name stands. `groups`, a page's original first (copy.ts groupsOf). */
 export async function paidFor(db: D1Database, groups: ReadonlyMap<string, readonly string[]>): Promise<Map<string, string>> {
@@ -135,7 +139,7 @@ export async function standsOn(env: Stores, page: string, next: string | null): 
  * then the page as it plays names what it did. A day's data that waits is no change of what the page stands on. What is no public repository
  * on GitHub is left out (`unlisted`, listed.ts).
  */
-export async function sayAlone(env: Stores, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source' | 'slides'>, now = Date.now(), get: Get = fetch): Promise<{ openSource?: OpenSource[]; waits?: true; unlisted?: LeftOut[] } | null> {
+export async function sayAlone(env: Stores, person: string, id: string, t: Pick<Terms, 'repo' | 'open_source' | 'slides' | 'build_meta'>, now = Date.now(), get: Get = fetch): Promise<{ openSource?: OpenSource[]; waits?: true; unlisted?: LeftOut[] } | null> {
   const db = env.DB, page = await originalOf(db, id), { open_source: said, ...rest } = t;
   if (!(await db.prepare("SELECT 1 FROM pages WHERE id = ? AND made_by = ? AND origin != 'journal'").bind(page, person).first())) return null;
   await keepTerms(db, page, rest, now);

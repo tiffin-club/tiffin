@@ -132,6 +132,8 @@ export const Grid = (): JSX.Element => <I><rect x="4.5" y="4.5" width="6" height
 export const Menu = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M5 9h14M5 15h9" /></I>;
 
 export const Lock = (): JSX.Element => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>;
+/** What a work took to make: a glass of sand, half run. */
+export const Hourglass = (): JSX.Element => <I size={18}><path d="M6.5 4h11M6.5 20h11M8 4v3.5c0 2 4 3 4 4.5s-4 2.5-4 4.5V20M16 4v3.5c0 2-4 3-4 4.5s4 2.5 4 4.5V20" /></I>;
 /* The work screen on a wide screen (Beside.tsx). */
 export const Nodes = (): JSX.Element => <I><circle cx="6" cy="7" r="2.5" /><circle cx="18" cy="7" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.5 7h7M7.3 9.2l3.5 6.6M16.7 9.2l-3.5 6.6" /></I>;
 /** A way up or down the works, on a wide screen. */

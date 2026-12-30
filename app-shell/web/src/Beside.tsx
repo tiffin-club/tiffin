@@ -23,6 +23,7 @@ import { nameOf } from './madeby.js';
 import { madeBy, type modelsOf } from './models.js';
 import { titleParts } from './titleparts.js';
 import { Paid } from './Paid.js';
+import { BuildLine, BuildMore } from './Build.js';
 
 export const num = (n: number): string => (n < 10_000 ? n.toLocaleString('en-US') : n < 1e6 ? `${+(n / 1000).toFixed(1)}K` : `${+(n / 1e6).toFixed(1)}M`);
 const day = (at: number | null): string => (at ? new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
@@ -146,7 +147,7 @@ export interface Reach { at: 0 | 1 | 2; /** It goes to everyone by itself then. 
 export const reachSays = (r: Reach, reached: number = r.at): string => (r.yours ? onlyYours({ open: r.at > 0 }, true) : REACH[reached]!);
 export const REACH = ['Only you', 'Link', 'Everyone', 'Spin-offs too'] as const, ReachMark = ({ at }: { at: number }): JSX.Element => (at > 1 ? <Many /> : at ? <ByLink /> : <One />);
 
-type Opens = 'reach' | 'models' | 'built' | 'say' | 'run';
+type Opens = 'reach' | 'models' | 'built' | 'took' | 'say' | 'run';
 /** The series a work is a part of: its name, its works in their order, and which of them this is. */
 export interface RunOf { name: string; works: readonly PageInfo[]; at: number; onHop: (id: string) => void }
 /** The works of a series as one hand: the one that stands here lies up, any other is a press away. */
@@ -190,6 +191,7 @@ export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run,
       : reach ? <span className="beside-col"><button className="beside-line" type="button" aria-expanded={open === 'reach'} aria-label={`Who can open it: ${reachSays(reach, reached)}${reach.goes ? `, Lounge in ${minsOf(reach.goes - Date.now())} min` : ''}`} onClick={onOpen('reach')}>{reach.yours ? <><ReachMark at={0} /><b>{reachSays(reach)}</b></> : reach.goes ? <OnItsWay at={reach.goes} /> : <><ReachMark at={reach.at} /><b>{reachSays(reach)}</b></>}<Chev /></button>{n !== undefined && <span><LeadPlay /><b>{num(n)}</b> {n === 1 ? 'play' : 'plays'}</span>}{its}</span>
         : <span className="beside-col">{page.maker && <button className="beside-maker" type="button" onClick={onMaker}><Who name={page.maker.name} picture={page.maker.picture} /><span>{page.maker.name}</span></button>}{its}</span>}
     <span className="beside-col">{made && (also.length ? <button className="beside-line" type="button" aria-expanded={open === 'models'} aria-label={`${made.name}${made.levels.length ? `, ${made.levels.join(', ')}` : ''}, and ${also.length} more`} onClick={onOpen('models')}><Model m={made} /><i>+{also.length}</i><Chev /></button> : <span><Model m={made} /></span>)}
+      <BuildLine b={f.details?.build} open={open === 'took'} onOpen={onOpen('took')} />
       {built.length > 0 && <button className="beside-line" type="button" aria-expanded={open === 'built'} aria-label={`Open source on GitHub, ${built.length}`} onClick={onOpen('built')}><GitHub /><b>Open source</b><i>{built.length}</i><Chev /></button>}</span>
   </div>;
 }
@@ -198,6 +200,7 @@ export function Opened({ f, open, reach, run, big = false, W = 0, onPeek, onSour
   return <>
     {open === 'reach' && reach && <div className="beside-reach" role="group" aria-label="Who can open it" data-n={f.reached}><i />{REACH.map((r, i) => <button key={r} type="button" aria-pressed={f.reached === i} onClick={() => f.setReach(i as Level)}>{r}</button>)}</div>}
     {open === 'models' && <div className="beside-list" data-of="models" role="list" aria-label="Also made with" tabIndex={0}>{f.also.map((m, i) => <span key={`${m.name} ${m.levels}`} role="listitem" style={{ '--n': i } as CSSProperties}><Model m={m} /></span>)}</div>}
+    {open === 'took' && f.details?.build && <BuildMore b={f.details.build} />}
     {open === 'built' && <div className="beside-list">{f.built.map((b, i) => <SourceName key={b.name + b.url} b={b} n={i} onSource={onSource} />)}</div>}
     {open === 'run' && run && <RunHand run={run} big={big} W={W} onPeek={onPeek} />}
   </>;
