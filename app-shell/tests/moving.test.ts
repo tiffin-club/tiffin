@@ -29,7 +29,7 @@ describe('the app moves', () => {
   });
   it('a covered screen keeps its neighbours for a look, not for good', () => {
     expect(LEFT_MS).toBeGreaterThanOrEqual(10_000);
-    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/liveOf\(staged, quiet, still\.current, alone \|\| \(left && quiet\) \? 0 : reachOf\(wide\)\)/);
+    expect(readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8')).toMatch(/liveOf\(staged, quiet, still\.current, alone \|\| \(left && quiet\) \? 0 : reach\)/);
   });
 });
 

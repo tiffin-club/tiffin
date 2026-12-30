@@ -13,10 +13,10 @@ export async function filesWeight(r2: R2Bucket, id: string): Promise<{ n: number
   return { n, bytes };
 }
 
-/** Reads a page's weight anew and keeps it. It is only advice to the app, so one that fails is left to the clock. */
+/** Reads a page's weight anew and keeps it; where that is another, how it starts is to be timed anew too (starts.ts). It is only advice to the app, so one that fails is left to the clock. */
 export async function weigh(env: Env, id: string, now = Date.now()): Promise<void> {
   try {
-    await env.DB.prepare('UPDATE pages SET bytes = ?, bytes_at = ? WHERE id = ?').bind((await filesWeight(env.R2, id)).bytes, now, id).run();
+    await env.DB.prepare('UPDATE pages SET start_ms = CASE WHEN bytes = ?1 THEN start_ms END, bytes = ?1, bytes_at = ?2 WHERE id = ?3').bind((await filesWeight(env.R2, id)).bytes, now, id).run();
     // What its code loads is read as it changes, so that each project has the works that stand on it (found.ts).
     const p = await env.DB.prepare('SELECT updated_at, copy_of FROM pages WHERE id = ?').bind(id).first<{ updated_at: number; copy_of: string | null }>();
     if (p && !p.copy_of) await indexFound(env.DB, id, await foundOf(env.R2, id, p.updated_at), now);
