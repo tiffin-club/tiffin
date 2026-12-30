@@ -9,6 +9,9 @@ import { metaOf } from './meta.js';
 import { shownName } from '../account/shown.js';
 import { copyIdOf, idsOf, originalOf } from './copy.js';
 import { remixAllowed } from './remix.js';
+import { besideList, foundAt, foundOf, indexFound } from './found.js';
+import { stoodOn } from './opensource.js';
+import { versionOf } from './versions.js';
 import { filesWeight } from './weight.js';
 import { worksOn } from './maker.js';
 import { placeOf } from './place.js';
@@ -20,7 +23,7 @@ const DAY = 86_400_000;
 /** The cookie that makes someone signed out one viewer, a year long. */
 export const VISITOR = 'tf_v';
 
-type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number; subtitle?: string | null };
+type Page = { id: string; made_by: string; lounge_at: number | null; link_gen: number; subtitle?: string | null; updated_at?: number };
 
 /** One view, as it waits in the views queue: the page played, by whom, how they came, and when. */
 export interface ViewMsg { readonly view: string; viewer: string; via: 'link' | 'lounge'; at: number }
@@ -82,12 +85,14 @@ export interface Details {
   repo?: string;
   /** The open source it stands on (terms.ts), as its maker said it: none where nobody said. */
   openSource?: OpenSource[];
-  /** How many works of the Lounge stand on each of those, in their order (maker.ts worksOn). */
+  /** What its code loads that the list does not name, as tiffin read it there (found.ts). */
+  found?: OpenSource[];
+  /** How many works of the Lounge stand on each of those, and then of these, in their order (maker.ts worksOn). */
   worksOn?: number[];
 }
 
 /** A page's Details, as the asker may see them. */
-export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; PLACE?: string }, page: Page, asker: string | null, /** A twin's Lounge start (bundle.ts loungeSince). */ since = 0): Promise<Details> {
+export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; PLACE?: string }, page: Page, asker: string | null, /** A twin's Lounge start (bundle.ts loungeSince). */ since = 0, /** Its maker's own look at an earlier version: what that one stood on. */ version = 0): Promise<Details> {
   const db = env.DB, ids = await idsOf(db, page.id), own = asker === page.made_by;
   const n = async (sql: string): Promise<number> => (await db.prepare(sql).bind(...ids).first<{ n: number }>())?.n ?? 0;
   // Nothing here waits for anything else here, so all of it is asked at once.
@@ -110,7 +115,12 @@ export async function detailsOf(env: LinkEnv & { DB: D1Database; R2: R2Bucket; P
     db.prepare('SELECT v.model, v.thinking FROM page_versions v WHERE v.page_id = ?1 AND v.model IS NOT NULL AND v.html_sha = (SELECT html_sha FROM page_versions WHERE page_id = ?2 ORDER BY version DESC LIMIT 1) ORDER BY v.version DESC LIMIT 1').bind(ids[0], page.id).first<{ model: string; thinking: string | null }>(),
   ]);
   const out: Details = { ...(page.subtitle ? { subtitle: page.subtitle } : {}), saved, likes, comments, files, by: meta ? { source: meta.source, models: meta.reported ? meta.models : [], ...(meta.reported && meta.thinking.some((t) => t !== null) ? { thinking: meta.thinking } : {}), ...(meta.reported && now ? { now: { model: now.model, ...(now.thinking ? { thinking: now.thinking } : {}) } } : {}) } : null, ...(from ? { remixedFrom: from } : {}), ...(others.length ? { with: others } : {}), ...(original ? { original } : {}), ...terms };
-  if (out.openSource) out.worksOn = await worksOn(db, out.openSource.map((o) => o.url), placeOf(env), since);
+  // Its own code is read too: a list is as whole as whoever wrote it. That it could not be read keeps nobody from the rest.
+  const v0 = own && version ? await versionOf(db, page.id, version) : null;
+  if (v0) { const list = await stoodOn(db, page.id, version); if (list?.length) out.openSource = list; else delete out.openSource; }
+  const beside = besideList(await (v0 ? foundAt(env, page as unknown as Parameters<typeof foundAt>[1], v0) : foundOf(env.R2, page.id, page.updated_at ?? 0)).catch(() => []), out.openSource ?? []);
+  if (beside.length) { out.found = beside; if (!v0) await indexFound(db, ids[0], beside).catch(() => undefined); }
+  const all = [...(out.openSource ?? []), ...(out.found ?? [])]; if (all.length) out.worksOn = await worksOn(db, all.map((o) => o.url), placeOf(env), since);
   if (first?.name) out.first = { name: first.name, at: first.at };
   if (!own) return { ...out, ...(open && asker ? { remix: true as const } : {}) };
   return { ...out, allowRemix: open, views: v?.views ?? 0, people: v?.people ?? 0, byLink: v?.byLink ?? 0, byLounge: v?.byLounge ?? 0, link: { on: page.link_gen > 0, key } };

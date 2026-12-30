@@ -6,7 +6,7 @@ import { exemplarsFor, isExemplar, nearTo, STUDY_MOST, type Exemplar } from '../
 import { pilesOf } from './line.js';
 import { handleOf } from './node.js';
 import { HELD } from './report.js';
-import { isEverydaySource } from './opensource.js';
+import { FOUND, isEverydaySource } from './opensource.js';
 import { CATEGORIES, categoryOf, type Category } from './tags.js';
 
 /*
@@ -142,7 +142,7 @@ async function loungeSources(db: D1Database, pool: readonly Scored[], words: rea
   // Every project the Lounge works stand on, with the names and licences their makers wrote (weighted by the works).
   const projects = new Map<string, { names: Map<string, number>; licenses: Map<string, number> }>();
   for (const part of chunks([...byOriginal.keys()])) {
-    const rows = (await db.prepare(`SELECT url, name, license, COUNT(*) AS n FROM page_open_sources WHERE page_id IN (${marks(part.length)}) GROUP BY url, name, license`).bind(...part).all<{ url: string; name: string; license: string | null; n: number }>()).results;
+    const rows = (await db.prepare(`SELECT url, name, license, COUNT(*) AS n FROM page_open_sources WHERE pos < ${FOUND} AND page_id IN (${marks(part.length)}) GROUP BY url, name, license`).bind(...part).all<{ url: string; name: string; license: string | null; n: number }>()).results;
     for (const r of rows) {
       const a = projects.get(r.url) ?? { names: new Map<string, number>(), licenses: new Map<string, number>() };
       projects.set(r.url, a);
@@ -156,7 +156,7 @@ async function loungeSources(db: D1Database, pool: readonly Scored[], words: rea
   // The projects of the works the words find: a work counts as the words said of its title, tags, tiffin, category, audience.
   const matched = pool.filter((e) => e.n > 0), urlsByOriginal = new Map<string, string[]>();
   for (const part of chunks([...new Set(matched.map((e) => original(e.p.id)))])) {
-    const rows = (await db.prepare(`SELECT page_id, url FROM page_open_sources WHERE page_id IN (${marks(part.length)})`).bind(...part).all<{ page_id: string; url: string }>()).results;
+    const rows = (await db.prepare(`SELECT page_id, url FROM page_open_sources WHERE pos < ${FOUND} AND page_id IN (${marks(part.length)})`).bind(...part).all<{ page_id: string; url: string }>()).results;
     for (const r of rows) { const u = urlsByOriginal.get(r.page_id); if (u) u.push(r.url); else urlsByOriginal.set(r.page_id, [r.url]); }
   }
   const matchedUrls = new Map<string, Scored[]>();
@@ -168,7 +168,7 @@ async function loungeSources(db: D1Database, pool: readonly Scored[], words: rea
   // The reverse index by address: every page that stands on the project; only the Lounge's public works are kept.
   const standing = new Map<string, Set<string>>();
   for (const part of chunks([...candidates])) {
-    const rows = (await db.prepare(`SELECT url, page_id FROM page_open_sources WHERE url IN (${marks(part.length)})`).bind(...part).all<{ url: string; page_id: string }>()).results;
+    const rows = (await db.prepare(`SELECT url, page_id FROM page_open_sources WHERE pos < ${FOUND} AND url IN (${marks(part.length)})`).bind(...part).all<{ url: string; page_id: string }>()).results;
     for (const r of rows) if (byOriginal.has(r.page_id)) { const s = standing.get(r.url); if (s) s.add(r.page_id); else standing.set(r.url, new Set([r.page_id])); }
   }
   const seeds = await seedsOf(db, [...new Set([...standing.values()].flatMap((s) => [...s]))]);
