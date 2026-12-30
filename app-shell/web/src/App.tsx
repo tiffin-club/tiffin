@@ -73,6 +73,7 @@ import { aiFor, aisOf, handAt, matesOf, turnOf, wayOf } from './ais.js';
 import { dotOf, needsThem, overOf, READ_MS, thingOf } from './over.js';
 import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { askMiss, TalkOver, type Went } from './Talk.js';
+import { KeepSheet } from './KeepSheet.js';
 import { KeepIt, useGuest, useDoor, VisitDoor } from './Guest.js';
 import { DOOR, lineKept, keepLine } from './guest.js';
 import { lookHad } from './firstlook.js';
@@ -375,7 +376,7 @@ export function App(): JSX.Element {
   const living = useLiving(agents, tab === 'living' && !focus && !profile), lives = living.items !== null;
   useEffect(() => { if (!lives) setTab((t) => (t === 'living' ? 'lounge' : t)); }, [lives]);
   /** The sign-in over the app: the first screen, or asked for by something that needs an account (opening/SignIn.tsx); or over a work, on the way to something there (opening/Reach.tsx). */
-  const [signing, setSigning] = useState<{ Page: Awaited<ReturnType<typeof bringSignIn>>['default']; first: boolean; /** Where it comes back to. */ to?: string; at?: undefined } | { Page: Awaited<ReturnType<typeof bringReach>>['default']; at: { page: PageInfo; act: Act; to: string | null } } | null>(null);
+  const [signing, setSigning] = useState<{ Page: Awaited<ReturnType<typeof bringSignIn>>['default']; first: boolean; /** Where it comes back to. */ to?: string; at?: undefined } | { Page: Awaited<ReturnType<typeof bringReach>>['default'] | typeof KeepSheet; at: { page: PageInfo; act: Act; to: string | null } } | null>(null);
   /** What stands under the mark is not known yet; `settle` says it is. */
   const [unknown, setUnknown] = useState(mayBeFirst), settle = useRef<() => void>(() => undefined);
   // Signed in, the turn kept on the account is the one shown, on this device too (turning.ts keptTurning).
@@ -663,6 +664,8 @@ export function App(): JSX.Element {
     if (!p || !me || me.person || !(me.google || me.test)) return false;
     const to = wayTo(act, p.id, p.key ?? (p.id === sharedPage ? sharedKey : null));
     setCurtain('closed'); setMore(false); setSaid(false); holdReach(sessionStorage, p.id, act);
+    // What they made plays on: only a sheet comes up over it.
+    if (act === 'save' && p.draft) { setSigning({ Page: KeepSheet, at: { page: p, act, to } }); return true; }
     void bringReach().then((m) => setSigning({ Page: m.default, at: { page: p.draft && !p.cover && lookHad(p.id) ? { ...p, cover: lookHad(p.id)! } : p, act, to } }), () => begin('hello'));
     return true;
   };
@@ -1924,7 +1927,7 @@ export function App(): JSX.Element {
         {reeling && row && <div className="reel-over" inert={(focus && !taken) || undefined}><Reel {...reelIs} onMenu={reelIs.onRail} magazines={reelMags} start={reel!} quiet={focus || (maker !== null && !makerUnder) || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || signing !== null} news={() => false} onAt={reelAt} onStage={setStand} box={reelBox} /></div>}
         {focus && !framed && page?.cover && !page.slides && !closed && <Wings key={page.cover} picture={page.cover} />}
         {focused && page && !closed && <div className="player-stage" data-torn={focused.torn ? '' : undefined}>
-          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || sharing !== null || Boolean(more) || Boolean(said) || Boolean(profile) || noneIn} goes={!game && Boolean(more || said) && !((stage === 'pushed' && !talking) || sharing !== null || profile || noneIn)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || signing || treeUp) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
+          <Pages axis="x" pages={pages} at={at} onAt={(i) => { const p = pages[i]; if (p) setFocused((f) => (f ? { ...f, id: p.id } : f)); }} covered={(stage === 'pushed' && !talking) || sharing !== null || Boolean(more) || Boolean(said) || Boolean(profile) || noneIn} goes={!game && Boolean(more || said) && !((stage === 'pushed' && !talking) || sharing !== null || profile || noneIn)} under={curtain === 'open' || stage === 'pushed' || Boolean(maker || (signing && signing.Page !== KeepSheet) || treeUp) || sheetOf || clip} onPhone={setPhone} paused={paused} looked={camera === 'going'} onLens={(id, l) => setLens({ id, lens: l })} onFirst={first} flip={flip} turning={pageTurn} focus
             onFace={(id, b) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b)))}
             onSpin={(going) => setSpun(going ? faces.get(page.id) === true : null)}
             onUp={setUp} onTone={tone} onOut={outOfFocus} onMoved={(id, yes) => setMoved((s) => { if (s.has(id) === yes) return s; const n = new Set(s); if (yes) n.add(id); else n.delete(id); return n; })} onNamed={(yes) => setSelfNamed(yes ? page.id : null)} onRoom={setRoomy} onTap={() => { if (withHermes) call(); else if (!reeling) { setSmall((v) => !v); setTitled((n) => n + 1); } }} onAway={() => setAround(null)} game={game} onHand={inHand} foot={`${ais?.length ?? '-'} ${turn?.is ?? ''} ${around} ${atFoot}`} onPlay={(id) => setGames((g) => (g.has(id) ? g : new Set(g).add(id)))} hand={turner} onBeyond={focused.mine ? beyondMine : undefined} onPageAsk={onPageAsk} handed={reeling && !withHermes} />
