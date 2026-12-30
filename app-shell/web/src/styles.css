@@ -1243,6 +1243,8 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .more-about .made-by a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; padding: 12px 0; margin: -13px 0; color: var(--t1); text-decoration: underline; text-underline-offset: 3px; }
 /* Many links on lines of their own: each line is as high as a finger needs, and no link lies over the next. */
 .more-menu .more-about .stands { line-height: 32px; }
+.more-menu .more-about .took-line { display: flex; flex-wrap: wrap; column-gap: 8px; justify-content: flex-start; text-align: left; }
+.more-menu .more-about button.took-line { min-height: 44px; margin: -12px 0; padding: 12px 0; }
 .more-menu .more-about .stands a { padding: 0; margin: 0; }
 .more-menu .row .row-tail { margin-left: auto; display: grid; place-items: center; }
 .row-mark { display: grid; place-items: center; width: 24px; margin-right: 4px; color: var(--t2); }
@@ -2614,6 +2616,20 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .beside-line > em { flex: 0 1 auto; }
 .beside-line > i[hidden] { display: none; }
 .beside-line:active { transform: scale(.985); }
+/* What a work took to make (Build.tsx): its numbers in one line, and the one that is an estimate marked as one. */
+.took { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.took b { font-weight: 500; }
+.took:has(+ .took)::after { content: '·'; margin-left: 8px; opacity: .6; }
+.est { display: inline-block; margin-right: 4px; padding: 0 4px; border-radius: var(--r-full); background: color-mix(in srgb, currentColor 14%, transparent); font-style: normal; font-size: var(--fs-1); line-height: 16px; }
+.build-more { display: grid; gap: 12px; animation: beside-tell .3s var(--ease) both; }
+.build-more :is(dl, dd, p) { margin: 0; }
+.build-more dl { display: flex; gap: 28px; }
+.build-more dl > div { display: flex; flex-direction: column-reverse; }
+.build-more dd { font-size: var(--fs-5); line-height: 24px; font-weight: 500; }
+.build-more dt, .build-more small { font-size: var(--fs-2); line-height: 18px; }
+.build-more dt, .build-more small { opacity: .8; }
+.build-more p { font-size: var(--fs-3); line-height: 20px; text-wrap: pretty; overflow-wrap: anywhere; }
+.build-more small > span { display: block; text-wrap: pretty; overflow-wrap: anywhere; }
 .beside :is(.beside-line, .beside-say) svg:last-child { transition: transform .24s var(--ease); }
 .beside :is(.beside-line, .beside-say)[aria-expanded='true'] svg:last-child { transform: rotate(180deg); }
 .beside-col > .paid { display: block; min-height: 0; margin: 0 0 8px; white-space: normal; }
@@ -3614,6 +3630,18 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .came-was, .came-tell[data-open] { animation: none; } .came-tell > i, .came-over, .came-was { transition: none; } }
 
 /* Sharing a work (ShareSheet.tsx): the card it goes as, and the ways. */
+/* What to press in the browser to put a work on the Home Screen (PinWay.tsx): over the work alone, whose buttons are away meanwhile. */
+.pin-way { position: fixed; inset: 0; z-index: 46; outline: none; }
+.pin-bar { position: absolute; left: 50%; bottom: var(--safe-bottom); transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 16px 8px 8px; border-radius: var(--r-hero); background: rgb(17 17 18 / .78); color: #f2f2ef; -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 0 0 1px rgb(255 255 255 / .24), 0 12px 32px -12px rgb(0 0 0 / .5); animation: fade 240ms var(--ease); }
+:root[data-look='light'] .pin-bar { background: rgb(246 246 244 / .78); color: #161614; }
+.pin-way:focus-visible .pin-bar { outline: 2px solid #fff; outline-offset: 2px; }
+.pin-icon { flex: none; width: 48px; height: 48px; border-radius: 11px; transform-origin: 0 0; }
+.pin-shapes, .pin-shapes > span { display: flex; align-items: center; gap: 4px; }
+.pin-shapes > span > svg { width: 16px; height: 16px; opacity: .5; }
+.pin-shapes i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-thumb); background: var(--fill); animation: pin-in 320ms calc(240ms + var(--n) * 60ms) var(--ease) backwards; }
+@keyframes pin-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .pin-bar, .pin-shapes i { animation: none; } }
+.app[data-pinning] :is(.focus-hand, .focus-dock, .focus-none, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .reel-name, .phone-lit) { opacity: 0 !important; pointer-events: none !important; transition-duration: 320ms; }
 .share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
 .share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
 @keyframes share-up { from { transform: translateY(110%); } }
@@ -3682,7 +3710,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .about .beside-meta { grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin-top: 10px; font-size: var(--fs-1); }
 .about .beside-list { grid-template-columns: 120px minmax(0, 1fr); margin-top: 14px; }
 .about .beside-list[data-of] { grid-template-columns: minmax(0, 1fr); }
-.about .beside-reach { margin-top: 14px; }
+.about :is(.beside-reach, .build-more) { margin-top: 14px; }
 .about-foot { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; margin-top: 14px; }
 .about-foot > button { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: 44px; min-width: 0; text-align: left; transition: transform .24s var(--ease); }
 .about-foot > button:only-child { grid-column: 1 / 3; }
@@ -3762,9 +3790,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .tk-lines > .tk-said:first-child { animation: tk-said 380ms var(--ease) backwards; }
 .tk-said > p { flex: 1; min-width: 0; font-size: var(--fs-9); line-height: 24px; }
 .tk-said > p span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.tk-said > em { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 44px; font-style: normal; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tk-said .tk-too { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 46px; height: 44px; font-size: var(--fs-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tk:not([data-across]) .tk-of { left: calc(var(--x) + 8px); width: calc(var(--w) - 16px); top: auto; bottom: 0; translate: 0 calc(-1 * (var(--low) + var(--grown) + 32px + 56px * var(--rows))); animation: tk-said 380ms var(--ease) backwards; }
+.tk:not([data-across]) .tk-of h2 { font-size: var(--fs-7); line-height: 36px; }
+.tk:not([data-across]) .tk-of p { display: none; }
+.tk .tk-on { font-size: var(--fs-9); }
+.tk:not([data-side]) .tk-on { left: auto; right: var(--e); top: var(--head-y); width: 104px; height: var(--b); }
 .tk-of { left: var(--x); width: var(--w); top: var(--head-y); display: grid; justify-items: start; gap: 4px; }
-.tk-of h2 { margin: 0; font-size: var(--fs-19); line-height: 40px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tk-of h2 { margin: 0; font-size: var(--fs-20); line-height: 48px; font-weight: 500; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .tk-of > span { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-4); }
 .tk-of .who { width: 20px; height: 20px; border-radius: var(--r-full); display: grid; place-items: center; font-size: var(--fs-1); font-style: normal; color: #fff; }
 .tk-of p { font-size: var(--fs-9); line-height: 26px; text-wrap: pretty; }

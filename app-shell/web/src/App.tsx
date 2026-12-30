@@ -17,6 +17,7 @@ import { standalone, usePosture, useViewportHeal } from './viewport.js';
 import { across, inTalk, keyDoes, stageOf, writing } from './posture.js';
 import { isLight, isSolid, paintTop, tintsTop } from './top.js';
 import { talkFor, WORDS, stepOr } from './who.js';
+import { PinWay } from './PinWay.js';
 import { ShareSheet } from './ShareSheet.js';
 import { FRONT_MS, pictured, SPLASH_MS, splash } from './splash.js';
 import type { Opening } from './opening/open.js';
@@ -75,7 +76,7 @@ import { AskBar, KEPT_MS, Pins, type Flip } from './AskLine.js';
 import { askMiss, TalkOver, type Went } from './Talk.js';
 import { KeepSheet } from './KeepSheet.js';
 import { KeepIt, useGuest, useDoor, VisitDoor } from './Guest.js';
-import { DOOR, lineKept, keepLine } from './guest.js';
+import { DOOR, heartsKept, keepHearts, lineKept, keepLine } from './guest.js';
 import { lookHad } from './firstlook.js';
 import { draftOf, forgetDrafts, keepDraft } from './draft.js';
 import { forgetGiven, givenOf, keepGiven } from './given.js';
@@ -956,7 +957,8 @@ export function App(): JSX.Element {
     return () => clearTimeout(t);
   }, [page?.id]);
   // Opened to be put on the Home Screen: the rest is the browser's own menu, which no page may open.
-  const toHome = (p: PageInfo): void => notify({ title: 'Add to Home Screen', line: 'In your browser’s Share menu', color: p.color, cover: p.cover, ms: 8000 });
+  const [pinning, setPinning] = useState<{ id: string; from: DOMRect | null } | null>(null);
+  const toHome = (p: PageInfo, from: DOMRect | null = null): void => { setMore(false); setFocused((f) => (f?.view === 'seat' ? { ...f, view: 'full' } : f)); setPinning({ id: p.id, from }); };
   useEffect(() => { if (focused && page && pinAsked(page.id)) toHome(page); }, [focused !== null, page?.id]);
   // Their own page in full as long is an opening of theirs, which is no view (src/page/views.ts opened).
   const ownOn = focused && !closed && page && mine.some((p) => p.id === page.id && !p.kept) ? page.id : null;
@@ -1026,14 +1028,14 @@ export function App(): JSX.Element {
   const talkOver = (speak = false): void => { hear.current = speak; setOver(true); setCurtain('open'); };
   /** The talk over the work on stage (Talk.tsx), and the AI they chose for it: it takes the keys at once (iOS gives them to the press itself). `words`: said before, to be said again. */
   const sayingNow = useRef(false);
-  const [saying, setSaying] = useState<{ /** When it was opened. */ at: number; to: string | null; /** Opened on what was said. */ room?: boolean; words?: string; /** Opened to speak. */ speak?: boolean; /** By a finger still down, from this height. */ held?: number | undefined; /** Opened to put another work with it. */ bring?: boolean } | null>(null);
+  const [saying, setSaying] = useState<{ /** When it was opened. */ at: number; to: string | null; /** Opened on what was said. */ room?: boolean; words?: string; /** Opened to speak. */ speak?: boolean; /** By a finger still down, from this height. */ held?: number | undefined; /** Opened to put another work with it. */ bring?: boolean; /** Come to by Back from a work a link brought (Talk.tsx). */ card?: boolean } | null>(null);
   /** A page's tiffin.ask() (PageAsk.tsx): the exact words it asks the person to send, and where its answer goes. One at a time. */
   const [pageAsk, setPageAsk] = useState<(PageAskRequest & { words: string; label?: string | undefined; at: number; /** The AI it showed first, or the person chose. */ to_ai?: string; /** That one, as tiffin refused it. */ refused?: string | undefined; sending?: boolean; error?: string | null }) | null>(null), pageAskRef = useRef(pageAsk); pageAskRef.current = pageAsk;
   const gates = useRef(new Map<string, Gate>());
   /** What was on the stage, the last first: what one thinks of is most often among them. */
   const seenLast = useRef<string[]>((localStorage.getItem(SEEN_LAST) ?? '').split(',').filter(Boolean));
   const askOver = (to: string | null = null, words?: string, speak = false, bring = false, held?: number): void => { const room = !words && !speak && !bring && !to && goesOn; flushSync(() => { setNotes([]); setOver(false); setCurtain('closed'); setAround(null); setSaying({ at: Date.now(), to, speak, bring, held, room, ...(words ? { words } : {}) }); }); };
-  const unsay = useCallback(() => setSaying(null), []);
+  const unsay = useCallback(() => setSaying(null), []), leaveCard = useCallback(() => { setSaying(null); outOfFocus(); }, []);
   useEffect(() => { if (focus && page?.id.startsWith('pg_') && !page.journal) localStorage.setItem(SEEN_LAST, (seenLast.current = [page.id, ...seenLast.current.filter((x) => x !== page.id)].slice(0, 9)).join()); }, [focus && page?.id]);
   /*
    * What is said to the page on stage (CONTEXT.md Ask), wherever Hermes is not at hand to be spoken to itself: kept by tiffin, taken by
@@ -1313,6 +1315,13 @@ export function App(): JSX.Element {
   // The line goes with the work it is over.
   // Opened by its link, the work has the screen and every touch: what of the app stands over it waits for their hand to rest (Guest.tsx).
   const doorIs = useDoor(Boolean(visitor.may && focus && askPage && !askPage.draft && askPage.id === sharedPage), visitor.said, Boolean(saying));
+  /** Back from a work a link brought them: first it is a card, with what others said and the line under its name; Back from that leaves. */
+  const leaves = useRef(() => false as boolean); leaves.current = () => {
+    if (!visitor.talk || visitor.ask || saying || !focus || framed || !page || page.draft || page.id !== sharedPage) { if (saying?.card) setSaying(null); outOfFocus(); return false; }
+    setPausedOn(null); setSaying({ at: Date.now(), to: null, card: true }); return true;
+  };
+  // What they said me too to with no account is said as theirs once they have one.
+  useEffect(() => { if (!me?.person) return; const l = heartsKept(localStorage); if (!l.length) return; keepHearts(localStorage, []); for (const id of l) void api.voteComment(id, 'up').catch(() => undefined); }, [Boolean(me?.person)]);
   const mute = !askPage || withHermes || Boolean(asks && asksOf === askPage.id && !asks.may && !visitor.may); useEffect(() => { if (saying && mute) setSaying(null); }, [saying, mute]);
   useEffect(() => { if (talking && !mayTalk && (withHermes || asks || !askPage)) setCurtain('closed'); }, [talking, mayTalk]);
   useEffect(() => { if (talking) return backCloses(() => setCurtain('closed')); }, [talking]);
@@ -1426,13 +1435,13 @@ export function App(): JSX.Element {
         e.stopImmediatePropagation();
         if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it opens the menu, as in a game (owner 12-23).
-        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (outNow.current || handed.current) outOfFocus(); else if (!e.repeat) pauseNow.current();
+        if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (outNow.current || handed.current) leaves.current(); else if (!e.repeat) pauseNow.current();
       }
     };
     addEventListener('keydown', esc, true);
-    const undo = backCloses(outOfFocus);
+    const undo = backCloses(() => { leaves.current(); });
     return () => { removeEventListener('keydown', esc, true); undo(); };
-  }, [focus]);
+  }, [focus, Boolean(saying?.card)]);
   // The reel is a layer over the grid: Escape, the system's back and ✕ lead out of it, one at a time after what lies over it.
   handed.current = reeling && !withHermes;
   const reelBack = Boolean(reeling && !focus && railUp && page);
@@ -1538,7 +1547,7 @@ export function App(): JSX.Element {
     const how = pin(p.id, addressOf(p.id, 'page', ownOf(p) ? null : p.key ?? (p.id === sharedPage ? sharedKey : null)));
     // Kept whole by the browser and come back to, this document is where a back landed: the sheet over it closes as for any back (opener.ts).
     if (how === 'opened') return addEventListener('pageshow', () => dispatchEvent(new PopStateEvent('popstate', { state: history.state })), { once: true });
-    setSharing(null); if (how === 'here') toHome(p);
+    const card = document.querySelector('.share-card i')?.getBoundingClientRect() ?? null; setSharing(null); if (how === 'here') toHome(p, card);
   };
   /** It went: the button they shared it from says so for a moment, and a link that plays it as it was before says that. */
   const wentOut = (p: PageInfo, how: string): void => {
@@ -1920,7 +1929,7 @@ export function App(): JSX.Element {
   /** The earlier version that stands on a work's screen, and what was said for it. */
   const older = framed && standing !== null ? theLine?.nodes.find((n) => n.page_id === beheld?.id && n.version === standing) : undefined, saidOf = older ? older.words ?? older.changed ?? undefined : beheld?.subtitle;
   const reelIs = { lie, onFace: (id: string, b: boolean) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b))), turn: pageTurn, playing: focused && !focused.view ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: (id: string, at?: Tap): void => { if (framed) playView(); else tapped(id, at); }, onOpen: (id: string): void => { if (framed) playView(); else setFocused({ line: row ? reelMags.map(workOf) : 'lounge', id }); } };
-  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
+  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-pinning={pinning && page?.id === pinning.id ? '' : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     {/* The work's own picture, spread far out of focus behind its screen. */}
     {framed && !side && beheld?.cover && <Wash picture={beheld.cover} light={document.documentElement.dataset['look'] === 'light'} />}
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed' || aboutLounge} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
@@ -2009,7 +2018,7 @@ export function App(): JSX.Element {
         onMore={() => setMore(true)} arrive={tap} />}
       {focus && page && !closed && !paused && <PhoneLit key={page.id} on={phone.on} no={phone.no} onAgain={(of) => turner.current?.phone.again(of)} onStop={(of) => turner.current?.phone.stop(of)} />}
       {/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, the hand in the corner of the foot and Pause beside it. */}
-      <button className="focus-exit held tap" type="button" aria-label="Back" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => { if (lie) return standUp(); if (focus) { outOfFocus(); if (viewing) return; } if (reeling) leaveReel(); }}><i><Back /></i></button>
+      <button className="focus-exit held tap" type="button" aria-label="Back" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => { if (lie) return standUp(); if (focus) { if (leaves.current() || viewing) return; } if (reeling) leaveReel(); }}><i><Back /></i></button>
       {rowed && !framed && !paused && onScreen && !closed && <><i className="focus-dock" aria-hidden="true" />{ends && <i className="focus-dock" data-far="" aria-hidden="true" />}{/* Its place in the row is kept while it is not known whether the work may be changed, and where it may not. */}{!saysHere && me?.person && !withHermes && !doorIs && !page?.draft && <i className="focus-none" aria-hidden="true"><Pen /></i>}</>}
       {showing && !framed && !paused && <button className="focus-turn held tap" type="button" aria-label="Turn" aria-pressed={flat} data-on="" onClick={() => setFlat((f) => !f)}><i><Wide /></i></button>}
       <button className="focus-pause held tap" type="button" aria-label="Pause" data-on={(focus || reeling) && onScreen && !closed ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={pause}><i><Halt /></i></button>
@@ -2048,7 +2057,7 @@ export function App(): JSX.Element {
         onOpen={(p) => { setCurtain('closed'); setFresh((f) => f + 1); setFocused({ line: [p], id: p.id }); }} /></Suspense> } } : told.list.length ? { ...steps, home: { ...steps.home!, body: <><AskList list={told.list} ais={theirs} onOpen={(a) => void openAsk(a)} />{steps.home!.body}</> } } : steps} turns={over && page ? OVER : turns} over={over && page ? page.title : undefined} onState={setCurtain} onAnswer={answer} onBack={back} onBottom={setBottom} />
     {noneIn && <OneAgent onBack={() => { wasOut.current = false; setBringing(false); }} />}
     {saying && askPage && !mute && <TalkOver key={saying.at} mates={mates} onConnect={() => { unsay(); connectAi(); }} page={askPage.id} title={titleParts(askPage.title).name} color={askPage.color} cover={askPage.cover} own={ownPage} full={!framed} on={visitor.talk ? { may: true, mine: visitor.ask ? [visitor.ask] : [], beside: [], shown: [] } : asks} guest={visitor.talk} ais={ais ?? []} to={aiNow} words={saying.words} hears={hears} speak={saying.speak} held={saying.held} room={saying.room} onMiss={(why) => notify({ title: missSaid(why) })} onWhere={(title) => notify({ title })} pageKey={askKey} seen={me?.person ? seenLast.current.filter((x) => x !== askPage.id) : null} bring={saying.bring}
-      onTo={(to) => setSaying((s) => s && { ...s, to })} onSay={sayTo} onMore={sayMore} onStop={(a) => visitor.ask ? visitor.stop() : void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })} onGive={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} onCopied={copied} onRefused={(why) => notify({ title: askMiss(why, null) })} onPlay={() => { unsay(); if (framed) playFramed(); }} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} onClose={unsay} />}
+      onTo={(to) => setSaying((s) => s && { ...s, to })} onSay={sayTo} onMore={sayMore} onStop={(a) => visitor.ask ? visitor.stop() : void api.stopAsk(a.id).then(() => { told.again(); return asksAgain(); })} onGive={async (a, to) => went(await api.askTo(a.id, to), to)} onPutAway={(app) => void api.putNotice(askPage.id, app).then(asksAgain)} onCopied={copied} onRefused={(why) => notify({ title: askMiss(why, null) })} onPlay={() => { unsay(); if (framed) playFramed(); }} {...(unkept ? { onUndo: () => { setSaying(null); void undo(unkept, false); } } : {})} card={saying.card} onClose={saying.card ? leaveCard : unsay} />}
     {visitor.cloth}
     {said && page && <Comments under={framed && !side} page={page} me={asMe} onClose={() => unsaid.current()} onCount={(n) => countNow(page.id, n)} onNeedSignIn={() => { setSaid(false); if (!reach('comments', page)) begin('hello'); }} />}
     {beside && about && <Comments key={`said ${about.id}`} docked write={column === 'write'} page={about} me={asMe} onClose={() => setColumn(false)} onCount={(n) => countNow(about.id, n)} onNeedSignIn={() => { if (!reach('comments', about)) begin('hello'); }} />}
@@ -2087,6 +2096,7 @@ export function App(): JSX.Element {
     {phone.ask && page && <PhoneAsk key={`${page.id} ${phone.ask}`} of={phone.ask} as={page} onAnswer={(yes) => turner.current?.phone.answer(phone.ask!, yes)} onPass={() => turner.current?.phone.pass(phone.ask!)} onWhere={(title) => notify({ title })} />}
     {pageAsk && !signing && <PageAsk key={pageAsk.at} words={pageAsk.words} label={pageAsk.label} status={pageAskStatus} ai={pageAskTo.to} gone={pageAskTo.gone} others={pageAskTo.others} sending={Boolean(pageAsk.sending)} error={pageAsk.error} onSend={() => void sendPageAsk()} onCancel={() => cancelPageAsk()} onConnect={() => { cancelPageAsk('NO_AI'); connectAi(); }}
       onSignIn={() => { keepPageAsk(pageAsk); if (!reach('ask', askPage ?? undefined)) begin('hello'); }} onTo={(name) => setPageAsk({ ...pageAsk, to_ai: name, refused: undefined, error: null })} />}
+    {pinning && page?.id === pinning.id && <PinWay key={pinning.id} title={page.title} color={page.color} cover={page.cover ?? null} from={pinning.from} onClose={() => setPinning(null)} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
     <News list={backs} calls={calls} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />

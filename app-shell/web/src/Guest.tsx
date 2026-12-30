@@ -5,7 +5,7 @@ import { Ai, groundFrom, Who } from './Beside.js';
 import { Over } from './Came.js';
 import { lookOf, type Look } from './firstlook.js';
 import { copySoon } from './copy-soon.js';
-import { asAsk, cameTo, DOOR, doorOn, keepLine, LATE_MS, lineFor, lineKept, LOOKS_MS, madeHere, othersOf, shut, stood, underWay, type Carried, type CarriedLine, type DoorAt, type Other } from './guest.js';
+import { asAsk, cameTo, DOOR, doorOn, heartsKept, keepHearts, keepLine, LATE_MS, lineFor, lineKept, LOOKS_MS, madeHere, othersOf, shut, stood, underWay, type Carried, type CarriedLine, type DoorAt, type Other } from './guest.js';
 import { Heart, Lock, Pen, Person } from './icons.js';
 import { OnCloth, type Line } from './PasteAgent.js';
 import type { Ground } from './sidework.js';
@@ -20,7 +20,10 @@ export interface GuestTalk { /** What others said they would change. */ others: 
 /** What they said, with a face that is nobody's yet; a press on it changes it. */
 export const Said = ({ words, onEdit }: { words: string; onEdit: () => void }): JSX.Element => <div className="tk-said"><i className="who" aria-hidden="true"><Person /></i><button type="button" dir="auto" aria-label={`Change your words: ${words}`} onClick={onEdit}><span>{words}</span></button><i className="tk-lock" role="img" aria-label="Only you see it"><Lock /></i></div>;
 /** What others would change: who, the words, and how many said me too. */
-export const Others = ({ of }: { of: readonly Other[] }): JSX.Element => <>{of.map((c) => <div key={c.id} className="tk-said"><Who name={c.name} picture={c.picture} /><p dir="auto"><span>{c.text}</span></p>{c.likes > 0 && <em aria-label={`${c.likes} said me too`}><Heart size={24} />{c.likes}</em>}</div>)}</>;
+export function Others({ of }: { of: readonly Other[] }): JSX.Element {
+  const [mine, setMine] = useState(() => heartsKept(localStorage)), press = (id: string): void => { const l = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id]; keepHearts(localStorage, l); setMine(l); };
+  return <>{of.map((c) => { const on = mine.includes(c.id), n = c.likes + Number(on); return <div key={c.id} className="tk-said"><Who name={c.name} picture={c.picture} /><p dir="auto"><span>{c.text}</span></p><button type="button" className="tk-too tap" aria-label={`Me too, ${n}`} aria-pressed={on} onClick={() => press(c.id)}><Heart on={on} size={24} />{n > 0 && n}</button></div>; })}</>;
+}
 /** The way to all of that, by the faces of who has said something. */
 export const VisitDoor = ({ said, others, onPress }: { said: boolean; others: readonly Other[]; onPress: () => void }): JSX.Element => {
   const faces = [...(said ? [<i key="own" className="who" aria-hidden="true"><Person /></i>] : []), ...others.map((c) => <Who key={c.id} name={c.name} picture={c.picture} />)].slice(0, 2);

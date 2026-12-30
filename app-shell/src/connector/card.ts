@@ -13,7 +13,9 @@ import { ARM_MS, FIRST_MS, RING, TEN, WORDS } from '../../web/src/stands.js';
 import { changeOf, nextOf, shownOf } from '../page/next.js';
 import { allowRemix } from '../page/remix.js';
 import { idsOf, madeFrom } from '../page/copy.js';
-import { standsOn, type OpenSource } from '../page/terms.js';
+import type { Build } from '../page/build.js';
+import { shownTerms, standsOn, type OpenSource } from '../page/terms.js';
+import { timeOf } from '../../web/src/took.js';
 
 /*
  * A private page opened in the chat that made it (owner 12-18: "the agent's private tiffin opens and runs from the
@@ -98,7 +100,7 @@ html[data-mode=fullscreen]:not([data-tell]) #under{display:none}
 .ch{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .name{min-width:0;font-size:16px;line-height:22px;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .nums{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}
-.nums svg{width:15px;height:15px}.nums svg:nth-of-type(2){margin-left:6px;width:17px;height:17px}
+.nums svg{width:15px;height:15px}.nums .long{display:inline-flex;align-items:center;gap:4px}.nums>svg~.long{margin-left:6px}.nums svg:nth-of-type(2){margin-left:6px;width:17px;height:17px}
 .chg{display:flex;align-items:center;gap:12px;min-height:28px}
 .face{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:13px;line-height:1;font-weight:500;color:#fff;background:#161614;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
 .face svg{width:58%;height:58%}.face[data-letter]{background:#5b5b62}
@@ -329,10 +331,11 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     var s = document.getElementById('sound'); if (s) s.remove(); s = soundButton(); if (s) { s.className = 'on-glass'; playB.after(s); }
     under.hidden = false;
     var c = page && page.counts;
-    part(head, [title, c && [c.likes, c.comments], roomy()], function () {
+    part(head, [title, c && [c.likes, c.comments], page && page.took, roomy()], function () {
       var n = el('span', 'nums');
       if (c && c.likes) n.append(mark('M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.700C19.500 15.400 12 20 12 20z'), many(c.likes));
       if (c && c.comments) n.append(mark('M5.500 5h13a1.500 1.500 0 0 1 1.500 1.500v9a1.500 1.500 0 0 1-1.500 1.500H11l-4.500 3.500V17h-1A1.500 1.500 0 0 1 4 15.500v-9A1.500 1.500 0 0 1 5.500 5z'), many(c.comments));
+      if (page && page.took) { var t = el('span', 'long'); t.append(mark('M6.5 4h11M6.5 20h11M8 4v3.5c0 2 4 3 4 4.5s-4 2.5-4 4.5V20M16 4v3.5c0 2-4 3-4 4.5s4 2.5 4 4.5V20'), page.took); n.append(t); }
       head.replaceChildren(el('span', 'name', title), n);
     });
     if (page) footDraw();
@@ -567,7 +570,7 @@ export interface Door extends Stands { spins?: boolean; /** What stands at its f
 export interface Counts { likes: number; comments: number; views: number; spin_offs: number; spun: number; at: Record<number, number> }
 /** What the person can press on the card here, by the words they read: Everyone (applies the change that waits), Change (say what to change), Spin-off (whether others may make one), and where it stands to the Lounge. */
 export interface Controls { /** The name of the change that waits for their word: Everyone applies it publicly. */ show_everyone?: string; /** The foot's Change it is here: say what to change to an AI. */ change?: true; /** Whether others may make spin-offs of it; absent where it neither is in the Lounge nor on its way. */ spin_off?: boolean; /** Where it stands to the Lounge: in it, waiting for its check, going by itself, held on its way, or not going. */ to_the_lounge?: 'in' | 'rest' | 'waits' | 'goes' | 'asks' | 'out' }
-export interface Opened extends Door { title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its picture as it stands. */ picture?: string; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
+export interface Opened extends Door { /** What it took to make, as its maker says it (src/page/build.ts), and how long of it, as it is read. */ build_meta?: Build; took?: string; title: string; url: string; html: string; data: unknown; mine: Record<string, unknown>; /** What this is, to be given back as `have`. */ stamp: string; version?: number; /** What was changed last, in the words it came with. */ said?: string; /** The line it stands in, where there is more to it than this. */ line?: Line; /** Its picture as it stands. */ picture?: string; /** Its counts, as the Lounge shows them; all the spin-offs, past the ones its line lists (`line.more`). */ counts?: Counts; /** The open source it stands on (opensource.ts), where it has any. */ open_source?: OpenSource[]; /** What the person can press here. */ controls?: Controls }
 const sha = async (t: string): Promise<string> => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
 /** A page's counts, read beside the card's own; never one of the page's own views, as in the app (views.ts). */
 const countsOf = async (env: { DB: D1Database; R2: R2Bucket }, id: string, person: string, place: string): Promise<Counts> => {
@@ -613,10 +616,10 @@ export async function openPage(env: { DB: D1Database; R2: R2Bucket } & LinkEnv, 
   if (!played) return null;
   const stamp = `${await sha(played.html.replaceAll(at, ''))}.${is}`;
   if (had && !next && of && !/^\d+$/.test(of) && stamp.startsWith(had + '.')) return { same: stamp, ...door, ...(await n()) };
-  const [line, mine, last, counts, sources] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
+  const [line, mine, last, counts, sources, build] = await Promise.all([chatLine(env, row.id, person, origin, place), mineOf(env.DB, row.id, person), next
     ? changeOf<{ title: string; message: string | null }>(env.R2, row.id, next).then((c) => c && { ...c, version: null })
-    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env, row.id, person, place), standsOn(env, row.id, next).then((l) => l ?? [])]);
-  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...(await pictureAt(env, row, last?.version ?? null, origin)), counts, ...(sources.length ? { open_source: sources } : {}), controls: controlsOf(foot, spins, stands), ...door };
+    : env.DB.prepare('SELECT version, title, message FROM page_versions WHERE page_id = ? ORDER BY version DESC LIMIT 1').bind(row.id).first<{ version: number; title: string; message: string | null }>(), countsOf(env, row.id, person, place), standsOn(env, row.id, next).then((l) => l ?? []), shownTerms(env.DB, row.id).then((t) => t.build)]);
+  return { title: last?.title ?? row.title, url: `${origin}/?p=${row.id}`, html: withFloorCsp(away(played.html, at), origin, row.id), data: played.data, mine, stamp, ...(last?.version ? { version: last.version } : {}), ...(last?.message ? { said: last.message } : {}), ...(line ? { line } : {}), ...(await pictureAt(env, row, last?.version ?? null, origin)), counts, ...(sources.length ? { open_source: sources } : {}), ...(build ? { build_meta: build, ...(build.active_time_min === undefined ? {} : { took: timeOf(build.active_time_min) }) } : {}), controls: controlsOf(foot, spins, stands), ...door };
 }
 
 /** page_action: what its maker did on the page in the card, kept for them as the app keeps it. */

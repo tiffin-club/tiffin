@@ -110,7 +110,7 @@ export const STAGE = `  var loud = false, sounds = false, rang = null, counted =
     if (over) closeLine();
     if (again && page.id !== of) sayOut();
     if (rang !== of) { sound(false); sounds = false; rang = of; }
-    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot, picture: p.picture, counts: p.counts, keep: p.keep, draft: p.draft };
+    page = { id: of, title: p.title, url: p.url, version: p.version, said: p.said, line: p.line, data: p.data, mine: p.mine || {}, stamp: p.stamp || '', html: p.html, foot: p.foot, picture: p.picture, counts: p.counts, took: p.took, keep: p.keep, draft: p.draft };
     mount(p.html); shown(again); footNow(p.foot);
   }
   function mount(html) {
