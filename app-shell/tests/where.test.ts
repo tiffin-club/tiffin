@@ -33,7 +33,7 @@ describe('what the button says and does', () => {
     expect([{ st: 'in' }, { st: 'held' }].map((s) => told(s as Stand))).toEqual([false, false]);
   });
   it('stands under the first work as a line of small words, a whole tap high and with nothing filled behind it', () => {
-    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), rule = /^\.pile-where \.whr \{([^}]*)\}/m.exec(css)?.[1] ?? '';
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), rule = /^:is\(\.pile-where, \.maker\) \.whr \{([^}]*)\}/m.exec(css)?.[1] ?? '';
     expect(rule).toMatch(/height: 44px;/); expect(rule).toMatch(/font-size: var\(--fs-2\);/); expect(rule).not.toMatch(/background/);
   });
   it('a change that waits is told as a new version, never as if the work itself were hidden', () => {

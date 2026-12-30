@@ -234,6 +234,9 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   what is seen; where only its picture is still late, the one that stands there goes into the card in .56 s and waits in it (next).
   Less motion: one stands still, then fades. A reload in the same window shows it only where the wait passes .4 s; a
   machine that draws without its graphics, never.
+- **A maker's page is never empty** (`Maker.tsx`): from the first frame it shows the name, the face and the works this device already
+  knows of them by the work it was opened from, and the server's answer fills it in. An answer that does not come is asked for again, 1 s to 15 s
+  apart. On their own page a person also has their works that are not in the Lounge, each with its switch (`Where.tsx`).
 - **A card whose picture is late** (`late.ts`, `opening/waits.ts`): in the Lounge, in Mine and on a maker's page, .3 s after it is seen, one of
   the objets stands small in it, on a plain wall under what lies on the card. It does what it is for, and again every 5 s; four
   move at a time. The picture comes in its place and opens over the card in .46 s. It takes no press, and Play plays all the

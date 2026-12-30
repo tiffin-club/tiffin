@@ -27,7 +27,8 @@ export interface Maker { name: string; picture: string; pages: { id: string; tit
 export const PINS = 3;
 
 export async function makerOf(db: D1Database, pageId: string, place = '', since = 0, viewer: string | null = null): Promise<Maker | null> {
-  const who = { made_by: await madeByOf(db, pageId) };
+  // Its own maker opens it from any work of theirs, one that is in no Lounge as well; of such a one nobody else is told who made it.
+  const who = { made_by: await madeByOf(db, pageId) ?? (viewer ? (await db.prepare('SELECT made_by FROM pages WHERE id = ? AND made_by = ? AND deleted_at IS NULL').bind(pageId, viewer).first<{ made_by: string }>())?.made_by ?? null : null) };
   if (!who.made_by) return null;
   const person = await db.prepare(`SELECT ${shownName('a')} AS name, ${shownPicture('a')} AS picture FROM people a WHERE a.id = ?`).bind(who.made_by).first<{ name: string; picture: string }>();
   if (!person?.name) return null;

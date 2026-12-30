@@ -149,9 +149,12 @@ export const api = {
   /** What stands on one open source project in the Lounge. */
   drawer: async (): Promise<Drawer> => { const r = await fetch('/api/drawer', { credentials: 'same-origin' }); if (!r.ok) throw new Error('drawer ' + r.status); return r.json() as Promise<Drawer>; },
   built: async (url: string): Promise<Built | null> => { const r = await fetch(`/api/built?url=${encodeURIComponent(url)}`, { credentials: 'same-origin' }).catch(() => null); return r?.ok ? ((await r.json()) as Built) : null; },
+  /** The page of a work's maker; null where the server has none for whoever asks. A word that did not come through is no such answer, and is thrown. */
   maker: async (page: string): Promise<Maker | null> => {
-    const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' }).catch(() => null);
-    return r?.ok ? ((await r.json()) as Maker) : null;
+    const r = await fetch(`/api/maker?page=${encodeURIComponent(page)}`, { credentials: 'same-origin' });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error('maker ' + r.status);
+    return (await r.json()) as Maker;
   },
   /** A page of the person's own that no feed brought (an address naming an older one): where it belongs, or null. */
   /** Whether the person made this page, and how it was made: the server answers its owner alone (403 to anyone else). */
