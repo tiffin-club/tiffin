@@ -2566,7 +2566,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .app:not([data-view], [data-flat]) .reel .slot:not(:has(> .deck)), .app[data-focus]:not([data-view], [data-flat], [data-back]) .player-stage { left: calc(50% - 40dvh); right: calc(50% - 40dvh); }
   .app:not([data-view], [data-flat], [data-back]) .wings { display: block; }
   .app[data-focus]:not([data-view], [data-flat], [data-back]) .work .card-live[data-focus] { left: calc(var(--w) / 2 - 40dvh - var(--x, 0px)); width: 80dvh; }
-  .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .strip .work-say, .app:not([data-view], [data-flat]):is([data-reel], [data-focus]) .face[data-face='profile'] > * { opacity: 0; pointer-events: none; }
+  .app:not([data-view]):is([data-reel], [data-focus]) .strip .work:not(:has(.card-live[data-focus])), .app:not([data-view]):is([data-reel], [data-focus]) .strip .work-say, .app:not([data-view]):is([data-reel], [data-focus]) .face[data-face='profile'] > * { opacity: 0; pointer-events: none; }
   .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-sound, .focus-turn, .focus-pause, .focus-hand:not([aria-pressed='true'])) i { color: #fff !important; }
   /* Their marks are white here whatever is behind them: over a pale work or its pale sides the glass is dark enough for that. */
   :root:is([data-light-page], [data-light-foot]) .app:not([data-view], [data-flat], [data-back]) :is(.focus-exit, .focus-more, .focus-sound, .focus-turn, .focus-pause, .focus-hand) { --glass-fill: rgb(34 34 36 / .68); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
