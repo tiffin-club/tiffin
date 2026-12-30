@@ -9,6 +9,7 @@ import { backCloses } from './opener.js';
 import { pressed } from './Strip.js';
 import { titleParts } from './titleparts.js';
 import { Named } from './Named.js';
+import { CameFrom, Grown } from './Grown.js';
 import { Paid } from './Paid.js';
 import { Where } from './Where.js';
 import type { Does, Stand } from './stands.js';
@@ -24,7 +25,7 @@ export function rowsOf<T>(rest: readonly T[]): T[][] { return Array.from({ lengt
  * It is never empty: who it is and what of theirs this device holds stand there at once, before the server answers and where it has no
  * page to give. On their own, their works that are not in the Lounge follow, each with the one switch that sends it (Where.tsx).
  */
-export function Maker({ page, from, who, mine, onOpen, onClose, signIn, known = [], hidden = false, wide, onPlay, onMenu, acts }: { /** One of their works. */ page: string; /** That work, where this device holds it, and the name and face it is shown with. */ from?: PageInfo; who?: { name: string; picture: string }; /** Their own page: what of theirs is not in the Lounge, where each stands, and what sends it. */ mine?: { works: PageInfo[]; stand: (p: PageInfo) => Stand; onWhere: (p: PageInfo, does: Does) => void }; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: what Follow does, on the way to signing in; none, and Follow is not shown. Signed in: null. */ signIn: (() => void) | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[]; /** A work opened from here stands over it. */ hidden?: boolean; /** There is room beside a work. */ wide: boolean; /** Plays one at once, filling the screen. */ onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** The marks and talk under each. */ acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
+export function Maker({ page, from, who, mine, onOpen, onClose, signIn, known = [], hidden = false, wide, onPlay, onMenu, onGrown, onLine, acts }: { /** One of their works. */ page: string; /** That work, where this device holds it, and the name and face it is shown with. */ from?: PageInfo; who?: { name: string; picture: string }; /** Their own page: what of theirs is not in the Lounge, where each stands, and what sends it. */ mine?: { works: PageInfo[]; stand: (p: PageInfo) => Stand; onWhere: (p: PageInfo, does: Does) => void }; onOpen: (pages: PageInfo[], id: string) => void; onClose: () => void; /** Signed out: what Follow does, on the way to signing in; none, and Follow is not shown. Signed in: null. */ signIn: (() => void) | null | undefined; /** The Lounge works this device holds: a tile's line and numbers come from them. */ known?: PageInfo[]; /** A work opened from here stands over it. */ hidden?: boolean; /** There is room beside a work. */ wide: boolean; /** Plays one at once, filling the screen. */ onPlay: (pages: PageInfo[], id: string) => void; /** More about one, on a phone. */ onMenu: (id: string) => void; /** A work of a branch is played; the whole line of one is opened. */ onGrown: (ids: string[], id: string) => void; onLine: (p: PageInfo) => void; /** The marks and talk under each. */ acts: { liked: (p: PageInfo) => boolean; onLike: (p: PageInfo) => void; comments: (p: PageInfo) => number; onComments: (p: PageInfo) => void } }): JSX.Element {
   const [m, setM] = useState<Made | null | undefined>(undefined);
   // What did not come through is asked for again, with what is known of them standing meanwhile. Sent to the Lounge from here, a work of theirs is asked for again too.
   const sent = mine?.works.length;
@@ -70,7 +71,11 @@ export function Maker({ page, from, who, mine, onOpen, onClose, signIn, known = 
     <button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen(line, p.id)}>{p.slides ? <DeckFace p={p} s={p.slides} /> : p.loop && <Loop src={p.loop} />}</button>
     {m?.own ? <button className="maker-pin tap" type="button" role="switch" aria-checked={Boolean(p.pinned)} aria-label={`Pin ${p.title}`} onClick={() => pin(p.id, !p.pinned)}><span><Pin on={Boolean(p.pinned)} /></span></button>
       : p.pinned && <span className="maker-pin" aria-label="Pinned"><span><Pin on /></span></span>}</>;
-  const slot = (p: (typeof line)[number]): JSX.Element => <div key={p.id} className="slot">{card(p)}{words(p)}
+  // What it came of over the work, and what grew of it under, as the Lounge draws it (Grown.tsx).
+  const branchOf = (id: string) => m?.pages.find((x) => x.id === id)?.branch ?? by.get(id)?.branch;
+  const came = (p: (typeof line)[number]): JSX.Element | null => { const f = branchOf(p.id)?.from; return f ? <CameFrom from={f} onPlay={onGrown} /> : null; };
+  const grew = (p: (typeof line)[number]): JSX.Element | null => { const b = branchOf(p.id); return b?.kids.length ? <Grown of={p.title} branch={b} still={hidden} onPlay={onGrown} onAll={() => onLine(p)} /> : null; };
+  const slot = (p: (typeof line)[number]): JSX.Element => <div key={p.id} className="slot">{came(p)}{card(p)}{words(p)}{grew(p)}
     {!wide && <button className="maker-more tap" type="button" aria-label={`About ${p.title}`} aria-haspopup="dialog" onClick={() => onMenu(p.id)}><LeadMore /></button>}</div>;
   const keeps = held.map((p) => <div key={p.id} className="slot" data-held=""><button className="card tap" type="button" data-page={p.id} aria-label={p.title} style={cardLook(p)} onClick={() => onOpen([p], p.id)}>{p.slides && <DeckFace p={p} s={p.slides} />}</button>
     <span className="card-name"><Named t={titleParts(p.title).name} /></span><Where stand={mine!.stand(p)} onDo={(does) => mine!.onWhere(p, does)} /></div>);
@@ -87,10 +92,11 @@ export function Maker({ page, from, who, mine, onOpen, onClose, signIn, known = 
     {back}
     {wide && lead ? <div className="maker-mag">
       <div className="maker-row" data-n={second ? 'lead' : 'alone'}>
-        <div className="maker-side"><header className="maker-head">{whose}</header><div className="maker-lead" data-long={[...titleParts(lead.title).name].length > 14 ? '' : undefined}>{words(lead)}</div></div>
+        <div className="maker-side"><header className="maker-head">{whose}</header><div className="maker-lead" data-long={[...titleParts(lead.title).name].length > 14 ? '' : undefined}>{words(lead)}{came(lead)}</div></div>
         <div className="slot" data-lead="">{card(lead)}<button className="lead-play" type="button" ref={pressed} aria-label={`Play ${lead.title}`} onClick={() => onPlay(line, lead.id)}><LeadPlay />Play</button></div>
         {second && slot(second)}
       </div>
+      {grew(lead)}
       {rowsOf(rest.slice(second ? 1 : 0)).map((r, i) => <div key={r[0]!.id} className="maker-row" data-n={i ? 4 : r.length}>{r.map(slot)}</div>)}
       {rowsOf(keeps).map((r, i) => <div key={i} className="maker-row" data-n={4}>{r}</div>)}
     </div> : <><header className="maker-head">{whose}</header><div className="maker-works">{line.map(slot)}{keeps}</div></>}

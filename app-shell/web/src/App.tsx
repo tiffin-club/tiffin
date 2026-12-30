@@ -474,10 +474,10 @@ export function App(): JSX.Element {
     viewed.current = false; setRow(from); setRun(p && partsOf(tr).length > 1 ? { key, on: p.id, tr: tr! } : null); setFocused(null); setViewing(seen); setReel(key);
   };
   /** A work of a branch, played as a picture of the Lounge is: a push goes along the branch, then the Lounge. */
-  const playGrown = (ids: string[], id: string): void => {
+  const playGrown = (ids: string[], id: string): Promise<void> | void => {
     const first = ids.flatMap((x) => lounge.find((p) => p.id === x) ?? []);
     if (first.some((p) => p.id === id)) openReel(id, false, [...first, ...lounge.filter((p) => !first.includes(p))]);
-    else void fromTree(id, null, true);
+    else return fromTree(id, null, true);
   };
   /** A list's works in the order they stand on the screen, the one pressed among them. */
   const worksIn = (cards: string, p: PageInfo): PageInfo[] => {
@@ -1228,7 +1228,7 @@ export function App(): JSX.Element {
   /** The line is put away, and the work is as it is. */
   // The project somebody's page was gone to from is kept for as long as that page is up.
   useEffect(() => { if (!maker || isSource(maker)) setLibStood(null); }, [maker]);
-  useEffect(() => { if (makerUnder && reel === null && !focused) setMakerUnder(false); }, [makerUnder, reel, focused]);
+  useEffect(() => { if (makerUnder && reel === null && !focused && !trees.length) setMakerUnder(false); }, [makerUnder, reel, focused, trees.length]);
   useEffect(() => { if (!maker) setMakerUnder(false); }, [maker]);
   const lineStep = (n: LineNode): void => {
     // Their own page as everyone has it is an earlier one to them, while a change of it waits for their word.
@@ -1932,6 +1932,8 @@ export function App(): JSX.Element {
   const makerActs = {
     acts: { liked: (p: PageInfo) => marks.like.includes(p.id), onLike: (p: PageInfo) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p: PageInfo) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) },
     onMenu: (id: string) => { setPick({ id, shelf: 'lounge' }); setMore(true); }, onOpen: (line: PageInfo[], id: string) => ofMaker(line, id, true), onPlay: (line: PageInfo[], id: string) => ofMaker(line, id, false),
+    // The page steps under once what is pressed is there to stand over it: one that is asked for first takes a moment.
+    onGrown: (ids: string[], id: string) => { const then = playGrown(ids, id); if (then) void then.then(() => setMakerUnder(true)); else setMakerUnder(true); }, onLine: (p: PageInfo) => { lineUnder(p); setMakerUnder(true); },
   };
   /** Whose page it is, as far as this device knows by the work it was opened from; the person's own, with what of theirs is not in the Lounge. */
   const ofWhom = (id: string): { from?: PageInfo; who?: { name: string; picture: string }; mine?: { works: PageInfo[]; stand: (p: PageInfo) => Stand; onWhere: (p: PageInfo, does: Does) => void } } => {

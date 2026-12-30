@@ -143,7 +143,7 @@ export type Published = { tiffin: { id: string; name: string }; pages: number; e
 export interface Built { url: string; name: string; /** How many in all. */ works: number; makers: { /** One of theirs: their page is asked by it. */ page: string; name: string; picture: string; likes: number; comments: number; top: string[] }[]; pages: PageInfo[]; /** Nobody runs it here yet, and GitHub can be asked who does. */ asks?: true; stewards?: { name: string; picture: string; page?: string; /** What they say of it. */ words?: string; /** Whoever asks. */ me?: true }[] }
 
 /** A maker's public page (src/page/maker.ts): asked by one of their Lounge works. */
-export interface Maker { name: string; picture: string; pages: { id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
+export interface Maker { name: string; picture: string; pages: { branch?: Branch; id: string; title: string; color: string; cover?: string; /** Its moving cover, where it has one (src/page/loop.ts). */ loop?: string; pinned?: true }[]; views: number; remixes: number; /** The person asking is this maker: their pins are switches. */ own?: true; /** How many follow this maker, and whether the person asking does. */ followers: number; following?: true }
 
 export const api = {
   /** The person's own signals (src/marks/signals.ts): none when signed out or when the server could not be asked. */
