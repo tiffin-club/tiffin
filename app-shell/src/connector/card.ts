@@ -38,15 +38,16 @@ import { timeOf } from '../../web/src/took.js';
  */
 
 /** The card's address in each. A new look is a new address: apps keep a card they have read. */
-export const CARD_URI = 'ui://tiffin/page-v18.html';
-export const APP_URI = 'ui://tiffin/page-app-v18.html';
+export const CARD_URI = 'ui://tiffin/page-v19.html';
+export const APP_URI = 'ui://tiffin/page-app-v19.html';
 /** The addresses before them, still read: an app keeps the tool list that names one until it asks again. */
-const WAS = { card: ['ui://tiffin/page-v17.html', 'ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v17.html', 'ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
+const WAS = { card: ['ui://tiffin/page-v18.html', 'ui://tiffin/page-v17.html', 'ui://tiffin/page-v16.html', 'ui://tiffin/page-v15.html', 'ui://tiffin/page-v14.html', 'ui://tiffin/page-v13.html', 'ui://tiffin/page-v12.html', 'ui://tiffin/page-v11.html', 'ui://tiffin/page-v10.html', 'ui://tiffin/page-v9.html', 'ui://tiffin/page-v8.html', 'ui://tiffin/page-v7.html', 'ui://tiffin/page-v6.html', 'ui://tiffin/page-v5.html', 'ui://tiffin/page-v4.html', 'ui://tiffin/page-v3.html', 'ui://tiffin/page-v2.html', 'ui://tiffin/page-v1.html'], app: ['ui://tiffin/page-app-v18.html', 'ui://tiffin/page-app-v17.html', 'ui://tiffin/page-app-v16.html', 'ui://tiffin/page-app-v15.html', 'ui://tiffin/page-app-v14.html', 'ui://tiffin/page-app-v13.html', 'ui://tiffin/page-app-v12.html', 'ui://tiffin/page-app-v11.html', 'ui://tiffin/page-app-v10.html', 'ui://tiffin/page-app-v9.html', 'ui://tiffin/page-app-v8.html', 'ui://tiffin/page-app-v7.html', 'ui://tiffin/page-app-v6.html', 'ui://tiffin/page-app-v5.html', 'ui://tiffin/page-app-v4.html', 'ui://tiffin/page-app-v3.html', 'ui://tiffin/page-app-v2.html', 'ui://tiffin/page-app-v1.html'] };
 /** The MIME type an MCP Apps host requires for a UI resource (MCP Apps spec 2026-01-26). */
 export const APP_MIME = 'text/html;profile=mcp-app';
 
 /**
- * The card, one for both apps (picker.ts says why the handshake is made always): the work, and under it its name, what was said of it
+ * The card, one for both apps (picker.ts says why the handshake is made always): on its first line the work's name and the way to it in
+ * tiffin, there before the work has come and wherever an app folds a long message; then the work, and under it what was said of it
  * last, its versions held as a hand, and the line to say the next change on. At rest it stands as its picture, held behind it once it has
  * drawn, and one with none plays on there quietly; Play gives it into the person's hands, beside the chat where the app has room for that
  * and in its place where it has not, there in all the height the app gives with the line alone under it, at once either way, and Back
@@ -65,13 +66,18 @@ html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dar
 [hidden]{display:none!important}
 html,body{margin:0;height:var(--tall,1px);background:transparent;color:var(--ink);font:15px/23px Pretendard,-apple-system,system-ui,sans-serif;overflow:hidden}
 html[data-mode=fullscreen],html[data-mode=fullscreen] body,html[data-fill],html[data-fill] body{height:100%}
-body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);border-radius:24px;padding:0 var(--right,0px) 0 var(--left,0px)}
+body{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);border-radius:24px;padding:0 var(--right,0px) 0 var(--left,0px)}
 html[data-mode=fullscreen] body{border-radius:0;padding:0}
 button{font:inherit;color:inherit;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 svg{display:block;flex:none;width:24px;height:24px}
-#stage{position:relative;overflow:hidden;border-radius:24px 24px 0 0;background:#111112;color:#f2f2ef}
-html[data-mode=fullscreen] #stage{border-radius:0}html[data-fit='4'] #stage{border-radius:24px}
+/* The first line: the work's name, and the way to it in tiffin. Nothing of it lies on the work. In the person's hands the work has all the height, and the way stands on it. */
+#top{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 8px 8px 16px;border-radius:24px 24px 0 0;background:var(--floor)}
+html:is([data-in],[data-mode=fullscreen]) #top{display:none}
+#top #go{flex:none;display:flex;align-items:center;gap:4px;height:44px;padding:0 12px 0 16px;border-radius:22px;background:var(--ink);color:var(--floor);font-weight:500;white-space:nowrap;transition:transform .16s var(--ease),opacity .16s var(--ease)}#top #go svg{width:18px;height:18px}
+#top #go:active{transform:scale(.975)}@media(hover:hover){#top #go:hover{opacity:.86}}
+#stage{grid-row:2;position:relative;overflow:hidden;border-radius:var(--rt,0px) var(--rt,0px) var(--rb,0px) var(--rb,0px);background:#111112;color:#f2f2ef}#under{grid-row:3}
+html[data-in],html:has(#top[hidden]){--rt:24px}html:is([data-fit='4'],[data-over]),html:has(#under[hidden]){--rb:24px}html[data-mode=fullscreen] #stage{border-radius:0}
 #stage>:is(iframe,#still,#enter,#shut,.glass){position:absolute;inset:0;width:100%;height:100%;border:0;display:block}#stage>.line{position:absolute;inset:0;width:100%;height:100%}
 #stage iframe{opacity:0;transition:opacity .3s var(--ease)}
 #stage iframe.on{opacity:1}
@@ -85,21 +91,21 @@ html[data-mode=fullscreen] #stage{border-radius:0}html[data-fit='4'] #stage{bord
 .on-glass:active{transform:scale(.96)}
 #stage[data-lens] .on-glass{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .on-glass[data-dark]{color:#161614}
-#bar,#go,#back,#say{position:absolute;z-index:2}
+#bar,#stage>#go,#back,#say{position:absolute;z-index:2}
 #bar{left:14px;bottom:calc(14px + var(--b,0px));display:flex;gap:10px}
 html[data-mode=fullscreen]{--b:var(--bottom,0px)}
 #bar .what{width:104px}#bar .what svg{width:17px;height:17px}
 #bar .what[data-has]{width:52px}#bar .what[data-has] svg{width:24px;height:24px}#bar .what[data-has=play] svg{width:22px;height:22px}
-#go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
+#stage>#go{right:14px;bottom:calc(14px + var(--b,0px));width:min(140px,100% - 152px)}
 #back{left:calc(14px + var(--left,0px));top:calc(14px + var(--top,0px))}
-html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-in]):not([data-fit='4']):not([data-save]):not([data-kept]) #go,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
+html:not([data-in]) #sound,html:not([data-over]):not([data-in]) #back,html:not([data-fit='4']):not([data-held]) #say,html[data-in]:not([data-held]) #say{display:none}
 html[data-over] #back{z-index:3;color:#fff;background:rgba(20,20,22,.56)}html[data-over]:not([data-mode=fullscreen]) #under{display:none}html[data-over] #stage>:is(#bar,#go,#say,.glass){display:none}
 #under{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;border-radius:0 0 24px 24px;background:var(--floor);padding:16px 0 14px}
 html[data-mode=fullscreen]:not([data-tell]) #under{display:none}
 #under>:not(.hand){margin:0 16px}
-.ch{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ch{flex:1;min-width:0}
 .name{min-width:0;font-size:16px;line-height:22px;font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.nums{flex:none;display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}
+.nums{display:flex;align-items:center;gap:4px;font-size:13px;line-height:18px;color:var(--soft);font-variant-numeric:tabular-nums}
 .nums svg{width:15px;height:15px}.nums .long{display:inline-flex;align-items:center;gap:4px}.nums>svg~.long{margin-left:6px}.nums svg:nth-of-type(2){margin-left:6px;width:17px;height:17px}
 .chg{display:flex;align-items:center;gap:12px;min-height:28px}
 .face{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:13px;line-height:1;font-weight:500;color:#fff;background:#161614;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
@@ -157,32 +163,31 @@ button:disabled{opacity:.5}
 .three{display:flex;align-items:center;gap:5px;width:30px;height:24px}.three i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.28;animation:dot 1.4s ease-in-out infinite}.three i:nth-child(2){animation-delay:180ms}.three i:nth-child(3){animation-delay:360ms}
 @keyframes dot{30%{opacity:.95}60%,100%{opacity:.28}}@media(prefers-reduced-motion:reduce){.three i{animation:none}}
 .tell[data-on]:not(:focus-within) input::placeholder{color:transparent}.tell:focus-within .waits,.tell:has(input:not(:placeholder-shown)) .waits{display:none}
-/* Less height, and it gives way in steps: the hand small beside the words, then no numbers and one row, then the line alone, then that line over the picture. */
-html:is([data-fit='1'],[data-fit='2'],[data-fit='3'],[data-fit='4']) :is(.said,.name){-webkit-line-clamp:1}
-html[data-fit='1'] #under{grid-template-columns:minmax(0,1fr) auto}html[data-fit='1'] #under>:not(.chg,.hand){grid-column:1/-1}
-html[data-fit='1'] .chg{margin-right:0!important}
+/* Less height, and it gives way in steps: the hand small beside the words, then those and the line, then the line alone, then that line over the picture. */
+html:is([data-fit='1'],[data-fit='2'],[data-fit='3'],[data-fit='4']) .said,html:is([data-fit='3'],[data-fit='4']) .name{-webkit-line-clamp:1}
+html:is([data-fit='1'],[data-fit='2']) #under{grid-template-columns:minmax(0,1fr) auto}html:is([data-fit='1'],[data-fit='2']) #under>:not(.chg,.hand){grid-column:1/-1}
+html:is([data-fit='1'],[data-fit='2']) .chg{margin-right:0!important}
 html:is([data-fit='1'],[data-fit='2']) .hand{width:88px;height:44px;margin-right:16px}
 html:is([data-fit='1'],[data-fit='2']) .cline{position:absolute;inset:0;padding:0;overflow:visible}
 html:is([data-fit='1'],[data-fit='2']) .pile{padding:0}html:is([data-fit='1'],[data-fit='2']) .pile *{position:absolute;opacity:0;pointer-events:none}
-html[data-fit='2'] #under{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0 12px}html[data-fit='2'] .ch{margin-right:0!important}html[data-fit='2'] #under>:not(.ch,.hand){grid-column:1/-1}html[data-fit='2'] #under>:is(.chg:not([data-asks]),.sets){display:none}html[data-fit='2'] .nums{display:none}
-html[data-fit='2'] .hand{order:1}html[data-fit='2'] #under>:is(.chg,.strip){order:2}html[data-fit='2'] #under>.tell{order:3}
+html[data-fit='2'] #under{gap:8px;padding:12px 0}html[data-fit='2'] .sets{display:none}
 html[data-fit='3'] #under{padding:12px 0}html[data-fit='3'] #under>:not(.tell,.strip){display:none}html[data-fit='3'] #under>.tell{margin-top:0}
 html[data-fit='4']:not([data-tell]) #under{display:none}html:is([data-fit='4'],[data-mode=fullscreen]) #under{position:absolute;z-index:3;inset:auto 0 0;padding:8px 0;border-radius:24px;background:var(--floor)}html:is([data-fit='4'],[data-mode=fullscreen]:not([data-word])) #under>:not(.tell,.strip){display:none}
-html[data-mode=fullscreen] #under{left:var(--left,0px);right:var(--right,0px);padding-bottom:calc(8px + var(--b));border-radius:24px 24px 0 0}html[data-mode=fullscreen][data-word] #under{padding-top:16px}html[data-mode=fullscreen] #under>:is(.ch,.hand){display:none}
-html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html:is([data-held],[data-fit='4']:not([data-in])) #go{width:52px}html:is([data-held],[data-fit='4']:not([data-in])) #go span,html:not([data-held]):is([data-in],:not([data-fit='4'])) #go svg{display:none}
+html[data-mode=fullscreen] #under{left:var(--left,0px);right:var(--right,0px);padding-bottom:calc(8px + var(--b));border-radius:24px 24px 0 0}html[data-mode=fullscreen][data-word] #under{padding-top:16px}html[data-mode=fullscreen] .hand{display:none}
+html[data-fit='4'] #say{left:128px;bottom:14px;padding:0 16px}html[data-held] #stage>#go{width:52px}html[data-held] #stage>#go span,html:not([data-held]) #stage>#go svg{display:none}
 /* Paused where no line stands under the work, the word for the next change stands beside the way to tiffin. */
 html[data-held] #say{left:auto;right:calc(76px + var(--right,0px));bottom:calc(14px + var(--b,0px));padding:0 20px}
 #say .face{width:24px;height:24px}#say[data-word]::after{content:"";position:absolute;top:2px;right:2px;width:10px;height:10px;border-radius:50%;background:#f0a63c}
 /* A work put up with nobody signed in is kept from here, playing or not; kept since, and not here any more, there is the way to it alone. */
-html[data-save] #go{width:104px!important}html[data-save] #go span{display:inline!important}html[data-save] #go svg,html[data-kept] :is(#bar,#enter,#still){display:none!important}
+html[data-save] #stage>#go{width:104px!important}html[data-save] #stage>#go span{display:inline!important}html[data-save] #go svg,html[data-kept] :is(#stage,#under){display:none!important}html[data-save] #top #go{padding:0 20px}html[data-kept] #top{border-radius:24px}
 /* An app with no room beside the chat: the work, its name and the line. */
 html[data-inn] .chg:not([data-asks]),html[data-inn] .hand{display:none}
 ${LINE_CSS}@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
-</style></head><body><main id="stage" hidden><img id="still" alt="" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="under" hidden></div>
+</style></head><body><header id="top" hidden></header><main id="stage" hidden><img id="still" alt="" hidden><button id="enter" type="button"></button><div id="shut" hidden role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Only its maker can open this page.</span></div></main><div id="under" hidden></div>
 <script>${CARD_GLASS}</script>
 <script>
 (function () {
-  var root = document.documentElement, stage = document.getElementById('stage'), under = document.getElementById('under'), still = document.getElementById('still'), way = document.getElementById('enter'), shut = document.getElementById('shut');
+  var root = document.documentElement, top_ = document.getElementById('top'), stage = document.getElementById('stage'), under = document.getElementById('under'), still = document.getElementById('still'), way = document.getElementById('enter'), shut = document.getElementById('shut');
   var host = window.parent, next = 1, waiting = {}, ready = false, mode = 'inline', offers = [], most = 0, fixed = false, asked = 0;
   var home = null, id = null, page = null, frame = null, inside = false, paused = false, timer = 0, until = 0, asking = null, more = false, others = null, came = null;
   var over = null, step = null, steps = [], theirs = {}, spins = {}, stands = {}, goes = 0, form = null;
@@ -193,9 +198,10 @@ ${HOST}  /**
   function fit() {
     var asks = function (yes) { root.toggleAttribute('data-held', yes && inside && paused && !over); };
     if (mode === 'fullscreen') { root.removeAttribute('data-fit'); asks(true); glass.draw(); return; }
-    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : root.hasAttribute('data-kept') ? 80 : Math.min(w, 480), h = 1;
-    if (id) for (var k = !plays ? 0 : line.hidden ? 4 : under.querySelector('.two,.way') ? 1 : 3, least = [240, 200, 200, 180, 0]; k < 5; k++) {
-      root.setAttribute('data-fit', k); var u = k === 4 ? 0 : under.offsetHeight; h = pic + u;
+    var w = Math.max(1, Math.round(innerWidth || 390)), room = fixed ? innerHeight : most, plays = inside && !over, pic = over ? 560 : plays ? 600 : root.hasAttribute('data-kept') ? 0 : Math.min(w, 480), h = 1;
+    if (id) for (var k = !plays ? 0 : line.hidden ? 4 : under.querySelector('.two,.way') ? 1 : 3, least = [240, 200, 200, plays ? 180 : 120, 0]; k < 5; k++) {
+      if (k === 3 && line.hidden) continue;
+      root.setAttribute('data-fit', k); var u = top_.offsetHeight + (k === 4 ? 0 : under.offsetHeight); h = pic + u;
       if (!room || h <= room) break;
       if (room - u >= least[k]) { h = room; break; }
     }
@@ -217,10 +223,14 @@ ${ASK}  /** Whether the app has room beside the chat; one that has not said so i
 ${DRAW}  function fills(d) { var s = mark(d); s.setAttribute('fill', 'currentColor'); s.setAttribute('stroke', 'none'); return s; }
   function bold(d, w) { var s = mark(d); s.setAttribute('stroke-width', w); return s; }
   var bar = el('div'), playB = press('what on-glass', 'Play', '', function () { if (!inside) into(); else { paused = !paused; begun(); draw(); } });
-  var goB = press('on-glass', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(page.keep || page.url).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
-  bar.id = 'bar'; goB.id = 'go'; backB.id = 'back'; sayB.id = 'say'; goB.append(mark('M8 16L17 7M9.5 7H17v7.5')); bar.append(playB); stage.append(bar, goB, backB, sayB);
+  var goB = press('', 'Open in tiffin', el('span', '', 'Open in tiffin'), function () { goOut(address()).catch(function () {}); }), backB = press('on-glass', 'Back', bold('M14.5 5l-7 7 7 7', 2), back), sayB = press('on-glass', 'Change', '', function () { root.setAttribute('data-tell', ''); field.focus(); });
+  bar.id = 'bar'; goB.id = 'go'; backB.id = 'back'; sayB.id = 'say'; goB.append(mark('M8 16L17 7M9.5 7H17v7.5')); bar.append(playB); stage.append(bar, backB, sayB);
   var glass = tiffinGlass(stage, function () { return Array.prototype.filter.call(stage.querySelectorAll('.on-glass'), function (b) { return b.offsetWidth; }); }, function () { var t = root.getAttribute('data-theme'); return t ? t === 'light' : matchMedia('(prefers-color-scheme: light)').matches; }, function (b, d) { b.toggleAttribute('data-dark', d); });
-${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
+${STAGE}${FOOT}${LINE}  /** Where the way out leads: the work in tiffin, known from its name alone before it has come; one nobody has yet, to where it is kept. */
+  function address() { return page ? page.keep || page.url : at0; }
+  /** One button: on the first line at rest, on the work while it is in the person's hands. */
+  function goStands() { var to = inside ? stage : top_; if (goB.parentNode === to) return; goB.className = inside ? 'on-glass' : ''; goB.removeAttribute('data-dark'); to.append(goB); }
+  /** Someone else's work, come to from the line, plays as the Lounge gives it to anyone. */
   function load(of) { var n = theirs[of]; if (!n) return mine(of).then(function (p) { if (p && p.kept) return kept_(of, p); if (p && (p.same || typeof p.html === 'string')) { spins[of] = p.spins; standAt(of, p); } return p; }); return anyones(of, page.url).then(function (p) { return Object.assign(p, { title: n.title, said: n.words || n.changed || '', by: n.maker, picture: n.picture, url: new URL('/?p=' + of, page.url).href }); }); }
   /** A work put up with nobody signed in, and kept by somebody since: what plays here plays on, and the button is the way to it. */
   function kept_(of, p) {
@@ -302,12 +312,12 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
   function open() { return !!(theirs[page.id] && theirs[page.id].open); }
   function turnTo(n) { if (n.version === null) theirs[n.page_id] = n; id = n.page_id; look(); }
   /** A page made from this one that did not come leaves this one playing. */
-  function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = under.hidden = true; }
+  function none() { if (page) { id = page.id; return; } shut.hidden = false; way.hidden = under.hidden = top_.hidden = true; fit(); }
 
   /** What stands under the work: each part drawn again only as it changes, so what is held or typed stays. */
   var head = el('div', 'ch'), chg = el('div', 'chg'), sets = el('div', 'sets'), hand = el('div', 'hand'), strip = el('div', 'strip'), line = el('div', 'tell'), waits = el('span', 'waits'), field = el('input'), sendB = press('', 'Send', bold('M12 19V5m-6 6l6-6 6 6', 2), function () { speak(field.value); }), parts = {}, all = false;
   field.type = 'text'; field.dir = 'auto'; field.maxLength = 500; field.autocomplete = 'off'; field.enterKeyHint = 'send'; field.placeholder = ' ';
-  strip.hidden = true; waits.setAttribute('role', 'img'); line.append(field, sendB, waits); under.append(head, chg, sets, hand, strip, line);
+  strip.hidden = true; waits.setAttribute('role', 'img'); line.append(field, sendB, waits); under.append(chg, sets, hand, strip, line); top_.append(head, goB);
   function part(e, is, does) { is = JSON.stringify(is); if (parts[e.className] === is) return; parts[e.className] = is; does(); }
   function many(n) { return n > 999999 ? round(n / 1e6) + 'M' : n > 999 ? round(n / 1000) + 'K' : String(n); }
   function round(x) { return x < 10 ? Math.floor(x * 10) / 10 : Math.floor(x); }
@@ -319,7 +329,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (!id) return;
     var title = page ? page.title : came0 || '';
     root.toggleAttribute('data-in', inside); root.toggleAttribute('data-inn', ready && !roomy());
-    var goes_ = page && page.keep ? 'Save' : 'Open in tiffin'; root.toggleAttribute('data-save', Boolean(page && page.keep)); goB.hidden = Boolean(page && !page.keep && !page.url);
+    var goes_ = page && page.keep ? 'Save' : 'Open in tiffin'; root.toggleAttribute('data-save', Boolean(page && page.keep)); goB.hidden = !address(); top_.hidden = !shut.hidden; goStands();
     if (goB.firstChild.textContent !== goes_) { goB.firstChild.textContent = goes_; goB.setAttribute('aria-label', goes_); }
     way.hidden = inside; way.setAttribute('aria-label', 'Play ' + title);
     var has = inside ? paused ? 'play' : 'pause' : '';
@@ -329,7 +339,7 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
       var go = fills('M7 4.6c0-1 1-1.6 1.9-1.1l11 6.9c.8.5.8 1.7 0 2.2l-11 6.9C8 20 7 19.4 7 18.4z'); playB.replaceChildren(has === 'pause' ? bold('M9 6v12M15 6v12', 2.4) : go, has ? '' : 'Play');
     });
     var s = document.getElementById('sound'); if (s) s.remove(); s = soundButton(); if (s) { s.className = 'on-glass'; playB.after(s); }
-    under.hidden = false;
+    under.hidden = !shut.hidden;
     var c = page && page.counts;
     part(head, [title, c && [c.likes, c.comments], page && page.took, roomy()], function () {
       var n = el('span', 'nums');
@@ -384,6 +394,8 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     handDraw(vs, now);
     // The line is there where a change can be said: on a page of theirs, or as a spin-off of one its maker lets them make.
     line.hidden = !f; if (!f) sayOut();
+    // With nothing to say or press under the work, the card ends with it.
+    var inn = root.hasAttribute('data-inn'); under.hidden = line.hidden && sets.hidden && (inn || hand.hidden) && (chg.hidden || inn && !chg.hasAttribute('data-asks'));
     var a = f && who(f), ask = own() ? 'Change something' : 'Spin it off';
     // The word on the work, where no line stands under it: with the face of the AI that has what they said, and marked where a change waits for theirs.
     var has = held && !pend && (f.is === 'waiting' || f.is === 'taken') && f.has !== 'unsent' ? f.by : null;
@@ -497,10 +509,10 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
     if (again && inside) { keep(); aware(); }
     if (!again && mode === 'fullscreen') enter();
   }
-  var came0 = '';
+  var came0 = '', at0 = '';
   function show(o) {
     if (!o || typeof o.page !== 'string' || o.page === home) return;
-    home = id = o.page; came0 = o.title || ''; if (o.ask && /^\\w{4}-\\w{4}-\\w{4}$/.test(o.ask)) codes[id] = o.ask; stage.hidden = false; draw();
+    home = id = o.page; came0 = o.title || ''; if (o.ask && /^\\w{4}-\\w{4}-\\w{4}$/.test(o.ask)) codes[id] = o.ask; at0 = codes[id] ? '' : root.getAttribute('data-at') + '/?p=' + encodeURIComponent(id); stage.hidden = false; draw();
     if (came) came.postMessage({ page: id, title: o.title, from: o.made_from });
     if (ready || (ai() && ai().callTool)) look();
   }
@@ -556,11 +568,11 @@ ${STAGE}${FOOT}${LINE}  /** Someone else's work, come to from the line, plays as
 
 /** The card as each app reads it (resources/list, resources/read): the page fetches its files from tiffin, and the play floor written into it narrows what it may reach. */
 export function cards(origin: string): { uri: string; mimeType: string; text: string; _meta: Record<string, unknown> }[] {
-  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false };
+  const d = domains(origin), ui = { csp: { connectDomains: [origin], resourceDomains: d }, prefersBorder: false }, text = typed(CARD, origin).replace('<html>', `<html data-at="${origin}">`);
   const meta = { 'openai/widgetDescription': 'The page itself, playing in the message for the person who made it.', 'openai/widgetPrefersBorder': false, 'openai/widgetCSP': { connect_domains: [origin], resource_domains: d, redirect_domains: [origin] }, ui };
   return [
-    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text: typed(CARD, origin), _meta: meta })),
-    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text: typed(CARD, origin), _meta: { ui } })),
+    ...[CARD_URI, ...WAS.card].map((uri) => ({ uri, mimeType: 'text/html+skybridge', text, _meta: meta })),
+    ...[APP_URI, ...WAS.app].map((uri) => ({ uri, mimeType: APP_MIME, text, _meta: { ui } })),
   ];
 }
 
