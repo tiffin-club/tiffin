@@ -15,12 +15,12 @@ const html = (over: Record<string, unknown> = {}): string => renderToStaticMarku
 } as never));
 
 describe('what came back', () => {
-  it('is a row before the kinds, with the pictures of the works it came to', () => {
+  it('is a place before the kinds, saying how many works it came to', () => {
     const h = html({ news: [w('n1'), w('n2'), w('n3'), w('n4')] });
     expect(h.indexOf('data-news')).toBeGreaterThan(0);
     expect(h.indexOf('data-news')).toBeLessThan(h.indexOf('data-kind="games"'));
     expect(h).toMatch(/data-news[^>]*aria-label="News, 4"/);
-    expect(h.slice(h.indexOf('data-news'), h.indexOf('data-kind="games"')).match(/<i /g)).toHaveLength(3);
+    expect(h.slice(h.indexOf('data-news'), h.indexOf('data-kind="games"'))).toContain('<em>4</em>');
   });
   it('is no row while nothing did', () => { expect(html()).not.toContain('News'); });
   it('opens where it hangs, on the cloth', () => { expect(app).toMatch(/<News [^>]*calls=\{/); });
@@ -33,9 +33,10 @@ describe('what they played', () => {
     expect(h.indexOf('>Saved<')).toBeGreaterThan(h.indexOf('>Played<'));
     expect(html({ saved: [w('s')] })).not.toContain('Played');
   });
-  it('is nine at the most there and in Mine, and all of it in the Index', () => {
+  it('is three there with the rest asked for, nine in Mine, and all of it in the Index', () => {
     const played = Array.from({ length: 12 }, (_, i) => w(`p${i}`));
-    expect(html({ played }).match(/data-page="p/g)).toHaveLength(9);
+    expect(html({ played }).match(/data-page="p/g)).toHaveLength(3);
+    expect(html({ played })).toContain('aria-label="Show all Played"');
     expect(renderToStaticMarkup(createElement(Rows as never, { of: [{ name: 'Played', works: played }], onOpen: none } as never)).match(/data-page="p/g)).toHaveLength(9);
     const h = renderToStaticMarkup(createElement(Index as never, { at: 'played', works: { all: [], mine: [], played, saved: [] }, onOpen: none, onClose: none } as never));
     expect(h.match(/data-page="p/g)).toHaveLength(12);

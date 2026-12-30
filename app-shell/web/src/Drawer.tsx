@@ -1,25 +1,18 @@
-import { createContext, Fragment, useContext, useEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
+import { Fragment, useEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
 import type { Drawer as Held } from '../../src/page/kinds.js';
 import { KINDS, type Kind } from '../../src/page/kinds.js';
 import type { PageInfo } from './api.js';
-import { cardLook } from './badge.js';
-import { ROW } from './begins.js';
-import { DeckFace } from './Deck.js';
-import { afterFirst } from './ahead.js';
 import { letsGo } from './drawer.js';
 import { HOUSE } from './house.js';
-import { Find, GitHub, Plus, Settings } from './icons.js';
+import { Bell, Chev, Find, GitHub, Lounge, Plus, Settings } from './icons.js';
 import type { Which } from './Index.js';
 import { tintOf } from './initial.js';
-import { WORD } from './opening/name.js';
+import { titleParts } from './titleparts.js';
 import { backCloses } from './opener.js';
 
 type Pic = Pick<PageInfo, 'id' | 'title' | 'color' | 'cover' | 'slides'>;
-/** Whether its pictures are asked for yet. */
-const Pictured = createContext(false);
-const Face = ({ p }: { p: Pic }): JSX.Element => { const on = useContext(Pictured); return <i style={cardLook(p, on)}>{on && p.slides && <DeckFace p={p} s={p.slides} />}</i>; };
-const Fan = ({ of }: { of: Pic[] }): JSX.Element => <span className="drawer-fan" data-n={of.length}>{of.map((p) => <Face key={p.id} p={p} />)}</span>;
-
+/** A group shows this many, and the rest are asked for. */
+const FEW = 3;
 /**
  * The drawer, from the left over the Lounge or Mine: what came back to the person, the kinds the Lounge is gone into by, what they
  * played and saved, whose pages stand open, a new work, a way to find one and their settings. It follows the hand to the left and goes on from there; what was looked at stays where it was.
@@ -30,8 +23,8 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
 }): JSX.Element {
   const box = useRef<HTMLElement>(null), veil = useRef<HTMLButtonElement>(null), scroll = useRef<HTMLDivElement>(null), shut = useRef(onClose); shut.current = onClose;
   const hand = useRef<{ id: number; x: number; y: number; on: boolean; d: number; pts: [number, number][] } | null>(null), moved = useRef(false);
-  const [pictured, setPictured] = useState(false);
-  useEffect(() => { if (pictured) return; if (open) { setPictured(true); return; } return afterFirst(() => setPictured(true), () => document.querySelector('.card-live[data-drawn]:not(.card-hole)') !== null); }, [open, pictured]);
+  const [every, setEvery] = useState(false), channels = [...held.libs, ...held.people];
+  useEffect(() => { if (!open) setEvery(false); }, [open]);
   useEffect(() => {
     if (!open) return;
     scroll.current!.scrollTop = 0;
@@ -57,22 +50,23 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
     delete el.dataset.held; delete veil.current!.dataset.held; void el.offsetWidth; el.style.transform = veil.current!.style.opacity = '';
     if (e.type === 'pointerup' && letsGo(h.d, el.offsetWidth, h.pts)) shut.current();
   };
-  return <Pictured.Provider value={pictured}>
+  return <>
     <button className="drawer-veil" type="button" tabIndex={-1} aria-hidden="true" data-sound="none" data-on={open ? '' : undefined} ref={veil} onClick={onClose} />
     <aside className="drawer" role="dialog" aria-label="Menu" data-on={open ? '' : undefined} inert={!open} ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }}>
       <div className="drawer-scroll" ref={scroll}>
-        <button className="drawer-all" type="button" aria-label="All of the Lounge" aria-current={kind ? undefined : 'true'} onClick={() => onKind(null)}><img src={WORD} alt="" width="65" height="28" /></button>
-        <div className="drawer-kinds">{news.length > 0 && <button type="button" data-news="" aria-label={`News, ${news.length}`} onClick={onNews}>
-          <Fan of={news.slice(0, 3)} /><b>News</b>
-        </button>}{held.kinds.map(({ id, of }, i) => <button key={id} type="button" data-kind={id} aria-current={kind === id ? 'true' : undefined} style={{ animationDelay: `${80 + i * 40}ms` }} onClick={() => onKind(id)}>
-          <Fan of={of} /><b>{KINDS[id]}</b>
-        </button>)}</div>
-        {([['played', 'Played', played.slice(0, ROW)], ['saved', 'Saved', saved]] as const).map(([at, name, of]) => of.length > 0 && <Fragment key={at}><h4><button type="button" onClick={() => onList(at)}>{name}</button></h4>
-          <div className="drawer-saved">{of.map((p) => <button key={p.id} type="button" data-page={p.id} aria-label={p.title} onClick={() => onOpen(at, p.id)}><Face p={p} /></button>)}</div></Fragment>)}
-        {held.libs.length + held.people.length > 0 && <><h4>Channels</h4>
-          <div className="drawer-channels">
-            {held.libs.map((l) => <button key={l.url} type="button" onClick={() => onLib(l)}><GitHub /><b>{l.name}</b></button>)}
-            {held.people.map((p) => <button key={p.page} type="button" onClick={() => onPerson(p.page)}>{p.picture ? <img src={p.picture} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true" style={{ background: tintOf(p.name) }}>{p.name.slice(0, 1)}</span>}<b>{p.name}</b></button>)}
+        <nav className="drawer-places" aria-label="Places">
+          <button className="drawer-place drawer-all" type="button" aria-label="All of the Lounge" aria-current={kind ? undefined : 'true'} onClick={() => onKind(null)}><Lounge /><b>Lounge</b></button>
+          {news.length > 0 && <button className="drawer-place" type="button" data-news="" aria-label={`News, ${news.length}`} onClick={onNews}><Bell /><b>News</b><em>{news.length}</em></button>}
+        </nav>
+        {held.kinds.length > 0 && <div className="drawer-group drawer-kinds">{held.kinds.map(({ id }) => <button key={id} className="drawer-row" type="button" data-kind={id} aria-current={kind === id ? 'true' : undefined} onClick={() => onKind(id)}><b>{KINDS[id]}</b></button>)}</div>}
+        {([['played', 'Played', played], ['saved', 'Saved', saved]] as const).map(([at, name, of]) => of.length > 0 && <Fragment key={at}><h3>{name}</h3>
+          <div className="drawer-group">{of.slice(0, FEW).map((p) => <button key={p.id} className="drawer-row" type="button" data-page={p.id} onClick={() => onOpen(at, p.id)}><b>{titleParts(p.title).name}</b></button>)}
+            {of.length > FEW && <button className="drawer-row drawer-more" type="button" aria-label={`Show all ${name}`} onClick={() => onList(at)}><Chev /><b>Show all</b></button>}</div></Fragment>)}
+        {channels.length > 0 && <><h3>Channels</h3>
+          <div className="drawer-group drawer-channels">
+            {(every ? channels : channels.slice(0, FEW)).map((c) => ('url' in c ? <button key={c.url} className="drawer-row" type="button" onClick={() => onLib(c)}><GitHub /><b>{c.name}</b></button>
+              : <button key={c.page} className="drawer-row" type="button" onClick={() => onPerson(c.page)}>{c.picture ? <img src={c.picture} alt="" referrerPolicy="no-referrer" /> : <span aria-hidden="true" style={{ background: tintOf(c.name) }}>{c.name.slice(0, 1)}</span>}<b>{c.name}</b></button>))}
+            {channels.length > FEW && <button className="drawer-row drawer-more" type="button" aria-expanded={every} onClick={() => setEvery((v) => !v)}><Chev /><b>{every ? 'Show less' : 'Show all'}</b></button>}
           </div></>}
         {!wide && <a className="drawer-house" href={HOUSE.github} target="_blank" rel="noopener noreferrer" aria-label="tiffin on GitHub"><GitHub /></a>}
       </div>
@@ -81,5 +75,5 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
         <div className="drawer-tools"><button className="drawer-find tap" type="button" aria-label="Search" onClick={onFind}><Find /></button><button className="drawer-set tap" type="button" aria-label="Settings" onClick={onSettings}><Settings /></button></div>
       </div>
     </aside>
-  </Pictured.Provider>;
+  </>;
 }
