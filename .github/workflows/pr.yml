@@ -157,6 +157,8 @@ jobs:
       - run: npm run build
       - run: node tests/keys.e2e.mjs
       - run: node tests/sheet.e2e.mjs
+      - run: node tests/maker.e2e.mjs
+        if: ${{ !cancelled() }}
       - run: node tests/comment-keys.e2e.mjs
         if: ${{ !cancelled() }}
       - run: node tests/visitor.e2e.mjs

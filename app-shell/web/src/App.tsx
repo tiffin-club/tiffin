@@ -1472,7 +1472,7 @@ export function App(): JSX.Element {
     setFocused(null); if (over) { setViewing(false); setReel(null); }
   };
   const [bySame, setBySame] = useState<PageInfo[]>([]), seatedId = framed && side ? beheld?.id : undefined;
-  useEffect(() => { setBySame([]); if (!seatedId || own || !beheld?.maker) return; let is = true; void api.maker(seatedId).then((m) => { if (is && m) setBySame(m.pages.filter((p) => p.id !== seatedId).map((p) => lounge.find((x) => x.id === p.id) ?? ({ ...beheld!, ...p, likes: 0 }))); }, () => undefined); return () => { is = false; }; }, [seatedId]);
+  useEffect(() => { setBySame([]); if (!seatedId || own || !beheld?.maker) return; let is = true; void api.maker(seatedId).catch(() => null).then((m) => { if (is && m) setBySame(m.pages.filter((p) => p.id !== seatedId).map((p) => lounge.find((x) => x.id === p.id) ?? ({ ...beheld!, ...p, likes: 0 }))); }, () => undefined); return () => { is = false; }; }, [seatedId]);
   useEffect(() => { if (framedFocus) return backCloses(() => backNow.current()); }, [framedFocus, focused?.id]);
   const backNow = useRef(backFromSeat); backNow.current = backFromSeat;
   const leaveReel = (): void => { restWork(); wakeWork(); if (viewed.current && !viewing) { viewed.current = false; setViewing(true); return; } setViewing(false); setReel(null); }, leaveReelNow = useRef(leaveReel); leaveReelNow.current = leaveReel;
@@ -1871,6 +1871,12 @@ export function App(): JSX.Element {
     acts: { liked: (p: PageInfo) => marks.like.includes(p.id), onLike: (p: PageInfo) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p: PageInfo) => (side ? ofMaker([p], p.id, true) : sayOf(p).onTap()) },
     onMenu: (id: string) => { setPick({ id, shelf: 'lounge' }); setMore(true); }, onOpen: (line: PageInfo[], id: string) => ofMaker(line, id, true), onPlay: (line: PageInfo[], id: string) => ofMaker(line, id, false),
   };
+  /** Whose page it is, as far as this device knows by the work it was opened from; the person's own, with what of theirs is not in the Lounge. */
+  const ofWhom = (id: string): { from?: PageInfo; who?: { name: string; picture: string }; mine?: { works: PageInfo[]; stand: (p: PageInfo) => Stand; onWhere: (p: PageInfo, does: Does) => void } } => {
+    const from = [page, beheld, ...lounge, ...mine].find((p) => p?.id === id) ?? undefined, own = mine.some((p) => p.id === id && !p.kept), node = theLine?.nodes.find((n) => n.page_id === id && n.maker);
+    if (own && asMe) return { from, who: asMe, mine: { works: mine.filter((p) => !p.kept && !p.journal && !isIn(p)), stand: standOf, onWhere: whereTo } };
+    return { from, who: from?.maker ?? (node?.maker ? { name: node.maker, picture: node.face ?? '' } : undefined) };
+  };
   /** Back from somebody's page or an open source project's: to the project they were gone to from, as it stood, to the settings, or to the work it was opened from. */
   const leaveMaker = (): void => {
     if (libStood && libStood.url !== maker) { setMaker(libStood.url); return; }
@@ -1942,7 +1948,7 @@ export function App(): JSX.Element {
       {indexed && <Index at={indexed} hidden={reel !== null || Boolean(focused)} works={{ all: lounge, mine: mine.filter((p) => !p.kept), played, saved: savedOnes }} onClose={() => setIndexed(null)} onOpen={(which, id) => {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
-    {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} out={me && !me.person ? () => signIn(`/?of=${maker.replace('https://github.com/', '')}`) : undefined} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
+    {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} out={me && !me.person ? () => signIn(`/?of=${maker.replace('https://github.com/', '')}`) : undefined} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} {...ofWhom(maker)} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
       <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => setProfile(true)} />
       <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
         onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
@@ -2051,7 +2057,7 @@ export function App(): JSX.Element {
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
-      onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)); if (own) { fromSet.current = own.id; setMaker(own.id); } else setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
+      onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)) ?? mine.find((m) => !m.kept && !m.journal); if (own) { fromSet.current = own.id; setMaker(own.id); } else setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
       sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => setMe(await api.me())}
