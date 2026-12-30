@@ -43,9 +43,9 @@ export const Got = ({ p, onMore }: { p: PageInfo; onMore: (id: string) => void }
 /** One version in a row of them: its picture or, where none was kept, its number on its colour. */
 export const Shot = ({ color, picture, n }: { color: string; picture?: string; n: number | null }): JSX.Element => <i aria-hidden="true" style={faceOf({ color, ...(picture ? { cover: picture } : {}) }, '').look}>{picture ? null : n}</i>;
 /** Every version of the first one, the newest first, each pressed to be seen: where no bench has room for them. */
-function Strip({ c, onVersion }: { c: Cover; onVersion: (c: Cover, n: LineNode) => void }): JSX.Element {
+function Strip({ c, onPlay, onVersion }: { c: Cover; onPlay: (c: Cover) => void; onVersion: (c: Cover, n: LineNode) => void }): JSX.Element {
   const nodes = useVersions(c);
-  return <div className="pile-strip" role="group" aria-label="Versions">{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><Shot color={c.color} n={n.version} {...(n.current && c.cover ? { picture: c.cover } : n.picture ? { picture: n.picture } : {})} /></button>)}</div>;
+  return <div className="pile-strip" role="group" aria-label="Versions">{c.waits && <button className="tap" type="button" data-now="" aria-label={c.waits.said ?? 'New version'} onClick={() => onPlay(c)}><Shot color={c.color} n={numbersOf(c, []).versions} {...(c.waits.picture ? { picture: c.waits.picture } : {})} /></button>}{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current && !c.waits ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><Shot color={c.color} n={n.version} {...(n.current && (c.waits ? c.waits.plays : c.cover) ? { picture: (c.waits ? c.waits.plays : c.cover)! } : n.picture ? { picture: n.picture } : {})} /></button>)}</div>;
 }
 /** How many versions it has, and how many works were made of it. */
 export const numbersOf = (c: Cover, own: PageInfo[]): { versions: number; spins: number } => ({ versions: Math.max(c.versions ?? 1, c.line?.length ?? 1), spins: own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) });
@@ -96,7 +96,7 @@ export function Piles({ rows, covers, received, show, all, plays, asks, own, sta
       {hero && asked && <p className="pile-said">{asked}</p>}
       {hero && its && at && !c?.yours && !its.journal && told(at) ? <p className="pile-where"><Up id={its.id} onSwitch={onSwitch} /><Where key={its.id} stand={at} onDo={(does) => onWhere(its, does)} /></p> : ((at && !at.open) || c?.yours) && <p className="pile-tag"><Lock />{onlyYours(at, c?.yours)}</p>}
       {hero && its && at && at.open && !told(at) && !c?.yours && <Got p={its} onMore={onMore} />}
-      {hero && c && !side && versions > 1 && <Strip key={c.id} c={c} onVersion={onVersion} />}
+      {hero && c && !side && versions > 1 && <Strip key={c.id} c={c} onPlay={onPlay} onVersion={onVersion} />}
     </div>;
   };
   /* The month of the newest stands as hands; what last changed in an earlier month stands small, under its month. */

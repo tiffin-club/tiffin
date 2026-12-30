@@ -49,7 +49,7 @@ export type Cover = Face & { /** What was asked for the version now standing, by
   /** It is one line of more than one step (line.ts): one work. `pile`: the other works of that line, where there are any; `was`: the page as it was before, the latest first. */ lined?: true; pile?: Pile; was?: Pile['of'];
   /** Every page in it is a spin-off. */ spun?: true;
   /** Its own page's versions, where it has more than the one. */ versions?: number;
-  /** A change an app sent to one of its pages waits for their word (confirm.ts). */ yours?: true; /** The AI it came from. */ from?: string;
+  /** A change an app sent to one of its pages waits for their word (confirm.ts). */ yours?: true; /** The AI it came from. */ from?: string; /** The change that waits for their word, which `cover`, `words` and `versions` are already of (src/page/waiting.ts); `plays`, the picture everyone else has. */ waits?: { at: number; picture?: string; said?: string; plays: string | null };
   /** The group their agent put it in, and where that one stands among the groups (groups.ts); none where it stands in no group. */
   group?: { name: string; at: number } };
 
