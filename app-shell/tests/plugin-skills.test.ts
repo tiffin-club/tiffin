@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PLUGIN_TREE } from '../src/claude/files.js';
 import { KINDS } from '../src/connector/capabilities.js';
 import { DIRECTIVES_TEXT } from '../src/connector/directives.js';
 import { FRAME } from '../src/connector/frame.js';
@@ -106,5 +107,48 @@ describe('the see-it-play skill', () => {
     expect(said.stillest).toBe(3);
     expect(said.liveliest).toBe(1.6);
     expect(readFileSync(join(dir, 'out', 'words.txt'), 'utf8')).toBe('0.5 s: Tide tables for Busan\n1.6 s: Tide tables for Busan\n3 s: Tide tables for Busan\n');
+  }, 90_000);
+
+  /*
+   * check.mjs (owner 12-30: the maker's own AI checks first, with tiffin's check code, so what is broken is mended before the page goes
+   * up): the built file as the plugin carries it, run where an install would run it, on the pages the gates are held to.
+   */
+  const check = (page: string, ...more: string[]): { said: string; exit: number } => {
+    const dir = mkdtempSync(join(tmpdir(), 'chk-'));
+    for (const n of ['check.mjs', 'browser.mjs']) writeFileSync(join(dir, n), PLUGIN_TREE[`plugins/tiffin/skills/see-it-play/scripts/${n}`]!);
+    const r = spawnSync(process.execPath, [join(dir, 'check.mjs'), page, ...more], { encoding: 'utf8', timeout: 90_000 });
+    return { said: r.stdout + r.stderr, exit: r.status ?? -1 };
+  };
+  const fixture = (n: string): string => fileURLToPath(new URL(`fixtures/gate/${n}`, import.meta.url));
+  it('tells the agent to run it before the page goes up, and carries it in both plugins as one file with its licence', () => {
+    expect(skill).toMatch(/scripts\/check\.mjs/);
+    const built = PLUGIN_TREE['plugins/tiffin/skills/see-it-play/scripts/check.mjs']!;
+    expect(PLUGIN_TREE['plugins/tiffin-hermes/skills/see-it-play/scripts/check.mjs']).toBe(built);
+    expect(built).toMatch(/^#!\/usr\/bin\/env node\n\/\/ tiffin's own check of a page/);
+    expect(built).toContain('Copyright (C) 2012-2022 by various contributors');
+    // Nothing it needs is left behind in this repository.
+    expect([...built.matchAll(/(?:from|import)\s*\(?["']([^"']+)["']/g)].map((m) => m[1]!).filter((n) => !/^(node:|playwright$)/.test(n) && !/^https?:/.test(n) && /^\.|cside|acorn/.test(n))).toEqual([]);
+  });
+  it.skipIf(!hasPlaywright)('passes a page that plays, and gives its first screen for the card', () => {
+    const cover = join(mkdtempSync(join(tmpdir(), 'cov-')), 'cover.jpg'), { said, exit } = check(fixture('good.html'), '--cover', cover);
+    expect(said).toMatch(/^PASS: /);
+    expect(said).toMatch(/By screen: phone ok, tablet \w+[^,]*, web ok/);
+    expect(exit).toBe(0);
+    expect(readFileSync(cover).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  }, 90_000);
+  it.skipIf(!hasPlaywright)('fails a page that throws, with the line to fix first, as the gate that decides does', () => {
+    const { said, exit } = check(fixture('p1-throws.html'));
+    expect(said).toMatch(/^FAIL: /);
+    expect(said).toMatch(/Fix first: the page throws: TypeError: Cannot set properties of undefined \(setting 'visible'\) at line 15/);
+    expect(exit).toBe(1);
+  }, 90_000);
+  it.skipIf(!hasPlaywright)('finds a built folder\'s files where tiffin keeps them, and names what the page asks for and has not', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'app-'));
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'index.html'), readFileSync(fixture('good.html'), 'utf8').replace(/<\/body>/i, '<script src="/assets/app.js"></script></body>'));
+    writeFileSync(join(dir, 'assets/app.js'), 'fetch("img/gone.json").catch(function(){});');
+    const { said } = check(dir);
+    expect(said).toMatch(/Asked for and not in the page's folder: img\/gone\.json/);
+    expect(said).not.toMatch(/app\.js/);
   }, 90_000);
 });

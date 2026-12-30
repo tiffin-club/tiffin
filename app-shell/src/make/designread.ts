@@ -13,7 +13,7 @@ import type { CSideEnv } from './capture.js';
  * default and says so: the agent reviews it with the person before it goes up.
  *
  * The same door as look_at_page: only a public https address (publicAddress: no user, no port, not a private or local
- * host), a time limit, and C-Side's own public-https check on every request the browser makes (cside/box/server.mjs).
+ * host), a time limit, and C-Side's own public-https check on every request the browser makes (cside/box/play.mjs).
  */
 export const DESIGN_VIEWPORT = { width: 1280, height: 900 } as const;
 /** How long the read may take, the box's call and its load together. */

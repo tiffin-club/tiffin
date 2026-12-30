@@ -62,11 +62,11 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     expect(webSettled({ ...busy, size: 0, words: true })).toBe(false);
     // A page filled in by scripts (scores, tables) still waits for its network, as before.
     expect(webSettled({ now: 2000, quietSince: 1400, sameSince: 1200, size: 4000, words: false })).toBe(true);
-    expect(at('box/server.mjs')).toMatch(/await settle\(page, [^;]*l\.settle === 'words'\)/);
+    expect(at('box/play.mjs')).toMatch(/await settle\(page, [^;]*l\.settle === 'words'\)/);
   });
 
   it('says what code or data the page reached for, let through or blocked, so a page waiting on a site is seen (G1); fonts and pictures are its look', () => {
-    const src = at('box/server.mjs');
+    const src = at('box/play.mjs');
     // Logged before the route decides, so what the work net aborts is in the log too; data:, blob: and about: are the page's own.
     expect(src).toMatch(/let ok = u\.startsWith\('data:'\)[^\n]*\n\s*if \(!ok && asked\.size < 30 && \['script', 'fetch', 'xhr', 'websocket'\]\.includes\(type\)\) asked\.add\(u\.slice\(0, 300\)\);/);
     expect(src).toMatch(/return \{ ok: true, [^}]*errors, asked: \[\.\.\.asked\][,\s]/);
@@ -78,7 +78,7 @@ describe('C-Side, the box that reads a site as it is drawn', () => {
     const env = { CSIDE: { fetch: async (_u: string, init?: RequestInit) => { sent = JSON.parse(String(init?.body)); return Response.json({ outs: [] }); } } };
     await seeWords(env as never, 'run_x', [{ url: 'https://a.example/1', from: 'https://a.example/rss' }]);
     expect(sent?.loads[0]).toMatchObject({ settle: 'words', openMs: 8000 });
-    expect(at('box/server.mjs')).toMatch(/timeout: Math\.min\(15_000, Math\.max\(3000, \+l\.openMs \|\| 15_000\)\)/);
+    expect(at('box/play.mjs')).toMatch(/timeout: Math\.min\(15_000, Math\.max\(3000, \+l\.openMs \|\| 15_000\)\)/);
   });
 });
 
@@ -195,7 +195,7 @@ describe('C-Side boxes cannot run away', () => {
   });
 
   it('takes a look\'s page once and plays it on every screen, up to 24 MB as JSON and 48 MB with its files raw, and says its limit when a body is too big', () => {
-    const src = at('box/server.mjs');
+    const src = at('box/server.mjs') + at('box/play.mjs');
     expect(at('box/body.mjs')).toMatch(/MAX_JSON = 24_000_000;[\s\S]*MAX_RAW = 48_000_000;/);
     expect(src).toContain("send(413, { error: 'body too large', max })");
     expect(src).toMatch(/const page = typeof body\?\.page === 'string' \? body\.page : null;\n\s*const outs = await Promise\.all\(loads\.map\(\(l\) => one\(b, l, page, files\)\)\);/);
@@ -310,7 +310,7 @@ describe('C-Side answers a look\'s page from its own files, wherever the page na
   });
 
   it('answers them in the route, before the address is logged as one the page reached for (G1)', () => {
-    const src = at('box/server.mjs');
+    const src = at('box/play.mjs');
     expect(src).toMatch(/const own = ownFile\(u, files\);\n\s*if \(own\) return r\.fulfill\(own\);\n\s*let ok = u\.startsWith\('data:'\)/);
   });
 
@@ -321,7 +321,7 @@ describe('C-Side answers a look\'s page from its own files, wherever the page na
     expect(waitedOn([ask('https://a.io/late.js', 15_000), ask('https://cdn.jsdelivr.net/npm/three@0.1.0/build/three.module.min.js?k=1', 400)], 20_400)).toBe('waited on cdn.jsdelivr.net/npm/three@0.1.0/build/three.module.min.js 20.0 s, a.io/late.js 5.4 s');
     expect(waitedOn([], 20_000)).toBe('waited on no request: the page itself was busy');
     expect(waitedOn([1, 2, 3, 4, 5].map((n) => ask(`https://a.io/${n}.js`, n)), 9000).split(', ')).toHaveLength(3);
-    expect(at('box/server.mjs')).toMatch(/throw new Error\(`the page did not open in 20 s, \$\{waitedOn\(/);
+    expect(at('box/play.mjs')).toMatch(/throw new Error\(`the page did not open in 20 s, \$\{waitedOn\(/);
   });
 
   // The box itself, on this machine's Chrome, where there is one (CHROMIUM_PATH, and playwright-core in cside/box).

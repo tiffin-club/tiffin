@@ -1,0 +1,11 @@
+tiffin's own check of a page, run in this session's browser before the page goes up: the same playing, measuring and rules
+a work is held to before it goes into tiffin's Lounge. Nothing leaves this machine but the page's own requests.
+
+  node check.mjs <page.html | built folder> [--cover cover.jpg]
+
+It plays the page as tiffin does (a phone first; the other phones, a tablet and a wide screen once the phone passes), and
+prints whether tiffin's look would let it into the Lounge, what stops it, the one line to fix first, and what each screen shows
+wrong. --cover writes the page's first screen, for its card. Exit 0: it passes; 1: it fails; 2: it was not seen here.
+Needs Node 18+ and Playwright. Built from https://github.com/tiffin-club/tiffin (plugins/tiffin/check): read it there.
+
+It carries acorn, https://github.com/acornjs/acorn, under this licence:

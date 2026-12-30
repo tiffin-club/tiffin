@@ -115,7 +115,7 @@ describe('the box side of capture', () => {
     const got = await pickPictures([{ src: 'https://a/p', alt: '', w: 1240, h: 992 }], () => ({ type: 'image/jxl', bytes: new Uint8Array(30_000).fill(9) }), async (u: string) => { asked.push(u); return { type: 'image/jpeg', bytes: jpeg(1240, 992) }; });
     expect(asked).toEqual(['https://a/p']);
     expect(got.map((p) => [p.type, p.w])).toEqual([['image/jpeg', 1240]]);
-    expect(at('cside/box/server.mjs')).toContain("accept: 'image/webp,image/png,image/jpeg'");
+    expect(at('cside/box/play.mjs')).toContain("accept: 'image/webp,image/png,image/jpeg'");
   });
   it('opens the pages as a sharp screen sees them, so a page that picks by the screen hands over its sharp picture', async () => {
     const b = box([]);
@@ -152,7 +152,7 @@ describe('the box side of capture', () => {
   });
 
   it('reads a page only through its own network: capture is a step of C-Side, and the box wires it to what the browser received', () => {
-    const server = at('cside/box/server.mjs');
+    const server = at('cside/box/play.mjs');
     expect(server).toContain("import { FIND_JS, SCROLL_JS, pickPictures } from './pictures.mjs'");
     expect(server).toMatch(/page\.on\('response'/);
     // The step itself is handled, not only announced: a page's pictures are chosen and returned as the step's output.

@@ -374,6 +374,8 @@ passes goes in by itself; one that does not stays out, with what was found told 
 change of it passes. Before that a page is read by code alone (Gate), and is up in its maker's Mine and by its link as it was sent,
 however often it changes: no browser is woken for a version nobody keeps. The same html and files are never played twice. Where a place
 has no queue for its looks, a page is played as it is sent.
+Its maker's own AI finds the same first: the plugin's check (`plugins/tiffin/check`, run by the see-it-play skill) is this look's
+code, playing the page in the maker's own session before it goes up. What it says there decides nothing here.
 _Avoid_: scan, moderation, second gate
 
 **Featured account**:
