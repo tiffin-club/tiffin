@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameTo, doorOn, firstOf, keepLine, lineFor, lineKept, madeHere, othersOf, shut, underWay, type Carried } from '../web/src/guest.js';
+import { cameTo, doorOn, firstOf, heartsKept, keepHearts, keepLine, lineFor, lineKept, madeHere, othersOf, shut, underWay, type Carried } from '../web/src/guest.js';
 import { talkAt } from '../web/src/talkplace.js';
 
 /* What somebody with no account said, on its way through an AI of theirs and back (web/src/guest.ts). */
@@ -31,6 +31,7 @@ describe('the line', () => {
   });
   it('shows the person their own words, and leaves what is for the AI under them', () => { expect(firstOf('I was watching "A" on tiffin. What I would change: B\nMake me that version. https://x/c/Y')).toBe('I was watching "A" on tiffin. What I would change: B'); });
 });
+it('keeps what they would say too in this browser, and nothing that is not a name', () => { const s = store(); expect(heartsKept(s)).toEqual([]); keepHearts(s, ['a', 'b']); expect(heartsKept(s)).toEqual(['a', 'b']); keepHearts(s, []); expect(s.getItem('tiffin.hearts')).toBeNull(); s.setItem('tiffin.hearts', '[1,"c"]'); expect(heartsKept(s)).toEqual(['c']); s.setItem('tiffin.hearts', '{'); expect(heartsKept(s)).toEqual([]); });
 describe('a work opened by its link', () => {
   it('has the way to say something after two touches and a rest, and only a mark of it once it has stood', () => {
     let d = doorOn(doorOn(shut, 'touch'), 'rest'); expect(d.is).toBe('none'); d = doorOn(doorOn(d, 'touch'), 'rest'); expect(d.is).toBe('up');

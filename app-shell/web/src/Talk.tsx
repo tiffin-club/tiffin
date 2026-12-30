@@ -46,7 +46,7 @@ export const askMiss = (why: string | undefined, to: string | null): string => (
 const Given = ({ files }: { files: readonly { src?: string | undefined }[] }): JSX.Element | null => (files.length ? <span className="tk-given">{files.slice(0, 4).map((f, i) => <i key={i} data-doc={f.src ? undefined : ''} style={f.src ? { backgroundImage: `url("${f.src}")` } : undefined}>{!f.src && <Doc />}</i>)}</span> : null);
 const srcs = (files: readonly Given[]): { src?: string }[] => files.map((f) => (f.image ? { src: f.src } : {}));
 
-export function TalkOver({ page, title, color, cover, own, full, on, ais, mates, to, words, hears, speak, held, room: opened, pageKey, seen, bring, onMiss, onWhere, onTo, onSay, onMore, onStop, onGive, onPutAway, onUndo, onConnect, onCopied, onPlay, onRefused, onClose, guest }: {
+export function TalkOver({ page, title, color, cover, own, full, on, ais, mates, to, words, hears, speak, held, room: opened, pageKey, seen, bring, onMiss, onWhere, onTo, onSay, onMore, onStop, onGive, onPutAway, onUndo, onConnect, onCopied, onPlay, onRefused, onClose, guest, card = false }: {
   page: string; title: string; color: string; cover?: string | undefined; /** Their own page: it is changed; someone else's comes to a spin-off of theirs. */ own: boolean; /** The work has the whole screen. */ full: boolean;
   on: AsksOn | null; ais: readonly Ai[]; /** The same, with what each is at; none where nobody is signed in. */ mates: readonly Mate[] | null; to: string | null; /** Said before, and to be said again. */ words?: string | undefined;
   /** This place can hear them. */ hears: boolean; /** Opened to speak: it hears at once. */ speak?: boolean | undefined; /** By a finger that is still down, which came down at this height. */ held?: number | undefined; /** Opened on what was said, not on what is to be. */ room?: boolean | undefined;
@@ -54,7 +54,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   onMiss: (why: Miss) => void; /** Where the microphone is turned on, said. */ onWhere: (line: string) => void; onTo: (to: string) => void; /** Kept, or not. */ onSay: (words: string, to: string | null, second: Second | null, files: File[]) => Promise<Went>; /** Over what is open. */ onMore: (a: Ask, words: string, files: File[]) => Promise<Went>;
   onStop: (a: Ask) => void; /** What no AI is on, to this one. */ onGive: (a: Ask, to: string) => Promise<boolean>; /** What this AI noticed, put away. */ onPutAway: (app: string) => void; /** The change that waits for their word, taken back. */ onUndo?: () => void;
   onConnect: () => void; onCopied: (app: string) => void; onPlay: () => void; /** More than may go with words, or too big. */ onRefused: (why: 'TOO_MANY_FILES' | 'FILE_TOO_BIG') => void; onClose: () => void;
-  /** Nobody is signed in, and it is made all the same: what they said, if anything of it is under way, and the ways on from there (Guest.tsx). */ guest?: GuestTalk | undefined;
+  /** Nobody is signed in, and it is made all the same: what they said, if anything of it is under way, and the ways on from there (Guest.tsx). */ guest?: GuestTalk | undefined; /** Come to by Back from the work: its name stands over the words, Play is the way in again, and Back leaves. */ card?: boolean | undefined;
 }): JSX.Element {
   const [mode, setMode] = useState<TalkMode>(speak && hears && voiceMay() && phoneSays('mic') !== 'denied' ? 'speak' : opened || guest?.is === 'with' ? 'room' : guest?.said ? 'yours' : 'type'), [over, setOver] = useState(Boolean(opened || guest?.is === 'with')), [size, setSize] = useState<[number, number]>([innerWidth, innerHeight]), [keys, setKeys] = useState(0);
   const [text, setText] = useState(() => words ?? draftOf(page)), [files, setFiles] = useState<Gift[]>(() => given.get(page) ?? []), field = useRef<HTMLTextAreaElement>(null), bar = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null), [tall, setTall] = useState(1);
@@ -74,7 +74,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
   const state = going || !last ? 'told' : stateOf(last, ais), app = (going && !(last && isOpen(last)) ? to : last?.app ?? last?.told?.app ?? last?.for ?? to) ?? ais[0]?.name ?? null, who = app && nameOf(app), open = last && isOpen(last) && !going;
   /** Who the next words go to: over what is open, the AI that has it, until they turn to another. */
   const [turned, setTurned] = useState(false), aim = open && over && !turned ? app : to;
-  const grown = mode === 'type' ? (tall - 1) * 24 + (files.length || second ? 72 : 0) : 0, z = talkAt(size[0], size[1], { mode, room: over, full, keys, grown, rows: guest && (mode === 'type' || mode === 'yours') ? guest.others.length + (mode === 'yours' ? 1 : 0) : undefined }), shift = z.across ? Math.round((z.x - (z.big ? 40 : 8) - size[0]) / 2) : 0;
+  const grown = mode === 'type' ? (tall - 1) * 24 + (files.length || second ? 72 : 0) : 0, z = talkAt(size[0], size[1], { mode, room: over, full, keys, grown, rows: guest && (mode === 'type' || mode === 'yours') ? guest.others.length + (mode === 'yours' ? 1 : 0) + (card && !keys && innerWidth < innerHeight ? 2 : 0) : undefined }), shift = z.across ? Math.round((z.x - (z.big ? 40 : 8) - size[0]) / 2) : 0;
   // The work stands in the middle of what the column leaves it.
   useEffect(() => { const s = document.documentElement.style; if (shift) s.setProperty('--tk-shift', `${shift}px`); else s.removeProperty('--tk-shift'); return () => { s.removeProperty('--tk-shift'); }; }, [shift]);
 
@@ -168,7 +168,9 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
 
   // Up to five lines, and on inside them.
   useLayoutEffect(() => { const i = field.current; if (!i) return; i.style.height = '24px'; const n = Math.max(1, Math.min(5, Math.round(i.scrollHeight / 24))); i.style.height = n * 24 + 'px'; setTall(n); }, [text, mode, size[0]]);
-  useLayoutEffect(() => { if (mode === 'type') { const i = field.current!; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }, [mode]);
+  // Come to by Back, nothing brings the keys up but a press on the field.
+  const calm = useRef(card);
+  useLayoutEffect(() => { if (calm.current) { calm.current = false; return; } if (mode === 'type') { const i = field.current!; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); } }, [mode]);
   // Theirs with no account: once it is said, one thing is left; taken by an AI, it is the talk with it; and with nothing under way, it is the field.
   const gone = useRef(guest?.is); useEffect(() => { if (!guest || gone.current === guest.is) return; gone.current = guest.is; setOver(guest.is === 'with'); setMode(guest.is === 'with' ? 'room' : guest.is === 'said' ? 'yours' : 'type'); }, [guest?.is]);
   // The field is the button that was pressed, drawn out, and goes back into it.
@@ -196,7 +198,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
     <i className="tk-ground" aria-hidden="true" />
     {voice.sheet}
-    <button className="tk-out" type="button" tabIndex={-1} aria-hidden="true" onClick={back} />
+    <button className="tk-out" type="button" tabIndex={-1} aria-hidden="true" onClick={card ? onPlay : back} />
     <button className="tk-back tap" type="button" aria-label="Back" onClick={back}><Back /></button>
     {over && <div className="tk-room" data-state={state} data-left={left ? '' : undefined}>
       <span className="tk-sr" role="status">{status}{said && state !== 'told' ? `. ${said}` : ''}</span>
@@ -215,7 +217,8 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
     {(mode === 'speak' || mode === 'sure') && <>
       <p className="tk-words" dir="auto" data-far={hold === 'back' ? '' : undefined}>{heard && whole(heard)}</p>
       <button className="tk-cancel tap" type="button" aria-label="Do not send" data-on={hold === 'back' ? '' : undefined} onClick={back}><Close /></button></>}
-    {guest && z.across && mode !== 'room' && <div className="tk-of"><h2 dir="auto">{title}</h2>{guest.of.maker && <span><Who name={guest.of.maker.name} picture={guest.of.maker.picture} />{guest.of.maker.name}</span>}{guest.of.subtitle && <p dir="auto">{guest.of.subtitle}</p>}</div>}
+    {card && !keys && mode !== 'room' && <button className="tk-play tk-on tap" type="button" aria-label={`Play ${title}`} onClick={onPlay}><LeadPlay />Play</button>}
+    {guest && (z.across || (card && !z.side && !keys)) && mode !== 'room' && <div className="tk-of" style={{ '--rows': guest.others.length + (mode === 'yours' ? 1 : 0) } as CSSProperties}><h2 dir="auto">{title}</h2>{guest.of.maker && <span><Who name={guest.of.maker.name} picture={guest.of.maker.picture} />{guest.of.maker.name}</span>}{guest.of.subtitle && <p dir="auto">{guest.of.subtitle}</p>}</div>}
     {guest && (mode === 'yours' || (mode === 'type' && guest.others.length > 0 && !(keys && size[1] - keys < 420))) && <div className="tk-lines" role="group" aria-label="What people would change">{mode === 'yours' && guest.said && <Said words={guest.said} onEdit={() => { setText(guest.said!); setMode('type'); }} />}<Others of={guest.others} /></div>}
     {mode === 'type' && !guest && (row && others?.length ? <div className="tk-picks tk-row"><Seconds list={others} onPick={put} /></div> : <>
       <Faces wide={z.w} called={called ? at : null} onKeep={keep} faces={[...(called ? called.ais : first(mates ?? ais, aim)).map((a) => ({ key: a.name, name: a.name, says: 'says' in a ? mateSays(a as Mate) : nameOf(a.name), on: a.name === aim, noticed: Boolean(a.noticed), pick: () => turnTo(a.name, called ? called.rest : text) })),
