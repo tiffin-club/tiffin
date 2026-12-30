@@ -1,13 +1,14 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
-import type { PageInfo } from './api.js';
+import { api, type PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
+import { AFTER, BEHIND, GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
 import { endLent, holds, lentAt } from './lent.js';
 import { atRest, frameName, isBehind } from './kept.js';
 import { FADES_MS, hear, unheard } from './sound/heard.js';
 import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, pins, small } from './moving.js';
+import { APP_STARTS_MS, besideWhen, keepStart, onceCalm, startHere, startOf, timed } from './starts.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { atEnds, clearOf, isRowed } from './rowed.js';
 import { laidEdges } from './gestures.js';
@@ -49,14 +50,19 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   useEffect(() => { setLeft(false); if (!quiet || staged === 0 || !small()) return; const t = window.setTimeout(() => setLeft(true), LEFT_MS); return () => clearTimeout(t); }, [quiet, staged === 0]);
   // Its files are in and its own loader is gone (the bridge's 'settled'): only then does it come in over its picture.
   const [stood, setStood] = useState(false);
+  // On a phone a work starts on the thread the hand is answered on (starts.ts): one that holds it long starts only once it is on the screen and the
+  // turn is over, one nobody has timed once the hand has rested, and the one just turned from is kept, so the way back starts nothing.
+  const phone = useRef(small()).current, when = phone ? besideWhen(startOf(p)) : 'still', begun = useRef(false), [calm, setCalm] = useState(false);
+  const reach = !phone ? reachOf(wide) : begun.current ? BEHIND : when === 'still' ? AFTER : 1;
   // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads only while it is on
   // screen: turned past before it stood, it gives the line to the work that came.
-  const may = liveOf(staged, quiet, still.current, alone || (left && quiet) ? 0 : reachOf(wide)), waits = staged > 0 && (p.bytes ?? 0) > HEAVY, begun = useRef(false);
+  const may = liveOf(staged, quiet, still.current, alone || (left && quiet) ? 0 : reach), waits = staged > 0 && ((p.bytes ?? 0) > HEAVY || when === 'never');
   // One beside the screen begins only while the app is still: a page put in as a turn settles or a work opens stops it on a phone (moving.ts).
-  const next = Boolean(may) && !waits && staged > 0 && staged <= upTo && !begun.current, [, goOn] = useState(0);
-  useEffect(() => next && movingNow() ? onceStill(() => goOn((n) => n + 1)) : undefined, [next]);
+  const next = Boolean(may) && !waits && staged > 0 && staged <= upTo && !begun.current, comes = phone && when !== 'still' && staged === 0 && Boolean(may) && !quiet && !begun.current, [, goOn] = useState(0);
+  useEffect(() => (next || comes) && movingNow() ? onceStill(() => goOn((n) => n + 1)) : undefined, [next, comes]);
+  useEffect(() => { if (!next || when !== 'calm') return; const off = onceCalm(() => setCalm(true)); return () => { off(); setCalm(false); }; }, [next, when]);
   // Covered before it began (a link's work plays over the Lounge), it does not: loaded unseen, it took the phone's net and thread from the work in the hand.
-  const goes = may && (begun.current || !quiet) && (waits ? stood : begun.current || (staged <= upTo && !(next && movingNow()))) ? may : null;
+  const goes = may && (begun.current || !quiet) && (waits ? stood : begun.current || (staged <= upTo && !((next || comes) && movingNow()) && !(next && when === 'calm' && !calm))) ? may : null;
   // One that was heard is let go only once its sound has gone (src/play/sound.ts): taken away as it sounds, it would be cut.
   const was = useRef(false), [ends, setEnds] = useState(false), run = goes ?? (was.current && voice && !ends ? 'held' : null);
   useEffect(() => { if (goes) { was.current = goes === 'live'; setEnds(false); return; } if (!was.current) return; const t = window.setTimeout(() => { was.current = false; setEnds(true); }, FADES_MS); return () => clearTimeout(t); }, [goes]);
@@ -93,6 +99,14 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const [anewer, setAnewer] = useState(0);
   useEffect(() => { if (run && !quiet && !mine && isBehind(frame.current)) setAnewer((n) => n + 1); }, [run, quiet, mine]);
   const version = `${versionOf(p) ?? 0} ${hl.current ?? ''} ${anewer}`;
+  // How long it holds the thread as it starts, timed on a phone from the frame put in until a moment after it stands, and told where it was not known here.
+  const clock = useRef<(() => number | null) | null>(null), starts = phone && run !== null;
+  useEffect(() => { if (!starts || performance.now() < APP_STARTS_MS) return; clock.current = timed(); return () => { clock.current?.(); clock.current = null; }; }, [starts, version]);
+  useEffect(() => {
+    if (!stood || !clock.current) return;
+    const t = window.setTimeout(() => { const ms = clock.current?.() ?? null, knew = startHere(p) !== undefined; clock.current = null; if (ms === null) return; keepStart(p, ms); if (!knew) api.started(p.id, ms, p.key); }, WARM_MS);
+    return () => clearTimeout(t);
+  }, [stood]);
   // In the reel, whose place grows and shrinks around it.
   useLayoutEffect(() => { const f = frame.current; return f && !mine && !lends && !(slides && p.slides) && run === 'held' && staged > 0 && f.closest('.leaf') ? pins(f) : undefined; }, [run, staged > 0, mine, lends, version]);
   useEffect(() => atRest(frame.current, !mine && run !== 'live'), [run, mine, version]);
