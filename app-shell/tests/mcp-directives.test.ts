@@ -119,7 +119,6 @@ describe('IF / THEN directives', () => {
     const phone = { fetch: async () => Response.json({ outs: [{ ok: true, outputs: PHONE.names.map((n) => ({ p1: '/9j/same', p2: '/9j/same', front: [], frames: 4 } as Record<string, unknown>)[n] ?? null), errors: [] }, { ok: false }, { ok: false }, { ok: false }, { ok: false }] }) } as unknown as Fetcher;
     const w = await twinWorld({ CSIDE: phone });
     const page = (audio: string): string => `<!doctype html><html><head><title>Tide</title></head><body><main><h1>Tide table</h1><p>High 06:12</p>${audio}<a href="https://example.org/tides">Source</a></main></body></html>`;
-    await w.saw({ html: page('') });
     const up = await w.tool('staging', 'publish_page', { subject: 'Tides', title: 'Tide table', html: page(''), keep_as_is: 'a test' });
     expect(up.error, up.text).toBe(false);
     expect(up.text).toContain('NO_AUDIO_ASSET:');

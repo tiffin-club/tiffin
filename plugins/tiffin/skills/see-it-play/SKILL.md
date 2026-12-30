@@ -6,7 +6,7 @@ description: Before a page goes up on tiffin, play it in this session's own brow
 # See it play before it goes up
 
 A page that runs is not yet a page that is good. tiffin's check (step 4) says only whether it plays. Whether it is what you meant,
-and the best you can do, is for you to see, here, before you publish. Only the last step leaves this machine.
+and the best you can do, is for you to see, here, before you publish. Nothing leaves this machine until you do.
 
 1. **Play it.** From the page's folder (a built app: its built folder), run `scripts/frames.mjs`, beside this file:
 
@@ -37,8 +37,8 @@ and the best you can do, is for you to see, here, before you publish. Only the l
    screens, and prints `PASS` or `FAIL`, what stops it, the one line to fix first, and what each screen shows wrong. Mend
    it and run it again until it passes: a page that fails here is kept out there. `cover.jpg` is the page's first screen, for
    its card: send it with the page's files and name it in `cover`, unless you have a better picture.
-5. **Once more, as tiffin plays it.** `preview_page` plays the page in tiffin's own browser with all that tiffin serves it,
-   puts a real finger on it, and publishes nothing. It is the only look where Playwright cannot run here. Its time is
-   limited each day, so do the looking again and again here.
+Where Playwright cannot run here, `preview_page` is the way to look: it plays the page in tiffin's own browser, puts a real
+finger on it, and publishes nothing. Its time is limited each day, so ask once the page is finished. Where it can, nothing more
+is owed: `publish_page` waits for no preview.
 
 Then publish, and tell the person in a line what you saw and changed.

@@ -58,7 +58,7 @@ describe('the tool list carries the core alone (2026-12-28, token economy)', () 
     // Every listed description is short of the 4,096-character cut; preview_page says its whole contract in under 2,100 (2,972 before).
     for (const t of listed) expect(t.description.length, t.name).toBeLessThan(4096);
     expect(listed.find((t) => t.name === 'preview_page')!.description.length).toBeLessThan(2100);
-    expect(listed.find((t) => t.name === 'preview_page')!.description).toMatch(/PREVIEW_FIRST/);
+    expect(listed.find((t) => t.name === 'preview_page')!.description).toMatch(/publish_page does not wait for it/);
     expect(listed.find((t) => t.name === 'preview_page')!.description).toMatch(/NO_AUDIO_ASSET/);
     expect(listed.find((t) => t.name === 'preview_page')!.description).toMatch(/worst-first/);
     expect(listed.find((t) => t.name === 'preview_page')!.description).toMatch(/delta/);

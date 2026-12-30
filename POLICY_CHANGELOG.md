@@ -4,6 +4,21 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: no page waits for a preview
+
+**Why.** Since the entry below a work is played in tiffin's browser once, just before everyone has it, and the plugin carries the
+code of that look, so a maker's own AI runs it in its own session first. A preview owed before every upload played the page once
+more, in the same browser, for a version nobody may keep.
+
+**What changes.** `publish_page` no longer refuses an app's page for not having been through `preview_page` (`PREVIEW_FIRST`,
+2026-12-27). `preview_page` stays, for an agent with no browser of its own, and what it tells is as it was. An agent with a
+browser is told to play the page there and to run tiffin's check on it. The other half of the 2026-12-27 entry stands: a long
+scroll of prose alone is refused (`AI_SLOP_ESSAY`).
+
+**Effect.** For what an agent puts up after this. What is refused as unsafe or as never playing is unchanged, and so is what keeps a
+work out of the Lounge. No page already up is touched. Held by `app-shell/tests/mcp-quality-gate.test.ts` and
+`app-shell/tests/featured-account.test.ts`.
+
 ## 2026-12-30: a work is played once, just before everyone has it
 
 **Why.** tiffin's own browser played a page as it was sent, and again at every change, though most versions are replaced before anyone else

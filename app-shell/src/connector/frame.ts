@@ -55,8 +55,11 @@ const IN_THE_PAGE = {
 /** What a chapter of a tiffin is, beside its card and its links (holds). */
 const CHAPTER_IS = [MAGAZINE, REPORTED, QUALITY, TAGGED] as const;
 
+/** tiffin's own check of a page as one file (plugins/tiffin/check), where the plugin's public repository keeps it: for a session with a browser, the plugin installed or not. */
+export const CHECK_SAID = 'tiffin\'s check: curl -fsSLO https://raw.githubusercontent.com/tiffin-club/tiffin-plugin/main/plugins/tiffin/skills/see-it-play/scripts/check.mjs && node check.mjs index.html (needs Playwright) -> PASS, or FAIL and what to fix first. A FAIL is kept out of the Lounge.';
 /** How a work goes up, in full: publish_page's own text keeps to what an agent needs before the call (12-24). */
 const GOING_UP = {
+  check: CHECK_SAID,
   files: 'Each file is an asset, an https address tiffin fetches once, now, or base64, named by its path beside index.html, folders and all (img/pic.jpg, assets/index-a1.js), and it plays at that same path: loop.mp4 and sub/data.json load as written. Pictures written into the html as data: addresses are taken out into assets, and an http:// address is made https://. Data, notices and documents (.txt .md .csv .xml .pdf) go up as they are.',
   built: 'A built app goes up as built, with relative paths (Vite base: \'./\'). Many files go best as one zip of the built folder (cd dist && zip -qr ../site.zip . , or python3 -c "import shutil; shutil.make_archive(\'site\', \'zip\', \'dist\')"), sent with start_page_upload kind bundle to its put_url, then publish_page with that upload_id and no html: its index.html is the page, and a file of a kind not listed (a source map, a favicon) is left out and named.',
   large: `Where one tool call carries only about 64 KB: start_page_upload gives an upload_id and a put_url. ${PIECES} Then publish_page with the upload_id in place of html, or of an asset's url or base64. ${WHOLE} It goes there as it is, never retyped (curl -T), and with this call's arguments given as then, the put_url publishes it once the file arrives.`,

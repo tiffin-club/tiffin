@@ -5,7 +5,6 @@ import { PHONE } from '../src/make/critic.js';
 import { handle } from '../src/worker.js';
 import { ASSETS } from './assets.js';
 import { d1 } from './d1.js';
-import { rememberPreview } from '../src/page/previewed.js';
 // @ts-expect-error: a plain module of the eval runner (tools/mcp-eval), with no types
 import { caller, runAll, testBearer, zip } from '../../tools/mcp-eval/run.mjs';
 // @ts-expect-error: as above
@@ -58,8 +57,6 @@ async function world(phoneOf?: Parameters<typeof eyes>[0]) {
   const env = { DB: db, R2: bucket(), APP_ORIGIN: ORIGIN, CSIDE: eyes(phoneOf) };
   let n = 0;
   const call = async (name: string, args: unknown) => {
-    // preview_page had played this page first (publish_page of an app's page is refused until then: src/page/previewed.ts).
-    if (name === 'publish_page' && args && typeof args === 'object' && 'html' in args) await rememberPreview(db, 'p1', args as Record<string, unknown>);
     return answerOf(await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T1, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name, arguments: args } }) }), env as never)).json());
   };
   const put = async (url: string, body: Uint8Array) => { const r = (await connector(new Request(url, { method: 'PUT', body, headers: { 'content-length': String(body.length) } }), env as never))!; return { ok: r.ok, status: r.status, bytes: body.length }; };
