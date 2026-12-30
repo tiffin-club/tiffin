@@ -82,6 +82,13 @@ describe('good news', () => {
     expect(await w.news('p1')).toBeNull();
   });
 
+  it('tells of one whose maker put it up by hand, with no line said of the change', async () => {
+    const w = await world2(), b = await w.make('p2', 'Shore', { made_from: w.la, private: true });
+    w.raw.prepare("UPDATE page_versions SET by = 'person', message = NULL WHERE page_id = ?").run(b);
+    await shareCopy(w.env, 'p2', b);
+    expect((await w.news('p1'))?.kind).toBe('made');
+  });
+
   it('counts likes where that is all there is', async () => {
     const w = await world2();
     w.raw.prepare("INSERT INTO marks (page_id, person_id, kind, at) VALUES (?, 'p2', 'like', ?)").run(w.a, Date.now());

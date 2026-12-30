@@ -26,7 +26,7 @@ const up = (of: string): string => `(SELECT c.id FROM pages c WHERE (c.id = ${of
 const made = (): string => `SELECT q.lounge_at AS at, q.id AS page, q.title, q.color, q.cover, ${shownName('a')} AS who, ${shownPicture('a')} AS picture, p.id AS of_id, p.title AS of_title, NULL AS text, NULL AS n
   FROM pages p JOIN pages k ON k.remixed_from = p.id AND k.made_by != ?1 AND k.origin != '${SHARED}' JOIN pages q ON q.id = ${up('k')} JOIN people a ON a.id = k.made_by
   WHERE ${mine} AND q.lounge_at > ?3
-    AND NOT (SELECT COUNT(*) = 1 AND MAX(v.by) = 'person' AND MAX(v.message) LIKE '${COPIED}%' FROM page_versions v WHERE v.page_id = k.id)
+    AND NOT COALESCE((SELECT COUNT(*) = 1 AND MAX(v.by) = 'person' AND MAX(v.message) LIKE '${COPIED}%' FROM page_versions v WHERE v.page_id = k.id), 0)
   ORDER BY q.lounge_at DESC LIMIT 1`;
 const COMMENT = `SELECT m.at, q.id AS page, q.title, q.color, q.cover, ${shownName('a')} AS who, ${shownPicture('a')} AS picture, NULL AS of_id, NULL AS of_title, m.text, NULL AS n
   FROM pages p JOIN pages q ON q.id = ${up('p')} JOIN comments m ON m.page_id IN (p.id, q.id) AND m.person_id != ?1 JOIN people a ON a.id = m.person_id
