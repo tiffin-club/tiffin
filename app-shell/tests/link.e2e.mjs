@@ -63,6 +63,6 @@ try {
   const behind = () => m.app.evaluate(() => [...document.querySelectorAll('.face[data-face="profile"] > *')].map((e) => getComputedStyle(e).opacity).join());
   await m.app.locator('.player-stage iframe[title="Street to Space"]').first().waitFor({ timeout: 10000 }); await m.app.waitForTimeout(600); await m.shot('link-own-1920');
   check(/^0(,0)*$/.test(await behind()), 'a desk: beside a work of their own that plays, nothing of Mine is seen');
-  await m.app.keyboard.press('Escape'); await m.app.waitForTimeout(1200); await m.shot('link-own-back'); check(/^1(,1)*$/.test(await behind()), 'a desk: left, Mine is there again'); await m.ctx.close();
+  await m.app.locator('.focus-exit').click(); await m.app.waitForTimeout(1200); await m.shot('link-own-back'); check(/^1(,1)*$/.test(await behind()), 'a desk: left, Mine is there again'); await m.ctx.close();
   console.log('link: ok');
 } finally { await browser.close(); }
