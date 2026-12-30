@@ -13,6 +13,13 @@ export function capabilitiesOf(kept: string | null): Capability[] {
   return Array.isArray(said) ? CAPABILITIES.filter((c) => said.includes(c)) : [];
 }
 
+/** How often one player may send: frames a second, and as many at once after a pause. The page says which as it opens a room. */
+export const PACES = {
+  /** A turn, a card, a vote, a word. */ turns: { frames_s: 1, frames_burst: 5 },
+  /** Everybody moving at once. */ moving: { frames_s: 10, frames_burst: 20 },
+} as const;
+export type Pace = keyof typeof PACES;
+
 /** The most any room may be, whatever a membership gives. */
 export const ROOM = {
   /** In one room at once. */ people: 8,
@@ -20,7 +27,16 @@ export const ROOM = {
   /** A room where nobody has touched their own screen or keys for this long is over, whatever their pages go on sending. */ idle_ms: 5 * 60_000,
   /** A token opens one connection, once, within this long. */ token_ms: 60_000,
   /** One frame, as sent. */ frame_bytes: 4096,
-  /** Frames a second from one player, and as many at once after a pause. */ frames_s: 10, frames_burst: 20,
-  /** Open at once in all of tiffin. */ open: 50,
-  /** Minutes of rooms in all of tiffin, a UTC day and a UTC month. */ minutes_day: 4_000, minutes_month: 60_000,
 } as const;
+
+/** The rooms of works whose makers are Free: one purse for all of them, let out day by day, and never a member's. */
+export const FREE_ROOMS = {
+  /** Room-minutes a UTC month, all of them together. */ minutes_month: 10_000,
+  /** One maker's, a UTC day. */ minutes_day: 60,
+  /** One room is over this long after it opened. */ life_ms: 30 * 60_000,
+} as const;
+/** What of the shared minutes is let out by this day: a month's in equal days, and what a day leaves is there the next. */
+export function freeSoFar(now: number): number {
+  const d = new Date(now), days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  return Math.floor(FREE_ROOMS.minutes_month * d.getUTCDate() / days);
+}

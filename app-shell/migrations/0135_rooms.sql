@@ -8,6 +8,8 @@ CREATE TABLE rooms (
   version INTEGER NOT NULL,    -- the version everyone in it plays
   person_id TEXT NOT NULL,     -- whose membership its minutes count on
   people INTEGER NOT NULL,     -- the most who may be in it at once
+  pace TEXT NOT NULL,          -- turns | moving: how often one player may send (PACES)
+  purse TEXT NOT NULL,         -- free | own: whether its minutes are also counted on what Free people share
   opened_at INTEGER NOT NULL,  -- ms
   until INTEGER NOT NULL,      -- ms: over by then, whoever is still in it
   closed_at INTEGER            -- ms: when it was over; null while it is open

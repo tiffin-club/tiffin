@@ -9,7 +9,7 @@ Status: **M1 only** (the schema and the numbers: `app-shell/migrations/0135_room
 | | Question | Proposed |
 |---|---|---|
 | **D1** | Who holds the connection: the app, or the page with a token of its own? | The app. The page's CSP stays as it is ("Who holds the connection") |
-| **D2** | What does the monthly ceiling count? | The rooms' own use, in room-minutes, stopped in tiffin's code |
+| **D2** | What does the monthly ceiling count? | Two purses that never touch: one all Free makers share, let out day by day, and each member's own. Stopped in tiffin's code |
 | **D3** | Who opens a room, who comes in, and whose minutes are they? | A signed-in player opens it, anyone with its invite comes in, nobody is matched with strangers, the minutes are the maker's. A page with a room is not given the camera, the microphone or the place |
 | **D4** | A work over 30 MB: when do the doors open, and what of a Free person's spin-off of one? | Once the three things under "100 MB" are there. A spin-off may be as large as its original |
 | **D5** | Max's and Team's own numbers | Not in this file. In code once decided |
@@ -19,22 +19,23 @@ Status: **M1 only** (the schema and the numbers: `app-shell/migrations/0135_room
 A maker with no server puts up a page that plays by itself (v1), and later the same page with a room (v2). Same address, same link, same line.
 
 ```js
-const room = await tiffin.room({ people: 6 });        // always answers; never an error for want of a room
+const room = await tiffin.room({ people: 6, pace: 'moving' }); // or 'turns'. Always answers; never an error for want of a room
 if (room.alone) startBots();                          // no room to be had: the page plays as v1 did
 room.on('message', (from, data) => apply(from, data));
 room.on('people', () => draw(room.people));
 if (room.me === room.host) keepScore();
-room.send({ x, y });                                  // false: too soon, send the next one instead
+room.send({ x, y });                                  // as often as you like: what is said within one beat goes together
 button.onclick = () => room.invite();                 // the app's own share sheet
 ```
 
 ```ts
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+type Pace = 'turns' | 'moving';                         // a turn, a card, a vote; or everybody moving at once. 'turns' if not said
 type Alone = 'OFF' | 'NOT_HERE' | 'FULL' | 'SPENT' | 'OVER';
 
 interface Tiffin {
   supports(name: 'room'): boolean;                    // false on every bridge of today, so v2 can be written now
-  room(options?: { people?: number }): Promise<Room>;
+  room(options?: { people?: number; pace?: Pace }): Promise<Room>;
 }
 interface Room {
   /** Why the page plays by itself; null in a room. It may change while playing, and 'alone' is heard. */
@@ -44,7 +45,7 @@ interface Room {
   readonly people: readonly string[];
   /** Whoever has been in longest: the one page that settles what is so. Another takes over when they go. */
   readonly host: string;
-  /** To everyone else, or to one. False where it was not sent: over the pace, too large, or no room. */
+  /** To everyone else, or to one. False where it was not sent: more than one frame holds before the next beat, or no room. */
   send(data: Json, to?: string): boolean;
   on(what: 'message', hear: (from: string, data: Json) => void): () => void;
   on(what: 'people' | 'alone', hear: () => void): () => void;
@@ -53,6 +54,16 @@ interface Room {
 }
 ```
 
+**Three versions of playing together**, each a version of the same page, and none of them asked of a maker:
+
+| | The page says | One player sends | For |
+|---|---|---|---|
+| v1 | nothing | nothing | alone, or against bots. Every page of today |
+| v2, turns | `capabilities: ['room']`, `pace: 'turns'` | 1 frame a second, 5 at once after a pause | cards, boards, quizzes, votes, drawing in turn |
+| v2, moving | `capabilities: ['room']`, `pace: 'moving'` | 10 frames a second, 20 at once after a pause | everybody moving at once |
+
+A faster one, for action games, is not promised: M3 says whether it can be.
+
 `alone` says `OFF` (rooms are off here), `NOT_HERE` (played where no app holds the page: an AI chat, a packaged TV, tiffin's own check), `FULL`, `SPENT` (no minutes
 left) or `OVER` (the room ended). None of them stops the page or its link.
 
@@ -60,11 +71,11 @@ The app's own side (M2):
 
 | | Asks | Answers |
 |---|---|---|
-| `POST /api/rooms` | `{page, k?}` signed in | `{invite, token, until, people}`, or `{alone}` |
+| `POST /api/rooms` | `{page, k?, pace}` signed in | `{invite, token, until, people}`, or `{alone}` |
 | `POST /api/rooms/join` | `{invite, k?}` | the same |
 | `GET /api/rooms/socket` | an upgrade, the token in `Sec-WebSocket-Protocol`, never in the address | `101`, or `403` |
-| frames up | `{t:'say', d, to?}` | |
-| frames down | | `{t:'said', from, d}`, `{t:'people', list, host}`, `{t:'over', why}` |
+| frames up | `{t:'say', d: [[data, to?], …]}`: everything said since the last beat, in one frame | |
+| frames down | | `{t:'said', from, d: [data, …]}`, `{t:'people', list, host}`, `{t:'over', why}` |
 
 ## How it stands together
 
@@ -134,25 +145,28 @@ pushed back down.
 | | |
 |---|---|
 | Players in a room | 8 |
-| A room is over after | 60 minutes, or 5 in which no player touched their screen or keys |
-| Frames from one player | 10 a second, 20 at once after a pause, 4,096 bytes each, JSON |
-| Open at once, all of tiffin | 50 |
-| Room-minutes, all of tiffin | 4,000 a day, 60,000 a month (UTC) |
+| A room is over after | 60 minutes (30 for a Free maker's), or 5 in which no player touched their screen or keys |
+| Frames from one player | by pace, above; 4,096 bytes each, JSON |
+| Free makers, all together | 10,000 room-minutes a month (UTC), let out in equal days; what a day leaves is there the next |
+| One Free maker | 60 room-minutes a day, one room at a time |
+| A member | their own month (D5), whatever anybody else has used |
 
-**The circuit breaker** holds a room's whole life before it opens and gives back what it did not use when it closes, so what is open can never run past what is left. Run against 0135 with today's numbers, the 51st open room and the 67th
-whole hour of a day are refused:
+**Two purses.** What everyone who is Free may use is one number, however many they are. A member's minutes are their own: they are not taken from the shared ones, and the shared ones running out stops no member's room. So the most that
+can ever be open is the shared month and the sum of the members' own, both known before the month begins.
+
+**The circuit breaker** holds a room's whole life before it opens and gives back what it did not use when it closes, to the day and the purse it came from. Run against 0135 for a whole month, with 1,000 Free makers asking every half hour and 28 members
+opening all they may: the shared purse never passed what was let out, and no member was refused with minutes left.
 
 ```sql
--- One D1 batch, so both or neither.
-INSERT INTO rooms (id, page_id, version, person_id, people, opened_at, until)
-SELECT :id, :page, :version, :who, :people, :now, :now + :mins * 60000
-WHERE (SELECT COUNT(*) FROM rooms WHERE closed_at IS NULL AND until > :now) < :open_all
-  AND (SELECT COUNT(*) FROM rooms WHERE person_id = :who AND closed_at IS NULL AND until > :now) < :open_own
-  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:all' AND day = :day) + :mins <= :day_all
-  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:all' AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :month_all
-  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :month_own;
+-- One D1 batch, so both or neither. :free_so_far is freeSoFar(now); a member's :day_own is their month.
+INSERT INTO rooms (id, page_id, version, person_id, people, pace, purse, opened_at, until)
+SELECT :id, :page, :version, :who, :people, :pace, :purse, :now, :now + :mins * 60000
+WHERE (SELECT COUNT(*) FROM rooms WHERE person_id = :who AND closed_at IS NULL AND until > :now) < :open_own
+  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day = :day) + :mins <= :day_own
+  AND (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:' || :who AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :month_own
+  AND (:purse = 'own' OR (SELECT COALESCE(SUM(n), 0) FROM spend WHERE key = 'room:free' AND day BETWEEN :month || '-01' AND :month || '-31') + :mins <= :free_so_far);
 INSERT INTO spend (key, day, n)
-SELECT k.key, :day, :mins FROM (SELECT 'room:all' AS key UNION ALL SELECT 'room:' || :who) k WHERE EXISTS (SELECT 1 FROM rooms WHERE id = :id)
+SELECT k.key, :day, :mins FROM (SELECT 'room:' || :who AS key UNION ALL SELECT 'room:free' WHERE :purse = 'free') k WHERE EXISTS (SELECT 1 FROM rooms WHERE id = :id)
 ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n;
 ```
 
@@ -160,7 +174,7 @@ ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n;
 - **The object ends itself.** It closes its own connections at `until`, and when nobody plays. A game that sends its state by itself is not somebody playing: the bridge knows a person's own press (`isTrusted`, `gestureAt`), and the app
   tells the object of one at most once a minute.
 - **Asleep between frames.** `ctx.acceptWebSocket`, no timer, no request going out, nothing written per frame; keep-alive by the automatic answer. One alarm, for nobody playing and for `until`.
-- **Pace.** The app paces first, so `send()` says false rather than queue. The object counts again, and closes a connection that keeps going over. A phone that falls behind is dropped and
+- **Pace.** The bridge puts everything a page says within one beat into one frame, so a page may call `send()` on every drawn picture. The object counts again, and closes a connection that keeps going over. A phone that falls behind is dropped and
   comes back to what is so now, not to what it missed.
 - **Soft for people.** With no minutes left the page plays by itself. No link stops and nothing is taken down.
 
@@ -177,7 +191,7 @@ ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n;
 | Only the app connects | `Origin` must be the app's own, before the object is woken | M2 |
 | The page that asks is the page that plays | the bridge's NONCE, and a port handed to that document alone | M2 |
 | What comes in is checked twice | size, JSON, a closed list of kinds, pace: in the app and in the object. The sender's id is written by the object, never read from the frame | M2 |
-| Nobody is flooded | per player, per room, per person, all of tiffin; `RATE_LIMITED` on opening and joining | M2 |
+| Nobody is flooded | per player, per room, per person, all Free makers together; `RATE_LIMITED` on opening and joining | M2 |
 | A visitor cannot use up a maker's minutes | the minutes are the maker's (D3), so whoever opens rooms has a day's count of their own as well | M2 |
 | Another player's words are only data | the guide tells makers to draw them as text; the sandbox holds a page that does not | M2 |
 | Nothing of a player leaks to the maker | ids of one room; no name, account or address. No camera, microphone or place in a page with a room (D3), since a maker who plays along would receive it | M2 |
@@ -217,17 +231,20 @@ One task each, in this order.
 | 5 | `test(room): what a room takes, on two phones` | **M3** | after 4 |
 | 6 | `feat(connector): a work over 30 MB comes in file by file` | numbers 1 and 2 above | after 3 |
 
+**M2 begins with one measure**, before the rest is built: how long one object is awake while eight players send, at each pace, and with four rooms in one object. Where it sleeps between frames, a room is an object of its own, as drawn above. Where it stays awake,
+several rooms of one region share an object, each room's sockets under a tag of its own; the object runs no maker's code either way.
+
 **M2 is done when** two simulated phones on staging play one page together; a third with no invite gets nothing; a used, late, or other page's token gets `403`; the 9th player hears `FULL`; a room where only the pages go on sending closes; Stop link closes it; and the
 same page plays by itself with `ROOMS` off, in an AI chat and in tiffin's own check. To settle in it: whether `'self'` lets the app open its own `wss:` in WebKit (`src/shell.ts`), and how the object
 notices a phone that reads too slowly.
 
-**M3 measures**, on two real phones, one on wifi and one on mobile data, for 60 minutes at 10 frames a second, and again at 20 with `frames_s` raised on staging for that run:
+**M3 measures**, on two real phones, one on wifi and one on mobile data, for 60 minutes at each pace, and once more at 20 frames a second with `PACES.moving` raised on staging for that run:
 
 | | How | Held to |
 |---|---|---|
 | From one page to the other | half of a round trip, p50 and p95 | p95 at most 120 ms in one region |
 | The app's part of it | page to app and back, no network | p95 at most 5 ms |
-| How long the object is awake | its active time and requests by room-hour | `ROOM` is set again from it |
+| How long the object is awake | its active time and requests by room-hour, at each pace | `FREE_ROOMS` is set again from it |
 | Coming back after a lost connection | aeroplane mode, 5 s | in the same seat within 3 s |
 
 Over any of these, rooms stay off and the design is read again, B included.

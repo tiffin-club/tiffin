@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetPerson } from '../src/account/forget.js';
 import { erasePage } from '../src/page/bundle.js';
-import { ROOM, capabilitiesOf } from '../src/room/limits.js';
+import { FREE_ROOMS, PACES, ROOM, capabilitiesOf, freeSoFar } from '../src/room/limits.js';
 import { d1 } from './d1.js';
 import { fakeClock, html, world } from './look-world.js';
 import { pressKeep } from './press-keep.js';
@@ -16,7 +16,7 @@ const base = () => {
     raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES (?, ? || '@x.example', 'A', '', 1)").run(p, p);
     raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_' || ?, ?, 't', 'T', 1, 1)").run(p, p);
     raw.prepare("INSERT INTO pages (id, track_id, made_by, title, color, made_at, updated_at, origin, place) VALUES ('pg_' || ?, 'tr_' || ?, ?, 'T', '#000', 1, 1, 'app', '')").run(p, p, p);
-    raw.prepare("INSERT INTO rooms (id, page_id, version, person_id, people, opened_at, until) VALUES ('rm_' || ?, 'pg_' || ?, 1, ?, 4, 1, 2)").run(p, p, p);
+    raw.prepare("INSERT INTO rooms (id, page_id, version, person_id, people, pace, purse, opened_at, until) VALUES ('rm_' || ?, 'pg_' || ?, 1, ?, 4, 'moving', 'free', 1, 2)").run(p, p, p);
   }
   const rooms = (): unknown[] => (raw.prepare('SELECT id FROM rooms ORDER BY id').all() as { id: string }[]).map((r) => r.id);
   return { db, raw, rooms };
@@ -51,7 +51,7 @@ describe('what a version says it can do', () => {
 describe('what is kept of a room', () => {
   it('goes with its page, with the account it counted on, and with its page\'s maker', async () => {
     const { db, raw, rooms } = base();
-    raw.prepare("INSERT INTO rooms (id, page_id, version, person_id, people, opened_at, until) VALUES ('rm_x', 'pg_g_2', 1, 'g_1', 4, 1, 2)").run();
+    raw.prepare("INSERT INTO rooms (id, page_id, version, person_id, people, pace, purse, opened_at, until) VALUES ('rm_x', 'pg_g_2', 1, 'g_1', 4, 'turns', 'own', 1, 2)").run();
     await erasePage({ DB: db, R2: r2 }, 'g_1', 'pg_g_1');
     expect(rooms()).toEqual(['rm_g_2', 'rm_x']);
     await forgetPerson({ DB: db }, 'g_1');
@@ -63,16 +63,26 @@ describe('what is kept of a room', () => {
 
   it('names no player and holds nothing that was said in it', () => {
     const { raw } = base();
-    expect((raw.prepare('PRAGMA table_info(rooms)').all() as { name: string }[]).map((c) => c.name)).toEqual(['id', 'page_id', 'version', 'person_id', 'people', 'opened_at', 'until', 'closed_at']);
+    expect((raw.prepare('PRAGMA table_info(rooms)').all() as { name: string }[]).map((c) => c.name)).toEqual(['id', 'page_id', 'version', 'person_id', 'people', 'pace', 'purse', 'opened_at', 'until', 'closed_at']);
   });
 });
 
 describe('the numbers a room is held to', () => {
-  it('fit in one another: every room that may be open, held to its whole life, is inside the day, and the day inside the month', () => {
-    expect(ROOM.idle_ms).toBeLessThan(ROOM.life_ms);
+  it('fit in one another', () => {
+    expect(ROOM.idle_ms).toBeLessThan(FREE_ROOMS.life_ms);
+    expect(FREE_ROOMS.life_ms).toBeLessThanOrEqual(ROOM.life_ms);
     expect(ROOM.token_ms).toBeLessThan(ROOM.idle_ms);
-    expect(ROOM.open * ROOM.life_ms / 60_000).toBeLessThanOrEqual(ROOM.minutes_day);
-    expect(ROOM.minutes_day).toBeLessThan(ROOM.minutes_month);
-    expect(ROOM.frames_burst).toBeGreaterThanOrEqual(ROOM.frames_s);
+    expect(FREE_ROOMS.life_ms / 60_000).toBeLessThanOrEqual(FREE_ROOMS.minutes_day);
+    expect(PACES.turns.frames_s).toBeLessThan(PACES.moving.frames_s);
+    for (const p of Object.values(PACES)) expect(p.frames_burst).toBeGreaterThanOrEqual(p.frames_s);
+  });
+
+  it('let the shared minutes out day by day: a room on the first day, all of them on the last, and never more', () => {
+    for (const [month, last] of [['2027-01', 31], ['2027-02', 28], ['2028-02', 29], ['2027-04', 30]] as const) {
+      const by = Array.from({ length: last }, (_, i) => freeSoFar(Date.parse(`${month}-${String(i + 1).padStart(2, '0')}T23:59:59Z`)));
+      expect(by[0]).toBeGreaterThanOrEqual(FREE_ROOMS.life_ms / 60_000);
+      expect(by.at(-1)).toBe(FREE_ROOMS.minutes_month);
+      expect(by).toEqual([...by].sort((a, b) => a - b));
+    }
   });
 });
