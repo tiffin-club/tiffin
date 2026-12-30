@@ -1,4 +1,5 @@
 import { contactKinds } from './contacts.js';
+import { healthIn } from './health.js';
 import { DATA_FILES, walk } from './private.js';
 
 /*
@@ -76,10 +77,14 @@ const LICENCE = /copyright|\(c\)|©|licen[cs]e|@\w+|https?:|\bMIT\b/i;
  * anybody's. Where a page that takes words has samples said as `I`, it is made for whoever opens it, and so is what else its code says as `I`.
  */
 const SAMPLES = /\b(?:const|let|var)\s+\w*(?:preset|sample|example|demo)\w*\s*=\s*[[{]/gi, TAKES = /<(?:textarea|input)\b|SpeechRecognition|getUserMedia/i, SAID_AS_I = /\b(?:I|[Mm]y)\b|(?<![가-힣])(?:내가|나는|제가|저는|내|제)(?![가-힣])/, SAMPLES_END = /[\]}]\s*(?:;|$|,\s*[\w$]+\s*=)/;
+/** Whether what stands there in the code is in such a list. */
+function samplesIn(js: string): (at: number) => boolean {
+  const samples = [...js.matchAll(SAMPLES)].map((m) => { const n = js.slice(m.index).search(SAMPLES_END); return [m.index, n < 0 ? m.index : m.index + n] as const; });
+  return (at) => samples.some(([from, to]) => at > from && at < to);
+}
 function code(js: string, aside: Set<string>, takes: boolean): string {
   const { said, notes } = strings(js), out: string[] = js.length > 60_000 ? [] : notes.filter((c) => !LICENCE.test(c));
-  const samples = [...js.matchAll(SAMPLES)].map((m) => { const n = js.slice(m.index).search(SAMPLES_END); return [m.index, n < 0 ? m.index : m.index + n] as const; });
-  const sample = (at: number): boolean => samples.some(([from, to]) => at > from && at < to), forAnybody = takes && said.some((x) => sample(x.at) && SAID_AS_I.test(x.s));
+  const sample = samplesIn(js), forAnybody = takes && said.some((x) => sample(x.at) && SAID_AS_I.test(x.s));
   for (const { s: raw, at } of said) {
     if (raw.length < 2 || raw.length > 4000) continue;
     const s = unescaped(raw), key = KEY.exec(js.slice(Math.max(0, at - 40), at))?.[1];
@@ -95,8 +100,29 @@ const JSON_TYPE = /type\s*=\s*["']?application\/(?:ld\+)?json/i;
 
 /** A picture, a sound or a typeface kept in the page as letters: none of it is a word. */
 const KEPT = /[A-Za-z0-9+/=]{80,}/g;
-/** What a button says: it speaks to whoever presses it, `My list`. */
+/** What an empty field says of itself, and what a button says: it speaks to whoever presses it, `My list`. */
+const HINT = /\bplaceholder\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 const BUTTON = /<button\b[^>]*>([\s\S]{1,400}?)<\/button>/gi;
+
+/** What a row written in code holds: its names, and the numbers and words set down beside them. */
+const ROW = /\{[^{}]{3,600}\}/g, PAIR = /([\p{L}_][\p{L}\p{N}_]*)["']?\s*:\s*(?:(-?\d+(?:\.\d+)?)(?![\w.])|"([^"\n]*)"|'([^'\n]*)'|\[([-\d.,\s]+)\])/gu;
+function rows(js: string): Record<string, unknown>[] {
+  const sample = samplesIn(js);
+  return [...js.matchAll(ROW)].filter((m) => !sample(m.index)).map((m) => Object.fromEntries([...m[0].matchAll(PAIR)].map(([, k, n, a, b, l]) => [k!, n !== undefined ? Number(n) : l !== undefined ? l.split(',').map(Number) : a ?? b])));
+}
+/** So many real values written in the code are a log; one or two are how it starts. */
+const LOGGED = 3;
+/** Whether somebody's health is kept in it: in its data, in its files, in the page or in its code (health.ts). */
+function healthKept(w: Work): boolean {
+  if (healthIn(w.data)) return true;
+  const parsed = (t: string): unknown => { try { return JSON.parse(t) as unknown; } catch { return null; } }, js: string[] = [];
+  for (const m of w.html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) if (!JSON_TYPE.test(m[1]!)) js.push(m[2]!); else if (healthIn(parsed(m[2]!))) return true;
+  for (const f of w.files) if (f.bytes) {
+    if (/\.(?:m?js|jsx|tsx?)$/i.test(f.name)) js.push(new TextDecoder().decode(f.bytes));
+    else if (/\.json$/i.test(f.name) ? healthIn(parsed(new TextDecoder().decode(f.bytes))) : /\.(?:csv|tsv)$/i.test(f.name) && healthIn(new TextDecoder().decode(f.bytes))) return true;
+  }
+  return js.some((t) => healthIn(rows(t)) >= LOGGED);
+}
 
 /** Every word of a work a person could read, one thing to a line, a value of its data after its name. `aside` takes the lines that are said in nobody's voice. */
 export function wordsOf(w: Work, aside = new Set<string>()): string {
@@ -115,6 +141,7 @@ export function wordsOf(w: Work, aside = new Set<string>()): string {
     else if (DATA_FILES.test(f.name) || /\.(?:vtt|srt|ics|vcf)$/i.test(f.name)) out.push(new TextDecoder().decode(f.bytes));
   }
   for (const m of w.html.matchAll(BUTTON)) aside.add(markup(m[1]!).trim());
+  for (const m of w.html.matchAll(HINT)) aside.add(plain(m[1] ?? m[2] ?? '').trim());
   return out.join('\n').replace(KEPT, ' ');
 }
 
@@ -156,6 +183,22 @@ const named = (t: string, credit: string | null | undefined): boolean => {
   return LABELLED.test(of) || RULES.name(names.length ? of.replace(new RegExp(`(?<!\\p{L})(?:${names.join('|')})(?!\\p{L})`, 'gu'), '·') : of);
 };
 
+/** What a log of somebody's health is called. The name is no health: it is one's once something is written in it. */
+const KO_LOG = '(?:복용|투약|수면|혈압|혈당|체중|몸무게|증상|생리|기분|통증|재활|운동|금주|금연|단주)', EN_LOG = '(?:medications?|meds?|pills?|sleep|mood|symptoms?|period|cycle|weight|migraine|headache|pain|blood pressure|glucose|blood sugar|heart rate|insulin)';
+const LOG = new RegExp(`${KO_LOG}\\s?(?:기록|일지|일기|다이어리|체크|시간)|\\b${EN_LOG}\\s(?:log|diary|journal|tracker|schedule|record|chart|reminder)\\b`, 'gi');
+const LOG_ALONE = new RegExp(`^(?:(?:my|your|our|the|a|daily|내|나의|우리)\\s+)?(?:${EN_LOG}|${KO_LOG})(?:\\s(?:log|diary|journal|tracker|schedule|record|chart|reminder)|\\s?(?:기록|일지|일기|다이어리|체크|시간))?$`, 'i');
+/** Something written in one: a reading, or a day and what it was like. Not what is aimed at, nor the hours along an axis. */
+const READING = /(?<![\d.a-z])(?=[\d.]*[1-9])\d{1,3}(?:\.\d+)?\s?(?:h|hrs?|hours?|kg|lbs?|bpm|mm ?hg|mg(?:\/dl)?|시간|키로|킬로)(?![a-z\d가-힣])|\b(?:[89]\d|1\d\d|2[0-3]\d)\s?\/\s?(?:[4-9]\d|1[0-3]\d)\b/i, AIMED = /\b(?:goals?|aim|targets?|recommend\w*|ideal|normal|at least|up to|e\.g|adults?|average|need)\b|목표|권장|정상|이상|최대|평균|예:/i;
+const ON_A_DAY = /^(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*|\d{4}-\d\d-\d\d|\d{1,2}\/\d{1,2}|\d{1,2}월 ?\d{1,2}일|[월화수목금토일]요일)[ ,:–-]+\S+ \S+/;
+function written(lines: readonly string[], data: unknown): boolean {
+  const at = lines.filter((l) => !AIMED.test(l)), bare = at.flatMap((l) => { const m = /^(\d{1,2})\s?(?:h|hours?|시간)$/.exec(l.trim()); return m ? [Number(m[1])] : []; });
+  return at.some((l) => ON_A_DAY.test(l.trim()) || (READING.test(l) && !/^\d{1,2}\s?(?:h|hours?|시간)$/.test(l.trim())))
+    || (bare.length > 2 && bare.some((n, i) => i > 1 && n - bare[i - 1]! !== bare[1]! - bare[0]!)) || entries(data);
+}
+/** Whether a list of what was written has something in it. */
+const entries = (v: unknown, name = ''): boolean => Array.isArray(v) ? /^(?:entries|logs?|records?|history|nights|days|readings|기록|내역|)$/i.test(name) && v.some((x) => typeof x === 'number' ? x !== 0 : typeof x === 'object' && x !== null && Object.values(x).some((y) => y !== null && y !== '' && y !== 0 && y !== false && !(Array.isArray(y) && !y.length)))
+  : typeof v === 'object' && v !== null && Object.entries(v).some(([k, x]) => entries(x, k));
+
 const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string) => boolean> = {
   name: any(
     new RegExp(`(?<![가-힣])${NOT_NAMED}[가-힣]{2,4}\\s?(?:님|(?<!날|글|솜|마음|맘|말|불|홀|꽃|볍|아저|아가)씨)(?=[\\s,.!?의이가은는을를께에과와도]|$)`, 'm'),
@@ -188,8 +231,8 @@ const RULES: Record<Exclude<Kind, 'contact' | 'picture' | 'address'>, (t: string
     /\b(?:bab(?:y|ies)|toddlers?|newborn|infants?|kids?|child(?:ren)?|twins|she|he)\b[^\n]{0,60}\b(?:naps?|bedtime)\b|\b(?:naps?|bedtime)\b[^\n]{0,60}\b(?:bab(?:y|ies)|toddlers?|newborn|infants?|kids?|child(?:ren)?|twins|she|he)\b/i),
   health: any(
     mine('혈압|체중|몸무게|혈당|수면|약(?:을|은|이|\\s)|증상|생리|임신|진단|검사\\s?결과|수술|병원|통증|우울|불안|blood pressure|weight|blood sugar|glucose|sleep|meds?\\b|medications?|symptoms?|period\\b|pregnan|diagnos|therap|anxiety|depress|surgery|recovery|migraines?|allerg|pain\\b|doctor'),
-    /(?:복용|투약|수면|혈압|혈당|체중|몸무게|증상|생리|기분|통증|재활|운동|금주|금연|단주)\s?(?:기록|일지|일기|다이어리|체크|시간|\d+\s?일)/,
-    /\b(?:medication|meds?|pill|sleep|mood|symptom|period|cycle|weight|migraine|headache|pain|blood pressure|glucose|insulin)\s(?:log|diary|journal|tracker|schedule|record|chart|reminder)\b/i,
+    /(?:금주|금연|단주)\s?\d+\s?일/, new RegExp(`${KO_LOG}\\s?\\d+\\s?일`),
+    /\b(?:slept|took|taking|takes)\b[^\n]{0,24}\d+(?:\.\d+)?\s?(?:h|hrs?|hours?|mg)\b|^(?:blood pressure|(?:resting )?heart rate|pulse|glucose|blood sugar)\s?[:–-]\s?\d{2}/im,
     /진단\s?(?:받|을 받)|처방\s?(?:받|전)|항암|투석|재활\s?치료|상담\s?(?:기록|일지|선생)|정신과|한의원|내과|통원|입원|퇴원|혈액\s?검사|건강\s?검진|피\s?검사|진료|복약|약\s?(?:바꾼|바꿨|먹|챙)|갑상선|어지러|울렁|(?:혈압|당뇨|혈전|파킨슨|변비|감기|두통|수면|위장|진통)\s?약|(?:반|한|두|세)\s?알(?=씩|을?\s?(?:먹|삼))|약[^\n]{0,20}(?:반|한|두|세)\s?알|외래|손\s?떨림/,
     /\b(?:diagnosed|prescri(?:bed|ption)|chemo|dialysis|physio|sober|sobriety|relapse|refill|co-?pay|my doctor|the dose|stims|two-week wait|IVF|scan on|my (?:scan|results|surgery|symptoms)|medical bill)\b|\bDr\.? [A-Z][a-z]+\b(?! [A-Z][a-z])|(?<!light-)\bdays? (?:sober|clean|without|since)\b/i,
     /\d\s?(?:mg|㎎|정|알|캡슐|tablets?|pills?|capsules?)\b[^\n]{0,40}(?:아침|점심|저녁|식후|취침|자기 전|morning|noon|evening|night|bedtime|daily|\bAM\b|\bPM\b)|(?:아침|점심|저녁|식후|취침|자기 전|morning|evening|bedtime)[^\n]{0,40}\d\s?(?:mg|㎎|정|알|캡슐|tablets?|pills?)/i),
@@ -241,14 +284,21 @@ const MEDIA = /\.(?:jpe?g|png|webp|avif|heic|heif|gif|bmp|tiff?|mp4|mov|m4v|webm
 const TAKEN = /(?:^|\/)(?:IMG|DSC[FN]?|PXL|MVIMG|VID|WP|GOPR|DJI|P\d{7}|KakaoTalk|Screenshot|Screen[ _-]?Shot|스크린샷|WhatsApp|Photo|사진|Snapchat|WIN_|Webcam|Recording|녹음|Voice)[ _\-\d(]/i;
 const DOCUMENT = /\.(?:pdf|docx?|xlsx?|pptx?|hwpx?)$/i;
 
+/** The field a value of its data is said after. */
+const NAMED_AS = /^[\p{L}_][\p{L}\p{N}_]{0,30}: /u;
 /** What in a work may be somebody's own, by kind, in the order of KINDS; nothing where nothing was seen. */
 export function personalIn(w: Work): Kind[] {
   const aside = new Set<string>(), t = wordsOf(w, aside), seen = new Set<Kind>();
-  const told = t.split('\n').filter((l) => !aside.has(l.replace(/^[\p{L}_][\p{L}\p{N}_]{0,30}: /u, '').trim())).join('\n');
+  const told = t.split('\n').filter((l) => !aside.has(l.replace(NAMED_AS, '').trim())).join('\n');
   if (contactKinds(t).length) seen.add('contact');
   // A point in its data is a number, and no word of it.
   if (placed(t) || (w.data != null && WALK.test(t) && SPOT.test(JSON.stringify(w.data)))) seen.add('address');
-  for (const [k, is] of Object.entries(RULES)) if (k === 'name' ? named(t, w.credit) : is(k === 'own' ? told : t)) seen.add(k as Kind);
+  // An empty log is called what it is for: its name is read once something is written in it.
+  LOG.lastIndex = 0;
+  const log = LOG.test(t), full = log && written(told.split('\n').flatMap((l) => [l, l.replace(NAMED_AS, '')]), w.data), unnamed = (x: string): string => x.split('\n').filter((l) => !LOG_ALONE.test(l.replace(NAMED_AS, '').trim())).join('\n');
+  const read: Partial<Record<string, string>> = full ? { own: told } : { own: unnamed(told).replace(LOG, ' '), health: unnamed(t) };
+  if (full || healthKept(w)) seen.add('health');
+  for (const [k, is] of Object.entries(RULES)) if (k === 'name' ? named(t, w.credit) : is(read[k] ?? t)) seen.add(k as Kind);
   // A picture made for its card and shown nowhere in the page is of the work, and none that is in it.
   const shown = (name: string): boolean => w.html.includes(name) || w.files.some((f) => /\.(?:m?js|css|json)$/i.test(f.name) && f.bytes && new TextDecoder().decode(f.bytes).includes(name));
   const media = w.files.filter((f) => MEDIA.test(f.name) && (!/^cover\.\w+$/i.test(f.name) || shown(f.name)));

@@ -218,6 +218,20 @@ describe('a work that may hold something of somebody\'s own', () => {
     await w.timed(() => patchData(w.env, 'g_1', b, { tide: 'Call me on 010-2345-0000' }, 'pipe'));
     expect([state(w, b), isIn(w, b)]).toEqual(['sent', true]);
   });
+  it('that is somebody\'s health in its data, whatever the work is called, stays by any of the three ways', async () => {
+    const NIGHTS = { nights: [{ date: '2027-01-03', sleep: 6.4, heart_rate: 71 }] }, w = place();
+    const up = await put(w, { title: 'Night sky', data: NIGHTS });
+    expect([state(w, up.id), await later(w, up.id), isIn(w, up.id)]).toEqual(['asks', null, false]);
+    // An empty log goes, and what is written in it afterwards does not go with it.
+    const log = async (title: string): Promise<string> => { const { id } = await put(w, { title, html: html(title), data: { nights: [] } }); await later(w, id); expect([title, isIn(w, id)]).toEqual([title, true]); return id; };
+    const day = await log('Sleep log'), change = await log('Sleep diary'), kept = (id: string): string | null => w.text(`pages/${id}/data.json`);
+    await w.call('set_page_data', { id: day, data: NIGHTS }); await w.rest();
+    await w.call('update_page', { id: change, html: html('Sleep diary, calmer'), data: NIGHTS, change_description: 'A night' }); await w.rest();
+    for (const id of [day, change]) expect([isIn(w, id), kept(id)]).toEqual([true, '{"nights":[]}']);
+    // Numbers that are nobody's go.
+    const stars = await put(w, { title: 'Stars', data: { stars: [{ name: 'Vega', magnitude: 0.03 }] } });
+    expect([await later(w, stars.id), isIn(w, stars.id)]).toEqual(['went', true]);
+  });
   it('is read once more just before it goes', async () => {
     const w = place(), { id } = await put(w, { personal: [] });
     w.kept.set(`pages/${id}/data.json`, new TextEncoder().encode('{"note":"Call me on 010-2345-6789"}'));
