@@ -13,7 +13,7 @@ describe('the panel beside a work', () => {
   });
   it('drawn far enough aside, plays; Play stays for a button and a key', () => {
     const beside = read('../web/src/Beside.tsx');
-    expect(beside).toContain('if (go && at.current >= DRAWN) onDrawn();');
+    expect(beside).toContain('if (!go || at.current < DRAWN) { draw(0); return; }');
     expect(beside).toContain('<Seam root={root} onDrawn={onPlay} />');
     expect(beside).toContain('className="beside-play');
   });
