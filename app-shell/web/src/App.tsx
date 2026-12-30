@@ -1498,7 +1498,7 @@ export function App(): JSX.Element {
   /** Whether a work of theirs plays for whoever has its link, as they last set it; the lists say it by its key. */
   const [links, setLinks] = useState<Record<string, boolean>>({});
   const linkTurn = useRef(new Map<string, Promise<{ key: string | null } | null>>());
-  const levelOf = (p: PageInfo): Reach => { const w = isWaiting(p), goes = w ? mineNow(p).goes : undefined; return { at: isIn(p) || (w && goes === undefined) ? 2 : links[p.id] ?? Boolean(mineNow(p).key) ? 1 : 0, ...(goes === undefined ? {} : { goes }) }; };
+  const levelOf = (p: PageInfo): Reach => { const w = isWaiting(p), goes = w ? mineNow(p).goes : undefined; return { at: isIn(p) || (w && goes === undefined) ? 2 : links[p.id] ?? Boolean(mineNow(p).key) ? 1 : 0, ...(goes === undefined ? {} : { goes }), ...((unkept && askPage?.id === p.id) || (askPage?.id !== p.id && mineNow(p).yours) ? { yours: true as const } : {}) }; };
   const linkTo = (p: PageInfo, open: boolean): void => {
     setLinks((l) => ({ ...l, [p.id]: open }));
     // One after the other: the last one pressed is how it stays.
