@@ -1,4 +1,4 @@
-BUILDS="main claude/link-plays-first-1798609464"
-WORKS="pg_4g4a530e5q5w6m2f1v pg_0s2f6c2k402d3n4u1e pg_724h525g3f4b1z1k37 pg_5u4z1t025m5e67574b pg_4x1g431q5t015i562f pg_4213235b5u11184d12"
-ROUNDS=2
-TURNS=6
+BUILDS="main claude/next-starts-calm-1798613764"
+WORKS=""
+ROUNDS=4
+TURNS=8
