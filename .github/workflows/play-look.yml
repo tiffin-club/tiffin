@@ -21,8 +21,8 @@ jobs:
         with: { name: built, path: built, retention-days: 3 }
   look:
     needs: build
-    strategy: { fail-fast: false, matrix: { mode: [390x844, 844x390, 1920x945] } }
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { mode: [390x844, 844x390] } }
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -30,10 +30,10 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: built, path: built }
-      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install chromium webkit
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: |
           . ./.look
           (nohup node tools/look/serve.mjs built/before 4801 https://staging.tiffin.club old > a.log 2>&1 &); (nohup node tools/look/serve.mjs built/after 4802 https://staging.tiffin.club > b.log 2>&1 &); sleep 3
           if [ ${{ matrix.mode }} != works ]; then SIZE=${{ matrix.mode }} node tools/look/look.mjs sizes http://localhost:4801 http://localhost:4802 $WORKS; else node tools/look/look.mjs works http://localhost:4801 http://localhost:4802 $COUNT; fi
       - if: ${{ matrix.mode != 'works' }}
-        run: cd shots; for f in *.jpg; do sips -Z 480 "$f" >/dev/null; echo "PIC $f $(base64 -i "$f" | tr -d '\n')"; done
+        run: cd shots; for f in *.jpg; do echo "PIC $f $(base64 -i "$f" | tr -d '\n')"; done

@@ -10,7 +10,9 @@ async function opened(browser, size, url) {
   page.on('console', (m) => { if (m.type() === 'error') t.errors.push(m.text().slice(0, 140)); }); page.on('pageerror', (e) => t.errors.push('! ' + String(e.message).slice(0, 140)));
   t.from = Date.now(); await page.goto(url, { waitUntil: 'commit' }); return { ctx, page, t };
 }
-const drew = async (page, id, ms) => { const end = Date.now() + ms; while (Date.now() < end) { for (const f of page.frames()) if (f !== page.mainFrame() && (!id || f.url().includes('/play/' + id))) { const d = await f.evaluate('window.__d?.drew || (document.readyState === "complete" && document.body && document.body.innerText.trim().length > 20 ? Date.now() : 0)').catch(() => 0); if (d) return d; } await sleep(100); } return 0; };
+/** When a work first drew: the one asked for by its id, or in the Lounge the one that has the middle of the screen, never one that waits beside it. */
+const inMiddle = async (page, f) => { const b = await (await f.frameElement().catch(() => null))?.boundingBox().catch(() => null), v = page.viewportSize(); return Boolean(b) && b.x < v.width / 2 && b.x + b.width > v.width * .3 && b.y < v.height / 2 && b.y + b.height > v.height / 2; };
+const drew = async (page, id, ms) => { const end = Date.now() + ms; while (Date.now() < end) { for (const f of page.frames()) if (f !== page.mainFrame() && /\/play\/pg_/.test(f.url()) && (!id || f.url().includes('/play/' + id))) { const d = await f.evaluate('window.__d?.drew || (document.readyState === "complete" && document.body && document.body.innerText.trim().length > 20 ? Date.now() : 0)').catch(() => 0); if (d && (id || await inMiddle(page, f))) return d; } await sleep(50); } return 0; };
 if (mode === 'sizes') {
   const browser = await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
   // The first go of each is for what is made on being asked for, and counts for nothing; then five of each, one build after the other, and the middle one is told.
