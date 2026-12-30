@@ -4258,3 +4258,38 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-beside] { --after: calc(16px + 56px * var(--q)); }
 .app[data-beside]:not([data-back], [data-lie]) .focus-hand { top: auto; bottom: var(--foot); left: var(--rim); }
 @media (prefers-reduced-motion: reduce) { .app[data-row] .scene::before { animation: none; } }
+
+/* ---- What grew of a work, under it (Grown.tsx): a line out of the picture, and each work made from it at an end. ---- */
+.work:nth-child(n)[data-grown] { grid-column: 1 / -1; display: flex; flex-direction: column; }
+.work:nth-child(n)[data-grown] > :is(.slot, .work-run, .work-say) { grid-column: auto; grid-row: auto; }
+.work[data-grown] { width: 100%; max-width: 560px; justify-self: center; }
+.work:nth-child(n)[data-grown] .slot { flex: none; aspect-ratio: auto; padding-bottom: 0; height: min((min(100cqw, 608px) - 48px) * 1.25, 60dvh); }
+.grown li:only-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - 16px); }
+.grown li:only-child::before { display: none; }
+.grown ul:has(> li:only-child)::before { bottom: auto; height: 24px; }
+.grown { container-type: inline-size; --line: color-mix(in srgb, var(--t2) 45%, transparent); }
+.grown ul { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; margin: 0; padding: 24px 0 0; list-style: none; }
+.grown ul::before { content: ''; position: absolute; left: calc(50% - 1px); top: 0; bottom: calc(36px + (100cqw - 32px) * .3125); border-left: 2px solid var(--line); }
+.grown li { position: relative; min-width: 0; }
+.grown li::before { content: ''; position: absolute; top: calc((100cqw - 32px) * .3125); width: 16px; border-top: 2px solid var(--line); }
+.grown li:nth-child(odd)::before { right: -16px; }
+.grown li:nth-child(even)::before { left: -16px; }
+.grown-pic { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: var(--r-m); }
+.grown-next { position: absolute; top: -10px; right: -6px; width: 48px; height: 60px; border-radius: var(--r-s); box-shadow: 0 0 0 2px var(--deep); }
+.grown-by { display: flex; align-items: center; gap: 8px; height: 36px; min-width: 0; font-size: var(--fs-2); color: var(--t2); }
+.grown-by .who { flex: none; width: 20px; height: 20px; border-radius: var(--r-full); display: grid; place-items: center; object-fit: cover; font: 500 var(--fs-16)/1 var(--font); color: #fff; }
+.grown-by b { font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.grown-all { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 20px; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-3); }
+.grown ul::before, .grown li { opacity: 0; }
+.grown[data-up] ul::before { opacity: 1; transition: opacity 280ms var(--ease); }
+.grown[data-up] li { opacity: 1; transition: opacity 280ms var(--ease) calc(120ms + var(--i) * 70ms), translate 420ms var(--ease) calc(120ms + var(--i) * 70ms); }
+.grown:not([data-up]) li { translate: 0 -8px; }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
+  .grown ul { grid-template-columns: repeat(var(--n), minmax(0, 200px)); justify-content: center; gap: 16px; padding-top: 40px; }
+  .grown ul::before { bottom: auto; height: 20px; }
+  .grown li:nth-child(n)::before { left: calc(50% - 1px); right: auto; top: -20px; width: 0; height: 20px; border-top: 0; border-left: 2px solid var(--line); }
+  .grown li::after { content: ''; position: absolute; top: -20px; left: -8px; right: -8px; border-top: 2px solid var(--line); }
+  .grown li:first-child::after { left: 50%; }
+  .grown li:last-child::after { right: 50%; }
+}
+@media (prefers-reduced-motion: reduce) { .grown li, .grown ul::before { opacity: 1 !important; translate: none !important; transition: none !important; } }
