@@ -153,11 +153,22 @@ describe('a change that waits for the person\'s word: something of somebody\'s o
     }
   });
 
-  it('that did not pass in the Lounge is not there to keep', async () => {
-    const { w, id } = await up({ lounge: true }, { phone: 40_000, errors: ['x is not defined'] });
+  it('is not played until its owner says yes; in the Lounge it is then, and one that does not pass leaves the page as it was', async () => {
+    const { w, id } = await up({ lounge: true }), calls = w.n.calls;
+    Object.assign(w.b, { errors: ['x is not defined'] });
     await send(w, id, 'Broken', { hold: true }); const change = (await on(w, id)).held!.change; await w.rest();
-    expect([await plays(w, id, 'maker'), (await on(w, id)).held]).toEqual(['Front', undefined]);
+    expect([w.n.calls, await plays(w, id, 'maker'), w.page(id).lounge_at !== null]).toEqual([calls, 'Broken', true]);
+    expect(await says(w, id, { change, do: 'keep' })).toMatchObject([200, { ok: true, kept: false }]); await w.rest();
+    expect([w.n.calls > calls, await plays(w, id, 'maker'), await plays(w, id, null), (await on(w, id)).held]).toEqual([true, 'Front', 'Front', undefined]);
     expect((await says(w, id, { change, do: 'keep' }))[0]).toBe(409);
+  });
+
+  it('however often its agent changes it, wakes one look: that of the one its owner keeps', async () => {
+    const { w, id } = await up({ lounge: true }), one = w.n.calls;
+    for (const word of ['Two', 'Three', 'Four', 'Five']) { await send(w, id, word, { hold: true }); await w.rest(); }
+    expect(w.n.calls).toBe(one);
+    await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }); await w.rest();
+    expect([await plays(w, id, null), w.n.calls]).toEqual(['Five', one * 2]);
   });
 
   it('that a person at tiffin has to open waits for both: whichever yes comes last lands it', async () => {
@@ -201,13 +212,13 @@ describe('one change upon another, neither kept', () => {
     expect([await plays(w, id, null, k), versions(w, id), apart(w)]).toEqual(['Two', 2, []]);
   });
 
-  it('that fails its look leaves the one before it to be kept', async () => {
+  it('undone to the one before it, that one is the one played as it is kept', async () => {
     const { w, id } = await up({ lounge: true }); await send(w, id, 'Two', { hold: true }); await w.rest(); const one = (await on(w, id)).held!.change;
-    Object.assign(w.b, { phone: 40_000, errors: ['x is not defined'] }); await send(w, id, 'Broken'); await w.rest();
+    await send(w, id, 'Three'); await w.rest();
+    // Its agent reads the last one, which is what it goes on from.
+    expect(((await w.call('get_page_source', { id })) as Said).out.content.map((c) => c.text).join()).toContain('<h1>Three</h1>');
+    await says(w, id, { change: (await on(w, id)).held!.change, do: 'undo' });
     expect([await plays(w, id, 'maker'), (await on(w, id)).held!.change]).toEqual(['Two', one]);
-    // Its agent reads the one it is to fix.
-    expect(((await w.call('get_page_source', { id })) as Said).out.content.map((c) => c.text).join()).toContain('<h1>Broken</h1>');
-    Object.assign(w.b, { phone: 1000, errors: [] });
     expect((await says(w, id, { change: one, do: 'keep' }))[0]).toBe(200); await w.rest();
     expect(await plays(w, id, null)).toBe('Two');
   });
@@ -249,7 +260,7 @@ describe('what comes to a page while a change waits for its owner', () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await w.timed(async () => (await import('../src/page/checks.js')).checkPage(w.env, id));
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Front', false]);
-      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: true });
+      expect((await says(w, id, { change: (await on(w, id)).held!.change, do: 'keep' }))[1]).toMatchObject({ ok: true, kept: !lounge }); await w.rest();
       expect([await plays(w, id, null, k), w.kept.has(`pages/${id}/assets/a.css`)]).toEqual(['Two', true]);
     }
   });
@@ -257,8 +268,8 @@ describe('what comes to a page while a change waits for its owner', () => {
   it('a wish for the Lounge puts it there as it was, and says so', async () => {
     const { w, id } = await up(); await send(w, id, 'Two', { hold: true }); await w.rest();
     const r = await (await w.web(`/api/pages/${id}/lounge`, { method: 'POST', body: '{"on":true}' })).json();
-    expect(r).toMatchObject({ lounge: 'in', held: true });
-    expect(await plays(w, id, null)).toBe('Front');
+    expect(r).toMatchObject({ lounge: 'waits', held: true }); await w.rest();
+    expect([w.page(id).lounge_at !== null, await plays(w, id, null), await plays(w, id, 'maker')]).toEqual([true, 'Front', 'Two']);
   });
 });
 

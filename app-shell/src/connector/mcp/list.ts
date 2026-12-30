@@ -471,7 +471,7 @@ export const TOOLS = [
   },
   {
     name: 'page_status',
-    description: 'Whether one of the person\'s pages is up and what tiffin\'s check of it found on phone, tablet and web screens, where the check was still going when it went up; or whether it was taken down after people reported it, with the rule it broke. A page taken down can be appealed once: give appeal, one line from the person on why it should come back, and a person at tiffin reads it. Call it again later for the answer.',
+    description: 'Whether one of the person\'s pages is up, whether tiffin has played it yet (once, just before the Lounge has it) and what that found on phone, tablet and web screens; or whether it was taken down after people reported it, with the rule it broke. A page taken down can be appealed once: give appeal, one line from the person on why it should come back, and a person at tiffin reads it. Call it again later for the answer.',
     inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'The page\'s id, pg_...' }, appeal: { type: 'string', description: 'Only for a page taken down, and only when the person asks: their one line on why it should come back, at most 500 characters' } }, required: ['id'], additionalProperties: false },
     annotations: { title: 'Page status, check and appeal', readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   },

@@ -202,8 +202,6 @@ export interface Limit { limit(o: { key: string }): Promise<{ success: boolean }
 export interface DropQueue { send(m: DropMsg, o?: { delaySeconds: number }): Promise<unknown> }
 /** Past what a Worker may still do after its answer (30 s): a call not made by then is made on the queue. */
 const AGAIN_S = 45;
-/** The seconds such a call waits for the phone's word (src/make/inspect.ts), so it ends within those 30: the look goes on after the page is up. */
-export const DROP_WAIT_S = '12';
 /**
  * A dropped file goes up at once, after the answer, whoever else is putting one up: a queue takes on more consumers only
  * as they finish, so files sent together would wait for one another. The runs queue makes the call only where that was cut

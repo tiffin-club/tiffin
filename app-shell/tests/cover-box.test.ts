@@ -14,9 +14,9 @@ describe('the card\'s picture', () => {
   it('and a card of Mine that plays is told the same box as its picture', () => {
     expect(readFileSync(new URL('../web/src/Preview.tsx', import.meta.url), 'utf8')).toContain(`const SHOT_BOX = { top: ${FOCUS_BOX.top}, right: ${FOCUS_BOX.right}, bottom: ${FOCUS_BOX.bottom}, left: ${FOCUS_BOX.left} };`);
   });
-  it('is the shot the upload check took, or shot right after upload where no check played it, and older covers are shot again in the box', () => {
-    expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && !asks && wait && env\.CSIDE\) wait\(coverNow\(/);
-    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(p\.cover IS NULL OR p\.cover IN \(\?, \?\)\)/);
+  it('is the shot its look took, or shot right after upload where nothing is to play it later, and older covers are shot again in the box', () => {
+    expect(readFileSync(new URL('../src/page/bundle.ts', import.meta.url), 'utf8')).toMatch(/if \(!pic && !shot && !asks && !unplayed && wait && env\.CSIDE\) wait\(coverNow\(/);
+    expect(readFileSync(new URL('../src/page/covers.ts', import.meta.url), 'utf8')).toMatch(/WHERE \(p\.cover IS NULL OR p\.cover IN \(\?, \?\) OR/);
   });
   // Exploded Fab, staging 12-22: v1's tiffin shot (front-focus.jpg) stood as the card of v2 and flashed the old work before
   // the new one drew: an update kept a cover tiffin had shot under an older name, as if the uploader had chosen it.

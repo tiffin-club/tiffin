@@ -1,5 +1,5 @@
 import { landNext, rowOf, type PageEnv, type Row } from './bundle.js';
-import { askCheck, grant, OWN_MS, sendLook } from './checks.js';
+import { askCheck, grant, OWN_MS, playedLater, sendLook, type CheckState } from './checks.js';
 import { latest } from './versions.js';
 import { foundNext } from './found.js';
 import { reportedOf } from './meta.js';
@@ -13,9 +13,8 @@ import type { OpenSource } from './terms.js';
  * and one that brings something of somebody's own: what its agent said in `personal`, and what tiffin reads in it that
  * the work did not have before (src/page/byitself.ts bringsOwn). An agent's own judgement holds nothing.
  *
- * Held, it stands apart as a change that waits for its look does (src/page/next.ts), and takes the page's place once it
- * has both: its owner's word, and what a change of that page always needed of its look. Whichever comes last lands it,
- * once: `page_checks.yours` is taken down in one statement by whoever lands it. A change made upon one that waits is
+ * Held, it stands apart beside the page (src/page/next.ts) and is not played. Kept, it takes the page's place: of a work in the
+ * Lounge once every screen has played it, which is asked for then; of any other at once. A change made upon one that waits is
  * held too, whoever sends it, or what was not kept would go out with it; undone, the page's owner is back at the one before.
  */
 type Env = Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv;
@@ -41,9 +40,9 @@ export const setChangesWait = async (db: D1Database, person: string, on: boolean
 
 /** A change that waits, as its owner is told of it: what it says, whose it is, and what it is seen against (a version, or the change under it). */
 export interface Kept { change: string; said?: string; app?: string; /** What its maker said made it, and at which level; when it came; and its front, where it has one of its own. */ model?: string; thinking?: string; at?: number; picture?: string; before: number | string; /** Keeping it puts it up now; else once its look is in. */ ready: boolean }
-interface Row0 { next: string | null; state: string; yours: number; back: string | null; at: number }
+interface Row0 { next: string | null; state: CheckState; yours: number; back: string | null; at: number }
 const checkRow = (db: D1Database, page: string): Promise<Row0 | null> => db.prepare('SELECT next, state, yours, back, at FROM page_checks WHERE page_id = ?').bind(page).first<Row0>();
-const shown = (env: Env, p: Row, r: Row0 | null): Promise<string | null> => shownOf(env.R2, p.id, r?.next ? { name: r.next, state: r.state } : null, p.lounge_at !== null);
+const shown = (env: Env, p: Row, r: Row0 | null): Promise<string | null> => shownOf(env.R2, p.id, r?.next ? { name: r.next, state: r.yours ? 'none' : r.state } : null, p.lounge_at !== null);
 
 interface Said { by: string; message: string | null; upon?: string[]; at?: number; cover?: string | null; coverGiven?: boolean; b?: { meta?: unknown; model?: unknown; thinking?: unknown } }
 /** The front of the change its owner is shown: the one it brought, else what its look shot. */
@@ -79,24 +78,17 @@ export async function forgetUndone(env: Env, page: string): Promise<void> {
 }
 
 /** Its row as it was read, and only then: what came in between is seen first. Its new time, or null. */
-const claim = async (db: D1Database, page: string, r: Row0, to: { next: string | null; yours: boolean; state: string; back?: string | null }, now: number): Promise<number | null> =>
+const claim = async (db: D1Database, page: string, r: Row0, to: { next: string | null; yours: boolean; state: CheckState; back?: string | null }, now: number): Promise<number | null> =>
   (await db.prepare(`UPDATE page_checks SET next = ?6, yours = ?7, state = ?8, back = ?9, tries = CASE ?8 WHEN 'waiting' THEN 1 ELSE tries END, paid = 1, next_at = ?10, at = MAX(?11, at + 1), eye = NULL WHERE page_id = ?1 AND at = ?2 AND state = ?3 AND yours = ?4 AND next IS ?5 RETURNING at`)
     .bind(page, r.at, r.state, r.yours, r.next, to.next, to.yours ? 1 : 0, to.state, to.back ?? null, now + OWN_MS, now).first<{ at: number }>())?.at ?? null;
-const lookAgain = async (env: Env, page: string, o: { next?: string; yours?: boolean } = {}): Promise<void> => {
-  if (!env.CSIDE) return;
-  await askCheck(env.DB, page, { ...o, free: true });
-  await sendLook(env, page, 0);
-};
-
-/** Its owner keeps it: it takes the page's place, now or, where its look is still to come, by itself once that is in (`kept` false). */
+/** Its owner keeps it: it takes the page's place now, or of a work in the Lounge by itself once every screen has played it (`kept` false). */
 async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Promise<{ kept: boolean; version?: number; before?: number } | null> {
   const before = (await latest(env.DB, p.id))?.version ?? 1, top = r.next === change, lounge = p.lounge_at !== null, look = await lookOf(env.R2, p.id, change), names = [r.next!, ...await uponOf(env.R2, p.id, r.next!)];
   if (top && !r.yours) return null;
   if (!enough(look, lounge)) {
-    // Its look goes on, and lands it once it passes; one a person at tiffin is to open waits for them.
-    if (top) return await env.DB.prepare('UPDATE page_checks SET yours = 0 WHERE page_id = ? AND at = ? AND state = ? AND next = ? AND yours = 1 RETURNING at').bind(p.id, r.at, r.state, change).first() ? { kept: false } : null;
     if (await claim(env.DB, p.id, r, { next: change, yours: false, state: 'waiting' }, now) === null) return null;
-    await lookAgain(env, p.id, { next: change });
+    await askCheck(env.DB, p.id, { next: change, free: true });
+    await sendLook(env, p.id, 0);
     return { kept: false };
   }
   // The row says it waits, no longer for its owner: were this cut off here, the clock would land it.
@@ -104,22 +96,19 @@ async function keep(env: Env, p: Row, change: string, r: Row0, now: number): Pro
   if (at === null) return null;
   try { await landNext(env, p.id, change, look); }
   catch (e) { await env.DB.prepare('UPDATE page_checks SET next = ?3, yours = ?4, state = ?5 WHERE page_id = ?1 AND at = ?2').bind(p.id, at, r.next, r.yours, r.state).run(); throw e; }
-  // What its look said stands of the page now; one that is not over goes on, of the page as it plays.
-  const state = look.passed ? 'passed' : top && r.state !== 'waiting' ? r.state : null;
-  if (look.passed && !look.looked) await env.DB.prepare('DELETE FROM page_checks WHERE page_id = ? AND at = ?').bind(p.id, at).run();
-  else if (state) await env.DB.prepare('UPDATE page_checks SET next = NULL, state = ?3 WHERE page_id = ?1 AND at = ?2').bind(p.id, at, state).run();
-  else await lookAgain(env, p.id);
-  if (state === 'passed') await grant(env.DB, p.id, now);
+  // What was found of it stands of the page now; one that was not played is, when everyone is to have it.
+  if (look.looked && look.passed) { await env.DB.prepare("UPDATE page_checks SET next = NULL, state = 'passed' WHERE page_id = ? AND at = ?").bind(p.id, at).run(); await grant(env.DB, p.id, now); }
+  else await playedLater(env, p.id);
   for (const name of new Set([...names, ...(r.back ? [r.back] : [])])) await dropNext(env.R2, p.id, name);
   // The version it is now, and the one it was: whom it is for can be turned back again.
   return { kept: true, version: (await latest(env.DB, p.id))?.version ?? before, before };
 }
 
-/** Puts a change where the last one was, or with none the page itself. */
+/** Puts a change where the last one was, or with none the page itself. What is known of the page stays; a look at it goes on. */
 async function put(env: Env, p: Row, r: Row0, name: string | null, back: string | null, now: number): Promise<boolean> {
-  const look = name ? await lookOf(env.R2, p.id, name) : null, over = look?.passed ?? !env.CSIDE;
-  if (await claim(env.DB, p.id, r, { next: name, yours: name !== null, state: over ? 'passed' : 'waiting', back }, now) === null) return false;
-  if (!over) await lookAgain(env, p.id, name ? { next: name, yours: true } : {});
+  const state = r.yours || r.next === null ? r.state : 'none';
+  if (await claim(env.DB, p.id, r, { next: name, yours: name !== null, state, back }, now) === null) return false;
+  if (state === 'waiting') await sendLook(env, p.id, Math.ceil(OWN_MS / 1000) + 5);
   return true;
 }
 

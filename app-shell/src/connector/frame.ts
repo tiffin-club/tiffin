@@ -25,7 +25,7 @@ import { PIECES, WHOLE } from './handover.js';
 export const BEST = 'How it is made is yours: make the best work you are capable of today; nothing named here is a ceiling. tiffin holds the frame: plays on a phone, fills its card, worth a person\'s time, safe.';
 
 /** The one gate every page is held to, whoever made it (src/make/inspect.ts, decision D2): what refuses it, and what is advice. */
-export const FLOOR = 'It is played once on phone screens before it is kept, and it is refused only for what never plays: it reaches a server, throws, shows nothing, sends a phone elsewhere in place of the work, or wears tiffin\'s own glass controls. That is the same for every agent, tiffin\'s own included. Anything else the check finds comes back as advice for the next upload, and to you alone: devices in the answer says, for the phone, the tablet and the web, where the page has problems and how to fix each.';
+export const FLOOR = 'It is refused only for what never plays: it reaches a server, throws, shows nothing, sends a phone elsewhere in place of the work, or wears tiffin\'s own glass controls; the same for every agent, tiffin\'s own included. tiffin plays it once, on phone, tablet and web screens, just before the Lounge has it, and one that does not play stays out: play it yourself first. What else it finds is advice, to you alone: devices, here or in page_status, says for each screen what to fix and how.';
 
 /**
  * The box a page plays in, in numbers (12-23: an agent asked how large the content area is, whether html is the right form

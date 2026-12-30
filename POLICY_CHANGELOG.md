@@ -4,6 +4,25 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: a work is played once, just before everyone has it
+
+**Why.** tiffin's own browser played a page as it was sent, and again at every change, though most versions are replaced before anyone else
+sees them. What everyone is to have is what should be played, whole.
+
+**What changes.** Where works are played by a queue (staging and production):
+- As a page or a change is sent, code alone reads it. A script that does not parse, an import from a host a page may not reach, a fake
+  sign-in, tiffin's own glass controls and all that is not safe are refused then, as before; so is the same html that was played and did not play.
+- The browser plays a work once, on phone, tablet and web screens, when the Lounge is wanted for it: ten minutes after it is up, or by its
+  maker's press. One that passes goes in; one that throws, shows nothing or reaches a server stays out, and its maker's agent reads why in
+  `page_status`. A change that passes puts it in by itself.
+- A change of a work in the Lounge is played before it takes the work's place there: at once, or, where it waits for its maker's yes, once
+  they press Everyone. Until it passes the work plays as it was.
+- A page that does not play is therefore no longer refused as it is sent: it is up in its maker's Mine and by its link, unplayed, and the
+  answer says so.
+
+**Effect.** For what is sent or changed after it. Nothing that is up is played again, taken down or let in under the new rule. What refuses a
+page is as it was. Held by `app-shell/tests/upload-soon.test.ts`, `app-shell/tests/change-apart.test.ts` and `app-shell/tests/confirm.test.ts`.
+
 ## 2026-12-30: a page nobody has answered about stops before its 48 hours are over
 
 **Why.** What the law gives 48 hours for (an intimate image shared without consent, a work used without permission) is answered by a

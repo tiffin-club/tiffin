@@ -11,8 +11,8 @@ import { became, waitsAgain } from '../ask/asks.js';
 import { noticesStay } from '../ask/notice.js';
 import { forgetGiven } from '../ask/says.js';
 import { dropPipe, pipeOf, setPipe, type KeepAsked } from './pipe.js';
-import { askCheck, checkOf, foundOf, keepLooking, OWN_MS, passedNow, PUT_S, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
-import { COVER_NAME, coverNow, FRONT_AS, putFront, shotByTiffin } from './covers.js';
+import { askCheck, checkOf, foundOf, keepLooking, leaveNext, passedNow, playedLater, playsOnce, PUT_S, restNext, sendLook, wishLounge, type Found, type LookMsg } from './checks.js';
+import { COVER_NAME, coverNow, FRONT_AS, frontIsNow, frontIsOld, putFront, shotByTiffin, wantsFront } from './covers.js';
 import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { answered, answeredSince, idsSaid, openAgain } from '../marks/answered.js';
@@ -62,7 +62,7 @@ import { ANY_PLACE, placeOf, type InPlace } from './place.js';
 import { say, tiffinFor } from '../track/align.js';
 import { dataFaults, htmlFaults, shapeFaults, type Fault } from '../track/character.js';
 import { pipedInto } from '../track/sources.js';
-import { heldBy, inspect, played, playedBy, playedSoon, uploadWaitMs, type Played } from '../make/inspect.js';
+import { heldBy, inspect, known, noRoom, played, playedBy, unlooked, type Played } from '../make/inspect.js';
 import { POLISH_S, type Polish } from '../make/polish.js';
 import { slopFix, slopOf } from '../make/slop.js';
 import { held, hold as holdFor } from '../account/held.js';
@@ -80,7 +80,7 @@ import { stripGps, stripGpsInline } from '../make/gps.js';
 import { purpose } from '../make/purpose.js';
 import { appealed } from './appeal.js';
 import { childHeld, LISTED, UNDER_REVIEW } from './report.js';
-import { verdictOf, type Gates } from '../make/verdict.js';
+import { type Gates } from '../make/verdict.js';
 import { devicesOf, type Devices } from '../make/devices.js';
 import { uploadQualityOf, type UploadQuality, type UploadSeen } from '../make/reads.js';
 import { kept, storedUpkeep } from '../track/upkeep.js';
@@ -113,11 +113,11 @@ import { pinOf } from './maker.js';
  * - Libraries come from the CDNs every page may use (src/play/serve.ts), never as a page's own files: Pickle's maker
  *   spent minutes checking a 590 KB engine uploaded with one page (owner's screenshots, 12-09).
  */
-export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; /** Where views wait to be written (views.ts). */ VIEWS?: Queue<ViewMsg>; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** The looks queue (src/page/checks.ts); without it an upload waits for its whole look. */ LOOKS?: Queue<LookMsg>; /** Seconds an upload waits for the phone's word (src/make/inspect.ts uploadWaitMs). */ UPLOAD_WAIT_S?: string; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
+export interface PageEnv extends LinkEnv, Partial<Omit<LiveEnv, 'DB'>> { DB?: D1Database; /** Where views wait to be written (views.ts). */ VIEWS?: Queue<ViewMsg>; R2?: R2Bucket; APP_ORIGIN?: string; /** Which Worker on a shared D1 this is (wrangler.toml): 'hermes' on hermes.tiffin.club; none elsewhere. */ PLACE?: string; /** A twin's Lounge start, ms (loungeSince). */ LOUNGE_SINCE?: string; CSIDE?: Fetcher; /** Cloudflare Images: the picture a link carries (card.ts). */ IMAGES?: ImagesBinding; /** A twin's own day's pages, from wrangler.toml's env vars (#597). Production never sets it. */ PAGES_PER_DAY?: string; /** A twin's own day's uploads (UPLOADS_PER_DAY, src/track/quota.ts). Production never sets it. */ UPLOADS_PER_DAY?: string; /** The looks queue (src/page/checks.ts); without it a page is played as it is sent. */ LOOKS?: Queue<LookMsg>; /** "on" shows datasets (src/page/datasets.ts datasetsOn); hidden otherwise. */ DATASETS?: string }
 
 /** The card a feed shows before the page is opened. */
 /** `advice`: what the gate found in a page it kept all the same (a connected app's), for its agent to fix on the next page. */
-export interface Manifest { /** Its look is still to come: the phone has not answered, the other screens have not, or no box did and it is tried later (src/page/checks.ts). */ checking?: 'phone' | 'screens' | 'later'; /** Goes to the Lounge once its look passes. */ lounge_asked?: true; /** A change kept apart until its look passes (src/page/next.ts). */ held?: true; /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
+export interface Manifest { /** Its look is still to come (src/page/checks.ts): it is played now; when the Lounge is wanted for it; or no box answered and it is tried later. */ checking?: 'now' | 'lounge' | 'later'; /** Goes to the Lounge once its look passes. */ lounge_asked?: true; /** A change kept apart until its look passes (src/page/next.ts). */ held?: true; /** What it is about, as kept at upload (tags.ts). */ about?: About; id: string; tiffin: string; title: string; subtitle: string | null; cover: string | null; appUrl: string; updatedAt: number; advice?: string[]; /** Where it has problems on phone, tablet and web, for the agent that sent it alone (src/make/devices.ts). */ devices?: Devices; /** What code measured of its quality, for a connected agent alone (src/make/reads.ts). */ quality?: UploadQuality; /** Its shared link, for whoever it is sent to (src/page/link.ts); none without the secret. */ link?: string }
 
 // A single rich scene (three.js, shaders, an inline field of data) runs to several megabytes (QA #514 item 6: 2.6 MB refused at 2).
 const MAX_HTML = PAGE_HTML_MAX;
@@ -633,26 +633,22 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   // takes a title another live chapter of the tiffin has is sent back before it is played, for the agent to name it anew.
   const renamed = !was || title.trim().toLowerCase() !== was.title.trim().toLowerCase();
   if (by.startsWith('app:') && !takeOf && renamed && await env.DB.prepare("SELECT id FROM pages WHERE track_id = ? AND id != ? AND take_of IS NULL AND lower(trim(title)) = lower(trim(?)) AND deleted_at IS NULL AND disabled_at IS NULL AND origin != ? LIMIT 1").bind(tiffin.id, into ?? '', title, SHARED).first()) return (await drop(), [{ error: 'TITLE_TAKEN' }, 409]);
-  // Played on the phone screens as the house's own pages are, with the files it names; what is never kept is sent back.
+  // What code alone can say of whether it plays refuses it here. It is played once, just before everyone has it (src/page/checks.ts).
   let advice = [...secure.advice, ...fonts.advice, ...(hold === 'advise' && !finished ? gate.map((f) => f.says) : []), ...clean.tell, ...filesClean.tell, ...(along.left.length ? [`these files of the page it was made from did not come along, past what one page holds: ${along.left.slice(0, 10).join(', ')}`] : [])];
   // A phone number or an email address is told to whoever sent it, never refused (src/make/contacts.ts).
   const found = contactNotice(html, newData ? b.data : undefined, assets), notice = found ? { notice: found } : {};
-  let unchecked = false, rest: Promise<Played> | null = null, asks: { seen: Played | null } | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
+  let unchecked = false, unplayed = false, asks: Played | null = null, /** What its look found, where that is over: one made before, of the same html and files, or one waited for. */ over: Found | null = null, judged: Gates | null = null, shot = false, card: string | undefined, devices: Devices | undefined, measured: UploadSeen | undefined;
   let polished: Polish[] | null = null, polishShots: string[] | undefined;
   const look = playedBy(by);
   const stay = look && was ? await keptBeside(env.R2, was.id, assets) : [];
   // A page past what one page may carry (from before every way in counted, 2026-12-25) is more than this can read at once.
-  if (!stay) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
+  if (!stay && playsOnce(env)) { unchecked = unplayed = true; devices = devicesOf(null); }
+  else if (!stay) { unchecked = true; devices = devicesOf(null); advice.push('kept without being played first: the html and the files it names are too large for tiffin to play them before keeping them'); }
   else if (look) {
-    // A new page is answered once the phone has said it plays, and its look goes on after the answer (src/page/checks.ts);
-    // a change is kept apart where that look must pass first (below). What of the request has a queue to
-    // take the look up, and a time after its answer, may go first.
-    const first = !(by === 'person' || by.startsWith('app:')) || !env.LOOKS || !(env as { WAIT?: unknown }).WAIT ? 0 : uploadWaitMs(env);
-    const got = first ? await playedSoon(env, personId, html, [...assets, ...stay], first) : { seen: await played(env, personId, html, [...assets, ...stay]), rest: null };
-    rest = got.rest;
-    rest?.catch(() => undefined);
-    const seen: Played = got.seen ?? { faults: [], looked: false, gates: verdictOf({ html, look: null }), devices: devicesOf(null) };
-    if (env.CSIDE && (rest || !seen.looked || seen.partial)) asks = { seen: got.seen };
+    const with_ = [...assets, ...stay], once = playsOnce(env), before = once ? await known(env, html, with_) : null;
+    const seen: Played = once ? before ?? unlooked(html) : await played(env, personId, html, with_);
+    unplayed = once && !seen.looked;
+    if (env.CSIDE && !once && (!seen.looked || seen.partial)) asks = seen;
     else if (seen.looked && !seen.faults.length) over = foundOf(seen);
     // A finished work is told what stopped it, and nothing else that was seen.
     if (seen.faults.length && look === 'block' && finished) return (await drop(), [{ error: 'CHECK_FAILED', faults: seen.stops ?? seen.faults }, 422]);
@@ -661,7 +657,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     measured = seen.seen;
     advice = [...(seen.unseen ? [seen.unseen] : []), ...advice, ...seen.faults.map((f) => f.says)];
     unchecked = !seen.looked;
-    judged = got.seen ? seen.gates : null;
+    judged = unplayed ? null : seen.gates;
     if (seen.polish) polished = seen.polish;
     polishShots = seen.shots;
     shot = seen.looked && !seen.reused; card = seen.card ?? (seen.reused ? await twinCard(env, html) : undefined);
@@ -706,39 +702,41 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
     const change: Change = { at: Date.now(), title, subtitle, cover, color, by, message: typeof b.change_description === 'string' ? b.change_description.trim().slice(0, 200) || null : null, coverGiven: (b.cover !== undefined && b.cover !== null) || prior?.change.coverGiven === true,
       ...(answers.length ? { answers } : {}), b: { ...prior?.change.b, ...defined({ category, tags, audience, meta, model, thinking, personal }) }, terms: { ...prior?.change.terms, ...terms }, ...(sent || prior?.change.translations ? { translations: joined(prior?.change.translations, sent ?? {}) } : {}), ...(mayBranch(b) !== undefined ? { remix: mayBranch(b) } : {}), ...(print ? { print, likeOf } : {}), ...(reads ? { reads } : {}) };
     const body = { html, sent: b.html as string, assets, data: newData ? data : prior?.data ?? null };
-    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...(asks ? { checking: rest ? (asks.seen ? 'screens' as const : 'phone' as const) : 'later' as const } : {}) };
-    // A work in the Lounge changes for everyone once every screen has played the change; any other page once the phone has.
-    // Until then the page plays as it was, for all but its maker. It waits for the owner's word too (`changesWait`), and where they
+    const said = { ...notice, ...quality, ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, };
+    // A work in the Lounge changes for everyone once every screen has played the change; any other page at once, and it is played when
+    // the Lounge is wanted for it. Until then the page plays as it was, for all but its maker. It waits for the owner's word too (`changesWait`), and where they
     // turned that off, only one they asked to look at first (`hold`) or one that names something of somebody's own the work did
     // not have before (src/page/confirm.ts, src/page/byitself.ts bringsOwn).
     const reaches = by.startsWith('app:') && await needsWord(env, was, by, true), first = reaches && (b.hold === true || await changesWait(env.DB, personId));
     const brings = reaches && !first ? await bringsOwn(env, was.id, { title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: newData ? b.data ?? null : prior?.data ? JSON.parse(prior.data) as unknown : undefined, files: assets, credit: creditOf(terms.provenance) }, saidOf(b.personal) ?? []) : [];
-    const looks = Boolean(asks && env.LOOKS && (was.lounge_at !== null || (rest && !asks.seen))), yours = apart?.yours || first || brings.length > 0;
+    const looks = unplayed && was.lounge_at !== null, yours = apart?.yours || first || brings.length > 0;
+    const checking = looks && !yours ? { checking: 'now' as const } : unplayed ? { checking: 'lounge' as const } : asks ? { checking: 'later' as const } : {};
     if (looks || yours) {
       const name = nextName(), pipe = by.startsWith('app:') && b.pipe ? b.pipe as KeepAsked : prior?.change.pipe;
       const under = yours && apart ? [...(await shownOf(env.R2, was.id, apart, was.lounge_at !== null) === apart.name ? [apart.name] : []), ...(prior?.change.upon ?? [])] : [], upon = under.slice(0, UPON_MAX);
       await putNext(env.R2, was.id, name, { ...change, ...(upon.length ? { upon } : {}), ...(pipe ? { pipe } : {}) }, body);
-      if (!looks) await keepLook(env.R2, was.id, name, { looked: !unchecked, passed: !asks, gates: judged, ...(card ? { card } : {}) });
-      if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest, next: name, yours });
-      else await askCheck(env.DB, was.id, { next: name, yours, passed: true, found: over });
+      // It is played once its owner keeps it (src/page/confirm.ts), or now where nobody's word is waited for.
+      if (yours) { await keepLook(env.R2, was.id, name, { looked: !unchecked, passed: !unplayed && !asks, gates: judged, ...(card ? { card } : {}) }); await restNext(env.DB, was.id, name); }
+      else { await askCheck(env.DB, was.id, { next: name }); await sendLook(env, was.id, 0); }
       for (const old of [...(apart ? [apart.name] : []), ...under]) if (!upon.includes(old)) await dropNext(env.R2, was.id, old);
       await forgetUndone(env, was.id);
       // Whoever sent it has answered the wake that asked for it, if one did: it is not theirs to say when it is kept.
       if (yours) await rewritten(env.DB, was.id, by);
       const k = await linkKey(env, was.id, was.link_gen), changed: Changed = { html: true, files: assets.length, data: body.data !== null, title: title !== was.title };
-      return [{ ...manifestOf(was, env.APP_ORIGIN ?? ''), title, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${was.id}&k=${k}` } : {}), changed, held: true, ...(yours ? { yours: true } : {}), next: name, ...said }, 200];
+      return [{ ...manifestOf(was, env.APP_ORIGIN ?? ''), title, ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${was.id}&k=${k}` } : {}), changed, held: true, ...(yours ? { yours: true } : {}), next: name, ...said, ...checking }, 200];
     }
     // One still kept apart is let go of first, so a look that ends now does not put it over this.
-    if (apart) await askCheck(env.DB, was.id, { wait: OWN_MS });
-    const out = await landChange(env, was, change, body, { unchecked, judged, shot, card, whole: !asks, over });
-    if (asks) await keepLooking(env, was.id, { seen: asks.seen, rest });
+    if (apart) await leaveNext(env.DB, was.id);
+    const out = await landChange(env, was, change, body, { unchecked, judged, shot, card, whole: !asks && !unplayed, over });
+    if (asks) await keepLooking(env, was.id, asks);
     if (apart) {
       const names = [apart.name, ...(prior?.change.upon ?? [])];
       await became(env.DB, was.id, names, out.version);
       for (const old of names) await dropNext(env.R2, was.id, old);
     }
     await forgetUndone(env, was.id);
-    return [{ ...out, ...said }, 200];
+    if (unplayed) await playedLater(env, was.id);
+    return [{ ...out, ...said, ...checking }, 200];
   }
 
   const id = as, now = Date.now();
@@ -783,11 +781,12 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (may === undefined && by.startsWith('app:') && !hidden && !takeOf && !byItselfOn(env) && firstWord({ said, found: own, kept: saysKeep(b), onlyMe: await onlyMe(env.DB, personId), before: false }).auto === 'goes') await opens(env.DB, id).run();
   // A take is seen in the Lounge with its first page: one that holds something of it takes a page that went by itself out again.
   if (takeOf && by.startsWith('app:') && (said === null || said?.length || own.length) && await env.DB.prepare("SELECT 1 FROM lounge_auto WHERE page_id = ? AND state IN ('goes', 'went')").bind(takeOf).first()) await asksFor(env.DB, takeOf, [...new Set([...(said ?? []), ...own])], now);
-  const wish = auto ? auto.sends : b.lounge === true, lounge = wish && !asks;
+  const wish = auto ? auto.sends : b.lounge === true, lounge = wish && !asks && !unplayed;
   if (lounge) await toLounge(env.DB, id, true, now);
-  // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts).
+  // A page no check played (none asked, or the day's looks spent) has its first screen shot now, after the answer (covers.ts); one that
+  // is played later has it from that look, or from the clock once it has settled.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-  if (!pic && !shot && !asks && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (!pic && !shot && !asks && !unplayed && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
   if (terms.slides && wait && env.CSIDE) wait(slidesDue(env as Parameters<typeof slidesDue>[0], id).catch(() => null));
   // A connected app's word on its own work is kept with the page; the app's own agent is measured from its run (src/page/meta.ts).
   if (by !== 'tiffin') await recordReported(env.DB, id, by, reportedOf(b.meta, b.model, b.thinking), now).catch(() => undefined);
@@ -795,12 +794,15 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   if (unchecked) await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(id).run().catch(() => undefined);
   // The gates it was kept under, as measured: on its meta, and to the agent that sent it.
   if (judged) await recordGate(env.DB, id, judged).catch(() => undefined);
-  if (asks) await keepLooking(env, id, { seen: asks.seen, rest, lounge: wish });
+  if (asks) await keepLooking(env, id, asks, wish);
   else if (over) await passedNow(env.DB, id, over);
+  else if (unplayed && wish) { const waits = await noRoom(env, personId); if (waits) advice = [waits, ...advice]; await wishLounge(env, id, now); }
+  // A take stands in the Lounge with its first page.
+  else if (unplayed && takeOf) await playedLater(env, id);
   await drop();
   await weigh(env, id, now);
   const k = await linkKey(env, id, gen);
-  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks ? { checking: rest ? (asks.seen ? 'screens' : 'phone') : 'later', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...quality }, 200];
+  return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks || unplayed ? { checking: asks ? 'later' : wish ? 'now' : 'lounge', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...quality }, 200];
 }
 
 /** Sends a page to the Lounge, or takes it back: the owner's tap in tiffin, or their yes as their AI app uploads it (D1). */
@@ -835,7 +837,7 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
     WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.origin != 'share' AND v.html_sha = ?3 AND v.data_sha = ?4
     ${whole ? '' : 'AND p.track_id = ?5 AND p.title = ?6 AND v.by = ?7'} ORDER BY (p.track_id = ?5 AND p.title = ?6) DESC, p.made_at DESC`)
     .bind(personId, placeOf(env), htmlSha, dataSha, track, title, ...(whole ? [] : [by])).all<Row & { link_gen: number; files: string }>()).results.find((r) => same(JSON.parse(r.files) as Files, files));
-  if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), ...(up.lounge_at !== null ? { lounge: true } : {}), ...((await checkOf(env.DB, up.id))?.state === 'waiting' ? { checking: 'screens' as const } : {}), again: 'up' };
+  if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), ...(up.lounge_at !== null ? { lounge: true } : {}), ...((await checkOf(env.DB, up.id))?.state === 'waiting' ? { checking: 'now' as const } : {}), again: 'up' };
   const claim = `pending/${personId}/${await shaOf([placeOf(env), ...(whole ? [] : [by, track, title]), htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
   const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean; track?: string; title?: string }>() : null)).catch(() => null);
   if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: held.track ?? track, made_by: personId, title: held.title ?? title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id, held.hidden ? -1 : 1)), again: 'checking' };
@@ -922,7 +924,7 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // Its first screen changed: a cover tiffin shot is the one the check just shot; a cover the maker chose stays.
   await keepNow(env, was, prev);
   const ours = !u.coverGiven && shotByTiffin(u.cover);
-  if (ours && u.card) { await putFront(env.R2, id, Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0))); u = { ...u, cover: COVER_NAME }; }
+  if (ours && u.card) { await putFront(env.R2, id, Uint8Array.from(atob(u.card), (c) => c.charCodeAt(0))); await frontIsNow(env.DB, id); u = { ...u, cover: COVER_NAME }; }
   // What it is about stays as its upload said, unless the update says it again (tags.ts); what the html is like is read again.
   const before = featRead((await env.DB.prepare('SELECT feat FROM pages WHERE id = ?').bind(id).first<{ feat: string | null }>())?.feat ?? null);
   const about = u.b.category !== undefined || u.b.tags !== undefined || u.b.audience !== undefined ? aboutOf(u.b, u.title, null) : before?.cat ? { cat: before.cat, ...(before.tags ? { tags: before.tags } : {}), ...(before.aud ? { aud: before.aud } : {}) } : undefined;
@@ -934,9 +936,9 @@ async function changed(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, was:
   // Whoever changed it has answered the wake that asked for it, if one did (src/page/maintainer.ts).
   await rewritten(env.DB, id, u.by);
   await kept(env.DB, was.track_id, u.by, now);
-  // No check played it (none asked, or the day's looks spent): its first screen is shot now, after the answer.
+  // No check played it: its first screen is shot by the look to come, or by the clock once it has settled (covers.ts). With no queue for looks, now.
   const wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
-  if (ours && !u.shot && !u.card && wait && env.CSIDE) wait(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false));
+  if (ours && !u.shot && !u.card && env.CSIDE) { if (playsOnce(env)) await frontIsOld(env.DB, id); else wait?.(coverNow(env as Parameters<typeof coverNow>[0], id).catch(() => false)); }
   await env.DB.prepare('UPDATE page_meta SET unchecked = ? WHERE page_id = ?').bind(u.unchecked ? 1 : 0, id).run().catch(() => undefined);
   if (u.whole) await passedNow(env.DB, id, u.over);
   if (u.judged) await recordGate(env.DB, id, u.judged).catch(() => undefined);
@@ -979,7 +981,8 @@ export async function historyOf(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: 
 
 /** tiffin's picture of the page, before another takes its place, is kept with the version it is of. */
 async function keepNow(env: Required<Pick<PageEnv, 'DB' | 'R2'>>, row: Row, now: Version): Promise<void> {
-  if (row.cover !== COVER_NAME || now.shot) return;
+  // One shot of an earlier version is no picture of this one.
+  if (row.cover !== COVER_NAME || now.shot || await wantsFront(env.DB, row.id)) return;
   const o = await env.R2.get(key(row.id, 'assets/' + COVER_NAME));
   if (o) await keepShot(env, row.id, now.html, await o.arrayBuffer());
 }
@@ -1014,11 +1017,10 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   // Going back leaves a change that has not taken the page's place too.
   const apart = await nextOf(env.DB, id), leave = async (): Promise<void> => {
     const under = apart ? await uponOf(env.R2, id, apart.name) : [];
-    if (env.CSIDE) { await askCheck(env.DB, id); await sendLook(env, id, 0); } else await passedNow(env.DB, id);
     for (const old of apart ? [apart.name, ...under] : []) await dropNext(env.R2, id, old);
     await forgetUndone(env, id);
   };
-  if (v.version === now0.version) { if (apart) await leave(); return [answer(row, v.version), 200]; }
+  if (v.version === now0.version) { if (apart) { await leaveNext(env.DB, id); await leave(); } return [answer(row, v.version), 200]; }
   const want: [string, string][] = [
     ...(v.html !== now0.html ? [['index.html', v.html] as [string, string]] : []),
     ...(v.sent && v.sent !== now0.sent ? [['sent.html', v.sent] as [string, string]] : []),
@@ -1037,11 +1039,12 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   await Promise.all([...got.map((g) => keepBefore(env.R2, id, g.path, named(g.path))), !v.sent && now0.sent ? keepBefore(env.R2, id, 'sent.html', now0.sent) : null]);
   const back = got.find((g) => g.path === 'index.html');
   await reread(env, id, { title: `${v.title}\n${v.subtitle ?? ''}`, ...(back ? { html: new TextDecoder().decode(back.bytes) } : {}), data, files: got.filter((g) => g.path.startsWith('assets/')).map((g) => ({ name: g.path.slice(7), bytes: new Uint8Array(g.bytes) })) });
-  if (apart) await askCheck(env.DB, id, { wait: OWN_MS });
+  if (apart) await leaveNext(env.DB, id);
   await keepNow(env, row, now0);
   // The picture tiffin shot of it then is its picture again.
   const shot = shotByTiffin(v.cover) && v.shot ? await bytesOf(env.R2, id, 'assets/' + COVER_NAME, v.shot, now0) : null;
-  if (shot) { await putFront(env.R2, id, new Uint8Array(await shot.arrayBuffer())); v.cover = COVER_NAME; }
+  if (shot) { await putFront(env.R2, id, new Uint8Array(await shot.arrayBuffer())); await frontIsNow(env.DB, id); v.cover = COVER_NAME; }
+  else if (env.CSIDE && v.cover === COVER_NAME && v.html !== now0.html) await frontIsOld(env.DB, id);
   const now = Math.max(Date.now(), row.updated_at + 1);
   await Promise.all([
     ...got.filter((g) => g.path !== 'index.html').map((g) => env.R2.put(key(id, g.path), g.bytes, { httpMetadata: g.meta })),
@@ -1067,8 +1070,9 @@ export async function revertPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pag
   const stood = await stoodOn(env.DB, id, v.version);
   if (stood) await keepTerms(env.DB, id, { open_source: stood.length ? stood : null }, now);
   await followed(env, id);
-  // What was found of the page it was says nothing of the page it is again: a look at it is asked for, most often one already kept.
-  if (got.length || apart) await leave();
+  if (apart) await leave();
+  // What was found of the page it was says nothing of the page it is again (src/page/checks.ts).
+  if (got.length) await playedLater(env, id);
   return [{ ...answer({ ...row, title: v.title, subtitle: v.subtitle, cover: v.cover, color: v.color, updated_at: now }, version), ...(change ? { change_id: change } : {}) }, 200];
 }
 
@@ -1105,6 +1109,8 @@ const SCHEDULED = new Set(['pipe', 'worker', 'tiffin']);
 const inLounge = async (db: D1Database, row: Row): Promise<boolean> => row.lounge_at !== null
   || Boolean(await db.prepare('SELECT 1 FROM pages WHERE copy_of = ? AND lounge_at IS NOT NULL AND deleted_at IS NULL AND disabled_at IS NULL').bind(row.id).first());
 
+/** Whether a page was played as it is now, as far as is known. */
+const wasPlayed = async (db: D1Database, id: string): Promise<boolean> => (await db.prepare('SELECT unchecked FROM page_meta WHERE page_id = ?').bind(id).first<{ unchecked: number | null }>())?.unchecked !== 1;
 /**
  * A day's data with something of somebody's own in it, of a work in the Lounge: its owner alone has it, and everyone else has the last
  * day's. It is a change that waits for their word (src/page/confirm.ts), so they show it by the same press; the next day's data
@@ -1112,15 +1118,12 @@ const inLounge = async (db: D1Database, row: Row): Promise<boolean> => row.loung
  */
 async function keepDay(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, row: Row, data: string, by: string, note: string | null, old: string | null): Promise<string> {
   const text = async (path: string): Promise<string | null> => (await (await env.R2.get(key(row.id, path)))?.text()) ?? null;
-  const [html, sent, check] = await Promise.all([text('index.html'), text('sent.html'), checkOf(env.DB, row.id)]), name = nextName();
+  const [html, sent, seen] = await Promise.all([text('index.html'), text('sent.html'), wasPlayed(env.DB, row.id)]), name = nextName();
   const change: Change = { title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by, message: note, coverGiven: false, b: {}, terms: {}, day: true };
   await putNext(env.R2, row.id, name, change, { html: html ?? '', sent: sent ?? html ?? '', data, assets: [] });
-  // The page itself was played: only its data is new. Where its own look is still to come, this waits for that one.
-  if (check && !check.change && check.state === 'waiting') { await askCheck(env.DB, row.id, { next: name, yours: true }); await sendLook(env, row.id, 0); }
-  else {
-    await keepLook(env.R2, row.id, name, { looked: true, passed: true, gates: null });
-    await askCheck(env.DB, row.id, { next: name, yours: true, passed: true, found: check && !check.change ? { says: check.says, ...(check.codes ? { codes: check.codes } : {}), ...(check.devices ? { devices: check.devices } : {}) } : null });
-  }
+  // Where the page itself was played, only its data is new; else this is played once they keep it.
+  await keepLook(env.R2, row.id, name, { looked: seen, passed: seen, gates: null });
+  await restNext(env.DB, row.id, name);
   if (old) await dropNext(env.R2, row.id, old);
   await forgetUndone(env, row.id);
   return name;
@@ -1131,7 +1134,7 @@ async function keepDay(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, row:
  */
 async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, personId: string, id: string, { version, before, change: going }: { version?: unknown; before?: unknown; change?: unknown }): Promise<[{ ok: true; change: string } | { error: string }, number]> {
   // On its way up still, it only waits for them once more.
-  if (typeof going === 'string') return await env.DB.prepare('UPDATE page_checks SET yours = 1 WHERE page_id = ? AND next = ? AND yours = 0 RETURNING at').bind(id, going).first() ? [{ ok: true, change: going }, 200] : [{ error: 'MOVED' }, 409];
+  if (typeof going === 'string') return await env.DB.prepare("UPDATE page_checks SET yours = 1, state = 'none', found = NULL, at = at + 1 WHERE page_id = ? AND next = ? AND yours = 0 RETURNING at").bind(id, going).first() ? [{ ok: true, change: going }, 200] : [{ error: 'MOVED' }, 409];
   if (!Number.isInteger(version) || !Number.isInteger(before)) return [{ error: 'BAD_CHANGE' }, 400];
   const row = await rowOf(env.DB, id, ANY_PLACE); if (!row) return [{ error: 'NOT_FOUND' }, 404];
   const [now0, was, apart] = await Promise.all([current(env, row), versionOf(env.DB, id, before as number), nextOf(env.DB, id)]);
@@ -1141,21 +1144,20 @@ async function backToOwner(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, 
     Promise.all(moved.map(async ([n]) => { const o = await env.R2.get(key(id, 'assets/' + n)); return o && { name: n, type: o.httpMetadata?.contentType ?? 'application/octet-stream', bytes: new Uint8Array(await o.arrayBuffer()) }; }))]);
   if (html === null || files.some((f) => f === null)) return [{ error: 'VERSION_GONE' }, 410];
   const shot = row.cover === COVER_NAME ? await env.R2.get(key(id, 'assets/' + COVER_NAME)) : null, card = shot ? btoa(Array.from(new Uint8Array(await shot.arrayBuffer()), (c) => String.fromCharCode(c)).join('')) : null;
-  const said = await answeredSince(env.DB, id, was.version);
+  const said = await answeredSince(env.DB, id, was.version), seen = await wasPlayed(env.DB, id);
   const name = nextName(), change: Change = { ...(said.length ? { answers: said } : {}), at: now0.at, title: row.title, subtitle: row.subtitle, cover: row.cover, color: row.color, by: now0.by, message: now0.message, coverGiven: row.cover !== null && row.cover !== COVER_NAME, b: now0.model ? { model: now0.model, ...(now0.thinking ? { thinking: now0.thinking } : {}) } : {}, terms: { open_source: (await shownTerms(env.DB, id)).openSource ?? null } };
   await putNext(env.R2, id, name, change, { html, sent: sent ?? html, data, assets: files.filter((f) => f !== null) });
   const [out, status] = await revertPage(env, personId, id, was.version);
   if ('error' in out) { await dropNext(env.R2, id, name); return [out, status]; }
-  // It was played before it went up.
-  await keepLook(env.R2, id, name, { looked: true, passed: true, gates: null, ...(card ? { card } : {}) });
-  await askCheck(env.DB, id, { next: name, yours: true, passed: true, found: null });
+  // What was played as it went up is not played again.
+  await keepLook(env.R2, id, name, { looked: seen, passed: seen, gates: null, ...(card ? { card } : {}) });
+  await restNext(env.DB, id, name);
   await waitsAgain(env.DB, id, now0.version, name);
   return [{ ok: true, change: name }, 200];
 }
 /** The day kept to its owner is over: the next one's data is up. */
 async function dayOver(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, id: string, name: string): Promise<void> {
-  const r = await env.DB.prepare('UPDATE page_checks SET next = NULL, yours = 0, at = at + 1 WHERE page_id = ? AND next = ? RETURNING state').bind(id, name).first<{ state: string }>();
-  if (r?.state === 'waiting') await sendLook(env, id, 0);
+  if ((await nextOf(env.DB, id))?.name === name) await leaveNext(env.DB, id);
   await dropNext(env.R2, id, name);
 }
 
@@ -1681,7 +1683,7 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
     const own = viewerId === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
     if (asked && !was) return GONE();
-    const next = was ? was.next : eye ? row.next : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.checked ?? '' }, row.lounge_at !== null) : null;
+    const next = was ? was.next : eye ? (row.rests ? null : row.next) : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.rests ? 'none' : row.checked ?? '' }, row.lounge_at !== null) : null;
     const [shown, given] = await Promise.all([
       playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
@@ -1712,11 +1714,11 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const have = new Set([...(await namesOf(env.R2, key(id, 'assets/'))), ...beside].map((f) => f.path));
     if (have.size >= MAX_ASSETS && !have.has(file!)) return json({ error: 'BAD_ASSET' }, 400);
     const joins = async (name: string, body: Uint8Array | ReadableStream): Promise<Response> => {
-      // One that waits for its owner's word goes on doing so; in the Lounge what it is with this file is looked at first.
-      if (row.lounge_at !== null) await dropLook(env.R2!, id, name);
-      await askCheck(env.DB!, id, { wait: PUT_S * 1000, next: name, yours: apart?.yours });
+      // One that waits for its owner's word goes on doing so, and is played with this file once they keep it; one on its way up is played with it first.
+      if (apart?.yours) await keepLook(env.R2!, id, name, { looked: false, passed: !env.CSIDE, gates: null });
+      else { await dropLook(env.R2!, id, name); await askCheck(env.DB!, id, { wait: PUT_S * 1000, next: name }); }
       await env.R2!.put(nextAsset(id, name, file!), body, { httpMetadata: { contentType: type } });
-      await sendLook(env, id, PUT_S + 1);
+      if (!apart?.yours) await sendLook(env, id, PUT_S + 1);
       return json({ ok: true, held: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${id}/assets/${file}` });
     };
     // A file a page reads as text (a script, a style, its data) is held to the same S1 hygiene and S3 purpose as one sent
@@ -1747,9 +1749,8 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       await keepBefore(env.R2, up[1]!, 'assets/' + file, prev.files[file!]);
       await env.R2.put(key(up[1]!, 'assets/' + file), bytes, { httpMetadata: { contentType: type } });
       await amend(env.DB, up[1]!, prev, file!, await shaOf(bytes));
-      // What the gates judged at upload no longer holds for a page whose script changed: it is marked unchecked and its
-      // look is played again (src/page/checks.ts).
-      if (script) { await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(up[1]!).run(); await askCheck(env.DB, up[1]!, { wait: PUT_S * 1000 }); await sendLook(env, up[1]!, PUT_S + 1); }
+      // What was found of a page whose script changed no longer holds.
+      if (script) { await env.DB.prepare('UPDATE page_meta SET unchecked = 1 WHERE page_id = ?').bind(up[1]!).run(); await playedLater(env, up[1]!, PUT_S); }
       const found = contactNotice('', undefined, [{ name: file!, bytes }]);
       return json({ ok: true, url: `${env.APP_ORIGIN ?? url.origin}/play/${up[1]}/assets/${file}`, ...(found ? { notice: found } : {}) });
     }

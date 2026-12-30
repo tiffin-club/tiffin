@@ -17,7 +17,7 @@ export interface PageNow {
   kit: string | null; datasets: string | null;
   /** Taken down, in the Trash. */ gone: boolean; /** Reported as endangering a child, and no person has decided. */ held: boolean;
   /** Its files by content (versions.ts stampOf). */ stamp: string | null;
-  /** Its change that waits (next.ts), and the key that opens a stuck page to a person at tiffin (checks.ts). */ next: string | null; checked: string | null; view: string | null;
+  /** Its change that waits (next.ts), and the key that opens a stuck page to a person at tiffin (checks.ts). */ next: string | null; /** That change waits for its owner's word: the look is of the page. */ rests: number; checked: string | null; view: string | null;
   /** When this was read. */ at: number;
 }
 /** And of the person asking. */
@@ -29,7 +29,7 @@ const sql = (): string => asked ??= `SELECT p.id, p.place, p.made_by, p.cover, p
     COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) AS lounge_at,
     p.disabled_at IS NOT NULL OR p.deleted_at IS NOT NULL AS gone, EXISTS (${REPORTED_CHILD('p.id')}) AS held,
     (SELECT v.files FROM page_versions v WHERE v.page_id = p.id ORDER BY v.version DESC LIMIT 1) AS files,
-    c.next, c.state AS checked, c.view, s.person_id AS viewer,
+    c.next, CASE WHEN c.yours = 1 THEN 1 ELSE 0 END AS rests, c.state AS checked, c.view, s.person_id AS viewer,
     EXISTS (SELECT 1 FROM kept_pages k WHERE k.person_id = s.person_id AND k.page_id = p.id AND k.gen = p.link_gen AND k.gen > 0) AS kept,
     (SELECT e.items FROM page_seen e WHERE e.page_id = p.id AND e.person_id = s.person_id) AS seen
   FROM pages p LEFT JOIN tracks t ON t.id = p.track_id LEFT JOIN page_checks c ON c.page_id = p.id

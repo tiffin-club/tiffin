@@ -18,6 +18,7 @@ async function up(w: W, how: 'went' | 'sent', title = 'Morning', data: unknown =
   const { out } = await w.call('publish_page', { subject: title, title, html: html(title), data, personal, ...(how === 'sent' ? { lounge: true } : {}) }); await w.rest();
   const id = out.structuredContent!.page as string;
   if (how === 'went') await w.timed(async () => { vi.setSystemTime(Date.now() + WAIT_MS); return goNow(w.env, id); });
+  await w.rest();
   expect(isIn(w, id)).toBe(true);
   return id;
 }
