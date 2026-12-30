@@ -55,7 +55,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   // One beside the screen begins only while the app is still: a page put in as a turn settles or a work opens stops it on a phone (moving.ts).
   const next = Boolean(may) && !waits && staged > 0 && staged <= upTo && !begun.current, [, goOn] = useState(0);
   useEffect(() => next && movingNow() ? onceStill(() => goOn((n) => n + 1)) : undefined, [next]);
-  const goes = may && (waits ? stood : begun.current || (staged <= upTo && !(next && movingNow()))) ? may : null;
+  // Covered before it began (a link's work plays over the Lounge), it does not: loaded unseen, it took the phone's net and thread from the work in the hand.
+  const goes = may && (begun.current || !quiet) && (waits ? stood : begun.current || (staged <= upTo && !(next && movingNow()))) ? may : null;
   // One that was heard is let go only once its sound has gone (src/play/sound.ts): taken away as it sounds, it would be cut.
   const was = useRef(false), [ends, setEnds] = useState(false), run = goes ?? (was.current && voice && !ends ? 'held' : null);
   useEffect(() => { if (goes) { was.current = goes === 'live'; setEnds(false); return; } if (!was.current) return; const t = window.setTimeout(() => { was.current = false; setEnds(true); }, FADES_MS); return () => clearTimeout(t); }, [goes]);
