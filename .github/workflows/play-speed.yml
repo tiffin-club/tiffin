@@ -1,4 +1,4 @@
-# What the app adds to a work's play (tools/iphone/play.mjs): each work with a page to itself, and in the app.
+# What the app adds to a work's play (tools/iphone/play.mjs): each work with a page to itself, and in each build of the app.
 name: play-speed
 on:
   push:
@@ -9,7 +9,39 @@ concurrency:
   group: play-speed-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      names: ${{ steps.b.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app-shell/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: app-shell
+      - id: b
+        run: |
+          . ./.play; names=""
+          for c in $BUILDS; do
+            sha=$(git rev-parse --verify -q "origin/$c" || git rev-parse "$c"); n=$(echo "$c" | tr -c 'A-Za-z0-9\n' '-')
+            git worktree add -q "$RUNNER_TEMP/w-$n" "$sha"; ln -s "$PWD/app-shell/node_modules" "$RUNNER_TEMP/w-$n/app-shell/node_modules"
+            (cd "$RUNNER_TEMP/w-$n/app-shell" && npx vite build --outDir "$GITHUB_WORKSPACE/built/$n" >/dev/null && npx esbuild src/play/bridge.ts --bundle --format=esm --outfile="$GITHUB_WORKSPACE/built/$n.play.mjs" --log-level=error)
+            names="$names $n"
+          done
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: built
+          path: built
+          retention-days: 3
   play:
+    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +57,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: built
+          path: built
       - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install ${{ matrix.engine }}
       - name: Timed
-        timeout-minutes: 32
-        run: node tools/iphone/play.mjs https://staging.tiffin.club $(cat .play | tr '\n' ' ') --engine ${{ matrix.engine }} --slow ${{ matrix.slow }} --rounds 2
+        timeout-minutes: 34
+        run: |
+          . ./.play; port=4801; args=""
+          for n in ${{ needs.build.outputs.names }}; do
+            (nohup node tools/iphone/speed-serve.mjs "built/$n" $port https://staging.tiffin.club > "$n.log" 2>&1 &)
+            args="$args $n=http://localhost:$port"; port=$((port+1))
+          done
+          sleep 2; node tools/iphone/play.mjs $args $WORKS --engine ${{ matrix.engine }} --slow ${{ matrix.slow }} --rounds $ROUNDS --turns $TURNS
