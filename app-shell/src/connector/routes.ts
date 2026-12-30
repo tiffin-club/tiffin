@@ -1,7 +1,10 @@
 import { personOf } from '../account/auth.js';
 import type { Fetch } from '../store/read.js';
 import { doctor } from './doctor.js';
-import { finishWith, listStamp, mayStill, mcp, type McpEnv } from './mcp.js';
+import { finishWith, mayStill } from './mcp/send.js';
+import { listStamp } from './mcp/list.js';
+import { mcp } from './mcp.js';
+import type { McpEnv } from './mcp/env.js';
 import { noteOf, noting } from './misses.js';
 import { fileIn } from './filein.js';
 import { openFrame } from './open.js';

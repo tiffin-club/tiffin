@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { finishWith, listStamp, mcp, type McpEnv } from '../src/connector/mcp.js';
+import { finishWith } from '../src/connector/mcp/send.js';
+import { listStamp } from '../src/connector/mcp/list.js';
+import { mcp } from '../src/connector/mcp.js';
+import type { McpEnv } from '../src/connector/mcp/env.js';
 import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { byItselfOn } from '../src/page/byitself.js';
 import { publishPage } from '../src/page/bundle.js';

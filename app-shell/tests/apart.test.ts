@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FRAME } from '../src/connector/frame.js';
-import { previewSaid } from '../src/connector/mcp.js';
+import { previewSaid } from '../src/connector/mcp/seen.js';
 import { forLook } from '../src/make/critic.js';
 import { CANVAS_WORDS } from '../src/make/evidence.js';
 import { previewLoad, previewOf, type Preview } from '../src/page/preview.js';

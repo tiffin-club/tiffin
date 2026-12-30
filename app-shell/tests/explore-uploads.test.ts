@@ -3,7 +3,7 @@ import { account } from '../src/account/auth.js';
 import { httpsLinks, kindOf, pages } from '../src/page/bundle.js';
 import { hygiene } from '../src/make/hygiene.js';
 import { GOOGLE_DIR, PRESETS, googleFontFile, googleFontUrls, namedPresets, slugOf, withGoogleHome, withPresets } from '../src/play/googlefonts.js';
-import { placeLine, titleOf } from '../src/connector/mcp.js';
+import { placeLine, titleOf } from '../src/connector/mcp/place.js';
 import { d1 } from './d1.js';
 
 /*

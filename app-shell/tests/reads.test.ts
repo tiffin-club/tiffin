@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOOK_FOR, TYPE_SIZES, qualityOf, qualitySaid, uploadQualityOf, uploadSaid, uploadSeen, type Seen } from '../src/make/reads.js';
 import { previewLoad, previewOf } from '../src/page/preview.js';
 import { SILENT } from '../src/play/sound.js';
-import { previewSaid } from '../src/connector/mcp.js';
+import { previewSaid } from '../src/connector/mcp/seen.js';
 // @ts-expect-error a plain script with no types
 import { demo } from '../scripts/build-craft.mjs';
 

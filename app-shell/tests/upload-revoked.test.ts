@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { finishWith, mayStill, mcp } from '../src/connector/mcp.js';
+import { finishWith, mayStill } from '../src/connector/mcp/send.js';
+import { mcp } from '../src/connector/mcp.js';
 import { switchApp } from '../src/connector/oauth.js';
 import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { finishWith, mcp } from '../src/connector/mcp.js';
+import { finishWith } from '../src/connector/mcp/send.js';
+import { mcp } from '../src/connector/mcp.js';
 
 import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { polishOf } from '../src/make/polish.js';

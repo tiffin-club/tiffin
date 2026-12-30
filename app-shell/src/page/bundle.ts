@@ -496,7 +496,7 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const byApp = by.startsWith('app:'), finished = byApp && await isFeatured(env.DB, personId), craft = byApp && !finished;
   // A take of a page of their own goes into that page's tiffin, as a take of its first (src/page/takes.ts).
   let from: string | null = null, takeOf: string | null = null, takeTrack: string | null = was?.track_id ?? null;
-  // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp.ts pageAsked).
+  // A page's id where the tiffin's goes is take_of, for an app whose list of tools is from before take_of (connector/mcp/args.ts pageAsked).
   const take = b.take_of ?? (typeof b.tiffin === 'string' && /^\s*pg_/.test(b.tiffin) ? b.tiffin.trim() : null);
   if (!was && take !== null) {
     const of = typeof take === 'string' ? await env.DB.prepare('SELECT id, take_of, track_id, origin FROM pages WHERE id = ? AND made_by = ? AND place = ? AND disabled_at IS NULL AND deleted_at IS NULL').bind(take, personId, placeOf(env)).first<{ id: string; take_of: string | null; track_id: string; origin: string }>() : null;

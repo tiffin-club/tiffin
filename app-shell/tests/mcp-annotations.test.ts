@@ -1,6 +1,7 @@
 import { MORE } from '../src/worker.js';
 import { describe, expect, it } from 'vitest';
-import { CORE_TOOLS, mcp } from '../src/connector/mcp.js';
+import { CORE_TOOLS } from '../src/connector/mcp/list.js';
+import { mcp } from '../src/connector/mcp.js';
 import { d1 } from './d1.js';
 
 /*

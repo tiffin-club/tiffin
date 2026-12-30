@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { profile } from '../src/account/profile.js';
 import { keepMiss, missesTick, MISSES_A_DAY, MISSES_DAYS, noteOf, noting, reasonOf } from '../src/connector/misses.js';
-import { finishWith, mayStill, mcp, SAID as WORDS } from '../src/connector/mcp.js';
+import { finishWith, mayStill } from '../src/connector/mcp/send.js';
+import { mcp } from '../src/connector/mcp.js';
+import { SAID as WORDS } from '../src/connector/mcp/refusals.js';
 import { switchApp } from '../src/connector/oauth.js';
 import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';

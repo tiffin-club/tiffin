@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SAID, mcp } from '../src/connector/mcp.js';
+import { SAID } from '../src/connector/mcp/refusals.js';
+import { mcp } from '../src/connector/mcp.js';
 import { HANDOVER } from '../src/connector/handover.js';
 import { connector } from '../src/connector/routes.js';
 import { d1 } from './d1.js';

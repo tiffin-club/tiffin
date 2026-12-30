@@ -46,5 +46,5 @@ describe('the connection screen', () => {
     expect(tapOf({ id: 'hermes', state: 'on' }, 'https://x/mcp')).toBeNull();
   });
   // The sentence was copied for the person to paste, and asked for a page made from a store: make_tiffin is on hold
-  // (src/connector/mcp.ts), so Claude had no tool for it. It stands in Claude's own composer now, theirs to finish.
+  // (src/connector/mcp/), so Claude had no tool for it. It stands in Claude's own composer now, theirs to finish.
 });

@@ -1,5 +1,5 @@
 import { placeOf } from '../page/place.js';
-import { SAID, SENT_BACK } from './mcp.js';
+import { SAID, SENT_BACK } from './mcp/refusals.js';
 import { unfinished, type Finish, type Note } from './uploads.js';
 
 /*

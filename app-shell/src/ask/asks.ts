@@ -25,7 +25,7 @@ import { giftsOf, keepGifts, putLine, saysOf, withSays, wordsFor, type Asking, t
 
 /*
  * An ask (CONTEXT.md): what a person says to a work while it plays, kept until an AI of theirs takes it, and what came of it.
- * tiffin makes nothing itself. The words wait here; an app the person connected takes them (src/connector/mcp.ts take_ask),
+ * tiffin makes nothing itself. The words wait here; an app the person connected takes them (src/connector/mcp/asked.ts take_ask),
  * and the page it then sends ends the ask: the person's own page changed, or, of someone else's work, a spin-off, which is
  * made by that page and never by the asking. Every state here is something that happened: an ask is `taken` when an app
  * of theirs called for it, and `heard_at` is that app's last call.

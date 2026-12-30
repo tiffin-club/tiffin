@@ -1,4 +1,4 @@
-import { text } from '../connector/mcp.js';
+import { text } from '../connector/mcp/rpc.js';
 import type { MoreTools } from '../connector/more.js';
 import { quoted } from '../safety/outside.js';
 import { capturedOf, isDay, seoulDay } from './day.js';

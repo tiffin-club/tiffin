@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { capabilitiesFor } from '../src/connector/capabilities.js';
 import { DIRECTIVES, DIRECTIVES_TEXT } from '../src/connector/directives.js';
-import { mcp, previewSaid } from '../src/connector/mcp.js';
+import { mcp } from '../src/connector/mcp.js';
+import { previewSaid } from '../src/connector/mcp/seen.js';
 import { openText } from '../src/connector/open.js';
 import { skillText } from '../src/connector/skill.js';
 import { SOUNDS } from '../src/connector/sounds.js';

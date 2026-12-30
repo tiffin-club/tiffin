@@ -59,7 +59,7 @@ import { SHARE_TARGET } from './connector/filein.js';
 import type { BellEnv } from './connector/bell.js';
 import { connector } from './connector/routes.js';
 import type { MoreTools } from './connector/more.js';
-import { finishWith, mayStill } from './connector/mcp.js';
+import { finishWith, mayStill } from './connector/mcp/send.js';
 import { missesTick, noteOf, noting } from './connector/misses.js';
 import { pairsTick } from './connector/pair.js';
 import { runDrop } from './connector/uploads.js';

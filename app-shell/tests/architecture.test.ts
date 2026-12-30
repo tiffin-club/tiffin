@@ -14,7 +14,7 @@ const WEB = join(ROOT, 'web/src/');
 const LARGEST_CYCLE = 39;
 const PAIRS = [
   'ask/asks <-> page/bundle', 'ask/asks <-> page/line', 'ask/notice <-> page/bundle',
-  'connector/doctor <-> connector/oauth', 'connector/knock <-> connector/oauth', 'connector/mcp <-> connector/misses',
+  'connector/doctor <-> connector/oauth', 'connector/knock <-> connector/oauth',
   'make/hygiene <-> make/private',
   'page/audit <-> page/bundle', 'page/bundle <-> page/checks', 'page/bundle <-> page/confirm', 'page/bundle <-> page/datasets',
   'page/bundle <-> page/line', 'page/bundle <-> page/pipe', 'page/bundle <-> page/remix', 'page/bundle <-> page/source',

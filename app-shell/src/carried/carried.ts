@@ -1,7 +1,7 @@
 /*
  * A request carried to any AI by a line, signed in or not. The line holds the words, the work's address here and a code; the AI needs
  * no connection of its own. The request is an ask like any other (src/ask/asks.ts), and what comes of it a page like any other, through
- * the same gate (connector/mcp.ts pageCall). Somebody with no account is a visit (visit.ts): what comes is a draft in their browser
+ * the same gate (connector/mcp/send.ts pageCall). Somebody with no account is a visit (visit.ts): what comes is a draft in their browser
  * alone, which their AI may send anew for as long as the line lives, until they sign in and keep it.
  * The code reads the one work and sends its version. It neither keeps, nor lists, nor deletes, and is no one's sign-in.
  * A work an AI made with no line has such a code too, for its next version (open.ts): its ask is null.
@@ -11,7 +11,8 @@ import { personOf } from '../account/auth.js';
 import { drop, held, hold } from '../account/held.js';
 import { askOf, takeAsk, type AskRow } from '../ask/asks.js';
 import { callerOf, codeIn, newCode, shown } from '../connector/pair.js';
-import { pageCall, type McpEnv } from '../connector/mcp.js';
+import { pageCall } from '../connector/mcp/send.js';
+import type { McpEnv } from '../connector/mcp/env.js';
 import { sha } from '../connector/oauth.js';
 import { linkKey } from '../page/link.js';
 import { KINDS, type Kind } from '../make/personal.js';

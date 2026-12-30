@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { kindIn, namedBy, SHARE_TARGET } from '../src/connector/filein.js';
 import { filmPage, isFilm } from '../src/connector/film.js';
-import { finishWith } from '../src/connector/mcp.js';
+import { finishWith } from '../src/connector/mcp/send.js';
 import { connector } from '../src/connector/routes.js';
 import { runDrop } from '../src/connector/uploads.js';
 import type { DropMsg } from '../src/connector/drop.js';

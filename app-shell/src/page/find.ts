@@ -10,7 +10,7 @@ import { FOUND, isEverydaySource } from './opensource.js';
 import { CATEGORIES, categoryOf, type Category } from './tags.js';
 
 /*
- * The Lounge, searched for an agent (find_in_lounge, src/connector/mcp.ts): only the pages the Lounge lists here and now,
+ * The Lounge, searched for an agent (find_in_lounge, src/connector/mcp/library.ts): only the pages the Lounge lists here and now,
  * by plain code over what each says of itself (its title, tiffin, line, category, tags and audience). What the person
  * reported is not brought back to them. Every word that leaves here was written by someone else, so it leaves quoted.
  *

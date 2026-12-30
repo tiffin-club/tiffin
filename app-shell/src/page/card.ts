@@ -29,7 +29,7 @@ async function drawn(images: ImagesBinding, cover: ArrayBuffer): Promise<ArrayBu
   return (await card.output({ format: 'image/jpeg', quality: 86 })).response().arrayBuffer();
 }
 
-/** The cover as an agent is shown it among others in one answer (connector/mcp.ts): upright and small, no more than this of bytes. */
+/** The cover as an agent is shown it among others in one answer (connector/mcp/seen.ts): upright and small, no more than this of bytes. */
 export const FACE_FILE = '~face.jpg', FACE_MOST = 64_000;
 const FACE = { width: 360, height: 780, fit: 'scale-down' } as const;
 
