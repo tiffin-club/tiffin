@@ -4406,3 +4406,6 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .ag-in-btn i { width: 28px; height: 36px; border-radius: var(--r-s); }
 .ag-in-btn:disabled { color: var(--t2); }
 .grown-from { display: contents; }
+.ag { padding-top: 24px; }
+.ag-rest { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding-top: 8px; }
+.ag-rest button { flex: none; width: 48px; height: 60px; border-radius: var(--r-s); }

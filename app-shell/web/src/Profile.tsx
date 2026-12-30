@@ -59,7 +59,7 @@ export interface ProfileProps {
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
   onBack: () => void;
   /** A work played along the shelf it stands in; their own page, as others see it. */
-  onOpen: (line: PageInfo[], id: string) => void; onYours: () => void; /** A work of an agent's record is played. */ onPlayed: (ids: string[], id: string) => void;
+  onOpen: (line: PageInfo[], id: string) => void; onYours: () => void; /** A work of an agent's record is played. */ onPlayed: (ids: string[], id: string) => void; /** A work's line is opened from there. */ onLined: (id: string) => void;
   /** The picture the look is tried on: a work of theirs, else the Lounge's first. */
   sample?: string;
   /** A page shown in Mine again from Profile → Hidden: Mine's covers are fetched again. */
@@ -119,7 +119,7 @@ export function Profile(p: ProfileProps): JSX.Element {
           {person ? <>
             <h2>Your AIs</h2>
             <PasteDial onApp={() => setPage('apps')} />
-            <Agents onPlay={p.onPlayed} />
+            <Agents onPlay={p.onPlayed} onLine={p.onLined} />
             <h2>New works</h2>
             {p.me.onlyMe !== undefined && <Turn label="To the Lounge" was={!p.me.onlyMe} set={(on) => api.onlyMe(!on)} onChanged={p.onChanged} onSay={p.onSay} />}
             {p.me.spins !== undefined && <Turn label="Spin-offs" was={p.me.spins} set={api.spins} onChanged={p.onChanged} onSay={p.onSay} />}
