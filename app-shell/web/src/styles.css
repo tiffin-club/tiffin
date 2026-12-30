@@ -2405,34 +2405,28 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   /* Beside: twelve columns, every size by the width up to 1440; what a work is told stands on its own screen, so no ⋯ here. */
   .feed { --ux: min(1px, 100cqw / 1440); --gap: calc(32 * var(--ux)); grid-template-columns: repeat(12, minmax(0, 1fr)); gap: calc(120 * var(--ux)) var(--gap); padding-left: max(32px, 64 * var(--ux)); padding-right: max(32px, 64 * var(--ux)); }
-  .work:first-child { grid-column: 1 / 9; display: grid; grid-template-columns: subgrid; align-items: end; }
-  .work:first-child .slot[data-lead] { --tall: calc(660 * var(--ux)); aspect-ratio: auto; height: calc(var(--tall) - var(--pile, 0px)); width: auto; grid-column: 1 / 6; }
-  .work:first-child .work-run { grid-column: 1 / 6; }
-  .work:first-child .work-run > .slot[data-lead] { grid-column: 1; }
-  .work:first-child .work-pile { grid-column: 1 / 6; grid-row: 2; }
-  .work:first-child .work-say { grid-column: 6 / 9; grid-row: 1; margin-bottom: 0; }
-  .work:first-child .work-words b { font-size: max(var(--fs-7), 48 * var(--ux)); line-height: 1.18; margin-right: 0; }
+  /* Every card is a golden or a silver shape of its own width, at any width of screen. The first hangs large on the left with its words under it, two beside it. */
+  .feed { --col: calc((100cqw - 2 * max(32px, 64 * var(--ux)) - 11 * var(--gap)) / 12); }
+  .work:first-child { grid-column: 1 / 9; grid-row: 1 / 3; align-self: start; --tall: calc((var(--col) * 8 + var(--gap) * 7) / 1.618); }
+  .work:first-child .work-words b { font-size: max(var(--fs-7), 40 * var(--ux)); line-height: 1.18; margin-right: 0; }
   .work:first-child .work-line { letter-spacing: -.015em; }
+  .work:first-child .slot[data-lead] { --tall: calc((var(--col) * 8 + var(--gap) * 7) / 1.618); }
   .work .work-more { display: none; }
   .work:nth-child(n+2) { margin-top: 0; display: flex; align-items: stretch; grid-column: 1 / -1; }
   .work:nth-child(n+2) .work-say { padding-top: 14px; }
   .work:not(:first-child):nth-child(n+2) .work-words b { font-size: var(--fs-4); line-height: 22px; margin-right: 0; }
   .work:nth-child(n+2) .work-maker > span:first-child { display: block; }
-  .work:nth-child(2) { --tall: calc(460 * var(--ux)); grid-column: 9 / 13; }
-  .work:nth-child(9n+3) { --tall: calc(600 * var(--ux)); }
-  .work:nth-child(9n+3) .slot, .work:nth-child(9n+3) .card { border-radius: var(--r-l); }
-  .work:nth-child(9n+3) .work-say { grid-template-columns: minmax(0, 1fr) 268px 100px; grid-template-areas: 'name paid paid' 'name line line' 'name maker counts'; column-gap: 0; justify-items: stretch; }
-  .work:nth-child(9n+3) .work-say .work-words b { font-size: max(var(--fs-6), 36 * var(--ux)); line-height: 1.24; margin-right: 32px; letter-spacing: -.015em; }
-  .work:nth-child(9n+3) .work-line { margin-top: 0; }
-  .work:nth-child(9n+3) .work-counts { justify-content: flex-end; }
-  .work:nth-child(9n+4) { --tall: calc(368 * var(--ux)); margin-top: 36px; grid-column: 1 / 4; }
-  .work:nth-child(9n+5) { --tall: calc(340 * var(--ux)); margin-top: 112px; grid-column: 5 / 8; }
-  .work:nth-child(9n+6) { --tall: calc(460 * var(--ux)); grid-column: 8 / 13; }
-  .work:nth-child(9n+7) { --tall: calc(560 * var(--ux)); grid-column: 1 / 7; }
-  .work:nth-child(9n+8) { --tall: calc(460 * var(--ux)); margin-top: 96px; grid-column: 8 / 13; }
-  .work:nth-child(9n+9) { --tall: calc(400 * var(--ux)); margin-top: 64px; grid-column: 1 / 5; }
-  .work:nth-child(9n+10) { --tall: calc(480 * var(--ux)); grid-column: 6 / 10; }
-  .work:nth-child(9n+11) { --tall: calc(340 * var(--ux)); margin-top: 112px; grid-column: 10 / 13; }
+  .work:nth-child(2) { --tall: calc((var(--col) * 4 + var(--gap) * 3) / 1.618); grid-column: 9 / 13; grid-row: 1; }
+  .work:nth-child(3) { --tall: calc((var(--col) * 4 + var(--gap) * 3) / 1.618); grid-column: 9 / 13; grid-row: 2; margin-top: calc(-88 * var(--ux)); }
+  .work:nth-child(9n+3):not(:nth-child(3)) { --tall: calc((var(--col) * 8 + var(--gap) * 7) / 1.618); grid-column: 3 / 11; }
+  .work:nth-child(9n+4) { --tall: calc((var(--col) * 3 + var(--gap) * 2) / .707); margin-top: 36px; grid-column: 1 / 4; }
+  .work:nth-child(9n+5) { --tall: calc((var(--col) * 3 + var(--gap) * 2) / 1.414); margin-top: 112px; grid-column: 5 / 8; }
+  .work:nth-child(9n+6) { --tall: calc((var(--col) * 5 + var(--gap) * 4) / 1.618); grid-column: 8 / 13; }
+  .work:nth-child(9n+7) { --tall: calc((var(--col) * 6 + var(--gap) * 5) / 1.414); grid-column: 1 / 7; }
+  .work:nth-child(9n+8) { --tall: calc((var(--col) * 5 + var(--gap) * 4) / 1.618); margin-top: 96px; grid-column: 8 / 13; }
+  .work:nth-child(9n+9) { --tall: calc((var(--col) * 4 + var(--gap) * 3) / 1.414); margin-top: 64px; grid-column: 1 / 5; }
+  .work:nth-child(9n+10) { --tall: calc((var(--col) * 4 + var(--gap) * 3) / .707); grid-column: 6 / 10; }
+  .work:nth-child(9n+11) { --tall: calc((var(--col) * 3 + var(--gap) * 2) / 1.414); margin-top: 112px; grid-column: 10 / 13; }
   .work:is(:nth-child(9n+6), :nth-child(9n+7), :nth-child(9n+8)) .work-say .work-words b { font-size: max(var(--fs-6), 28 * var(--ux)); line-height: 1.18; letter-spacing: -.015em; }
   /* The first card is a phone's shape here too, so its picture stands sharp (the soft one is for a wide place). */
   :is(.work:first-child, .maker) .slot[data-lead] > .card { background-size: cover; }
