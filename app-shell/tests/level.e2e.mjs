@@ -32,5 +32,12 @@ try {
   // Everyone, while its check is not in: kept back again, it no longer goes.
   await of.getByRole('button', { name: 'Everyone', exact: true }).click(); await until(async () => { const p = await its(id); return p.waits || p.lounge; }, 'it goes to everyone');
   await of.getByRole('button', { name: 'Only you', exact: true }).click(); await until(async () => { const p = await its(id); return !p.waits && !p.lounge && !p.key; }, 'only you takes back all of it'); check(!(await plays(id, k)), 'nor does its link open');
+  // A change that waits for their word, over a work everyone has: its screen and what it is say the same of it, and so does everyone's once it is given.
+  t.connect(ana); sql(`UPDATE pages SET lounge_at = ${Date.now()}, link_gen = 1 WHERE id = '${other}'`); const said = await ana.j(`/api/pages/${other}/asks`, 'POST', { words: 'Make it dusk' }); await ana.ai('take_ask', { id: said.ask.id });
+  await ana.ai('update_page', { id: other, html: work('Dusk', '#5a3a7a', '#fff'), change_description: 'It is dusk now', ask: said.ask.id });
+  const what = async () => { await a.locator('.focus-more').click(); const l = of.getByRole('button', { name: /^Who can open it/ }); await l.waitFor(); const w = (await l.innerText()).trim(); await a.waitForTimeout(400); await ana.shot(`change-${w.replace(/\W+/g, '-')}`); await a.keyboard.press('Escape'); await of.waitFor({ state: 'detached' }); return w; };
+  await a.goto(`${BASE}/?p=${other}`); const sw = a.getByRole('group', { name: 'Who can see it' }), on = () => sw.locator('[aria-pressed=true]').innerText();
+  await sw.getByRole('button', { name: 'Everyone' }).waitFor(); check(await on() === 'Only you' && await what() === 'New version, only you', 'a change that waits is theirs alone, on its screen and in what it is');
+  await a.goto(`${BASE}/?p=${other}`); await sw.getByRole('button', { name: 'Everyone' }).click(); await until(async () => !(await its(other)).yours, 'their word is given'); await a.waitForTimeout(1200); check(await what() === 'Everyone', 'and then it is everyone\'s in both');
   check(!ana.errors.length, `no error in the app ${ana.errors}`); await t.done(); process.exit(0);
 } catch (e) { console.error(e); await ana.shot('failed'); await t.done(); process.exit(1); }

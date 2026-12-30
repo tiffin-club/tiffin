@@ -4,7 +4,7 @@
  * here: it plays where it plays (the reel, or Pages), and this lies over it.
  */
 import { Ring, useMinutes } from './Where.js';
-import { minsOf } from './stands.js';
+import { minsOf, onlyYours } from './stands.js';
 import { Sound } from './Sound.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type JSX, type KeyboardEvent, type PointerEvent } from 'react';
 import { api, type Details, type Line, type LineNode, type PageInfo, type Remark } from './api.js';
@@ -140,7 +140,9 @@ export function groundFrom(picture: string | undefined, color: string): Promise<
 
 /** Only its maker, whoever has its link, everyone, or everyone and to make their own of it. */
 export type Level = 0 | 1 | 2 | 3;
-export interface Reach { at: 0 | 1 | 2; /** It goes to everyone by itself then. */ goes?: number }
+export interface Reach { at: 0 | 1 | 2; /** It goes to everyone by itself then. */ goes?: number; /** What stands here is a change that waits for their word: theirs alone, over the work the others have. */ yours?: true }
+/** What it says of who can open what stands here, in the words Mine has for it (stands.ts). */
+export const reachSays = (r: Reach, reached: number = r.at): string => (r.yours ? onlyYours({ open: r.at > 0 }, true) : REACH[reached]!);
 export const REACH = ['Only you', 'Link', 'Everyone', 'Spin-offs too'] as const, ReachMark = ({ at }: { at: number }): JSX.Element => (at > 1 ? <Many /> : at ? <ByLink /> : <One />);
 
 type Opens = 'reach' | 'models' | 'built' | 'say' | 'run';
@@ -182,7 +184,7 @@ export function Facts({ page, f, open, onOpen, reach, onMaker, plays, told, run,
   const its = <><Paid by={page.paid} />{page.slides && !told && <Nth id={page.id} n={page.slides.n} />}{lies && <button className="beside-line" type="button" onClick={lies.onTap}>{lies.on ? <Upright /> : <Wide />}<b>{lies.on ? 'Portrait' : 'Landscape'}</b></button>}{run && <button className="beside-line beside-nth" type="button" aria-expanded={open === 'run'} aria-label={`${run.at + 1} of ${run.works.length} in ${run.name}`} onClick={onOpen('run')}><Layers /><b>{run.at + 1} / {run.works.length}</b><Chev /></button>}</>;
   return <div className="beside-meta">
     {told ? <span className="beside-col">{told.app && <span><Ai app={told.app} /><b>{told.by}</b></span>}<span className="beside-day">{told.at}</span>{its}</span>
-      : reach ? <span className="beside-col"><button className="beside-line" type="button" aria-expanded={open === 'reach'} aria-label={`Who can open it: ${REACH[reached]}${reach.goes ? `, Lounge in ${minsOf(reach.goes - Date.now())} min` : ''}`} onClick={onOpen('reach')}>{reach.goes ? <OnItsWay at={reach.goes} /> : <><ReachMark at={reach.at} /><b>{REACH[reach.at]}</b></>}<Chev /></button>{n !== undefined && <span><LeadPlay /><b>{num(n)}</b> {n === 1 ? 'play' : 'plays'}</span>}{its}</span>
+      : reach ? <span className="beside-col"><button className="beside-line" type="button" aria-expanded={open === 'reach'} aria-label={`Who can open it: ${reachSays(reach, reached)}${reach.goes ? `, Lounge in ${minsOf(reach.goes - Date.now())} min` : ''}`} onClick={onOpen('reach')}>{reach.yours ? <><ReachMark at={0} /><b>{reachSays(reach)}</b></> : reach.goes ? <OnItsWay at={reach.goes} /> : <><ReachMark at={reach.at} /><b>{reachSays(reach)}</b></>}<Chev /></button>{n !== undefined && <span><LeadPlay /><b>{num(n)}</b> {n === 1 ? 'play' : 'plays'}</span>}{its}</span>
         : <span className="beside-col">{page.maker && <button className="beside-maker" type="button" onClick={onMaker}><Who name={page.maker.name} picture={page.maker.picture} /><span>{page.maker.name}</span></button>}{its}</span>}
     <span className="beside-col">{made && (also.length ? <button className="beside-line" type="button" aria-expanded={open === 'models'} aria-label={`${made.name}${made.levels.length ? `, ${made.levels.join(', ')}` : ''}, and ${also.length} more`} onClick={onOpen('models')}><Model m={made} /><i>+{also.length}</i><Chev /></button> : <span><Model m={made} /></span>)}
       {built.length > 0 && <button className="beside-line" type="button" aria-expanded={open === 'built'} aria-label={`Open source on GitHub, ${built.length}`} onClick={onOpen('built')}><GitHub /><b>Open source</b><i>{built.length}</i><Chev /></button>}</span>
