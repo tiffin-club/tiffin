@@ -10,7 +10,7 @@ import { linkKey, type LinkEnv } from './link.js';
 import { copyIdOf, groupsOf, madeFrom } from './copy.js';
 import { keptPagesOf } from './saved.js';
 import { near } from './near.js';
-import { pilesOf, type Pile } from './line.js';
+import { branchesOf, pilesOf, type Branch, type Pile } from './line.js';
 import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
@@ -174,7 +174,9 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
     // A work whose line has others in the Lounge stands on them there (docs/SPIN-OFF-LINE.md).
     const piles = !mine && !marked ? await pilesOf(db, placeOf(env), pages.map((x) => x.id)) : new Map<string, Pile>();
-    return json({ pages: pages.map((x) => ({ ...counted(x), ...(!marked && kinds.get(x.id)?.length ? { kinds: kinds.get(x.id) } : {}), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
+    // And what grew of each, with what it was made from: the branch the Lounge draws under it.
+    const branches = !mine && !marked ? await branchesOf(db, placeOf(env), pages.map((x) => x.id), asker?.id) : new Map<string, Branch>();
+    return json({ pages: pages.map((x) => ({ ...counted(x), ...(branches.has(x.id) ? { branch: branches.get(x.id) } : {}), ...(!marked && kinds.get(x.id)?.length ? { kinds: kinds.get(x.id) } : {}), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
   return null;
 }
