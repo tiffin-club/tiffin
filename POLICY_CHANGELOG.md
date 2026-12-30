@@ -4,6 +4,19 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: a work too heavy for tiffin's browser is played twice, not four times
+
+**Why.** A work is to be played once and properly. One that tiffin's browser gave no answer for was played up to four times over half an
+hour, though the browser was well and the answer was the same: it has no GPU, and the work needs one.
+
+**What changes.** Where the page gets no answer, or one on the phone alone, tiffin opens an empty page. If that opens, the page is tried
+once more, a minute later, and then stands: on its way to the Lounge, or as a change of a work there, a person at tiffin opens it on a
+phone; played on the phone alone, it stands by that. Where the empty page does not open either, the browser is silent, and the page
+keeps its four tries.
+
+**Effect.** For looks from now on. Nothing refuses a page that did not before, and none already up is played again. Held by
+`app-shell/tests/page-checks.test.ts`.
+
 ## 2026-12-30: no page waits for a preview
 
 **Why.** Since the entry below a work is played in tiffin's browser once, just before everyone has it, and the plugin carries the
