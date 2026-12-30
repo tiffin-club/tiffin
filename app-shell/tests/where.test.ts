@@ -6,6 +6,17 @@ import { ARM_MS, FIRST_MS, TEN, armed, minsOf, onlyYours, reads, ringOf, told, w
 import { fakeClock, html, ORIGIN, world } from './look-world.js';
 
 /* One button says where a work stands to the Lounge, and is the one place it is changed: held on its way, it goes on from there. */
+describe('who can open a work of theirs, in what it is (web/src/Beside.tsx)', async () => {
+  // The tests' own types have no JSX: it is read as it runs.
+  const { reachSays } = (await import(/* @vite-ignore */ new URL('../web/src/Beside.tsx', import.meta.url).href)) as { reachSays: (r: { at: 0 | 1 | 2; yours?: true }, reached?: number) => string };
+  it('says of a change that waits what the switch on it and Mine say, never what the others have', () => {
+    expect([reachSays({ at: 2, yours: true }), reachSays({ at: 1, yours: true }), reachSays({ at: 0, yours: true })]).toEqual(['New version, only you', 'New version, only you', 'Only you']);
+  });
+  it('and of the work itself how far it is open', () => {
+    expect([reachSays({ at: 2 }), reachSays({ at: 2 }, 3), reachSays({ at: 1 }), reachSays({ at: 0 })]).toEqual(['Everyone', 'Spin-offs too', 'Link', 'Only you']);
+  });
+});
+
 describe('what the button says and does', () => {
   it('is worded by where it stands', () => {
     const now = 1_000_000, at = now + 8.2 * 60_000;
