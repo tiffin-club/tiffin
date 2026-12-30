@@ -4410,15 +4410,12 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .ag { padding-top: 24px; }
 .ag-rest { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding-top: 8px; }
 .ag-rest button { flex: none; width: 48px; height: 60px; border-radius: var(--r-s); }
-/* Over the whole screen: two Esc keys, pressed one after the other, then gone. No words. */
+/* Over the whole screen: how to leave, said as a game says it, under where the browser says its own; then gone. */
 :fullscreen > iframe[aria-hidden='false'] { border-radius: 0; }
-.whole-keys { position: fixed; z-index: 2147483000; left: 50%; bottom: 28px; translate: -50% 0; display: flex; gap: 8px; pointer-events: none; animation: whole-gone 3200ms var(--ease) forwards; }
-.whole-keys kbd { display: grid; place-items: center; width: 44px; height: 40px; border-radius: var(--r-m); font: 500 var(--fs-2)/1 var(--font, system-ui); color: #fff; background: rgb(34 34 36 / .68); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 4px 0 rgb(0 0 0 / .4); }
-.whole-keys[data-at='both'] kbd { animation: whole-press 1100ms var(--ease) 2; }
-.whole-keys[data-at='both'] kbd:last-child { animation-delay: 260ms; }
-.whole-keys[data-at='one'] { animation-duration: 4000ms; }
-.whole-keys[data-at='one'] kbd:first-child { translate: 0 4px; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .2); opacity: .5; }
-.whole-keys[data-at='one'] kbd:last-child { animation: whole-press 900ms var(--ease) infinite; }
-@keyframes whole-press { 0%, 40%, 100% { translate: 0 0; } 18% { translate: 0 4px; background: rgb(255 255 255 / .92); color: #161614; box-shadow: 0 0 0 0 rgb(0 0 0 / .4); } }
-@keyframes whole-gone { 0% { opacity: 0; } 8%, 82% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .whole-keys kbd { animation: none !important; } }
+.whole-keys { position: fixed; z-index: 2147483000; left: 50%; top: 96px; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; border-radius: var(--r-m); background: rgb(20 20 22 / .72); color: #fff; font-size: var(--fs-3); line-height: 20px; white-space: nowrap; pointer-events: none; animation: whole-gone 5000ms var(--ease) forwards; }
+.whole-keys kbd { display: grid; place-items: center; min-width: 40px; height: 28px; border-radius: var(--r-s); font: 600 var(--fs-2)/1 system-ui; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .5), 0 3px 0 rgb(0 0 0 / .45); }
+.whole-keys[data-once] { animation-duration: 1500ms; }
+body > .whole-keys[data-once] { top: 24px; animation-duration: 4000ms; }
+.whole-keys[data-once] kbd { background: #fff; color: #161614; translate: 0 2px; box-shadow: 0 1px 0 rgb(0 0 0 / .45); }
+@keyframes whole-gone { 0% { opacity: 0; } 6%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .whole-keys { animation: none; } }
