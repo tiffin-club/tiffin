@@ -69,3 +69,30 @@ export async function faceOf(env: { R2: R2Bucket; IMAGES?: ImagesBinding }, id: 
   const face = await madeOf(env, id, cover, FACE_FILE, faced);
   return face && face.byteLength <= FACE_MOST ? face : null;
 }
+
+/**
+ * The cover as the app itself shows it: as a maker sends one it may weigh megabytes, and a phone waits on it before the work is there to see. The same
+ * picture, no larger than any screen shows it, made after the first who asks has had their answer, and kept beside the page's files until the cover is another.
+ * An empty one says that nothing lighter could be made: the cover as it was sent is the picture then, and it is not tried again.
+ */
+export const LIGHT_FILE = '~cover.webp', LIGHT_FROM = 100_000;
+const LIGHT = { width: 1920, height: 2796, fit: 'scale-down' } as const;
+
+/** The app's own <img>, in a browser that reads WebP. A work's own pictures come from its frame, which has no origin: those are as they were sent. */
+export const showsCover = (request: Request): boolean => { const h = request.headers; return h.get('sec-fetch-dest') === 'image' && h.get('sec-fetch-site') === 'same-origin' && /image\/webp/.test(h.get('accept') ?? '') && !h.has('range'); };
+
+export async function lightOf(env: { R2: R2Bucket; IMAGES?: ImagesBinding; WAIT?: (p: Promise<unknown>) => void }, id: string, cover: { etag: string; size: number; type: string }, from: string): Promise<R2ObjectBody | null> {
+  if (cover.size < LIGHT_FROM || !/^image\/(?:jpeg|png|webp)$/.test(cover.type)) return null;
+  const at = `pages/${id}/${LIGHT_FILE}`, kept = await env.R2.get(at);
+  if (kept?.customMetadata?.of === cover.etag) return kept.size ? kept : null;
+  const images = env.IMAGES;
+  if (!images || !env.WAIT) return null;
+  env.WAIT((async () => {
+    const o = await env.R2.get(from);
+    if (!o || o.etag !== cover.etag) return;
+    const made = await images.input(o.body).transform(LIGHT).output({ format: 'image/webp', quality: 82 }).then((r) => r.response().arrayBuffer())
+      .catch((e: unknown) => { console.error(JSON.stringify({ level: 'error', event: 'cover.light', page: id, error: String(e).slice(0, 200) })); return null; });
+    await env.R2.put(at, made && made.byteLength < cover.size * 0.9 ? made : new ArrayBuffer(0), { httpMetadata: { contentType: 'image/webp' }, customMetadata: { of: cover.etag } });
+  })().catch(() => undefined));
+  return null;
+}

@@ -94,7 +94,7 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf, ICON_FILE, iconOf } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf, lightOf, showsCover } from './card.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -1648,6 +1648,12 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
       });
+      // Its cover, where the app shows it, in the light copy made of it (card.ts): the same address answers a work's own frame with the file as it was sent.
+      if (!apart && one === row.cover && at === key(id, 'assets/' + one)) {
+        headers.set('vary', 'Sec-Fetch-Site, Accept');
+        const light = showsCover(request) ? await lightOf({ ...store, WAIT: (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT }, id, { etag: o.etag, size: o.size, type: type! }, at) : null;
+        if (light) { await o.body.cancel(); o = light; headers.set('content-type', 'image/webp'); headers.set('etag', light.httpEtag); headers.delete('accept-ranges'); }
+      }
       // What the asker holds is what there is (the edge weakens an ETag where it compresses the file).
       const holds = request.headers.get('if-none-match')?.split(',').map((t) => t.trim().replace(/^W\//, ''));
       if (o.httpEtag && holds?.some((t) => t === o.httpEtag || t === '*')) { await o.body.cancel(); return new Response(null, { status: 304, headers }); }
