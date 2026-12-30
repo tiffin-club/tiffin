@@ -17,6 +17,5 @@ describe('a work whose change waits, in Mine', () => {
     const now = await mine();
     expect(now.waits).toMatchObject({ said: 'Now at night', plays: was.cover ?? null }); expect(now).toMatchObject({ words: 'Now at night', versions: 2, lined: true }); expect(now.was?.[0]).toEqual({ color: expect.any(String), ...(was.cover ? { cover: was.cover } : {}) });
     if (now.waits!.picture) { expect(now.cover).toBe(now.waits!.picture); expect((await w.web(now.waits!.picture, {}, 'maker')).status).toBe(200); expect((await w.web(now.waits!.picture, {}, null)).status).not.toBe(200); }
-    expect(now.waits!.picture).toBeTruthy();
   });
 });

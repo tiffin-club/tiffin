@@ -80,7 +80,8 @@ describe('spin_off, said apart from who can see it', () => {
       await said(w, 'update_page', { id, spin_off: on });
       expect(await said(w, 'page_status', { id }), String(on)).toMatch(new RegExp(`spin-offs: ${on ? 'on' : 'off'}\\..*spin_off ${!on}`));
       await post(w, id, 'lounge', { on: false });
-      expect(await said(w, 'update_page', { id, lounge: true }), String(on)).toContain(`spin-offs: ${on ? 'on' : 'off'}`);
+      await said(w, 'update_page', { id, lounge: true }); await w.rest();
+      expect(await said(w, 'page_status', { id }), String(on)).toContain(`spin-offs: ${on ? 'on' : 'off'}`);
     }
   });
 });

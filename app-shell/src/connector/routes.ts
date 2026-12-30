@@ -10,7 +10,7 @@ import { fileIn } from './filein.js';
 import { openFrame } from './open.js';
 import { loungeWork, versionPicture } from './play.js';
 import { placeOf } from '../page/place.js';
-import { DROP_WAIT_S, dropsOf, putUpload, type Limit } from './uploads.js';
+import { dropsOf, putUpload, type Limit } from './uploads.js';
 import { SKILL_PATH } from './skill.js';
 import { team } from './team.js';
 import { waitFor } from './wait.js';
@@ -63,12 +63,12 @@ export async function connector(request: Request, env: McpEnv & BellEnv & { RUNS
     return p ? makePair(request, env.DB!, p.id, at, undefined, repoOf(b?.on)) : Response.json({ error: 'SIGN_IN' }, { status: 401 });
   }
   // A page's file from the person's own hand: chosen in Mine, or shared from another app (src/connector/filein.ts).
-  const soon = noting(env, finishWith({ ...env, UPLOAD_WAIT_S: DROP_WAIT_S } as McpEnv, get));
+  const soon = noting(env, finishWith(env, get));
   const handed = await fileIn(request, env, soon);
   if (handed) return handed;
   // An upload's put_url: a code sandbox sends a file to it whole, or the person opens it and puts the file there (src/connector/uploads.ts).
   const put = path.match(/^\/mcp\/upload\/([^/]+)$/);
-  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), noting(env, finishWith(env, get)), dropsOf(env, soon, env.DB ? mayStill(env) : undefined, noteOf(env)), env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined, noteOf(env)) : new Response('Not found', { status: 404 });
+  if (put) return env.R2 ? putUpload(request, env.R2, put[1]!, Date.now(), soon, dropsOf(env, soon, env.DB ? mayStill(env) : undefined, noteOf(env)), env.UPLOAD_LIMIT, env.DB ? mayStill(env) : undefined, noteOf(env)) : new Response('Not found', { status: 404 });
   // Where an app with no address of its own waits for what the person says (src/connector/wait.ts).
   const heard = await waitFor(request, env);
   if (heard) return heard;

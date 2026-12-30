@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { mcp } from '../src/connector/mcp.js';
 import { PHONE } from '../src/make/critic.js';
 import { pages, publishPage } from '../src/page/bundle.js';
+import { checkPage } from '../src/page/checks.js';
 import { rememberPreview } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
 
@@ -47,6 +48,8 @@ export function world(b: Box, more: Record<string, unknown> = {}) {
     await new Promise((r) => setTimeout(r, phone ? b.phone : b.rest));
     if (b.down) return new Response('', { status: 504 });
     const SAME: Record<string, unknown> = { p1: PIC, p2: PIC + 'B', p3: PIC + 'C', p4: PIC + 'D', frames: 5 };
+    // The clock's picture for a card (critic.ts `frontOf`): one phone screen, shot at 1.5 s and at 6 s.
+    if (!phone && loads.length === 1 && loads[0]!.viewport.width === 390) return Response.json({ outs: [{ ok: true, outputs: [true, PIC, true, PIC], errors: [] }] });
     // What only another screen shows: a blank canvas on it, which never plays.
     const blank = b.late ? [{ kind: b.late, selector: 'canvas', px: '100% blank', css: '' }] : [];
     return Response.json({ outs: loads.map(() => (phone ? { ok: true, outputs: PHONE.names.map((k) => SAME[k] ?? null), errors: b.errors ?? [] } : { ok: true, outputs: [true, blank, true, []] })) });
@@ -71,7 +74,12 @@ export function world(b: Box, more: Record<string, unknown> = {}) {
   const row = (id: string) => raw.prepare('SELECT state, tries, paid, lounge FROM page_checks WHERE page_id = ?').get(id) as { state: string; tries: number; paid: number; lounge: number } | undefined;
   const page = (id: string) => raw.prepare('SELECT lounge_at, cover FROM pages WHERE id = ?').get(id) as { lounge_at: number | null; cover: string | null };
   const count = (t: string): number => (raw.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
-  /** The rest of every look that goes on after an answer. */
-  const rest = () => timed(async () => { await Promise.all(waits.splice(0)); });
-  return { db, raw, env, kept, sent, n, b, put, call, web, text, row, page, count, rest, timed, looks: () => (raw.prepare("SELECT n FROM spend WHERE key = 'look:g_1'").get() as { n: number }).n };
+  let taken = 0;
+  /** What follows an answer: what the Worker still runs, then the looks the queue was told of before now, each when it is due. */
+  const rest = () => timed(async () => {
+    await Promise.all(waits.splice(0));
+    const due = sent.slice(taken).filter((m) => m.look); taken = sent.length;
+    for (const m of due) { if (m.delay) await new Promise((r) => setTimeout(r, m.delay! * 1000)); await checkPage(env, m.look); }
+  });
+  return { db, raw, env, kept, sent, n, b, put, call, web, text, row, page, count, rest, timed, looks: () => (raw.prepare("SELECT n FROM spend WHERE key = 'look:g_1'").get() as { n: number } | undefined)?.n ?? 0 };
 }

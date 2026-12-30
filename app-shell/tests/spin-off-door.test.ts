@@ -24,7 +24,7 @@ describe('spin-offs of a work in the Lounge', () => {
   it('are open once it goes there, and shut again when it leaves, where its maker said nothing', async () => {
     const w = world({ phone: 1000, rest: 1000 }), id = await made(w);
     expect([row(w, id), await spinsAt(w.db, id), await other(w, id)]).toEqual([{ ok: 0, said: 0 }, null, false]);
-    expect(await post(w, id, 'lounge', { on: true })).toEqual({ ok: true, lounge: 'in', spins: true });
+    expect(await post(w, id, 'lounge', { on: true })).toEqual({ ok: true, lounge: 'waits', spins: true }); await w.rest();
     expect([row(w, id), await other(w, id)]).toEqual([{ ok: 1, said: 0 }, true]);
     await post(w, id, 'lounge', { on: false });
     expect([row(w, id), await spinsAt(w.db, id), await other(w, id)]).toEqual([{ ok: 0, said: 0 }, null, false]);

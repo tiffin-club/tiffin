@@ -45,6 +45,18 @@ export const FRONT_AS = { httpMetadata: { contentType: 'image/jpeg' }, customMet
 export const putFront = async (r2: R2Bucket, id: string, front: Uint8Array): Promise<void> => {
   await Promise.all([r2.put(`pages/${id}/assets/${COVER_NAME}`, front, FRONT_AS), r2.delete(`pages/${id}/assets/${DARK_NAME}`)]);
 };
+/*
+ * A page changed since tiffin shot its cover keeps that picture until its look shoots the new one (checks.ts), or the clock does
+ * once it has settled: a page changed ten times is shot once.
+ */
+const oldKey = (id: string): string => 'cover-old:' + id;
+export const frontIsOld = (db: D1Database, id: string): Promise<void> => hold(db, oldKey(id), 1, FOREVER_S, Date.now());
+export const frontIsNow = (db: D1Database, id: string): Promise<void> => drop(db, oldKey(id));
+/** Whether a page has no cover, or one tiffin shot of it as it was. */
+export const wantsFront = async (db: D1Database, id: string): Promise<boolean> => {
+  const p = await db.prepare('SELECT cover FROM pages WHERE id = ?').bind(id).first<{ cover: string | null }>();
+  return !!p && (p.cover === null || (p.cover === COVER_NAME && (await held(db, oldKey(id), Date.now())) !== null));
+};
 /** A cover tiffin shot (or none yet): shot again when the page's first screen changes; any other name is the uploader's and stays. */
 export const shotByTiffin = (cover: string | null): boolean => cover === null || cover === COVER_NAME || (OLD_COVERS as readonly string[]).includes(cover);
 /**
@@ -108,7 +120,9 @@ export async function boxFailed(db: D1Database, page: string, waitKey: string, n
 /** The box played the page: its next wait starts again at the first. */
 export async function boxPlayed(db: D1Database, page: string): Promise<void> { await drop(db, 'box-fails:' + page); }
 
-/** Shoots up to `n` kept pages that have no cover and keeps each front as its cover. */
+/** Not one whose look is on its way, which shoots its first screen too: due, or due once its ten minutes are over (byitself.ts). */
+const LOOKED_AT_SOON = "NOT EXISTS (SELECT 1 FROM page_checks c WHERE c.page_id = p.id AND c.state = 'waiting' AND c.next IS NULL) AND NOT EXISTS (SELECT 1 FROM lounge_auto a WHERE a.page_id = p.id AND a.state = 'goes')";
+/** Shoots up to `n` kept pages that have no cover, or whose cover is of the page as it was, and keeps each front as its cover. */
 export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Date.now()): Promise<Covered> {
   const done: Covered = { shot: [], failed: [], left: 0 };
   if (!env.CSIDE || !env.DB || !env.R2) return done;
@@ -116,7 +130,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
   let stop = false;
   // A person's pages before a test person's (TEST_DOMAIN): the release's runs upload the same fixtures many times a day,
   // and newest first gave them the covers' share before anyone's own pages (staging 12-21: 53 of them ahead of 29).
-  const rows = (await db.prepare(`SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?)) AND ${NO_DRAFT} AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC`).bind(...OLD_COVERS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
+  const rows = (await db.prepare(`SELECT p.id FROM pages p LEFT JOIN people pe ON pe.id = p.made_by WHERE (p.cover IS NULL OR p.cover IN (?, ?) OR (p.cover = ? AND p.updated_at <= ? AND EXISTS (SELECT 1 FROM held h WHERE h.key = 'cover-old:' || p.id))) AND ${LOOKED_AT_SOON} AND ${NO_DRAFT} AND p.hidden_at IS NULL AND p.disabled_at IS NULL AND p.deleted_at IS NULL AND p.made_at <= ? ORDER BY p.cover IS NOT NULL, COALESCE(pe.email LIKE ?, 0), p.made_at DESC`).bind(...OLD_COVERS, COVER_NAME, now - SETTLED_MS, now - SETTLED_MS, '%@' + TEST_DOMAIN).all<{ id: string }>()).results;
   for (const { id } of rows) {
     if (await held(db, 'cover:' + id, now)) continue;
     if (stop || done.shot.length + done.failed.length >= n) { done.left++; continue; }
@@ -136,7 +150,7 @@ export async function coverMissing(env: CoversEnv, n = COVERS_PER_TICK, now = Da
     }
     await putFront(r2, id, Uint8Array.from(atob(front), (c) => c.charCodeAt(0)));
     await db.prepare('UPDATE pages SET cover = ? WHERE id = ? AND (cover IS NULL OR cover IN (?, ?))').bind(COVER_NAME, id, ...OLD_COVERS).run();
-    done.shot.push(id); await boxPlayed(db, id);
+    done.shot.push(id); await boxPlayed(db, id); await frontIsNow(db, id);
   }
   return done;
 }
