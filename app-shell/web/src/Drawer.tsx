@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef, type JSX, type PointerEvent as Press } from 'react';
+import { createContext, Fragment, useContext, useEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
 import type { Drawer as Held } from '../../src/page/kinds.js';
 import { KINDS, type Kind } from '../../src/page/kinds.js';
 import type { PageInfo } from './api.js';
 import { cardLook } from './badge.js';
 import { ROW } from './begins.js';
 import { DeckFace } from './Deck.js';
+import { afterFirst } from './ahead.js';
 import { letsGo } from './drawer.js';
 import { HOUSE } from './house.js';
 import { Find, GitHub, Plus, Settings } from './icons.js';
@@ -14,7 +15,9 @@ import { WORD } from './opening/name.js';
 import { backCloses } from './opener.js';
 
 type Pic = Pick<PageInfo, 'id' | 'title' | 'color' | 'cover' | 'slides'>;
-const Face = ({ p }: { p: Pic }): JSX.Element => <i style={cardLook(p)}>{p.slides && <DeckFace p={p} s={p.slides} />}</i>;
+/** Whether its pictures are asked for yet. */
+const Pictured = createContext(false);
+const Face = ({ p }: { p: Pic }): JSX.Element => { const on = useContext(Pictured); return <i style={cardLook(p, on)}>{on && p.slides && <DeckFace p={p} s={p.slides} />}</i>; };
 const Fan = ({ of }: { of: Pic[] }): JSX.Element => <span className="drawer-fan" data-n={of.length}>{of.map((p) => <Face key={p.id} p={p} />)}</span>;
 
 /**
@@ -27,6 +30,8 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
 }): JSX.Element {
   const box = useRef<HTMLElement>(null), veil = useRef<HTMLButtonElement>(null), scroll = useRef<HTMLDivElement>(null), shut = useRef(onClose); shut.current = onClose;
   const hand = useRef<{ id: number; x: number; y: number; on: boolean; d: number; pts: [number, number][] } | null>(null), moved = useRef(false);
+  const [pictured, setPictured] = useState(false);
+  useEffect(() => { if (pictured) return; if (open) { setPictured(true); return; } return afterFirst(() => setPictured(true), () => document.querySelector('.card-live[data-drawn]:not(.card-hole)') !== null); }, [open, pictured]);
   useEffect(() => {
     if (!open) return;
     scroll.current!.scrollTop = 0;
@@ -52,7 +57,7 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
     delete el.dataset.held; delete veil.current!.dataset.held; void el.offsetWidth; el.style.transform = veil.current!.style.opacity = '';
     if (e.type === 'pointerup' && letsGo(h.d, el.offsetWidth, h.pts)) shut.current();
   };
-  return <>
+  return <Pictured.Provider value={pictured}>
     <button className="drawer-veil" type="button" tabIndex={-1} aria-hidden="true" data-sound="none" data-on={open ? '' : undefined} ref={veil} onClick={onClose} />
     <aside className="drawer" role="dialog" aria-label="Menu" data-on={open ? '' : undefined} inert={!open} ref={box} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }}>
       <div className="drawer-scroll" ref={scroll}>
@@ -76,5 +81,5 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
         <div className="drawer-tools"><button className="drawer-find tap" type="button" aria-label="Search" onClick={onFind}><Find /></button><button className="drawer-set tap" type="button" aria-label="Settings" onClick={onSettings}><Settings /></button></div>
       </div>
     </aside>
-  </>;
+  </Pictured.Provider>;
 }

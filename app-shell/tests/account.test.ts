@@ -3,6 +3,7 @@ import { account } from '../src/account/auth.js';
 import { testLoginOn } from '../src/gate.js';
 import { minAge, oldEnough } from '../src/account/age.js';
 import { d1 } from './d1.js';
+import { counted } from './rounds.js';
 
 const ORIGIN = 'https://staging.tiffin.club';
 const staging = (db: D1Database) => ({ DB: db, APP_ORIGIN: ORIGIN, STAGING_PASS: 'phrase' });
@@ -25,6 +26,13 @@ const me = async (b: ReturnType<typeof browser>) => (await (await b.go('/api/me'
 const ADULT = { year: 1990, month: 4, day: 2 }, CHILD = { year: new Date().getUTCFullYear() - 8, month: 1, day: 1 };
 
 describe('the way in: Google, then the birth date, then the agreement', () => {
+  it('who is here is said in two rounds at most, signed in or not: the app waits for it before anything else', async () => {
+    const { db } = d1(), c = counted(db), env = staging(db), b = browser(env);
+    const asks = (): Promise<number> => { env.DB = c.db; return c.of(() => b.go('/api/me')).finally(() => { env.DB = db; }); };
+    expect(await asks()).toBeLessThanOrEqual(2);
+    await b.go('/auth/test', { method: 'POST' }); await b.go('/api/age', { method: 'POST', body: ADULT }); await b.go('/api/join', { method: 'POST', body: {} });
+    expect((await me(b)).person).not.toBeNull(); expect(await asks()).toBeLessThanOrEqual(2);
+  });
   it('a first visit is given a device, and staging offers the test sign-in in place of Google', async () => {
     const { db } = d1(), b = browser(staging(db));
     const m = await me(b);

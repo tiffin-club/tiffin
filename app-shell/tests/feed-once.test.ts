@@ -9,6 +9,9 @@ describe('the feeds are asked once', () => {
     expect(app).toMatch(/if \(!landed \|\| !asked\) return;/);
   });
   it('asks Mine only for someone signed in', () => {
-    expect(app).toMatch(/me\?\.person \? feed\('mine'\)\.catch\(\(\) => null\) : Promise\.resolve\(\[\]\)/);
+    expect(app).toMatch(/me\?\.person \? \(was\?\.mine \?\? feed\('mine'\)\)\.catch\(\(\) => null\) : Promise\.resolve\(\[\]\)/);
+  });
+  it('takes what was asked for beside who is here, and asks anew only without it', () => {
+    expect(app).toMatch(/const was = lists\.take\(\);\n    void Promise\.all\(\[me\?\.person \? \(was\?\.mine/); expect(app.match(/lists\.start\(\)/g)).toHaveLength(1);
   });
 });
