@@ -197,6 +197,7 @@ export const cloth = (): Cloth => (one ??= new Cloth());
 
 let tint = '#666', from = '';
 const softs = new Map<string, HTMLCanvasElement>();
+const SETTLED_MS = 700;
 /** The work it hangs over: its picture gives the cloth its light. */
 export function clothOver(cover: string | undefined, color?: string): void {
   if (color) tint = color; from = cover ?? '';
@@ -207,7 +208,8 @@ export function clothOver(cover: string | undefined, color?: string): void {
 }
 function lightUp(cover: string): void {
   const img = new Image(); img.decoding = 'async';
-  img.onload = () => { try { const c = softOf(img, 8) as HTMLCanvasElement; softs.set(cover, c); if (softs.size > 8) softs.delete(softs.keys().next().value!); if (from === cover) one?.light(c); } catch { /* a picture it may not read: the colour stays */ } };
+  // Read once a turn has settled, and not at all for a work already gone past: reading pixels holds the screen.
+  img.onload = () => { setTimeout(() => { if (from !== cover) return; try { const c = softOf(img, 8) as HTMLCanvasElement; softs.set(cover, c); if (softs.size > 8) softs.delete(softs.keys().next().value!); one?.light(c); } catch { /* a picture it may not read: the colour stays */ } }, SETTLED_MS); };
   img.src = cover;
 }
 /** Asked for as something is about to hang on it: pictures are read only then. */
