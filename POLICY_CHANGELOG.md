@@ -4,6 +4,22 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: on staging, somebody's health is told by what a work keeps, and an empty log is nobody's
+
+**Why.** Health was read in a work's sentences alone. Numbers kept under `sleep`, `heart_rate` or `blood_pressure` were not seen where the
+work had a plain title, and an app for writing such things down was held before anyone wrote in it.
+
+**What changes.** Where `LOUNGE_BY_ITSELF` is on (staging alone), a work is held as somebody's health:
+- by a field whose name means health with a real value in it, in its data, its files, its page or a list in its code, in English and Korean:
+  a measure of a body, hours slept, a medicine by its name or its dose, and a weight, a pulse or a mood of a day. A decimal counts as a number;
+- by its words as before, and by hours slept or a medicine taken, said in English.
+What such a log is called holds nothing by itself: it is held once something is written in it. A field with nothing in it, a goal, a limit, a
+label and what is said of a species or a country are nobody's.
+
+**Effect.** For what is put up or changed on staging from now on, by `publish_page`, `update_page` and `set_page_data` alike, and for a work
+that is read again as it changes. Nothing that is up is taken down or changed. Held by `app-shell/tests/health-fields.test.ts` and
+`app-shell/tests/lounge-by-itself.test.ts`, whose samples are made up.
+
 ## 2026-12-30: a change to a work others can open waits for its maker's yes
 
 **Why.** A new work goes to the Lounge by itself, and its maker can stop it. A change to a work people already have open should be seen by
