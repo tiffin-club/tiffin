@@ -1,0 +1,31 @@
+# What the app adds to a work's play (tools/iphone/play.mjs): each work with a page to itself, and in the app.
+name: play-speed
+on:
+  push:
+    branches: ['speed/play*']
+permissions:
+  contents: read
+concurrency:
+  group: play-speed-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-26, engine: webkit, slow: 1 }
+          - { os: macos-26, engine: chromium, slow: 4 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/iphone
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-audit --no-fund --no-package-lock playwright@1.63.0 && npx playwright install ${{ matrix.engine }}
+      - name: Timed
+        timeout-minutes: 32
+        run: node tools/iphone/play.mjs https://staging.tiffin.club $(cat .play | tr '\n' ' ') --engine ${{ matrix.engine }} --slow ${{ matrix.slow }} --rounds 2
