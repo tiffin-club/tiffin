@@ -789,7 +789,7 @@ Sending a person, with their choices in a cart, to the store's own checkout. tif
 _Avoid_: payment, purchase flow
 
 **Matched order**:
-An order at a store that tiffin's handoff led to. It is the only thing tiffin charges for.
+An order at a store that tiffin's handoff led to.
 _Avoid_: conversion, sale
 
 **Market**:
