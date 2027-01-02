@@ -49,7 +49,7 @@ export function ShareSheet({ page, url, maker, shut, onHome, onWent, onFail, onC
   const [made, setMade] = useState<File | null>(null);
   useEffect(() => { let is = true; void file().then((f) => { if (is) setMade(f); }); return () => { is = false; }; }, []);
   useEffect(() => backCloses(() => close.current()), []);
-  useDragToClose(sheet, none, () => close.current()); useFalls(sheet, 320);
+  useDragToClose(sheet, none, () => close.current()); useFalls(sheet);
   // Over the whole screen the keys go back to what plays (Pages.tsx), not to the rail.
   useEffect(() => { const was = document.activeElement; sheet.current?.focus(); return () => { if (was instanceof HTMLElement && !was.closest('.rail')) was.focus(); }; }, []);
   useEffect(() => { const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); close.current(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, []);

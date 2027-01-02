@@ -4076,13 +4076,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .kind-back svg { width: 24px; height: 24px; }
 .header .kind-name { position: fixed; left: 50%; top: calc(var(--safe-top) + 10px); margin-left: calc(-1 * min(50vw - 80px, 140px)); width: calc(2 * min(50vw - 80px, 140px)); height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-11); font-weight: 500; line-height: 28px; white-space: nowrap; color: var(--t1); }
 .kind-name svg { opacity: .72; }
-.drawer-veil { position: absolute; inset: 0; z-index: 13; width: 100%; background: rgb(0 0 0 / .36); opacity: 0; visibility: hidden; transition: opacity 320ms var(--ease), visibility 0s 320ms; }
-.drawer-veil[data-on] { opacity: 1; visibility: visible; transition: opacity 320ms var(--ease); }
+.drawer-veil { pointer-events: none; position: absolute; inset: 0; z-index: 13; width: 100%; background: rgb(0 0 0 / .36); opacity: 0; visibility: hidden; transition: opacity 320ms var(--ease), visibility 0s 320ms; }
+.drawer-veil[data-on] { pointer-events: auto; opacity: 1; visibility: visible; transition: opacity 320ms var(--ease); }
 /* One sheet of frosted paper that thins out into the page instead of ending in an edge: places, then one-line groups, then one pill and one capsule. No boxes, no rules. */
-.drawer { --paper: rgb(246 245 243); position: absolute; z-index: 14; left: 0; top: 0; bottom: 0; width: calc(100% - 56px); max-width: 360px; overflow: hidden; color: var(--t1); transform: translateX(-102%); visibility: hidden; touch-action: pan-y; isolation: isolate; transition: transform 320ms var(--ease), visibility 0s 320ms; }
+.drawer { --paper: rgb(246 245 243); position: absolute; z-index: 14; left: 0; top: 0; bottom: 0; width: calc(100% - 56px); max-width: 360px; overflow: hidden; color: var(--t1); translate: -102% 0; visibility: hidden; touch-action: pan-y; isolation: isolate; transition: visibility 0s 480ms; }
 .drawer::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--paper) 74%, color-mix(in srgb, var(--paper) 94%, transparent)); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
 :root:not([data-look='light']) .drawer { --paper: rgb(26 25 24); }
-.drawer[data-on] { transform: none; visibility: visible; transition: transform 400ms var(--ease); }
+/* It is moved by Drawer.tsx, which takes it up wherever it is (glide.ts). */
+.drawer[data-on] { translate: none; visibility: visible; transition: none; }
 :is(.drawer, .drawer-veil)[data-held] { transition: none; }
 .drawer-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: max(var(--safe-top), 32px) 0 calc(var(--safe-bottom) + 112px); }
 .drawer-scroll::-webkit-scrollbar { display: none; }
@@ -4123,7 +4124,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .drawer[data-on]::before { -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); }
 }
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .menu, .kind-back { width: 56px; height: 56px; } .header .mark { margin-left: 48px; } .header .kind-name { left: calc(var(--rim) + 72px); height: 56px; } }
-@media (prefers-reduced-motion: reduce) { .drawer, .drawer[data-on], .drawer-veil, .drawer-veil[data-on] { transition: opacity 120ms, visibility 0s; } .drawer { transform: none; opacity: 0; } .drawer[data-on] { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer[data-on], .drawer-veil, .drawer-veil[data-on] { transition: opacity 120ms, visibility 0s; } .drawer { translate: none; opacity: 0; } .drawer[data-on] { opacity: 1; } }
 /* A kind's name takes the room of the agents' button on a phone: New, in the drawer it opens, is the same. */
 /*
  * The row (rowed.ts, docs/INTERACTION_SPEC.md §0.3; owner 12-30): over the whole screen the app's buttons stand in one thin row, of the app's own

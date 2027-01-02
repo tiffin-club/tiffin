@@ -24,12 +24,14 @@ const Face = ({ name, picture, size }: { name: string; picture: string; size: nu
 /** What was begun and not sent, by page: turning to the next work and back finds it, and a new release waits for it. Loaded anew, it is on the device (draft.ts). */
 const drafts = new Map<string, string>();
 export const drafting = (): boolean => drafts.size > 0;
+/** The last one read: opened again it is there at once, and then asked for anew. */
+const had = new Map<string, Thread>();
 /** Beside the stage: how long a work stays on it before its comments are asked for, and how often they are asked again. */
 const RESTS = 250, AGAIN = 20_000;
 
 /** A sheet over the page; or `docked`, a column beside the stage that stays while the works turn, its field at the head as on a computer. */
 export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = false, write = false, bare = false, under = false }: { /** Under the work in its frame on a phone: the frame gives way, and the handle takes it up over it. */ under?: boolean; /** Within the work screen (Beside.tsx): the thread and the field under it, and nothing round them. */ bare?: boolean; docked?: boolean; /** Opened to write: the field has the keyboard. */ write?: boolean; page: PageInfo; me: { name: string; picture: string } | null; onClose: () => void; onCount: (n: number) => void; onNeedSignIn: () => void }): JSX.Element {
-  const [thread, setThread] = useState<Thread | null>(null);
+  const [thread, setThread] = useState<Thread | null>(() => had.get(page.id) ?? null);
   const [sort, setSort] = useState<'top' | 'new'>('top');
   const [draft, setDraft] = useState(() => drafts.get(page.id) ?? draftOf(saidOf(page.id)));
   useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); keepDraft(saidOf(page.id), draft); }, [draft]);
@@ -43,7 +45,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const list = useRef<HTMLDivElement>(null);
   // Down with the finger to close, as the grip says (sheet.ts); the × and Escape stay.
   useDragToClose(panel, list, onClose, docked);
-  useFalls(panel, undefined, !docked);
+  useFalls(panel, !docked);
   const grip = useRaise(panel, tall, setTall, () => field.current?.blur());
   const [armed, setArmed] = useState(false);
   useEffect(() => { if (!armed) return; const t = setTimeout(() => setArmed(false), ARMED_FOR); return () => clearTimeout(t); }, [armed]);
@@ -69,7 +71,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   }, []);
   /** Each answer to the person's own act, so a list asked for before it is not laid over it. */
   const acts = useRef(0);
-  const take = (t: Thread): void => { acts.current++; setThread(t); onCount(t.count); };
+  const take = (t: Thread): void => { acts.current++; had.clear(); had.set(page.id, t); setThread(t); onCount(t.count); };
   // An unread list is asked again, never shown as an empty one.
   useEffect(() => {
     let on = true, t = 0;

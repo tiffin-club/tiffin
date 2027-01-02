@@ -11,7 +11,7 @@ import type { Way } from './opening/SignIn.js';
  */
 export function KeepSheet({ way, onTest, onClose }: { way: Way; onTest: () => void; onClose: () => void }): JSX.Element {
   const sheet = useRef<HTMLDivElement>(null), none = useRef<HTMLElement>(null), shut = useRef(onClose); shut.current = onClose;
-  useDragToClose(sheet, none, () => shut.current()); useFalls(sheet, 320);
+  useDragToClose(sheet, none, () => shut.current()); useFalls(sheet);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null, key = (e: KeyboardEvent): void => { if (e.key === 'Escape' && !e.isComposing) { e.stopImmediatePropagation(); e.preventDefault(); shut.current(); } };
     sheet.current?.focus({ preventScroll: true }); addEventListener('keydown', key, true); const undo = backCloses(() => shut.current());

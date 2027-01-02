@@ -1,4 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { glide, offOf, speedOf, still as stop } from './glide.js';
+import { SPRINGS } from './motion.js';
 import { letGo, mayDrag, released } from './sheet.js';
 
 /** Drag `panel` down to close it, unless it is `fixed` (a column beside the stage). A touch on `list` drags only where `mayDrag` says; a field keeps its touch. */
@@ -9,11 +11,11 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
     const el = panel.current;
     if (!el || fixed) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
-    let x0 = 0, y0 = 0, can = false, on = false, dy = 0, pts: [number, number][] = [], scrolledAt = -Infinity, done = 0, goes: Animation | null = null;
+    let x0 = 0, y0 = 0, can = false, on = false, dy = 0, pts: [number, number][] = [], scrolledAt = -Infinity, done = 0;
     const scrolled = (e: Event): void => { scrolledAt = e.timeStamp; };
     const put = (px: number): void => { el.style.translate = px ? `0 ${px}px` : ''; };
     /** Caught on its way, it stays where it is caught. */
-    const caught = (): number => { const y = goes ? parseFloat(getComputedStyle(el).translate.split(' ')[1] ?? '0') || 0 : 0; clearTimeout(done); goes?.cancel(); goes = null; put(y); return y; };
+    const caught = (): number => { const y = speedOf(el) || el.style.translate ? Math.max(0, offOf(el)[1]) : 0; clearTimeout(done); stop(el); put(y); return y; };
     const start = (e: TouchEvent): void => {
       const t = e.target as Element, l = list.current;
       // Its handle has it, on the way between its two places (raise.ts).
@@ -38,13 +40,14 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
       put(dy);
     };
     const end = (e: TouchEvent, cancel = false): void => {
-      if (!on) { can = false; if (!dy) return; }
+      // Touched on its way and not moved, it goes on to its place.
+      const drawn = on; if (!on) { can = false; if (!dy || el.dataset.raises !== undefined) return; }
       on = false; can = false; delete el.dataset.drag;
       const a = pts[0]!, b = pts[pts.length - 1]!, v = e.timeStamp - b[0] > 160 ? 0 : (b[1] - a[1]) / Math.max(16, b[0] - a[0]);
-      const close = !cancel && released(dy, v, el.offsetHeight) === 'close';
+      const close = drawn && !cancel && released(dy, v, el.offsetHeight) === 'close';
       if (still.matches) { put(0); if (close) shut.current(); return; }
       const w = letGo(dy, v, el.offsetHeight, close);
-      put(close ? el.offsetHeight : 0); goes = el.animate({ translate: w.steps.map((y) => `0 ${y}px`) }, { duration: w.ms });
+      put(close ? el.offsetHeight : 0); glide(el, 'y', dy, close ? el.offsetHeight : 0, SPRINGS.sheet, v * 1000, (y) => Math.max(0, y));
       if (close) done = window.setTimeout(() => shut.current(), w.gone);
     };
     const up = (e: TouchEvent): void => end(e);
@@ -56,7 +59,7 @@ export function useDragToClose(panel: RefObject<HTMLElement | null>, list: RefOb
     el.addEventListener('touchend', up);
     el.addEventListener('touchcancel', lost);
     return () => {
-      clearTimeout(done); goes?.cancel();
+      clearTimeout(done);
       l?.removeEventListener('scroll', scrolled);
       el.removeEventListener('touchstart', start);
       el.removeEventListener('touchmove', move);
