@@ -23,7 +23,7 @@ export const lentStands = (stands: boolean): void => { if (lent && lent.stands !
 export function endLent(): void {
   if (!lent) return;
   const f = lentFrame(), strip = lent.slot.closest<HTMLElement>('.strip');
-  if (f) for (const k of ['left', 'top', 'width', 'height', 'rotate', 'scale', 'clip-path'] as const) f.style.removeProperty(k);
+  if (f) for (const k of ['left', 'top', 'width', 'height', 'rotate', 'scale', 'clip-path', 'visibility'] as const) f.style.removeProperty(k);
   strip?.style.removeProperty('clip-path'); hole = null; last = ''; say(null);
 }
 /** The work's frame that has the reel's screen: its own, or the one lent to it. */
@@ -60,7 +60,7 @@ export function follow(): void {
     const s0 = Math.max((t.r - t.l) / card.w, (t.b - t.t) / card.h); w = card.w; h = card.h; a = d = s0; m = n = 0;
     mx = (t.l + t.r) / 2; my = t.t + (fromTop() ? 0 : (t.b - t.t - h * s0) / 2 * k0!) + h * s0 / 2;
   }
-  const css = { left: px(mx - o.x - w / 2), top: px(my - o.y - h / 2), width: `${w}px`, height: `${h}px`, rotate: `${Math.round(Math.atan2(m, a) * 57295.78) / 1000}deg`, scale: `${Math.hypot(a, m).toFixed(5)} ${Math.hypot(n, d).toFixed(5)}` };
+  const css = { left: px(mx - o.x - w / 2), top: px(my - o.y - h / 2), width: `${w}px`, height: `${h}px`, rotate: `${Math.round(Math.atan2(m, a) * 57295.78) / 1000}deg`, scale: `${Math.hypot(a, m).toFixed(5)} ${Math.hypot(n, d).toFixed(5)}`, /* Turned from and at rest, its leaf is put away, and it with it: it lies under nothing. */ visibility: hole.closest<HTMLElement>('.leaf')?.style.visibility ?? '' };
   // On its way home the grid is seen around it, and it is cut by itself; until then nothing of the grid is seen, and a work on its side is cut upright.
   const home = strip.hasAttribute('data-homes'), k1 = Math.hypot(a, m) || 1, k2 = Math.hypot(n, d) || 1, l0 = mx - w * k1 / 2, t0 = my - h * k2 / 2;
   const own2 = `inset(${px((t.t - t0) / k2)} ${px((l0 + w * k1 - t.r) / k1)} ${px((t0 + h * k2 - t.b) / k2)} ${px((t.l - l0) / k1)} round ${px(t.round / k1)})`;
