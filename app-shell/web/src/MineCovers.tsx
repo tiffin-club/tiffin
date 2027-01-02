@@ -19,6 +19,7 @@ import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
 import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
+import { Ambient } from './Light.js';
 import { usePlaying } from './Preview.js';
 
 /*
@@ -191,7 +192,10 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     ask = loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>;
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
+  // The light of the work in front, as the Lounge has it of the one that stands there.
+  const ahead = kept.one.find((c) => c !== null);
   return <div className="covers" ref={box}>
+    <Ambient of={ahead && { id: ahead.id, picture: ahead.cover || undefined, color: ahead.color }} light={document.documentElement.dataset['look'] === 'light'} />
     {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
       {!sift.found && !bench && all1}{!sift.found && !bench && ask}
       {!covers.length && !given.length ? begins?.(bench ? benchOf(room.w, room.all, !rows) : null) : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />

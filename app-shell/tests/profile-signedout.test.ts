@@ -50,4 +50,8 @@ describe('You, signed out', () => {
     for (const no of ['Continue with Google', 'Scan', 'Hermes', 'journal']) expect(out).not.toContain(no);
     expect(html({ agents: true, person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] } })).toMatch(/Hermes.*Plugins.*Open journal.*Journal tokens.*Forget what I told.*Remove photo/);
   });
+  it('has the light of a work for its ground, under what is set', () => {
+    const out = html({ person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
+    expect(out.indexOf('class="ambient"')).toBeGreaterThan(0); expect(out.indexOf('class="ambient"')).toBeLessThan(out.indexOf('pf-body'));
+  });
 });

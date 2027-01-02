@@ -1377,7 +1377,7 @@ body[data-player-full] { overflow: hidden; }
 .pf-head { flex: none; display: flex; align-items: flex-start; height: 0; margin: var(--safe-top) 0 44px; padding: 0 4px; }
 .pf-head button { width: 44px; height: 44px; display: grid; place-items: center; }
 .pf-head h1 { margin: 0; font-size: var(--fs-4); line-height: 44px; font-weight: 500; }
-.pf-body { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; padding: 12px var(--gutter) max(24px, calc(var(--safe-bottom) + 8px)); display: flex; flex-direction: column; gap: 20px; }
+.pf-body { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; padding: 12px var(--gutter) max(24px, calc(var(--safe-bottom) + 8px)); display: flex; flex-direction: column; gap: 20px; }
 .pf-body::-webkit-scrollbar { display: none; }
 .pf-body > * { flex: none; width: 100%; max-width: var(--col); margin-inline: auto; }
 .pf-group { border-radius: var(--r-m); background: var(--card); overflow: hidden; transition: background-color 320ms var(--ease); }
