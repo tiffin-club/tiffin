@@ -433,6 +433,14 @@ owner. Nothing is read when nobody watches, and nothing is stored. The page hear
 (src/page/live.ts).
 _Avoid_: stream, realtime, push
 
+**Room**:
+Where people play one page together, at the same time, each on their own screen (src/room/limits.ts, docs/ROOMS-AND-LIMITS.md).
+A version of a page says that it has one (its `capabilities`, kept with that version), and the page asks for it with
+`tiffin.room()`, in turns or with everybody moving at once (its pace). A room is one page's: its Lounge copy shares it, and a spin-off has its own. tiffin carries what each player's page says to
+the others and keeps none of it; the page itself never connects to anything. It is there only while somebody is in it: as the last one leaves it is over. Where there is no room to be had the page plays by itself, and its
+link plays as ever. Nothing opens one yet.
+_Avoid_: channel, lobby, session, server, live (a page's data that moves)
+
 **Fresh**:
 An item of a page's data that came in since its person last looked. The app marks it for them when it serves the
 page; a page shows it by place, weight or motion, never with a word like "new". Someone who never looked sees nothing
