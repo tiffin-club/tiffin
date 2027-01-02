@@ -62,7 +62,7 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
 3. **Open a work: the reel** (owner 12-25, `Reel.tsx`). A tap on a card brings the work out of it over the whole screen, playing, still
    untouched. A swipe up is the next work, a swipe down the one before (the wheel, ↑ ↓ and Page keys too), turned as the person chose. The
    header is away and only `✕` stands, faint. A quick tap brings the work's rail and its place, whose two buttons turn the reel, around the work set back as in 4; a press on the work
-   or Escape puts them away. `✕`, Escape or the system back leads to the grid, into the card of the work the reel stood on.
+   or Escape puts them away. Escape then opens the menu (5). `✕` or the system back leads to the grid, into the card of the work the reel stood on.
    It is one page all the way (owner 12-28, `lent.ts`): the card, the reel, the whole screen, the hands and the grid again show the same frame, never loaded again, so what it plays goes on.
    Where works turn as paper, a cube or a fade, with reduced motion, and for a work of slides, the reel loads its own.
    **Go deeper: Focus.** The hand is the way in, one press. A tap on a work that is only watched does nothing to it: its name comes, and the hand answers where it stands (a ring, twice).
@@ -117,8 +117,10 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
      An Escape the game keeps for itself sets it back; one it does not opens the menu.
    What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
 5. **Pause.** Escape, or the button at the top right that comes once the work is set back, opens a menu over the work, as in a game (owner
-   12-23, `Pause.tsx`): Resume, Restart, Leave. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
-   `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, Escape, the system back or a tap beside the words go on.
+   12-23, `Pause.tsx`): Play, From the start, Back. The work stands whole behind it, its frames, clock, timers and sound (the bridge's
+   `stand`), and goes on from that very moment. ↑ ↓ Tab choose, Enter takes, a tap beside the words goes on.
+   **Back, a second Escape or the system back lead to the work's own screen** (owner 01-02), however it came to the whole one: played again there, read, its line
+   followed; one more leads to where it was opened from, that work in sight. Two Escapes in one breath are two, with the keys in the app or in the work.
    A page that holds the mouse gives it back by Escape, and that Escape opens the menu too.
    - **Camera** (owner 12-23, `Camera.tsx`, `src/play/lens.client.js`): a row of the menu wherever the work has a picture to look round.
      The work stands, what it wrote over its picture goes, and the eye moves a little as it opens. A three.js work is turned round what
@@ -127,7 +129,7 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
      taps or `0` put it back; Space lets the work run meanwhile. Nothing of the work is changed: its own camera is where it left it.
    - In Focus itself the wheel and two fingers bring a canvas near, unless the work hears the wheel, scrolls, holds the mouse or (for
      two fingers) is a game. A press lands on what is seen under it. Held by `tests/camera.test.ts` and `tests/camera.e2e.mjs`.
-6. **Leave.** Back, a pull down on the row over the work, the menu's Leave or the system back all lead to one place, with the work just
+6. **Leave.** Back, a pull down on the row over the work or the system back all lead to one place (the menu's Back to the work's own screen first, §0.5), with the work just
    left in sight there. Nothing ends it on its own.
    - Opened from the reel: the reel, on that work; Focus gone on to another tiffin's leaves the reel on that one.
    - Opened from a shelf: that shelf, where they were.
@@ -198,11 +200,11 @@ and so does the thing's own button. The topmost first:
 | The curtain | What it came down over. |
 | The profile | A page of it: the profile. The profile: the home. |
 | The camera | The pause menu it was opened from. |
-| The pause menu | The page, going on from where it stood. |
-| **A page in Focus** | The pause menu (§0.5, owner 12-23); its Leave, `✕` and the system's back lead to the reel it was opened from, or to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
+| The pause menu | The work's own screen (§0.5, owner 01-02). Play, or a tap beside the words, goes on with it. |
+| A work on its own screen | Where it was opened from, that work in sight (§0.6). |
+| **A page in Focus**, or playing in the reel | The pause menu (§0.5, owner 12-23). `✕` and the system's back lead to the reel it was opened from, or to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
 | A shut stage (a link that does not open, or whose answer did not come) | The Lounge. |
 | The reel's rail | The reel, on that work. |
-| The reel | The grid, that work in sight. |
 | A tiffin or a shelf laid out in Mine | Mine's shelves, where they were. |
 | The Lounge, Mine's shelves | Nothing: this is the ground. |
 
