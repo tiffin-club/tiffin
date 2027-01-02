@@ -8,16 +8,15 @@ import type { NewsItem } from './news.js';
 import { backCloses } from './opener.js';
 
 /*
- * What came back comes on the cloth (cloth.ts). It opens only a little and lets its light in; the light stays while there is something
- * behind it, and the light is what is pressed. Opened, the work that came back stands largest, and what else came lies under it.
+ * What came back comes on the cloth (cloth.ts). Nothing comes down by itself and no work is named: a light stands at the edge while there is
+ * something behind it, and the light is what is pressed. Opened, the work that came back stands largest, and what else came lies under it.
  */
 const bg = (x: NewsItem): CSSProperties => ({ background: x.cover ? `${x.color} center 30% / cover url("${x.cover}")` : x.color });
-const writing = (): boolean => Boolean(document.activeElement?.matches('input, textarea, [contenteditable]'));
 const mouse = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-export function News({ list, calls, quiet, over, to, onLooked }: { list: NewsItem[]; /** One more each time it is asked for from the drawer. */ calls: number; /** A work fills the screen, or something is being said: only the light comes. */ quiet: boolean; /** A work fills the screen: it is pressed before the light is. */ over: boolean; /** The AI the next words go to. */ to?: string | undefined; onLooked: (works: string[]) => void }): JSX.Element | null {
-  const [is, setIs] = useState<'peek' | 'lit' | null>(null), [open, setOpen] = useState(false);
-  const hem = useRef<HTMLButtonElement>(null), now = useRef({ quiet, over, onLooked }); now.current = { quiet, over, onLooked };
+export function News({ list, calls, over, to, onLooked }: { list: NewsItem[]; /** One more each time it is asked for from the drawer. */ calls: number; /** A work fills the screen: it is pressed before the light is. */ over: boolean; /** The AI the next words go to. */ to?: string | undefined; onLooked: (works: string[]) => void }): JSX.Element | null {
+  const [is, setIs] = useState<'lit' | null>(null), [open, setOpen] = useState(false);
+  const hem = useRef<HTMLButtonElement>(null), now = useRef({ over, onLooked }); now.current = { over, onLooked };
   const x = list[0], key = x ? `${x.work} ${x.say} ${x.said}` : '', c = cloth();
   const light = useRef<Light | null>(null);
   /** The press reaches as far as the cloth, and never less than a thumb, or a mouse, needs. */
@@ -26,13 +25,11 @@ export function News({ list, calls, quiet, over, to, onLooked }: { list: NewsIte
     if (!x) { c.leave(); light.current = null; setOpen(false); return; }
     if (open) return;
     let live = true;
-    void lightOf(x.cover, x.color).then((l) => { if (!live) return; const u: Light = { ...l, on: setIs, lay: lays, held: () => Boolean(hem.current?.matches(':focus-visible') || (mouse() && hem.current?.matches(':hover'))) }; light.current = u; c.bring(u, now.current.quiet || writing()); });
+    void lightOf(x.cover, x.color).then((l) => { if (!live) return; const u: Light = { ...l, on: setIs, lay: lays }; light.current = u; c.bring(u); });
     return () => { live = false; };
   }, [key, open]);
   useEffect(() => () => c.leave(1), []);
   useLayoutEffect(() => { if (is) lays(c.h); }, [is, over]);
-  // Something is said, or a work fills the screen, while it hangs there: it is drawn back to its light.
-  useEffect(() => { if (quiet && is === 'peek') c.lits(); }, [quiet, is]);
 
   /** Pulled down by its hem it opens; pushed up, only its light stays. */
   const pull = useRef<{ y: number; h: number; d: number; on: boolean } | null>(null), pulled = useRef(false);
@@ -41,7 +38,7 @@ export function News({ list, calls, quiet, over, to, onLooked }: { list: NewsIte
   const press = (e: React.MouseEvent): void => {
     if (pulled.current) return;
     // The app's own buttons reach into the thumb's width of the edge: pressed there, they are what is meant.
-    const b = hem.current, under = is === 'lit' && e.detail > 0 && document.elementsFromPoint(e.clientX, e.clientY).filter((q) => !b?.contains(q)).map((q) => q.closest<HTMLElement>('button, a, [role="button"], input')).find(Boolean);
+    const b = hem.current, under = e.detail > 0 && document.elementsFromPoint(e.clientX, e.clientY).filter((q) => !b?.contains(q)).map((q) => q.closest<HTMLElement>('button, a, [role="button"], input')).find(Boolean);
     if (under) { under.focus({ preventScroll: true }); under.click(); } else opens();
   };
   const lets = (up: boolean): void => { const g = pull.current; pull.current = null; if (!g?.on) return; pulled.current = true; setTimeout(() => { pulled.current = false; }, 60); if (up && g.d > 36) opens(); else c.lits(240); };

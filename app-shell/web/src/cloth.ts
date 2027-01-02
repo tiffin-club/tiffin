@@ -1,6 +1,6 @@
 import { softOf } from './glass.js';
 import { SIDE } from './sidework.js';
-import { BACK, FALL, fitsBand, HEM, LIFT, lifted, part, restOf, shift, SLOP, swell, vividOf, type Kind, type Screen, type Shape } from './cloth-shape.js';
+import { BACK, FALL, HEM, LIFT, lifted, part, restOf, shift, SLOP, swell, vividOf, type Kind, type Screen, type Shape } from './cloth-shape.js';
 
 /*
  * The cloth: one curtain that comes down from the top, ribbed as an umbrella and lit by the work it hangs over. The app steps down
@@ -46,11 +46,11 @@ export interface Hung {
 }
 
 /** What came back, while it is not open: the light behind the cloth (News.tsx). */
-export interface Light { soft: HTMLCanvasElement; colour: [number, number, number]; /** It hangs as a band, stands as light alone, or is behind something else. */ on: (is: 'peek' | 'lit' | null) => void; lay: (h: number) => void; /** Being read: it does not go up yet. */ held: () => boolean }
+export interface Light { soft: HTMLCanvasElement; colour: [number, number, number]; /** It stands as light, or is behind something else. */ on: (is: 'lit' | null) => void; lay: (h: number) => void }
 
 class Cloth {
   /** What came back and waits to be looked at, the glow under the hem from 0 to 1, and when the band goes up. */
-  private news: Light | null = null; private g1 = 0; private o: Shape | null = null; private glow: (() => void) | null = null; private stays = 0; private colour = [0, 0, 0];
+  private news: Light | null = null; private g1 = 0; private o: Shape | null = null; private glow: (() => void) | null = null; private colour = [0, 0, 0];
   now: Hung | null = null;
   h = 0; H = 0; s = 0; moving = false;
   /** Where what is written on it stands (a portal's place). */
@@ -140,7 +140,7 @@ class Cloth {
   /** Something hangs on it and it comes down. What hung there before gives its place. */
   take(u: Hung, done?: () => void, light?: Light | null, ms = FALL): void {
     const was = this.now; this.now = null; if (was && was !== u) was.away('taken');
-    clearTimeout(this.stays); if (this.kind === 'hem') this.news?.on(null);
+    if (this.kind === 'hem') this.news?.on(null);
     this.plain(); this.now = u; this.kind = u.kind; delete this.el.dataset.lit; if (light) this.hued(light); else this.paint(); if (this.g1) this.glows(0, u.kind === 'news' ? HEM.open : 200); this.el.dataset.kind = u.kind; document.body.dataset.cloth = u.kind;
     this.H = u.height(); this.go(this.H, ms, done);
   }
@@ -158,29 +158,22 @@ class Cloth {
     this.glow?.(); const a = this.g1, past = to && !a ? .5 : 0; this.el.style.setProperty('--ng', String(to));
     this.glow = tween(ms, (k) => { this.g1 = k === 1 ? to : a + (to - a) * (1 - (1 - k) ** 4) + past * Math.sin(Math.PI * k) ** 2; if (!this.moving && this.h > .5 && this.o) this.weave(this.o); }, () => { this.glow = null; });
   }
-  /** Something came back. It hangs a band down for a while; with something else on the cloth it waits, and `quiet` only its light comes. */
-  bring(l: Light, quiet: boolean): void {
-    this.news = l; if (this.now || (this.kind && this.kind !== 'hem')) return;
-    if (quiet) { this.lits(); return; }
-    this.kind = 'hem'; this.el.dataset.kind = 'hem'; this.hued(l); this.H = fitsBand(screenNow(), this.safe); l.on('peek'); this.band = true; delete this.el.dataset.lit;
-    this.glows(1, this.g1 ? HEM.down : HEM.swell); this.go(this.H, HEM.down, () => this.waits());
-  }
-  private band = false;
-  private waits(): void { clearTimeout(this.stays); this.stays = window.setTimeout(() => { if (!this.news || this.kind !== 'hem') return; if (this.news.held()) this.waits(); else this.lits(); }, HEM.stay); }
-  /** Drawn back to its light: it stands so for as long as nobody has looked. */
+  /** Something came back. Only its light comes, over whatever is looked at; with something else on the cloth it waits. */
+  bring(l: Light): void { this.news = l; if (!this.now && (!this.kind || this.kind === 'hem')) this.lits(); }
+  /** Its light: it stands so for as long as nobody has looked. */
   lits(ms: number = HEM.up, done?: () => void): void {
-    const l = this.news; clearTimeout(this.stays); if (!l || this.now) { done?.(); return; }
-    this.kind = 'hem'; this.el.dataset.kind = 'hem'; this.band = false; this.el.dataset.lit = ''; this.hued(l); this.H = Math.max(this.H, HEM.band.small); l.on('lit'); this.glows(1, this.g1 ? ms : HEM.swell); this.go(HEM.lit, ms, done);
+    const l = this.news; if (!l || this.now) { done?.(); return; }
+    this.kind = 'hem'; this.el.dataset.kind = 'hem'; this.el.dataset.lit = ''; this.hued(l); this.H = Math.max(this.H, HEM.words); l.on('lit'); this.glows(1, this.g1 ? ms : HEM.swell); this.go(HEM.lit, ms, done);
   }
   /** Pulled by its hem. */
-  tug(h: number): void { if (this.kind !== 'hem') return; clearTimeout(this.stays); this.stop?.(); this.stop = null; this.moving = true; this.lay(h, .2); this.moving = false; }
+  tug(h: number): void { if (this.kind !== 'hem') return; this.stop?.(); this.stop = null; this.moving = true; this.lay(h, .2); this.moving = false; }
   /** Looked at another way: its light goes out. */
   leave(ms: number = HEM.up): void {
-    const l = this.news; this.news = null; clearTimeout(this.stays); if (!l || this.kind !== 'hem') return;
+    const l = this.news; this.news = null; if (!l || this.kind !== 'hem') return;
     l.on(null); this.glows(0, ms); this.go(0, ms, () => { if (!this.now) { this.kind = null; if (this.news) this.lits(); } });
   }
   /** Another size of screen, or more written on it: it hangs where it would have there. */
-  fit(): void { if (!this.now) { if (this.kind === 'hem') { this.stop?.(); this.stop = null; this.moving = false; if (this.band) { this.H = fitsBand(screenNow(), this.safe); this.waits(); } this.lay(this.band ? this.H : HEM.lit); } else if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
+  fit(): void { if (!this.now) { if (this.kind === 'hem') { this.stop?.(); this.stop = null; this.moving = false; this.lay(HEM.lit); } else if (!this.moving) this.lay(0); return; } this.stop?.(); this.stop = null; this.moving = false; this.H = this.now.height(); this.lay(this.H); }
   private readonly pulls = new WeakSet<HTMLElement>();
   /** Pulled up by hand from anywhere on `el`: it follows one to one, and is let go up or comes back. */
   pullBy(el: HTMLElement): void {

@@ -1,21 +1,21 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fitsBand, HEM, reach, restOf, shift, shows, vividOf } from '../web/src/cloth-shape.js';
+import { HEM, reach, restOf, shift, shows, vividOf } from '../web/src/cloth-shape.js';
 import { inFront, newsOf } from '../web/src/news.js';
 import type { Ask } from '../web/src/asking.js';
 
 const ask = (o: Partial<Ask>): Ask => ({ id: 'k1', page: 'pg_a', as: 'pg_a', words: 'Rain, not snow', at: 1, state: 'done', ...o }) as Ask;
 
 describe('what came back, at the hem of the cloth', () => {
-  it('comes down a band, stays, and is drawn back to its light', () => {
-    expect(HEM).toEqual({ lit: 18, band: { small: 104, mid: 104, side: 88 }, down: 520, stay: 4200, up: 420, open: 560, swell: 1400 });
-    expect(fitsBand('small', 0)).toBe(104); expect(fitsBand('side', 0)).toBe(88);
-    // Under a phone's own clock and camera its words stand clear of them.
-    expect(fitsBand('small', 59)).toBe(123);
+  it('stands as light alone: nothing comes down by itself, in the cloth or in the app', () => {
+    expect(HEM).toEqual({ lit: 18, words: 88, up: 420, open: 560, swell: 1400 });
+    const app = readFileSync(new URL('../web/src/App.tsx', import.meta.url), 'utf8');
+    expect(app).toMatch(/onNews=\{[^\n]*setGoodUp\(true\)/); expect(app.match(/setGoodUp\(true\)/g)).toHaveLength(1);
     expect([restOf('hem', 'small', 390), restOf('hem', 'side', 1440), restOf('news', 'small', 390), restOf('news', 'side', 1440)]).toEqual([14, 24, 14, 40]);
   });
   it('leaves nothing on the app while only its light is there, and takes the app along as it opens', () => {
     expect(shift('hem', HEM.lit)).toBe(0); expect(shift('hem', 88)).toBe(1); expect(shift('news', HEM.lit)).toBe(1); expect(shift('paste', 10)).toBe(1);
-    expect(shows(HEM.lit)).toBe(0); expect(shows(HEM.band.side)).toBe(1);
+    expect(shows(HEM.lit)).toBe(0); expect(shows(HEM.words)).toBe(1);
   });
   it('is pressed a thumb deep, and over a work that fills the screen only where nothing of the work is', () => {
     expect([reach(false, false, 0), reach(false, false, 59), reach(false, true, 0)]).toEqual([44, 59, 28]);
