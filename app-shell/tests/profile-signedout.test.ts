@@ -42,8 +42,10 @@ describe('You, signed out', () => {
   });
   it('signed in, the page is the person and what they can set, with no way in', () => {
     const out = html({ onlyMe: true, spins: true, person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: '', topics: [] } });
-    const order = ['@Mina', 'aria-label="Your page"', 'Your AIs', 'Paste to any agent', 'New works', 'To the Lounge', 'Spin-offs', 'System', 'Glass, from clear to solid', 'AI apps', 'Hidden', 'Trash', 'Page turn', 'Tone', 'Privacy', 'Terms', 'Log out', 'm@x.co', 'Delete my data'];
+    const order = ['@Mina', 'aria-label="Your page"', 'Your AIs', 'Paste to any agent', 'AI apps', 'Your works', 'To the Lounge', 'Spin-offs', 'Hidden', 'Trash', 'System', 'Glass, from clear to solid', 'Page turn', 'Tone', 'Account', 'Permissions', 'Log out', 'm@x.co', 'Delete my data', 'Privacy', 'Terms'];
     const at = order.map((x) => out.indexOf(x)); expect(at.every((x) => x > 0), String(at)).toBe(true); expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // What is only read is no row among what is set.
+    expect(out).not.toMatch(/pf-label">(Privacy|Terms)/);
     expect(out).toMatch(/aria-checked="false"[^>]*><span class="pf-label">To the Lounge/);
     for (const no of ['Continue with Google', 'Scan', 'Hermes', 'journal']) expect(out).not.toContain(no);
     expect(html({ agents: true, person: { name: 'Mina', googleName: 'Mina', email: 'm@x.co', picture: 'https://x.co/p.jpg', topics: ['yarn'] } })).toMatch(/Hermes.*Plugins.*Open journal.*Journal tokens.*Forget what I told.*Remove photo/);
