@@ -1,4 +1,5 @@
 import { cookieOf, sessionHash, SESS } from '../account/auth.js';
+import type { Chain } from '../play/chain.js';
 import { REPORTED_CHILD } from './report.js';
 import { stampOf, type Files } from './versions.js';
 
@@ -16,7 +17,7 @@ export interface PageNow {
   id: string; place: string; made_by: string; cover: string | null; lounge_at: number | null; link_gen: number;
   kit: string | null; datasets: string | null;
   /** Taken down, in the Trash. */ gone: boolean; /** Reported as endangering a child, and no person has decided. */ held: boolean;
-  /** Its files by content (versions.ts stampOf). */ stamp: string | null;
+  /** Its files by content (versions.ts stampOf). */ stamp: string | null; /** Those it asks for as it starts (weight.ts). */ chain: Chain | null;
   /** Its change that waits (next.ts), and the key that opens a stuck page to a person at tiffin (checks.ts). */ next: string | null; /** That change waits for its owner's word: the look is of the page. */ rests: number; checked: string | null; view: string | null;
   /** When this was read. */ at: number;
 }
@@ -25,7 +26,7 @@ export interface PlayNow extends PageNow { viewer: string | null; /** They saved
 
 /** Put together when it is first asked: report.ts may be read after this file. */
 let asked: string | null = null;
-const sql = (): string => asked ??= `SELECT p.id, p.place, p.made_by, p.cover, p.link_gen, p.datasets, t.kit,
+const sql = (): string => asked ??= `SELECT p.id, p.place, p.made_by, p.cover, p.link_gen, p.datasets, p.chain, t.kit,
     COALESCE(p.lounge_at, (SELECT q.lounge_at FROM pages q WHERE q.id = p.take_of)) AS lounge_at,
     p.disabled_at IS NOT NULL OR p.deleted_at IS NOT NULL AS gone, EXISTS (${REPORTED_CHILD('p.id')}) AS held,
     (SELECT v.files FROM page_versions v WHERE v.page_id = p.id ORDER BY v.version DESC LIMIT 1) AS files,
@@ -40,12 +41,12 @@ const read = new WeakMap<D1Database, Map<string, PageNow>>();
 /** The page as it is now, and what is this person's of it; null for no such page. */
 export async function playNow(db: D1Database, request: Request, id: string, now = Date.now()): Promise<PlayNow | null> {
   const token = cookieOf(request, SESS);
-  const r = await db.prepare(sql()).bind(id, token ? await sessionHash(token) : null, now).first<Omit<PlayNow, 'gone' | 'held' | 'kept' | 'seen' | 'stamp' | 'at'> & { gone: number; held: number; kept: number; seen: string | null; files: string | null }>();
+  const r = await db.prepare(sql()).bind(id, token ? await sessionHash(token) : null, now).first<Omit<PlayNow, 'gone' | 'held' | 'kept' | 'seen' | 'stamp' | 'chain' | 'at'> & { chain: string | null; gone: number; held: number; kept: number; seen: string | null; files: string | null }>();
   const pages = read.get(db) ?? new Map<string, PageNow>();
   read.set(db, pages);
   if (!r) { pages.delete(id); return null; }
   const { viewer, kept, seen, files, ...rest } = r;
-  const page: PageNow = { ...rest, gone: r.gone === 1, held: r.held === 1, stamp: await stampOf(JSON.parse(files ?? '{}') as Files), at: now };
+  const page: PageNow = { ...rest, gone: r.gone === 1, held: r.held === 1, chain: JSON.parse(r.chain ?? 'null') as Chain | null, stamp: await stampOf(JSON.parse(files ?? '{}') as Files), at: now };
   // Two reads at once may answer in either order: the later one stands.
   if ((pages.get(id)?.at ?? 0) <= now) { pages.delete(id); pages.set(id, page); }
   if (pages.size > REMEMBERED) pages.delete(pages.keys().next().value!);

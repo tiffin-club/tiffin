@@ -42,6 +42,7 @@ import { tvFrameViewer } from '../tv/frame.js';
 const newVisitor = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 import { withOwnImports } from '../play/imports.js';
 import { ownThree, pinnedThree } from '../play/three.js';
+import { withChain } from '../play/chain.js';
 import { THREE_OWN } from '../make/gate.js';
 import { codeOf, phoneAdvice, startAdvice } from '../make/phonefloor.js';
 import { withFloor } from '../make/safe.js';
@@ -1267,7 +1268,7 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * A page as it plays: one three.js for every page, from the app's own files (src/play/three.ts), its own files imported
  * the same in Safari (src/play/imports.ts), never scrolling
  * sideways (src/make/safe.ts FLOOR_CSS), its typefaces, its data from the first frame, HTML-in-Canvas where the browser lacks it
- * (src/play/canvas.ts), its workers (src/play/workers.ts) and the bridge. Served to someone
+ * (src/play/canvas.ts), its workers (src/play/workers.ts) and the bridge, and the files it starts with asked for first (src/play/chain.ts). Served to someone
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
@@ -1282,7 +1283,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
   // The work's ticket for an ask it proposes with tiffin.ask() (src/ask/ticket.ts), signed for this page and viewer.
   const ticket = await askTicket(env, id, viewer);
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), data };
+  return { html: withChain(withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), at, next || was ? null : known?.chain ?? null, known?.stamp ?? null), data };
 }
 
 /**
