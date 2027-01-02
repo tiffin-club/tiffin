@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { barOf } from '../web/src/chaptercount.js';
-import { around, besideOf, entryOf } from '../web/src/mine-open.js';
+import { entryOf } from '../web/src/mine-open.js';
 
 /*
  * Owner 12-22: 38 nameless segments along the top of Focus said neither which work was playing nor where the next one was; a
@@ -59,21 +59,3 @@ describe('the place in Focus', () => {
     expect(app).toMatch(/if \(focus && !came\.current && !\(reel !== null && matchMedia\('\(max-width: 599px\)'\)\.matches\)\) setAround\(\(a\) => a \?\? 'told'\); \}, \[page\?\.tr\]\);/);
   });
 });
-
-describe('the tiffins beside', () => {
-  it('are, where they stand around it, as many as there is room for, itself left out, the next ones first to be kept', () => {
-    const ten = Array.from({ length: 10 }, (_, i) => ({ tr: `t${i}` })), of = (tr: string, k: number) => besideOf(ten, tr, k).map((c) => c.tr).join(' ');
-    expect(of('t0', 3)).toBe('t1 t2 t3');
-    expect(of('t5', 4)).toBe('t3 t4 t6 t7');
-    expect(of('t9', 3)).toBe('t6 t7 t8');
-    expect(of('t2', 50)).toBe('t0 t1 t3 t4 t5 t6 t7 t8 t9');
-    expect(of('gone', 2)).toBe('t0 t1');
-  });
-  it('are those around the one playing, itself among them, in the order they stand in', () => {
-    const all = Array.from({ length: 40 }, (_, i) => ({ tr: `t${i}` }));
-    expect(around(all, 't20', 2).map((c) => c.tr)).toEqual(['t18', 't19', 't20', 't21', 't22']);
-    expect(around(all, 't0', 2).map((c) => c.tr)).toEqual(['t0', 't1', 't2']);
-    expect(around(all, 'zz')).toEqual([]);
-  });
-});
-

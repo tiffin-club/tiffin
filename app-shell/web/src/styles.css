@@ -2009,7 +2009,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover[data-wide] .cover-play .cover-face { box-shadow: 0 0 0 1px var(--deep); }
 .cover[data-wide] .cover-all { position: absolute; z-index: 0; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
 .cover[data-wide] .cover-all::after { content: none; }
-.cover[data-wide][data-far] .cover-all::before { inset: auto auto 57px 4px; width: calc(var(--w) - 8px); }
 .cover-behind { position: absolute; inset: 0 0 62px var(--w); }
 .cover-behind > i { position: absolute; z-index: calc(var(--n) - var(--k)); top: 0; bottom: 0; left: calc(var(--k) * 100% / var(--n) - 14px); width: calc(100% / var(--n) + 14px); overflow: hidden; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--deep); transition: transform 200ms var(--ease); }
 .cover-behind > i > i { position: absolute; top: 0; right: 0; bottom: 0; width: 50cqi; min-width: 100%; background-color: var(--deep); background-size: cover; background-position: center top; }
@@ -2042,9 +2041,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 :is(.mshelf, .mgrid:not([data-works])) .cover .cover-n { margin-left: auto; }
 /* Beside a tiffin's chapters, a name on one line and how many: no day. */
 .mgrid[data-works] .cover-day { display: none; }
-/* How far into it the person is: a line under its picture, never over it. */
-.cover[data-far] { position: relative; }
-.cover[data-far] .cover-all::before { content: ''; position: absolute; top: -5px; left: 4px; right: 4px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(var(--far) * 100%), var(--line) 0); }
 /* P1-8: with more than the wall holds, every one opens as a grid of pages (CoverGrid.tsx Grid). The button is 44 px tall
    without moving the wall's line. */
 .mshelf-more { position: absolute; z-index: 7; top: calc(var(--safe-top) + 51px); left: 4px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 12px; font-size: var(--fs-2); line-height: 18px; font-weight: 500; color: var(--t2); }
@@ -2079,12 +2075,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid-pages::-webkit-scrollbar { display: none; }
 .mgrid-page { flex: none; box-sizing: border-box; width: 100%; height: 100%; display: grid; align-content: start; gap: 12px; padding: 4px 12px 0; scroll-snap-align: start; }
 .mgrid-page > .cover { min-width: 0; }
-/* The tiffins around the one laid out (shelves.ts aroundOf) stand at its chapters' size, set back, past a line (cutOf). */
-.mgrid-beside { position: relative; display: grid; min-width: 0; min-height: 0; }
-.mgrid-beside > .cover { min-width: 0; }
-.mgrid[data-works] .mgrid-beside .cover-name { color: var(--t2); }
-.mgrid-beside[data-cut*='l']::before { content: ''; position: absolute; left: -5.5px; top: 0; bottom: 0; width: 1px; background: var(--t3); }
-.mgrid-beside[data-cut*='t']::after { content: ''; position: absolute; left: -5px; right: -5px; top: -5.5px; height: 1px; background: var(--t3); }
 .mgrid-page[data-few] { justify-content: center; align-content: center; }
 .mgrid-dots { flex: none; display: flex; flex-wrap: nowrap; justify-content: center; overflow: hidden; }
 .mgrid-dots button { width: 44px; height: 44px; display: grid; place-items: center; }
@@ -2114,11 +2104,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-ai .ask-face svg { width: 14px; height: 14px; }
 .cover-ai::after { top: -1px !important; }
 .cover-n { flex: none; font-size: var(--fs-2); line-height: 18px; font-weight: 500; color: var(--t2); font-variant-numeric: tabular-nums; }
-/* A tiffin of several: its latest chapters, each its own picture (a fourth of the card, or a half), so it reads as a set. */
-.cover-many { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; background: none; box-shadow: none; }
-.cover-many > i { min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size; background-color: var(--deep); background-size: cover; background-position: center top; box-shadow: inset 0 0 0 1px var(--line); }
-.cover-many[data-n='2'] > i, .cover-many[data-n='3'] > i:first-child { grid-column: 1 / -1; }
-.cover-many .face-title { margin: 8px; font-size: clamp(10px, 14cqi, 18px); -webkit-line-clamp: 4; }
 /* Continue: the picture plays the chapter left off; the name, 44 px tall over the picture's foot, lays the tiffin out. */
 .cover-play { flex: 1; min-height: 0; display: flex; text-align: left; }
 .cover-all { flex: none; position: relative; text-align: left; container-type: inline-size; }
@@ -2145,19 +2130,83 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .mgrid[data-works] .cover-name { font-size: var(--fs-2); line-height: 17px; font-weight: 500; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: keep-all; overflow-wrap: anywhere; }
 .cover-new { flex: none; align-self: flex-start; width: 6px; height: 6px; margin-top: 8px; border-radius: var(--r-full); background: var(--accent); }
 .cover[aria-current] .cover-face { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--t1); }
-/* A tiffin laid out over the page playing (ChapterSheet.tsx): Mine's grid, and the tiffins beside it along the foot. */
+/* A tiffin laid out (Bundle.tsx): its own works alone. Every kind has the same head; what lies under it goes at the kind's own pace. */
+.bundle { --in: 24px; position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: calc(var(--safe-top) + 60px); }
+.chapters .bundle { padding-top: calc(var(--safe-top) + 8px); }
+.bu-head { flex: none; display: flex; align-items: center; min-height: 44px; padding: 0 var(--in) 0 calc(var(--in) - 16px); color: var(--t1); }
+.bu-head h2 { min-width: 0; margin: 0; font-size: var(--fs-11); line-height: 28px; font-weight: 500; letter-spacing: -.01em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; }
+.bu-head .cover-n { margin: 0 12px 0 8px; font-size: var(--fs-3); }
+.bu-head > :is(.bu-even, .bu-play, .chapters-save) { flex: none; margin-left: auto; }
+.bu-head > :is(.bu-even, .bu-play) + .chapters-save { margin-left: 4px; }
+@media (max-width: 699px), (max-aspect-ratio: 1000/1000) { .covers[data-laid] .mup { visibility: hidden; } }
+.bu-all { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding: 24px 0 120px; padding: 20px var(--in) calc(var(--safe-bottom) + 120px); -webkit-mask: linear-gradient(transparent, #000 16px); mask: linear-gradient(transparent, #000 16px); }
+.bu-all::-webkit-scrollbar { display: none; }
+.chapters .bu-all { padding-bottom: calc(var(--safe-bottom) + 32px); }
+.bundle :is(ol) { list-style: none; margin: 0; padding: 0; }
+.bundle li { min-width: 0; }
+.bu-pic { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; container-type: inline-size; border-radius: var(--r-hero); background-color: var(--deep); }
+.bu-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.bu-pic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--line); pointer-events: none; }
+.bundle [aria-current] .bu-pic { box-shadow: 0 0 0 3px var(--deep), 0 0 0 5px var(--t1); }
+.bu-name { display: block; min-width: 0; font-size: var(--fs-3); line-height: 21px; font-weight: 500; color: var(--t1); word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.bu-name > span { margin-right: 8px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.bu-tag { display: flex; align-items: flex-start; }
+.bu-by { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 2px 0 0; font-size: var(--fs-2); line-height: 20px; color: var(--t2); }
+.bu-likes { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.bundle .cover-new { margin: 8px 8px 0 0; }
+.bu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; }
+.bu-grid > li { content-visibility: auto; contain-intrinsic-size: auto 280px; contain-intrinsic-width: auto; overflow-clip-margin: 8px; }
+.bu-cell { display: block; width: 100%; padding: 0; text-align: left; }
+.bu-cell .bu-pic { margin-bottom: 12px; }
+.bu-front { display: block; width: 100%; padding: 0; }
+.bu-lead { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 20px; align-items: end; }
+.bu-front .bu-pic { border-radius: var(--r-l); }
+.bu-words .bu-name { font-size: var(--fs-6); line-height: 29px; letter-spacing: -.01em; }
+.bu-words .bu-by { font-size: var(--fs-3); }
+.bu-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.bu-play, .bu-even, .bu-do .bench-change { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; }
+.bu-play { background: var(--t1); color: var(--deep); }
+.bu-even { box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.bu-even[aria-pressed='true'] { background: var(--t1); color: var(--deep); }
+.bu-two { display: grid; gap: 40px; }
+/* An issue a day: the latest lies as it is printed, the earlier ones are a list. */
+.bu-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 104px; padding: 8px 0; text-align: left; border-top: 1px solid var(--line); }
+.bu-row .bu-pic { flex: none; width: 70px; border-radius: var(--r-pic); }
+.bu-row .bu-tag { flex: 1; min-width: 0; display: block; }
+.bu-row small { display: flex; align-items: center; margin-top: 4px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
+.bu-row .cover-new { align-self: center; margin-top: 0; }
+@media (hover: hover) { .bu-row:hover { background: linear-gradient(90deg, transparent, rgb(var(--ink) / .05) 12% 88%, transparent); } }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
+  .bundle { --in: 40px; padding-top: calc(max(var(--safe-top), 28px) + 64px); }
+  .bu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 24px; }
+  .bu-two { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 40px; align-items: start; }
+  .bu-two .bu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bu-lead { display: block; }
+  .bu-words { padding-top: 20px; }
+}
+@media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) {
+  .bundle { --in: max(64px, (100vw - 1560px) / 2); padding-top: 104px; }
+  .chapters .bundle { padding-top: 32px; }
+  .bu-head { min-height: 56px; }
+  .bu-head h2 { font-size: var(--fs-19); line-height: 40px; letter-spacing: -.02em; }
+  .bu-head .cover-n { margin-left: 16px; font-size: var(--fs-5); }
+  .bu-head > :is(.bu-even, .bu-play) { margin-left: 24px; }
+  .bu-all { padding-top: 32px; padding-bottom: 96px; }
+  .bu-grid { grid-template-columns: repeat(auto-fill, minmax(224px, 272px)); gap: 48px 32px; }
+  .bu-name { font-size: var(--fs-4); line-height: 23px; }
+  .bu-two { grid-template-columns: minmax(0, clamp(340px, 27vw, 440px)) minmax(0, 1fr); gap: clamp(64px, 5vw, 96px); }
+  .bu-two .bu-grid { grid-template-columns: repeat(3, minmax(0, 300px)); gap: 40px clamp(24px, 2.5vw, 48px); }
+  .bu-words .bu-name { font-size: var(--fs-7); line-height: 36px; }
+  .bu-lead { position: sticky; top: 0; }
+  .bundle[data-even] .bu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 32px; }
+  .bu-list { max-width: 800px; }
+  .bu-row { gap: 24px; min-height: 128px; padding: 12px 0; }
+  .bu-row .bu-pic { width: 83px; }
+}
+/* A tiffin laid out over the page playing (ChapterSheet.tsx): its works as Mine lays them (Bundle.tsx). */
 .chapters { position: fixed; inset: 0; z-index: 40; background: var(--page); animation: chapters-in 240ms var(--ease) both; }
 @keyframes chapters-in { from { opacity: 0; } }
-.chapters .mgrid { padding-top: calc(var(--safe-top) + 8px); }
 .chapters-save { flex: none; width: 44px; height: 44px; margin-left: auto; display: grid; place-items: center; color: inherit; }
-.chapters-beside { flex: none; height: 124px; box-sizing: border-box; display: flex; gap: 12px; padding: 12px 12px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding: 0 12px; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; border-top: 1px solid var(--line); }
-.chapters-beside::-webkit-scrollbar { display: none; }
-.chapters-beside > .cover { flex: none; width: 72px; gap: 4px; scroll-snap-align: start; }
-.chapters-beside .cover-face { border-radius: var(--r-s); }
-.mgrid .chapters-beside .cover-tag { height: auto; padding: 0; }
-.mgrid .chapters-beside .cover-name { display: block; font-size: var(--fs-1); line-height: 14px; color: var(--t2); white-space: nowrap; }
-.mgrid .chapters-beside [aria-current] .cover-name { color: var(--t1); }
-.chapters-beside .face-title { margin: 8px; font-size: var(--fs-1); }
 @media (prefers-reduced-motion: reduce) { .chapters { animation: none; } }
 
 /* Living (Living.tsx, living.ts): a contents page. The first page is itself, playing: laid out at the stage's own size and drawn
