@@ -6,6 +6,7 @@ import { inTurn, turnOver as turnFrame } from './turn.js';
 import { deviceInsets, lieNow } from './stage.js';
 import { clearOf } from './rowed.js';
 import { levels } from './Sound.js';
+import { keepsOff } from './Whole.js';
 import { laidEdges } from './gestures.js';
 import { titleParts } from './titleparts.js';
 import { boxOf, FOOT_AIR, footAt, footClear, footFree, footUp, litDown, safeQuery, sidesUp, TOP_KEPT, wordsOf, type Mark, type Rect, type Safe } from './safe.js';
@@ -353,7 +354,6 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   // The box the page keeps its controls in (safe.ts boxOf): the page runs under the whole screen, and the box is what the app
   // draws over it now, measured (the header, the rail, the foot, the tiffins; in focus the one button back). A page loads told the box of the mode it lands in (?tfsafe=); every later change goes by message, since a changed
   // address would load it again.
-  const [insets] = useState(deviceInsets);
   /** Where a part of the stage is on it, with the stage at its whole size: the work set back is only seen smaller (setback.ts), one going up for the talk or the keys is only on its way, and nothing is measured by either. */
   const flat = (e: Element): Rect => {
     const r = e.getBoundingClientRect(), on = e.closest<HTMLElement>('.stage'), at = on?.getBoundingClientRect(), k = on && at && on.offsetWidth ? at.width / on.offsetWidth : 1;
@@ -362,7 +362,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   const measure = (): Safe | null => {
     const el = stage.current;
     if (!el) return null;
-    const at = flat(el), face = el.closest('.face') ?? document, app = el.closest('.app') ?? document;
+    const insets = deviceInsets(), at = flat(el), face = el.closest('.face') ?? document, app = el.closest('.app') ?? document;
     const marks: Mark[] = [];
     const add = (e: Element | null, edge?: keyof Safe, air = 0): void => {
       if (!(e instanceof HTMLElement) || getComputedStyle(e).display === 'none') return;
@@ -373,8 +373,8 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       marks.push({ x: (e.offsetParent ? x : r.x) - at.x, y: (e.offsetParent ? y : r.y) - at.y - air, w, h: h + air, ...(edge ? { edge } : {}) });
     };
     // In Focus the app's buttons stand in their row over the page, or at its sides (rowed.ts): none of them takes anything of it. A page that fills a wide screen without one has Pause at its foot.
-    const row = app instanceof Element && app.hasAttribute('data-row');
-    if (focusRef.current && (row || gameRef.current)) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
+    const whole = app instanceof Element && app.hasAttribute('data-whole'), row = app instanceof Element && app.hasAttribute('data-row') && !whole;
+    if (focusRef.current && (row || whole || gameRef.current)) { /* A game is told of no mark at its foot: the app keeps off its controls (clearFoot), and is away while it is played. */ }
     else if (focusRef.current) add(app.querySelector('.focus-pause'), 'bottom', FOOT_AIR);
     else { app.querySelectorAll('.header > *').forEach((e) => add(e)); add(app.querySelector('.rail')); add(face.querySelector('.info')); add(face.querySelector('.tiffins')); }
     // Out of Focus the page stands below the header, clear of the device's top; in it the page has the whole screen.
@@ -392,7 +392,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   /** Focus's foot stands clear of the words of the page playing (safe.ts footUp), told as the frame has them. Where it stands unlifted is measured: a transform does not move an offset. */
   const clearFoot = (at: unknown[]): void => {
     const app = stage.current?.closest<HTMLElement>('.app'), frame = current ? frames.current[current.id] : null; if (!app || !frame) return;
-    const o = flat(frame), words = wordsOf(at, o.x, o.y);
+    const o = flat(frame), words = wordsOf(at, o.x, o.y); keepsOff(words);
     const row = app.hasAttribute('data-row'), pause = app.querySelector<HTMLElement>('.focus-pause'), say = app.querySelector<HTMLElement>('.focus-say'), place = app.querySelector<HTMLElement>('.place'), tall = app.offsetHeight;
     if (!pause) return;
     // The line stands over Pause and goes where it goes: one mark to the page's words. In the row (rowed.ts) Pause and the pen are off the page, and the line has the foot alone.

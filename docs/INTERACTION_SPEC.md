@@ -90,6 +90,11 @@ One switch, `Sound`, turns all of it off and on and is kept on the device: at th
 that stays down and moves from there sets it at once, one to one with the finger; a press elsewhere on the glass brings it there; a second press on `Sound` is off, and on again as loud as before. It closes 2.6 s after it is let go, and as the work is touched. None of it is the
 switch off. What is heard follows without a step, as an ear hears it (half the way is a quarter of it), for every work and kept with the switch. By key: the arrows, a tenth each. A finger that goes along the glass is `Sound`'s; one that goes across it sweeps the row, or turns to the next work, as from any other button there. Where a
 phone keeps the volume of a page's own `<audio>` or `<video>` for its buttons (an iPhone), and nothing else of the work sounds, `Sound` is off and on, as in a card.
+**Full screen on a phone** (owner 2027-01-02, `fullscreen.ts` `useWhole`, `Whole.tsx`, `whole.ts`): beside `Sound` in the row, one press gives the work every edge and takes the row away, from looking on too, and then into the hands. It is the app's own, as an iPhone gives
+its screen to nothing but a film; a browser that can give the screen is asked for it as well (not an iPad: it stops a work to ask about quick taps). The work stays where it is, is never loaded again, and is told what the device takes of each edge. One small tab of glass is left at an edge: at the
+right side of a phone held upright, over the thumbs; at the top of one that lies, in the middle, as far from both as there is; off the work's own words and buttons, or on the least of them. A finger puts it anywhere along an edge, and it is there the next time, one place for each way the phone is held. Pressed,
+it draws out four things and nothing of the row besides: put away, out of full screen, Pause, `Sound` as above. The first stands where the tab stood, so a press that was not meant, and its second, do nothing to the work. It goes back 2.6 s after the last press and as the work is touched, and answers a second finger while the first holds
+the work. Paused and gone on with, and as the phone is turned, it is full screen still; another work begins in the row. Out of it the work is in the hands, in its row. Where five do not stand in the row (375 px), it has the pen's place, and the pen is in `⋯`.
 
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. None of the app's lies on it (§0.3): in the row or at its sides stand Back, the hand,
    `⋯`, and one mark more, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in
@@ -205,6 +210,7 @@ and so does the thing's own button. The topmost first:
 | The camera | The pause menu it was opened from. |
 | The pause menu | The work's own screen (§0.5, owner 01-02). Play, or a tap beside the words, goes on with it. |
 | A work on its own screen | Where it was opened from, that work in sight (§0.6). |
+| A work in full screen on a phone (`Whole.tsx`) | The same work in the hands, in its row. So does the system's back, and the browser as it takes its screen back. |
 | **A page in Focus**, or playing in the reel | The pause menu (§0.5, owner 12-23). `✕` and the system's back lead to the reel it was opened from, or to where the work lives, that work in sight (§0.6). A game that keeps an Escape for its own pause takes that one, and `✕` comes up. |
 | A shut stage (a link that does not open, or whose answer did not come) | The Lounge. |
 | The reel's rail | The reel, on that work. |

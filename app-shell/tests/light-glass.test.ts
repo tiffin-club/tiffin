@@ -65,7 +65,7 @@ describe('the app’s glass is one material that takes the page’s light', () =
   });
   it('leaves the ⋯ its mark of something new: the light of a press is drawn apart from it', () => {
     expect(css).toMatch(/\.focus-more\[data-news\] i::after \{/);
-    expect(css).toMatch(/:is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-say, \.focus-pause\) i::before \{ content: ''; position: absolute; inset: 0;/);
+    expect(css).toMatch(/:is\(\.focus-exit, \.focus-more, \.focus-sound, \.focus-full, \.focus-say, \.focus-pause\) i::before \{ content: ''; position: absolute; inset: 0;/);
     expect(css).not.toMatch(/:is\(\.focus-exit, [^)]*\)(?::active)? i::after/);
   });
   it('its marks turn graphite on a light page: those at the top by the page’s light, those at the foot by the foot’s', () => {

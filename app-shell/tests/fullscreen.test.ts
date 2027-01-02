@@ -14,8 +14,13 @@ describe('a work over the whole screen', () => {
 
   it('takes the place of Turn there, and Turn stays where it cannot be given', () => {
     const app = read('../web/src/App.tsx');
-    expect(app).toMatch(/canFull\(\)\s*\? <button className="focus-turn[^\n]*aria-label="Full screen"/);
+    expect(app).toMatch(/canFull\(\) && !fills\s*\? <button className="focus-turn[^\n]*aria-label="Full screen"/);
     expect(app).toMatch(/: <button className="focus-turn[^\n]*aria-label="Turn"/);
+  });
+
+  it('on a phone it is the app\u2019s own, in the row, and the work is never offered two of it', () => {
+    const app = read('../web/src/App.tsx');
+    expect(app).toMatch(/\{fills && [^\n]*<button className="focus-full held tap"[^\n]*aria-label="Full screen"/); expect(app).toMatch(/fills = Boolean\(rowed && byApp\(\) && !framed/);
   });
 
   it('says to press Escape twice, and keeps still when asked for less motion', () => {

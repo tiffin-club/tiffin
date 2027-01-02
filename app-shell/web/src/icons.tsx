@@ -129,6 +129,8 @@ export const Upright = (): JSX.Element => <I><rect x="7" y="4" width="10" height
 export const Wide = (): JSX.Element => <I><rect x="4" y="7" width="16" height="10" rx="2.5" /></I>;
 /** The whole screen. */
 export const FullScreen = (): JSX.Element => <I><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15" /></I>;
+/** Out of it. */
+export const SmallScreen = (): JSX.Element => <I><path d="M4.5 9H9V4.5M19.5 9H15V4.5M4.5 15H9v4.5M19.5 15H15v4.5" /></I>;
 /** Every work at once. */
 export const Grid = (): JSX.Element => <I><rect x="4.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="4.5" width="6" height="6" rx="1.5" /><rect x="4.5" y="13.5" width="6" height="6" rx="1.5" /><rect x="13.5" y="13.5" width="6" height="6" rx="1.5" /></I>;
 export const Menu = ({ size }: { size?: number }): JSX.Element => <I size={size}><path d="M5 9h14M5 15h9" /></I>;

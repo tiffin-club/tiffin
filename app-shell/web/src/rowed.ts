@@ -22,6 +22,9 @@ export const atEnds = (w: number, h: number, { slides = false, lie = 0 }: Laid =
 /** How wide an end is (styles.css `--end`): a button and air, or what the device takes there, the same at both. */
 export const endWide = (d: { left: number; right: number }): number => Math.max(64, d.left, d.right);
 
+/** Whether the way to the whole screen has a place of its own in the row: five of them stand between Back and More, with air. Where they do not, it has the pen's, which More has too. */
+export const fiveFit = (w: number, scale: number): boolean => w - 2 * ((w < 600 ? 16 : 24) + 48 * scale) - 16 >= 5 * 48 * scale;
+
 /** What the device takes of the work's own edges: the one the row stands at, or the two, are none of the work's. */
 export const clearOf = <E extends { top: number; right: number; bottom: number; left: number }>(device: E, row: boolean | 'ends', lie: Lie = 0): E => (!row ? device : row === 'ends' ? { ...device, right: 0, left: 0 } : lie === -1 ? { ...device, bottom: 0 } : { ...device, top: 0 });
 

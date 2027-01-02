@@ -77,7 +77,7 @@ describe('the foot of a game is the game\'s', () => {
     expect(pages).toMatch(/tell\(\{ tiffin: 'inside', on: focus, game \}\);/);
   });
   it('and the page is told no box at its foot', () => {
-    expect(pages).toMatch(/if \(focusRef\.current && \(row \|\| gameRef\.current\)\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
+    expect(pages).toMatch(/if \(focusRef\.current && \(row \|\| whole \|\| gameRef\.current\)\) \{ [^}]*\}\n    else if \(focusRef\.current\) add\(app\.querySelector\('\.focus-pause'\), 'bottom', FOOT_AIR\);/);
   });
 });
 
