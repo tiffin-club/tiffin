@@ -1739,6 +1739,15 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
    begins, so no work ever passes under it, and nothing of the app's lies over a work. Its name and its maker stand under it. */
 .strip { position: absolute; inset: 0; container: lounge / inline-size; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; scroll-padding-top: calc(var(--safe-top) + var(--head)); }
 /* The header's place: the works end under it as at a screen's edge, and only a page on its way into Focus or out of it stands over it. */
+/* The light of the work that stands still, under the works on a phone. It comes from under the header, whose place keeps the app's own colour (tests/status.test.ts). */
+.ambient { position: absolute; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask: linear-gradient(transparent calc(var(--safe-top) + 12px), #000 40%); mask: linear-gradient(transparent calc(var(--safe-top) + 12px), #000 40%); }
+.ambient > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ambient > canvas { opacity: 0; transition: opacity 900ms var(--ease); }
+.ambient > canvas[data-here] { opacity: 1; }
+.ambient > i { filter: brightness(.34); animation: fade 900ms var(--ease); }
+:root[data-look='light'] .ambient > i { filter: none; opacity: .14; }
+@media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .ambient { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ambient > canvas { transition: none; } .ambient > i { animation: none; } }
 .strip::before { content: ''; display: block; height: calc(var(--safe-top) + var(--head)); }
 .strip::-webkit-scrollbar { display: none; }
 .feed { --gap: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px var(--gap); padding: 0 max(16px, env(safe-area-inset-right)) calc(var(--safe-bottom) + 32px) max(16px, env(safe-area-inset-left)); }
@@ -3731,6 +3740,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @keyframes about-up { from { transform: translateY(56px); } }
 .app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
+/* Opened from a card, what was told under the card and the card's Play are away: the same is told here. */
+.app:has(> .about) .strip :is(.lead-play, .glass, .work-say) { opacity: 0; transition: opacity 160ms var(--ease); }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
 /* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */

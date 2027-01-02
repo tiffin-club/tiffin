@@ -2,7 +2,7 @@
  * The light of a work, read off its own picture (glass.ts softOf): the wash its screen stands on, and what goes on to both sides of
  * an upright work on a wide screen.
  */
-import { useEffect, useRef, useSyncExternalStore, type JSX } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import { softOf } from './glass.js';
 import { veilOf } from './sidework.js';
 
@@ -36,6 +36,24 @@ export function Soft({ picture, n, veil, className }: { picture: string; n: 3 | 
 
 /** The ground of the work's screen: its picture far out of focus, light in the light app and dark in the dark one. */
 export const Wash = ({ picture, light }: { picture: string; light: boolean }): JSX.Element => <Soft className="view-wash" picture={picture} n={8} veil={light ? 'light' : 'dark'} />;
+
+/** One work's light: its picture far out of focus, or its own colour where it has none. */
+type Lit = { id: string; picture?: string | undefined; color: string };
+/** How long one comes in over the other; the one under it is taken away after. */
+const TURNS = 900;
+/**
+ * The ground of the Lounge: the light of the work that stands still there, over the app's own. The next comes in over the one before, so the
+ * ground is never dark between the two; it is asked for once the scroll rests (Strip.tsx), and the top of the screen stays the app's.
+ */
+export function Ambient({ of, light }: { of: Lit | undefined; light: boolean }): JSX.Element {
+  const [lit, setLit] = useState<Lit[]>([]), id = of ? `${of.id} ${of.picture ?? ''} ${light}` : '';
+  useEffect(() => {
+    if (!of) return;
+    setLit((was) => [...was.filter((x) => x.id !== id).slice(-1), { ...of, id }]);
+    const t = setTimeout(() => setLit((was) => was.slice(-1)), TURNS + 600); return () => clearTimeout(t);
+  }, [id]);
+  return <div className="ambient" aria-hidden="true">{lit.map((x) => (x.picture ? <Soft key={x.id} picture={x.picture} n={8} veil={light ? 'light' : 'dark'} /> : <i key={x.id} style={{ backgroundColor: x.color }} />))}</div>;
+}
 
 /** Where a work stands upright with room beside it, as styles.css has it. */
 export const SIDES = '(min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 1/1)';
