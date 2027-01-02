@@ -276,7 +276,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
   const drewRef = useRef(drew); drewRef.current = drew;
   // Only of the frame that holds the page now: the clock of one already gone (below, onLoad) ended over the version that took its place, and hid it.
   const drewIn = (id: string, el: HTMLIFrameElement | null | undefined): void => { if (el && frames.current[id] === el) setDrew((d) => (d.get(id) === el ? d : new Map(d).set(id, el))); };
-  /** The frame each page stands in whole, its files in and no loader of its own up (the bridge's 'settled'): until then its picture stays over it. */
+  /** The frame each page stands in, its own picture on its screen (the bridge's 'pictured') or its files in and no loader of its own up ('settled'): until then its poster stays over it. */
   const [stood, setStood] = useState<ReadonlyMap<string, HTMLIFrameElement>>(() => new Map());
   /** The frames that said they are still loading ('waiting'). */
   const waits = useRef(new WeakSet<HTMLIFrameElement>());
@@ -695,7 +695,7 @@ export function Pages({ axis, pages, at, onAt, covered, goes = false, under = fa
       // heard the hold: it was told before the page was there, or at `load`, which waits for its pictures while it plays.
       if (m.tiffin === 'time' && (e.source !== win() || heldRef.current) && moved(e.source, m.t)) (e.source as Window).postMessage({ tiffin: 'pause', on: true }, '*');
       if (m.tiffin === 'waiting') { const el = Object.values(frames.current).find((f) => f?.contentWindow === e.source); if (el) waits.current.add(el); return; }
-      if (m.tiffin === 'settled') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
+      if (m.tiffin === 'settled' || m.tiffin === 'pictured') { const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source); if (id) stoodIn(id, frames.current[id]); return; }
       if (m.tiffin === 'tongue' && m.anew === true && current && turned.current && turned.current === frames.current[current.id] && e.source === win()) { turned.current = null; freshen(current.id, versionOf(current) ?? 0); return; }
       if (m.tiffin === 'ready') {
         const id = Object.keys(frames.current).find((k) => frames.current[k]?.contentWindow === e.source);

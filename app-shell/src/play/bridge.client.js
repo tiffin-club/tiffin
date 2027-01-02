@@ -219,10 +219,14 @@
     resized = false;
     draws(f, t);
   }
+  // How many of the frames drawn next are looked at for the work's own picture (looks).
+  var eyes = 0;
   function draws(f, t) {
     var at = NOW();
     f(t - lost);
     cost = Math.max(cost * .9, NOW() - at);
+    // What a canvas drew by the graphics chip is there to be read only until this frame is over.
+    if (eyes) eyes = looks() ? 0 : eyes - 1;
   }
   // Laid out anew as it waits for the app to be still: its canvas may be empty now, so it draws the one frame.
   var resized = false;
@@ -516,6 +520,72 @@
       return LOADER.test(e.id + " " + (e.getAttribute("class") || "")) && !e.querySelector("button,a[href],input,select,textarea,[role=button]") && shownArea(e) > .5;
     });
   }
+  // Its own picture is on its screen ({tiffin:'pictured'}), though files of it (its sound, what comes later) are still on their way: the app
+  // takes the poster off it then, and goes on counting it as loading until it stands. Looked at a few times a second until it is there, from
+  // what lies on top down: what is seen through is passed, and a ground that is not (a name on it before the work begins) ends the look. It is
+  // a picture if it has something drawn over much of the screen, or one thing of many colours: not a name on a flat ground, nor a wash. It is there once it has been
+  // still for a moment, as its parts come in one by one, or moving for a while.
+  var WIDE = 36, TALL = 72, LOOKS = 3, eye = null, seen = null, upAt = 0, sameAt = 0, pictured = false, lookedAt = 0;
+  function solid(c) {
+    var m = /^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/.exec(c);
+    return m ? +(m[1] || m[2]) >= .5 : true;
+  }
+  // How much of it is there to see: nothing where it lies over less than half the screen.
+  function overScreen(e) {
+    var r = e.getBoundingClientRect(), w = Math.min(r.right, innerWidth) - Math.max(r.left, 0), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0), o = 1;
+    if (w <= 0 || h <= 0 || w * h < innerWidth * innerHeight * .5 || getComputedStyle(e).visibility === "hidden") return 0;
+    for (var n = e; n && n.nodeType === 1; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+    return o;
+  }
+  function loaded(i) { return i.complete && i.naturalWidth * i.naturalHeight > 9e4; }
+  function pixels(e) {
+    if (!eye) { var c = document.createElement("canvas"); c.width = WIDE; c.height = TALL; eye = c.getContext("2d"); eye.imageSmoothingQuality = "high"; }
+    eye.clearRect(0, 0, WIDE, TALL);
+    eye.drawImage(e, 0, 0, WIDE, TALL);
+    return eye.getImageData(0, 0, WIDE, TALL).data;
+  }
+  function isPicture(d) {
+    var tones = new Set(), parts = new Set(), rows = new Set();
+    for (var i = 0; i < d.length; i += 4) {
+      var at = i / 4, x = at % WIDE, y = (at - x) / WIDE;
+      tones.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);
+      [x < WIDE - 1 ? i + 4 : -1, i + WIDE * 4].forEach(function(j) { if (j > 0 && j < d.length && Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) > 36) { rows.add(y / 12 | 0); parts.add((y / 12 | 0) * 6 + (x / 6 | 0)); } });
+    }
+    return (parts.size > 9 && rows.size > 3) || (tones.size > 40 && parts.size > 6);
+  }
+  // What is on the screen now: 0 nothing to see yet, 1 a picture that stands still (a file of its), or the pixels of one it draws.
+  function onScreen() {
+    var all = document.body ? document.body.getElementsByTagName("*") : [];
+    for (var i = all.length - 1; i >= 0; i--) {
+      var e = all[i], o = overScreen(e), c, d, u;
+      if (o < .5) continue;
+      if (e.tagName === "CANVAS") {
+        d = pixels(e);
+        for (var k = 3, n = 0; k < d.length; k += 4) if (d[k] > 127) n++;
+        if (n * 2 > WIDE * TALL) return isPicture(d) ? d : 0;
+      } else if (e.tagName === "IMG") { if (loaded(e)) return 1; } else if (e.tagName === "VIDEO") { if (e.readyState > 1 && e.currentTime > .2) return 1; }
+      c = getComputedStyle(e);
+      u = /^url\("([^"]+)"\)/.exec(c.backgroundImage);
+      if (u && /cover|contain|100%/.test(c.backgroundSize)) {
+        if (/^(data|blob):/.test(u[1]) || performance.getEntriesByName(u[1]).some(function(f) { return f.responseEnd > 0; })) return 1;
+      }
+      if (solid(c.backgroundColor) || (/gradient/.test(c.backgroundImage) && (c.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)/g) || []).every(solid))) return 0;
+    }
+    return 0;
+  }
+  // Whether there was a picture to see, this time.
+  function looks() {
+    var d = 0, now = NOW(), moved = 0;
+    try { if (!loaderUp()) d = onScreen(); } catch (_) {
+    }
+    if (!d) { if (eyes < 2) { seen = null; upAt = 0; } return false; }
+    if (!upAt) upAt = sameAt = now;
+    if (seen && d !== 1 && seen !== 1) for (var i = 0; i < d.length; i += 4) moved += Math.abs(d[i] - seen[i]) + Math.abs(d[i + 1] - seen[i + 1]) + Math.abs(d[i + 2] - seen[i + 2]);
+    if (moved / (WIDE * TALL) > 12) sameAt = now;
+    seen = d;
+    if ((now - sameAt > 300 || now - upAt > 1200) && !pictured) { pictured = true; say({ tiffin: "pictured" }); }
+    return true;
+  }
   function standUp() { if (!stoodUp) { stoodUp = true; onWay.clear(); say({ tiffin: "settled" }); tellHeld(); } }
   (function lookAgain() {
     if (stoodUp) return;
@@ -523,6 +593,8 @@
     tickAt = now;
     // Held (a neighbour, or covered), its loader cannot finish either: that time is not counted.
     if (drewOnce && !gate()) ranFor += gap;
+    // What it draws next is looked at, a few of its turns in case another draws first, or, where none came since (it draws off the page, or stands still), what is there now.
+    if (drewOnce && !pictured && now - lookedAt > 200) { if (eyes === LOOKS) looks(); lookedAt = now; eyes = LOOKS; }
     var ld = ranFor > 3000 && loaderUp(), at = ld ? ld.outerHTML : "";
     if (at !== bar || gap > 700 || onWay.size) busyAt = now;
     bar = at;

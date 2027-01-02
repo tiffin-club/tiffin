@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AFTER, BEHIND, liveOf, mayLoad, reachOf, stagedOf } from '../web/src/inplace.js';
+import { AFTER, BEHIND, liveOf, mayLoad, onWeighed, reachOf, roomNow, stagedOf, weighs } from '../web/src/inplace.js';
 
 /*
  * Owner 12-23: "컨텐츠가 미리 좀 다운로드가 되어있어야하나 그리고 화면전환하면 바로 재생되게". The Lounge loads the next two works,
@@ -29,5 +30,21 @@ describe('the work on screen loads first, at every turn', () => {
   it('holds again when a turn brings a work that does not stand yet', () => {
     // The one before stood; the one on screen now does not: nothing new begins beside it.
     expect(mayLoad([at(BEHIND, true), at(0, false), at(1, true), at(AFTER, false)])).toBe(0);
+  });
+});
+
+describe('a heavy work is loaded ahead as the very next one', () => {
+  it('while no more than one other is up, and is told as one goes', () => {
+    const a = {}, b = {}; let told = 0; const off = onWeighed(() => { told += 1; });
+    expect(roomNow()).toBe(true);
+    weighs(a, true); expect(roomNow()).toBe(true);
+    weighs(b, true); weighs(b, true); expect(roomNow()).toBe(false);
+    weighs(a, false); weighs(a, false); expect(roomNow()).toBe(true);
+    expect(told).toBe(3); off(); weighs(b, false); expect(told).toBe(3);
+  });
+  it('and in the card: the next alone, kept once it has begun, let go where it is turned past before it stood', () => {
+    const card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+    expect(card).toMatch(/heavy && !\(staged === 1 && \(begun\.current \|\| room\)\)/);
+    expect(card).toMatch(/waits \? stood :/);
   });
 });
