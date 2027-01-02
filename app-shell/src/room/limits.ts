@@ -25,8 +25,22 @@ export const ROOM = {
   /** In one room at once. */ people: 8,
   /** A room is over this long after it opened. */ life_ms: 60 * 60_000,
   /** A room where nobody has touched their own screen or keys for this long is over, whatever their pages go on sending. */ idle_ms: 5 * 60_000,
-  /** A token opens one connection, once, within this long. */ token_ms: 60_000,
+  /** A room is over this long after its last player left: at once. It lives on the phones in it, and nothing stands by without them. */ empty_ms: 0,
+  /** A token opens one connection, once, within this long; and a room nobody came into by then is over. */ token_ms: 60_000,
   /** One frame, as sent. */ frame_bytes: 4096,
+  /** One player's frames together, a second, at either pace; after a pause as many seconds' worth at once as their frames. */ bytes_s: 4096,
+} as const;
+
+/**
+ * What is so of a player now (where they are, which way they turn), kept light for any page: the page hands all of it over as often
+ * as it draws, and the bridge sends what changed, in whole steps, to those who are near. Beats are the pace's frames (PACES).
+ */
+export const STATE = {
+  /** The most numbers one player may keep. */ numbers: 64,
+  /** All of them go again, to everybody, once in so many beats, and whenever somebody comes in. */ whole_beats: 50,
+  /** Whoever is further off than the page says is near hears one beat in so many. */ far_beats: 4,
+  /** Others are drawn so many beats behind, between two things that were so. */ behind_beats: 2,
+  /** With nothing newer they go on as they were going for so many beats, and then stand. */ guess_beats: 2,
 } as const;
 
 /** The rooms of works whose makers are Free: one purse for all of them, let out day by day, and never a member's. */

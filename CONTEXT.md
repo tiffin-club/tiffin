@@ -437,7 +437,7 @@ _Avoid_: stream, realtime, push
 Where people play one page together, at the same time, each on their own screen (src/room/limits.ts, docs/ROOMS-AND-LIMITS.md).
 A version of a page says that it has one (its `capabilities`, kept with that version), and the page asks for it with
 `tiffin.room()`, in turns or with everybody moving at once (its pace). A room is one page's: its Lounge copy shares it, and a spin-off has its own. tiffin carries what each player's page says to
-the others and keeps none of it; the page itself never connects to anything. Where there is no room to be had the page plays by itself, and its
+the others and keeps none of it; the page itself never connects to anything. It is there only while somebody is in it: as the last one leaves it is over. Where there is no room to be had the page plays by itself, and its
 link plays as ever. Nothing opens one yet.
 _Avoid_: channel, lobby, session, server, live (a page's data that moves)
 

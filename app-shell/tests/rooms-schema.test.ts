@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetPerson } from '../src/account/forget.js';
 import { erasePage } from '../src/page/bundle.js';
-import { FREE_ROOMS, PACES, ROOM, capabilitiesOf, freeSoFar } from '../src/room/limits.js';
+import { FREE_ROOMS, PACES, ROOM, STATE, capabilitiesOf, freeSoFar } from '../src/room/limits.js';
 import { d1 } from './d1.js';
 import { fakeClock, html, world } from './look-world.js';
 import { pressKeep } from './press-keep.js';
@@ -75,6 +75,24 @@ describe('the numbers a room is held to', () => {
     expect(FREE_ROOMS.life_ms / 60_000).toBeLessThanOrEqual(FREE_ROOMS.minutes_day);
     expect(PACES.turns.frames_s).toBeLessThan(PACES.moving.frames_s);
     for (const p of Object.values(PACES)) expect(p.frames_burst).toBeGreaterThanOrEqual(p.frames_s);
+  });
+
+  it('end a room the moment its last player leaves, and one nobody came into before anybody could have played', () => {
+    expect(ROOM.empty_ms).toBe(0);
+    expect(ROOM.token_ms).toBeLessThanOrEqual(60_000); // the least a room is counted for
+  });
+
+  it('keep what is so of a player light, whatever the page is', () => {
+    const { frames_s } = PACES.moving, beat = ROOM.bytes_s / frames_s;
+    for (const p of Object.values(PACES)) expect(ROOM.bytes_s / p.frames_s).toBeLessThanOrEqual(ROOM.frame_bytes);
+    // All of it at its widest still goes in one beat: whom it is for (a bit a seat), its length, its kind, a bit a number, and five bytes each.
+    expect(ROOM.people).toBeLessThanOrEqual(8);
+    expect(1 + 2 + 1 + STATE.numbers / 8 + STATE.numbers * 5).toBeLessThanOrEqual(beat);
+    // Somebody far off is heard of again before their picture has to stop, and everybody is told all of it again within seconds.
+    expect(STATE.far_beats).toBeLessThanOrEqual(STATE.behind_beats + STATE.guess_beats);
+    expect(STATE.behind_beats).toBeGreaterThanOrEqual(2);
+    expect(STATE.whole_beats).toBeGreaterThan(STATE.far_beats);
+    expect(STATE.whole_beats / frames_s).toBeLessThanOrEqual(5);
   });
 
   it('let the shared minutes out day by day: a room on the first day, all of them on the last, and never more', () => {
