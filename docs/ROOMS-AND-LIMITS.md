@@ -54,7 +54,7 @@ interface Room {
   set(state: Record<string, number>): void;
   /** What is so of somebody else, as it is to be drawn now; null before the first of it. */
   of(id: string): Readonly<Record<string, number>> | null;
-  /** Something that happens: to everyone else, or to one. False where it was not sent: more than one frame holds before the next beat, or no room. */
+  /** Something that happens: to everyone else, or to one. False where it was not sent: more than one frame holds before the next beat, the second's bytes are spent, or no room. */
   send(data: Json, to?: string): boolean;
   on(what: 'message', hear: (from: string, data: Json) => void): () => void;
   on(what: 'people' | 'alone', hear: () => void): () => void;
@@ -133,14 +133,20 @@ that light is the bridge's work, the same for every page, so a maker writes `set
 
 | | How | Who |
 |---|---|---|
-| **Changes only** | Once a beat, the numbers that differ from the last whole one everybody had. All of them go again every 50 beats and whenever somebody comes in or back. Nothing changed: one last frame says it stands, and then none goes | the sender's bridge |
+| **Changes only** | Once a beat, the numbers that differ from the last whole one everybody had. All of them go again every 50 beats and whenever somebody comes in or back. Nothing changed: one last frame, to everybody near or far, says where it stands, and then none goes | the sender's bridge |
 | **Whole steps** | A number goes as its count of the step the page named, in one to five bytes. Its name never goes: names and steps are told once, on coming in | the sender's bridge |
 | **Who is near** | Further off than `near`, by the state's `x`, `y` and `z`, somebody hears one beat in 4. The host is never far. Of what is so, the object reads only which seats it is for. This is for lightness and hides nothing: what a player must not see is sent to the others alone, with `send(data, to)` | the sender's bridge |
 | **Ahead, and between** | One's own player is drawn from one's own hand and never comes back. What two may both claim (a coin) the page shows at once, asks the host, and takes the host's word. The others are drawn 2 beats behind, between two things that were so; with nothing newer they go on for 2 beats and stand. In turns `of()` is the last thing heard. What must not be drawn between two (a score, a jump) is said with `send()` | the page, and `of()` |
 | **One budget** | At most 64 numbers a player, and 4,096 bytes a second of everything one player sends | the bridge, and the object again |
 
-**How light.** The aim is a hundredth of the bytes of the plain way, in which each page sends all of its state as JSON at every drawn picture. By arithmetic, for eight players of three numbers each and without the packets' own headers, a
-phone hears 74 to 203 times less where players are spread over a world, and 35 times less where all are near and nobody ever stops. M3 measures it.
+**How light.** The aim is a hundredth of the bytes of the plain way, in which each page sends all of its state as JSON at every drawn picture. By arithmetic, for eight players of three numbers each, a
+phone hears so many times less (M3 measures it):
+
+| | Frames alone | With the packets' own headers |
+|---|---|---|
+| Spread over a world, pausing now and then | 112 to 203 | 32 to 58 |
+| Spread over a world, never stopping | 74 | 21 |
+| All near, never stopping | 35 | 10 |
 
 ### Today's sandbox, and a room
 
@@ -197,7 +203,7 @@ ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n;
 ```
 
 - **Off by default.** Rooms open only where a var `ROOMS` says `on`, which is nowhere, and a count that cannot be read opens none. It does not depend on `MEMBERSHIPS`: that one off means nobody is held, and a room is always held.
-- **Nothing stands by.** A room is there from the first player in to the last one out (`empty_ms`). As the last one leaves, `closed_at` is written, the minutes not begun go back, and the object empties its storage and its alarm: between games there
+- **Nothing stands by.** Opening a room wakes its object, which writes down that it is open and sets its alarm; an object with nothing written in it refuses every connection. A room is there from the first player in to the last one out (`empty_ms`). As the last one leaves, `closed_at` is written, the minutes not begun go back, and the object empties its storage and its alarm: between games there
   is a closed row and nothing else. One nobody came into within `token_ms` is over too. Coming back to one's seat holds while somebody else is still in; after that the page hears `OVER`, plays by itself and may ask for a new room. A phone lost without a word
   is gone once its connection is found closed, at the latest after the 5 minutes. Should the object end before it could say so, the row is over at `until` by itself and its minutes stay counted.
 - **The object ends itself.** It closes its own connections at `until`, and when nobody plays. A game that sends its state by itself is not somebody playing: the bridge knows a person's own press (`isTrusted`, `gestureAt`), and the app
@@ -214,7 +220,7 @@ ON CONFLICT(key, day) DO UPDATE SET n = n + excluded.n;
 | A page's CSP and sandbox are not touched | no `wss:` in `connect-src`, no `allow-same-origin`; a test reads the header | M2 |
 | A room cannot be guessed | 128 random bits, never told to the page | M2 |
 | A token cannot be made | HMAC-SHA256 under a key of its own from `VAULT_SECRET` (HKDF info `room-token`, apart from `page-link`), compared by `same()` | M2 |
-| A token opens one thing, once | names page, link number, room, version, seat and end (60 s); the object keeps a used one until it ends, and a room with a `closed_at` is refused before its object is woken | M2 |
+| A token opens one thing, once | names page, link number, room, version, seat and end (60 s); the object keeps a used one until it ends, a room with a `closed_at` is refused before its object is woken, and an emptied object refuses whoever comes, so a token used before the end opens nothing after it | M2 |
 | A room is one page's | object name `page id : room id`, and the token's page must be the room's | M2 |
 | Only who may see the page comes in | `canSee` at opening and at joining; Stop link and New link close its rooms | M2 |
 | Only the app connects | `Origin` must be the app's own, before the object is woken | M2 |
@@ -273,7 +279,7 @@ notices a phone that reads too slowly.
 |---|---|---|
 | From one page to the other | half of a round trip, p50 and p95 | p95 at most 120 ms in one region |
 | The app's part of it | page to app and back, no network | p95 at most 5 ms |
-| How light it is | bytes a phone hears in a minute of play, against the plain way above | a hundredth with players spread over a world, a thirtieth with all of them near |
+| How light it is | bytes of the frames a phone hears in a minute of play, headers apart, against the plain way above | a hundredth with players spread over a world who pause now and then, a thirtieth with all of them near |
 | How long the object is awake | its active time and requests by room-hour, at each pace | `FREE_ROOMS` is set again from it |
 | Coming back after a lost connection | aeroplane mode, 5 s, with somebody else still in | in the same seat within 3 s |
 
