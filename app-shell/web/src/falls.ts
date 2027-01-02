@@ -41,12 +41,16 @@ export function useFalls(panel: RefObject<HTMLElement | null>, on = true): void 
 
 /**
  * A screen laid over all goes as it came, a little way and into nothing: its likeness does, so what is under it answers at once. Opened again
- * before that is gone, the likeness makes way for it.
+ * before that is gone, it goes on from where its likeness was, and never by way of nothing.
  */
 export function useLeaves(panel: RefObject<HTMLElement | null>, to: { x?: number; y?: number }): void {
   useLayoutEffect(() => {
     const el = panel.current; if (!el) return;
-    for (const x of [...(el.parentElement?.children ?? [])]) if (x instanceof HTMLElement && x.dataset.falls !== undefined && x.dataset.leaves === el.classList[0] + (el.classList[1] ?? '')) x.remove();
+    const was = [...(el.parentElement?.children ?? [])].filter((x): x is HTMLElement => x instanceof HTMLElement && x.dataset.falls !== undefined && x.dataset.leaves === el.classList[0] + (el.classList[1] ?? ''));
+    if (was.length) {
+      const { opacity, transform } = getComputedStyle(was.at(-1)!); for (const x of was) x.remove();
+      el.style.animation = 'none'; el.dataset.again = ''; if (!calm()) el.animate([{ opacity, transform }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    }
     return () => {
       const at = el.parentNode, { opacity, transform } = getComputedStyle(el); if (!at || calm() || opacity === '0') return;
       const like = el.cloneNode(true) as HTMLElement; like.inert = true; like.setAttribute('aria-hidden', 'true'); like.dataset.falls = ''; like.dataset.leaves = el.classList[0] + (el.classList[1] ?? '');

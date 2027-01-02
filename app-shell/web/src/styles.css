@@ -1283,7 +1283,8 @@ body[data-player-full] { overflow: hidden; }
 .c-work { position: fixed; z-index: 41; right: 16px; top: max(var(--safe-top), 12px); width: 40px; height: 48px; border-radius: var(--r-old); opacity: 0; scale: .8; pointer-events: none; touch-action: manipulation; transition: opacity 200ms var(--ease), scale 340ms var(--ease); }
 .c-work::after { content: ''; position: absolute; inset: 0 -4px; }
 .c-work[data-on] { opacity: 1; scale: 1; pointer-events: auto; }
-:root:has(.c-work[data-on]) .view-more { opacity: 0; pointer-events: none; }
+:root:has(.comments[data-raises]) .c-work { opacity: 0; scale: .8; pointer-events: none; }
+:root:has(.c-work[data-on]):not(:has(.comments[data-raises])) .view-more { opacity: 0; pointer-events: none; }
 .comments[data-under] { --in: 20px; width: 100%; }
 @media (min-width: 600px) { .comments[data-under] { --in: max(32px, 50% - 320px); } }
 .comments[data-under] .c-list { padding: 0 var(--in) 12px; }
@@ -3745,7 +3746,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 /* Opened from a card, what was told under the card and the card's Play are away: the same is told here. */
-.app:has(> .about) .strip :is(.lead-play, .glass, .work-say) { opacity: 0; transition: opacity 160ms var(--ease); }
+.strip :is(.glass, .work-say) { transition: opacity 160ms var(--ease); }
+.app:has(> .about:not([data-falls])) .strip :is(.lead-play, .glass, .work-say) { opacity: 0; }
+.about[data-again] > * { animation: none !important; }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
 .about > .about-play { left: auto; right: var(--rim); top: calc(var(--head-y) + 4px * var(--q)); width: calc(96px * var(--q)); height: calc(40px * var(--q)); }
 .about > .about-play::after { content: ''; position: absolute; inset: calc(-4px * var(--q)) 0; }

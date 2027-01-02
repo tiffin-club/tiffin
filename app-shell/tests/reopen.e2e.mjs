@@ -46,15 +46,30 @@ try {
     holds(Math.abs(a - b) <= 1 && Math.abs(a - rest) > 3, `${s.name}, touched on its way in: it stays where it is caught (${a}, ${b}; it rests at ${rest})`); holds(Math.abs(await pos() - rest) <= 1, `${s.name}: and let go, it goes on to its place`);
     await tap(...s.shut); await p.waitForTimeout(1100);
   }
-  // The screens laid over all, and the sheet to share by: shut and opened again at once, there is one, whole, and the next press answers.
+  // The screens laid over all: shut and opened again at once, there is one, it goes on from what was left of it, and the next press answers.
+  const lit = (sel) => p.evaluate((sel) => { const l = window.__l = []; window.__on = true; (function f() { const on = [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().width); l.push(Math.max(0, ...on.map((e) => +getComputedStyle(e).opacity))); if (window.__on) requestAnimationFrame(f); })(); }, sel);
   const once = async (name, sel, open, shut) => {
-    const here = `${sel}:not([data-falls])`, n = () => p.locator(here).count(); await open(); await p.locator(here).waitFor(); await p.waitForTimeout(700);
-    await shut(); await p.waitForTimeout(60); const goes = await p.locator(`${sel}[data-falls]`).count(); await open(); await p.waitForTimeout(700);
+    const here = `${sel}:not([data-falls])`, n = () => p.locator(here).count(); await open(); await p.locator(here).waitFor(); await p.waitForTimeout(800);
+    await shut(); await p.waitForTimeout(50); const goes = await p.locator(`${sel}[data-falls]`).count(); await lit(sel); await open(); await p.waitForTimeout(700); const l = await seen();
     holds(goes === 1 && await n() === 1 && await p.locator('[data-falls]').count() === 0 && await p.locator(here).evaluate((e) => getComputedStyle(e).opacity) === '1', `${name}: it goes as it came, and opened again on its way out it is there, one and whole (${goes})`);
+    holds(Math.min(...l) > .02 && l.at(-1) === 1, `${name}, opened again on its way out: it never goes by way of nothing (${Math.min(...l).toFixed(2)} at the least)`);
     await shut(); await p.waitForTimeout(700); holds(await n() === 0 && await p.locator('[data-falls]').count() === 0, `${name}: and closes`);
   };
   const press = async (sel) => tap(...await mid(sel)), esc = () => p.keyboard.press('Escape');
   await once('what a work is', '.about', () => press('.work-more, .lead-more, .strip [aria-label^=More]'), esc);
   await once('the settings', '.pf', () => press('.header .end button:last-of-type'), () => press('.pf:not([data-falls]) .pf-head button'));
+  // The sheets opened from those, as the comments are: one at any moment, on from where it is, and five presses running leave it answering.
+  const sheet = async (name, sel, open, shut) => {
+    const here = `${sel}:not([data-falls])`; await open(); await p.locator(here).waitFor(); await p.waitForTimeout(900); const box = await p.locator(here).boundingBox(), size = box.height;
+    await watch(sel, 'y'); await shut(); await p.waitForTimeout(100); await open(); await p.waitForTimeout(1000); const l = await seen();
+    holds(Math.max(...l.map((x) => x[1])) === 1 && l.every((x) => x[1]) && Math.abs(l.at(-1)[2] - box.y) <= 1, `${name}, opened again on its way out: one of it, never gone, and it stands where it stood`);
+    holds(leap(l) < Math.max(60, size * .25), `${name}, opened again on its way out: it goes on from where it is (${Math.round(leap(l))} px at most in a frame, ${Math.round(size)} high)`);
+    for (let i = 0; i < 5; i++) { await (i % 2 ? open() : shut()); await p.waitForTimeout(90); } await p.waitForTimeout(1000); holds(await p.locator(sel).count() === 0, `${name}, pressed five times running: it is closed, and nothing of it is left over`);
+    await open(); await p.locator(here).waitFor(); await p.waitForTimeout(600); await shut(); await p.waitForTimeout(900); holds(await p.locator(sel).count() === 0, `${name}: and opens and closes again`);
+  };
+  await press('.header .end button:last-of-type'); await p.locator('.pf').waitFor(); await p.waitForTimeout(600);
+  const perm = p.getByRole('button', { name: /^Permissions/ }); await perm.scrollIntoViewIfNeeded(); await p.waitForTimeout(300); { const b = await perm.boundingBox(), at = [b.x + 60, b.y + b.height / 2]; await sheet('the permissions', '.may', () => tap(...at), () => tap(195, 120)); }
+  await press('.pf:not([data-falls]) .pf-head button'); await p.waitForTimeout(600);
+  await p.locator('.card').first().tap(); await p.locator('.view-acts').waitFor(); await p.waitForTimeout(1200); { const b = await p.locator('.view-acts').getByRole('button', { name: /Share/ }).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; await sheet('the share sheet', '.share', () => tap(...at), () => tap(195, 90)); }
   await ana.shot('end'); check(!bad.length, `${bad.length} did not hold`); check(!ana.errors.length, `no errors ${ana.errors}`); console.log('reopen: all ok');
 } finally { await t.done(); }
