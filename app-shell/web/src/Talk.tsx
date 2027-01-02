@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX } from 'react';
-import { api } from './api.js';
+import { api, type Thread } from './api.js';
 import { AGENT_LINKS, markFor } from './agents.js';
 import { calledIn, offers, passTo, wayOf, type Ai, type Mate } from './ais.js';
 import { isOpen, type Ask, type AsksOn, type Given, type Second, takesMore } from './asking.js';
@@ -11,6 +11,7 @@ import { Face, Faces, first } from './Faces.js';
 import { Who } from './Beside.js';
 import { Others, Said, Yours, type GuestTalk } from './Guest.js';
 import { sayDraws, sayGoes } from './grows.js';
+import { beginsOf } from './guest.js';
 import { layOver } from './inplace.js';
 import { listen, whole, type Hearing, type Miss, type Words } from './hearing.js';
 import { Back, Beside, Close, Doc, LeadPlay, Mic, Pen, Plus, Up } from './icons.js';
@@ -43,6 +44,8 @@ export type Went = boolean | 'held';
 /** Why what they said did not go. */
 export const askMiss = (why: string | undefined, to: string | null): string => (why === 'ASK_LIMIT' ? 'Too many wait already' : why === 'TOO_MANY_FILES' ? 'Up to 10 at once' : why === 'FILE_TOO_BIG' ? 'Up to 10 MB each, 25 MB in all' : why === 'NOT_CONNECTED' && to ? `${nameOf(to)} is not connected now` : 'That did not go through');
 
+/** The voice as it is heard: as high as it is loud (`--level`), and still where nothing is said. */
+const Hears = (): JSX.Element => <i className="tk-hears" aria-hidden="true"><u /><u /><u /><u /></i>;
 const Given = ({ files }: { files: readonly { src?: string | undefined }[] }): JSX.Element | null => (files.length ? <span className="tk-given">{files.slice(0, 4).map((f, i) => <i key={i} data-doc={f.src ? undefined : ''} style={f.src ? { backgroundImage: `url("${f.src}")` } : undefined}>{!f.src && <Doc />}</i>)}</span> : null);
 const srcs = (files: readonly Given[]): { src?: string }[] => files.map((f) => (f.image ? { src: f.src } : {}));
 
@@ -191,8 +194,11 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
 
   const left = Boolean(!going && last && leftOf(last)), lost = !going && last && (state === 'none' || state === 'mute'), way = lost ? wayOf(last, ais) : null, rest = lost ? ais.filter((a) => a.name !== app) : [], answers = mode === 'room' && !going && state === 'ask' ? last!.asking!.answers : mode === 'room' && state === 'fail' ? ['Try again'] : [];
   const status = standSays(state, left ? null : who), said = turn?.its.at(-1)?.said;
-  const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length);
-  const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), asks = Boolean((pass && to) || undo || chips.length || noticed || pairs);
+  // What people said of it is somewhere to begin: pressed, their words are in the field, to be changed before they go.
+  const [heardOf, setHeardOf] = useState<Thread['items']>([]);
+  useEffect(() => { if (guest) return; let is = true; void api.comments(page).then((t) => { if (is) setHeardOf(t.items); }, () => undefined); return () => { is = false; }; }, [page, Boolean(guest)]);
+  const ai = ais.find((a) => a.name === to), pass = second || over ? null : passTo(on, to), undo = second || over ? undefined : onUndo, noticed = second || over ? undefined : ai?.noticed, chips = second || over ? [] : offers(on, ai, text.trim()), pairs = !second && !over && !text.trim() && Boolean(others?.length), begins = second || over || text.trim() ? [] : beginsOf(heardOf, 3 - chips.length);
+  const keep = (e: { preventDefault: () => void }): void => e.preventDefault(), off = AGENT_LINKS.filter((l) => !ais.some((a) => l.seen.test(a.name))), asks = Boolean((pass && to) || undo || chips.length || begins.length || noticed || pairs);
   const style = { ...(keys ? { height: size[1], bottom: 'auto', '--pan': `${pan}px` } : {}), '--ground': ground?.c ?? 'rgb(60 60 60)', '--on': ground?.ink ?? '#fff', '--no': ground?.ink === '#161614' ? '#fff' : '#161614', '--tk-a': `${z.ground[0] * 100}%`, '--tk-y': `${z.ground[1] * 100}%`, '--e': `${z.e}px`, '--b': `${z.b}px`, '--h': `${z.h}px`, '--x': `${z.x}px`, '--w': `${z.w}px`, '--low': z.low === null ? 'var(--foot)' : `${z.low}px`, '--tall': `${z.tall}px`, '--grown': `${z.tall + grown}px`, '--rx': `${z.rx}px`, '--rw': `${z.rw}px`, '--top': z.top === null ? 'calc(var(--head-y) + 64px)' : `${z.top}px` } as CSSProperties;
   return <div ref={root} className="tk" role="dialog" aria-label={`Change ${title}`} data-mode={mode} data-asks={asks && !row && !called ? '' : undefined} data-over={over ? '' : undefined} data-side={z.side ? '' : undefined} data-big={z.big ? '' : undefined} data-full={full ? '' : undefined} data-across={z.across ? '' : undefined} data-under={z.top === null ? '' : undefined} data-ink={ground?.ink === '#161614' ? 'dark' : 'light'} data-hold={hold ?? undefined} data-live={live1 ? '' : undefined} style={style}
     onDragOver={keep} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) take(e.dataTransfer.files); }}>
@@ -227,6 +233,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
         {pass && to && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={() => void onGive(pass, to).then((ok) => { if (ok) { setOver(true); setMode('room'); } })}>Give it “{pass.words}”</button>}
         {undo && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={undo}>Undo the change</button>}
         {chips.map((w) => <button key={w} className="tk-chip tap" type="button" data-noticed={w === noticed?.words ? '' : undefined} onMouseDown={keep} onClick={() => void say(w)}>{w}</button>)}
+        {begins.map((c) => <button key={c.id} className="tk-chip tk-from tap" type="button" aria-label={`${c.name} said: ${c.text}`} onMouseDown={keep} onClick={() => { setText(c.text.slice(0, MOST)); field.current?.focus({ preventScroll: true }); }}><Who name={c.name} picture={c.picture} /><span dir="auto">{c.text}</span></button>)}
         {noticed && <button className="tk-chip tap" type="button" aria-label={`Hide what ${nameOf(noticed.app)} noticed`} onMouseDown={keep} onClick={() => { if (text.trim() === noticed.words) setText(''); onPutAway(noticed.app); }}>Hide</button>}
         {pairs && <button className="tk-chip tap" type="button" onMouseDown={keep} onClick={() => setRow(true)}><Beside />Put another work with it</button>}</div>}</>)}
     {answers.map((w, i) => <button key={w} className="tk-answer tk-glass tap" type="button" data-of={answers.length} style={{ '--n': i } as CSSProperties} onClick={() => { void (state === 'ask' ? say(w) : say(last!.words)); }}><span>{w}</span></button>)}
@@ -237,7 +244,7 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
           {files.map((g, i) => <span key={i} className="tk-file" data-doc={g.url ? undefined : ''} style={g.url ? { backgroundImage: `url("${g.url}")` } : undefined}>{!g.url && <><Doc /><span>{g.file.name}</span></>}<button type="button" aria-label={`Take out ${g.file.name}`} onMouseDown={keep} onClick={() => { if (g.url) URL.revokeObjectURL(g.url); setFiles(files.filter((x) => x !== g)); }}><Close /></button></span>)}</div>}
         <div className="tk-line" ref={body}>
           {!guest && <button className="tap" type="button" aria-label="Add pictures or files" onMouseDown={keep} onClick={choose}><Plus size={24} /></button>}
-          <textarea ref={field} dir="auto" rows={1} value={text} maxLength={MOST} data-lines={tall} placeholder={guest && 'What would you change?'} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${aim ? `, to ${nameOf(aim)}` : ''}`} autoComplete="off" enterKeyHint="send"
+          <textarea ref={field} dir="auto" rows={1} value={text} maxLength={MOST} data-lines={tall} placeholder={guest ? 'What would you change?' : 'Make it…'} aria-label={`Say what to change in ${title}${own ? '' : ', as your own spin-off'}${aim ? `, to ${nameOf(aim)}` : ''}`} autoComplete="off" enterKeyHint="send"
             onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); take(e.clipboardData.files); } }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
@@ -245,12 +252,12 @@ export function TalkOver({ page, title, color, cover, own, full, on, ais, mates,
               if (step) { e.preventDefault(); setAt((at + step + called!.ais.length) % called!.ais.length); } else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); }
             }}
             onChange={(e) => { if (ear.current) quiet(); setAt(0); setRow(false); const next = field1.current = e.target.value, by = calledIn(next, ais); if (by?.sure) turnTo(by.ais[0]!.name, by.rest); else setText(next); }} />
-          {hears && <button className="tap" type="button" aria-label="Dictate" aria-pressed={hears1} onMouseDown={keep} onClick={dictate}>{hears1 ? <i className="tk-hears"><u /><u /><u /><u /></i> : <Mic size={24} />}</button>}
+          {hears && <button className="tap" type="button" aria-label="Dictate" aria-pressed={hears1} onMouseDown={keep} onClick={dictate}>{hears1 ? <Hears /> : <Mic size={24} />}</button>}
           <button className="tk-send tap" type="submit" aria-label="Send" onMouseDown={keep}><Up /></button>
         </div></form>
         : mode === 'yours' ? <Yours onPress={guest!.onYours} />
         : guest ? guest.late ? <button className="tk-more1" type="button" onClick={guest.onFile}>Add the file</button> : null
-        : mode === 'speak' ? <button className="tk-say" type="button" aria-label={hold ? 'Let go to send' : 'Send'} onClick={() => { if (!hold) void settle(); }}>{aim && <i className="tk-mark"><Mark app={aim} bare /></i>}</button>
+        : mode === 'speak' ? <button className="tk-say" type="button" aria-label={hold ? 'Let go to send' : 'Send'} onClick={() => { if (!hold) void settle(); }}><Hears />{aim && <i className="tk-mark"><Mark app={aim} bare /></i>}<Hears /></button>
           : mode === 'sure' ? <span className="tk-sure"><button className="tap" type="button" aria-label="Change the words" onClick={rewrite}><Pen /></button><button className="tap" type="button" aria-label="Send now" onClick={() => void say(whole(heard!))}><Up /><svg className="tk-tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100" /></svg></button></span>
             : answers.length ? <button className="tk-say" type="button" aria-label={`Say more to ${who}`} onClick={() => setMode('type')}><Pen /></button>
               : <><button className="tk-more1" type="button" aria-label={`Say more to ${who}`} {...press} onClick={() => setMode('type')}>{draftOf(page) || 'Say more'}</button>{hears && !matchMedia('(hover: none)').matches && <button className="tk-mic tap" type="button" aria-label="Speak" onClick={talkTo}><Mic size={24} /></button>}</>}
