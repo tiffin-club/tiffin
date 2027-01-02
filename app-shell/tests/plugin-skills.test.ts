@@ -151,4 +151,14 @@ describe('the see-it-play skill', () => {
     expect(said).toMatch(/Asked for and not in the page's folder: img\/gone\.json/);
     expect(said).not.toMatch(/app\.js/);
   }, 90_000);
+  it.skipIf(!hasPlaywright)('gives each file as what it is, as a played page does: a module script runs, and a .wasm starts as it comes', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'app-'));
+    mkdirSync(join(dir, 'assets'));
+    writeFileSync(join(dir, 'index.html'), readFileSync(fixture('good.html'), 'utf8').replace(/<\/body>/i, '<script type="module" src="assets/app.js"></script></body>'));
+    writeFileSync(join(dir, 'assets/app.js'), 'await WebAssembly.instantiateStreaming(fetch(new URL("./fire.wasm", import.meta.url)));');
+    writeFileSync(join(dir, 'assets/fire.wasm'), Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]));
+    const { said, exit } = check(dir);
+    expect(said).toMatch(/^PASS: /);
+    expect(exit).toBe(0);
+  }, 90_000);
 });

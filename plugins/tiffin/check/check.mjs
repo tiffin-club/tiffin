@@ -19,7 +19,7 @@ const root = resolve(dirname(entry)), html = rooted(readFileSync(entry, 'utf8'))
 const files = { get(name) {
   const at = fileOf(name) === null ? undefined : [join(root, name), join(root, 'assets', name)].find((p) => existsSync(p) && statSync(p).isFile());
   if (!at) { missing.add(name); return undefined; }
-  return { type: kindOf(at) ?? 'application/octet-stream', body: readFileSync(at) };
+  return { type: kindOf(name) ?? 'application/octet-stream', body: readFileSync(at) };
 } };
 
 const browser = await (await chromiumHere()).launch({ args: ['--disable-dev-shm-usage', '--disable-gpu', '--enable-unsafe-swiftshader', '--font-render-hinting=none'] });
