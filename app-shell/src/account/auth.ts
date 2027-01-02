@@ -168,12 +168,14 @@ export async function account(request: Request, env: AccountEnv): Promise<Respon
 
   if (path === '/api/me' && request.method === 'GET') {
     // The app waits for this before anything else, so it goes in two rounds: who it is, and then all that is said of them at once.
-    const now = Date.now(), [session, age] = await Promise.all([sessionOf(request, db, now), ageOf(db, device)]), person = session?.person ?? null;
+    // A browser with no device yet has nothing kept under it, and one with no session is asked about as somebody signed out from the first.
+    const now = Date.now(), out = async (): Promise<[GoogleClaims | null, Awaited<ReturnType<typeof askingOf>>]> => (had ? Promise.all([held<GoogleClaims>(db, 'join:' + had), isTwin(env) ? askingOf(db, had) : null]) : [null, null]);
+    const [session, age, early] = await Promise.all([sessionOf(request, db, now), had ? ageOf(db, had) : null, cookieOf(request, SESS) ? null : out()]), person = session?.person ?? null;
     const [more, stays, spins, waits, moved] = session && person ? await Promise.all([
       db.prepare('SELECT turn, agent_at FROM people WHERE id = ?').bind(person.id).first<{ turn: string | null; agent_at: number | null }>(),
       byItselfOn(env) ? onlyMe(db, person.id) : null, spinsBy(db, person.id), changesWait(db, person.id), goesOn(request, db, session, now),
     ]) : [null, null, null, null, []];
-    const joining = person ? null : await held<GoogleClaims>(db, 'join:' + device), asking = person || joining || !isTwin(env) ? null : await askingOf(db, had);
+    const [joining, asked] = person ? [null, null] : early ?? await out(), asking = joining ? null : asked;
     return json({
       person: person && { name: person.name, googleName: person.googleName, email: person.email, picture: person.picture, topics: person.topics,
         // How their pages turn (profile.ts /api/turn); null: never chosen on the account.

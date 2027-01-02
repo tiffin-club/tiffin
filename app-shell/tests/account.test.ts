@@ -29,7 +29,8 @@ describe('the way in: Google, then the birth date, then the agreement', () => {
   it('who is here is said in two rounds at most, signed in or not: the app waits for it before anything else', async () => {
     const { db } = d1(), c = counted(db), env = staging(db), b = browser(env);
     const asks = (): Promise<number> => { env.DB = c.db; return c.of(() => b.go('/api/me')).finally(() => { env.DB = db; }); };
-    expect(await asks()).toBeLessThanOrEqual(2);
+    // A browser never here before has nothing to be asked about; one that was, and is signed out, one round.
+    expect(await asks()).toBe(0); expect(await asks()).toBe(1);
     await b.go('/auth/test', { method: 'POST' }); await b.go('/api/age', { method: 'POST', body: ADULT }); await b.go('/api/join', { method: 'POST', body: {} });
     expect((await me(b)).person).not.toBeNull(); expect(await asks()).toBeLessThanOrEqual(2);
   });

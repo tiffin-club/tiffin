@@ -17,7 +17,7 @@ import { slidesDue, slidesFor } from './slides.js';
 import { DARK_NAME, houseShot, LOOP_FILE } from './shots.js';
 import { answered, answeredSince, idsSaid, openAgain } from '../marks/answered.js';
 import { bytesOf, current, keepBefore, keepShot, keepVersion, latest, record, shaOf, versionOf, versionsOf, viaOf, type Files, type Version } from './versions.js';
-import { frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
+import { dictionaryOf, frontAt, inTongue, wordsAt, wordsFor } from '../tongue/keep.js';
 import { follow, followed, joined, saidIn, sentOf, type Sent } from '../tongue/sent.js';
 import { tongueOf } from '../tongue/which.js';
 import { withTongue } from '../play/tongue.js';
@@ -95,7 +95,8 @@ import { leftOf, opens, shuts, spinsAt, turnAll } from './door.js';
 import { allowRemix, remixPage, startersOf } from './remix.js';
 import { dayCap, spendChange, spendUpload } from '../track/quota.js';
 import { can } from '../authz/judge.js';
-import { CARD_FILE, cardOf, ICON_FILE, iconOf, lightOf, showsCover } from './card.js';
+import { CARD_FILE, cardOf, ICON_FILE, iconOf, LIGHT_FILE, LIGHT_FROM, lightOf, showsCover } from './card.js';
+import { edgeAt, heldFile, holdFile, HOLD_S } from './edge.js';
 import { pinOf } from './maker.js';
 
 /*
@@ -1271,9 +1272,9 @@ export async function replaceHtml(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
  * who looked before, what came in since is marked fresh for them (src/page/fresh.ts), with the tiffin's own kit in it,
  * whatever the data says (src/make/briefkit.ts). Whoever calls this has already decided the viewer may see it.
  */
-export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string; VAULT_SECRET?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null): Promise<{ html: string; data: unknown } | null> {
-  const [html, kept] = await Promise.all([was ?? nextFile(env.R2, id, next, 'index.html'), dataOf(env.R2, id, next)]);
-  if (!html) return null;
+export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: string; VAULT_SECRET?: string }, id: string, viewer: string | null, at: string, /** The change its maker is shown (src/page/next.ts). */ next: string | null = null, /** The page and what this person saw of it, where they were read already (src/page/playing.ts). */ known: PlayNow | null = null, /** The html of an earlier version of it, in place of its own. */ was: R2ObjectBody | null = null, /** Its own, asked for already. */ early: ReturnType<typeof bodyOf> | null = null): Promise<{ html: string; data: unknown } | null> {
+  const [html, kept] = await (was ? Promise.all([was.text(), dataOf(env.R2, id, next)]) : !next && early ? early : bodyOf(env.R2, id, next));
+  if (html === null) return null;
   // One read, as before: its tiffin's kit, and the datasets it names (P1-1), read only when it names any.
   const row = known ?? await env.DB.prepare('SELECT t.kit, p.made_by, p.place, p.datasets FROM pages p JOIN tracks t ON t.id = p.track_id WHERE p.id = ?').bind(id).first<{ kit: string | null; made_by: string; place: string; datasets: string | null }>();
   const kit = briefKitOf(row?.kit ?? null);
@@ -1282,7 +1283,7 @@ export async function playable(env: { DB: D1Database; R2: R2Bucket; DATASETS?: s
   const sets = named.length ? await datasetsFor(env.DB, row!.made_by, row!.place, named, viewer) : undefined;
   // The work's ticket for an ask it proposes with tiffin.ask() (src/ask/ticket.ts), signed for this page and viewer.
   const ticket = await askTicket(env, id, viewer);
-  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(await html.text()), at)))), data, at, sets)))), ticket), data };
+  return { html: withBridge(withSound(withWorkers(withCanvas(withInitialData(withPresets(withFonts(withFloor(withOwnImports(pinnedThree(html), at)))), data, at, sets)))), ticket), data };
 }
 
 /**
@@ -1339,6 +1340,8 @@ async function dataOf(r2: R2Bucket, id: string, next: string | null = null): Pro
   const o = await nextFile(r2, id, next, 'data.json');
   return o ? JSON.parse(await o.text()) : null;
 }
+/** The page's html and data as they are kept, or as a change has them. */
+const bodyOf = (r2: R2Bucket, id: string, next: string | null = null): Promise<[string | null, unknown]> => Promise.all([nextFile(r2, id, next, 'index.html').then((o) => o?.text() ?? null), dataOf(r2, id, next)]);
 const plainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** How many of one tiffin's newest pages Mine brings: a tiffin alone brings as many as Mine did before; many share the room. */
@@ -1524,6 +1527,8 @@ function inRange(request: Request, bytes: Uint8Array, headers: Record<string, st
   return new Response(bytes.subarray(from, to + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${from}-${to}/${size}` } });
 }
 
+/** For how long a file is kept whose address does not say which bytes it is. */
+const SHORT_S = 600;
 /** The page routes: playing a bundle and its files, and what the app asks about a page. Null for anything else. */
 export async function pages(request: Request, env: PageEnv, get: Fetch = fetch): Promise<Response | null> {
   const url = new URL(request.url), path = url.pathname, method = request.method;
@@ -1596,6 +1601,22 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
         return html === null ? new Response('Not found', { status: 404 }) : new Response(html, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" } });
       }
       const type = kindOf(file);
+      // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
+      // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
+      const named = !apart && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === row.stamp;
+      const keeps = (lasting: boolean, left = SHORT_S): string => (open && lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=${left}`);
+      // What the asker holds is what there is (the edge weakens an ETag where it compresses the file).
+      const has = request.headers.get('if-none-match')?.split(',').map((t) => t.trim().replace(/^W\//, '')), holds = (etag: string | null): boolean => !!etag && !!has?.some((t) => t === etag || t === '*');
+      // What anyone may have is given from the edge where one person had it already (edge.ts).
+      const lightly = !apart && showsCover(request), wait = (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT;
+      const held = open && !apart && type ? edgeAt(url.origin, id, row.stamp, `${named ? 'named' : 'plain'}${lightly ? '-light' : ''}/${file}${url.search}`) : null;
+      const near = held ? await heldFile(held, request) : null;
+      if (near) {
+        near.r.headers.set('cache-control', keeps(named, near.left));
+        if (!holds(near.r.headers.get('etag'))) return near.r;
+        await near.r.body?.cancel();
+        return new Response(null, { status: 304, headers: near.r.headers });
+      }
       // In ranges where asked: Safari plays a video only from a server that answers them.
       // A page that looks the same on every phone has one shot (dark.ts): it answers for both.
       const one = fileOf(file) === DARK_NAME && !(await env.R2.head(key(id, 'assets/' + DARK_NAME))) ? COVER_NAME : fileOf(file);
@@ -1609,33 +1630,36 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
       // The rest of a file it holds a part of, and the file is another now: all of the new one, never the two joined.
       if (o && asked && since !== null && since !== o.httpEtag) { await o.body?.cancel(); asked = false; o = await env.R2.get(at); }
       if (!o || !('body' in o)) return new Response('Not found', { status: 404 });
-      // Kept a year only at the address of the page's files as they are now, and never tiffin's own shot of it, which no stamp
-      // tells: an old stamp may be the page's again (a revert), and must not hold what was there in between.
-      const lasting = open && !apart && !!stamped && !houseShot(fileOf(file) ?? '') && stamped[1] === row.stamp
-        // Nor bytes put there after the stamp was read.
-        && !(o.uploaded && o.uploaded.getTime() >= row.at);
+      // Nor bytes put there after the stamp was read.
+      const settled = !(o.uploaded && o.uploaded.getTime() >= row.at);
       const headers = new Headers({
         // Else a short while, then asked again by its ETag: a cover in a feed; a private page's file, in the asker's own browser, so a stopped link ends soon.
-        'content-type': type!, 'cache-control': lasting ? 'public, max-age=31536000, immutable' : `${open ? 'public' : 'private'}, max-age=600`, ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
+        'content-type': type!, 'cache-control': keeps(named && settled), ...(o.httpEtag ? { etag: o.httpEtag } : {}), 'x-content-type-options': 'nosniff', 'accept-ranges': 'bytes',
         // Opened by itself it runs nothing; a sandboxed page (no origin) may still read it as a font or a picture.
         'content-security-policy': "sandbox; default-src 'none'", 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin',
       });
       // Its cover, where the app shows it, in the light copy made of it (card.ts): the same address answers a work's own frame with the file as it was sent.
-      if (!apart && one === row.cover && at === key(id, 'assets/' + one)) {
+      const cover = !apart && one === row.cover && at === key(id, 'assets/' + one), heavy = cover && lightly && o.size >= LIGHT_FROM;
+      let from = at;
+      if (cover) {
         headers.set('vary', 'Sec-Fetch-Site, Accept');
-        const light = showsCover(request) ? await lightOf({ ...store, WAIT: (env as { WAIT?: (p: Promise<unknown>) => void }).WAIT }, id, { etag: o.etag, size: o.size, type: type! }, at) : null;
-        if (light) { await o.body.cancel(); o = light; headers.set('content-type', 'image/webp'); headers.set('etag', light.httpEtag); headers.delete('accept-ranges'); }
+        const light = lightly ? await lightOf({ ...store, WAIT: wait }, id, { etag: o.etag, size: o.size, type: type! }, at) : null;
+        if (light) { await o.body.cancel(); o = light; from = `pages/${id}/${LIGHT_FILE}`; headers.set('content-type', 'image/webp'); headers.set('etag', light.httpEtag); headers.delete('accept-ranges'); }
       }
-      // What the asker holds is what there is (the edge weakens an ETag where it compresses the file).
-      const holds = request.headers.get('if-none-match')?.split(',').map((t) => t.trim().replace(/^W\//, ''));
-      if (o.httpEtag && holds?.some((t) => t === o.httpEtag || t === '*')) { await o.body.cancel(); return new Response(null, { status: 304, headers }); }
+      // A cover whose light copy is still to make is not held: the next to ask has that.
+      if (held && wait && settled && !(heavy && from === at)) wait(holdFile(held, env.R2, { key: from, etag: o.etag }, headers, named ? HOLD_S : SHORT_S).catch(() => undefined));
+      if (holds(headers.get('etag'))) { await o.body.cancel(); return new Response(null, { status: 304, headers }); }
       const r = asked ? o.range as { offset?: number; length?: number; suffix?: number } | undefined : undefined;
       if (!r) return new Response(o.body, { headers });
-      const from = r.suffix !== undefined ? Math.max(0, o.size - r.suffix) : r.offset ?? 0, length = r.suffix !== undefined ? o.size - from : r.length ?? o.size - from;
-      headers.set('content-range', `bytes ${from}-${from + length - 1}/${o.size}`);
+      const first = r.suffix !== undefined ? Math.max(0, o.size - r.suffix) : r.offset ?? 0, length = r.suffix !== undefined ? o.size - first : r.length ?? o.size - first;
+      headers.set('content-range', `bytes ${first}-${first + length - 1}/${o.size}`);
       return new Response(o.body, { status: 206, headers });
     }
     // A page in Mine plays for its owner, or by the link its owner shared (src/page/link.ts); one in the Lounge for anyone.
+    // Its html, its data and its words in the asker's tongue are asked for beside what says whether it plays; nothing of them is given before that.
+    const to = tongueOf(url.searchParams.get('hl') ?? ''), frames = request.headers.get('sec-fetch-dest') !== 'document';
+    const early = frames ? bodyOf(env.R2, id) : null, dictionary = frames && to ? dictionaryOf(env.R2, id, to) : null;
+    early?.catch(() => undefined); dictionary?.catch(() => undefined);
     const row = await playNow(env.DB, request, id);
     if (!plays(row)) return GONE();
     // Reported as endangering a child: nothing of it plays for anyone, its owner too, until a person decides (S10).
@@ -1647,15 +1671,15 @@ export async function pages(request: Request, env: PageEnv, get: Fetch = fetch):
     const viewerId = row.viewer ?? (row.held ? null : tvf?.userId ?? null);
     if (!eye && !(await sees(row, viewerId, k))) return GONE();
     // A page plays inside the app only: opened by itself, it is sent to the app, which opens this page (?p=).
-    if (!eye && request.headers.get('sec-fetch-dest') === 'document') return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
+    if (!eye && !frames) return new Response(null, { status: 302, headers: { location: `${url.origin}/?p=${id}${k ? `&k=${encodeURIComponent(k)}` : ''}`, vary: 'Sec-Fetch-Dest' } });
     // Its maker sees a change that waits for its look; everyone else, the page as it was.
     const own = viewerId === row.made_by, asked = own ? url.searchParams.get('was') : null, was = asked ? await asItWas({ ...env, DB: env.DB, R2: env.R2 }, row, asked) : null;
     if (asked && !was) return GONE();
     const next = was ? was.next : eye ? (row.rests ? null : row.next) : own && row.next ? await shownOf(env.R2, id, { name: row.next, state: row.rests ? 'none' : row.checked ?? '' }, row.lounge_at !== null) : null;
     const [shown, given] = await Promise.all([
-      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html),
+      playable({ DB: env.DB, R2: env.R2, DATASETS: env.DATASETS, VAULT_SECRET: env.VAULT_SECRET }, id, viewerId, await filesAt(store, row) + (was ? was.path : next ? `~n${next}/` : ''), next, row, was?.html, early),
       // In the tongue its viewer's device reads (`hl`, web/src/tongue.ts); a version its maker is shown is as they made it.
-      was || next || eye ? null : wordsFor(env, row, viewerId, k, tongueOf(url.searchParams.get('hl') ?? ''), undefined, url.searchParams.get('here') === '1'),
+      was || next || eye ? null : wordsFor(env, row, viewerId, k, to, undefined, url.searchParams.get('here') === '1', dictionary),
     ]);
     if (!shown) return new Response('Not found', { status: 404 });
     // Only a paired TV's frame key lets a page be framed from the local package's file:// origin (a browser ignores that source).
