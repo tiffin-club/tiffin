@@ -17,6 +17,7 @@ import { paidFor } from './terms.js';
 import { repoOf } from './repo.js';
 import { slidesFor } from './slides.js';
 import { countsFor } from './counts.js';
+import { saidFor, type Said } from './said.js';
 import { heardOf } from './heard.js';
 import { stewardsAsked, stewardsOf } from './steward.js';
 import { drawerOf, sourcesFor } from './drawer.js';
@@ -29,7 +30,7 @@ import { tongueOf } from '../tongue/which.js';
  * alone; tiffins made from stores (src/store/routes.ts) are handed in as `shops` where a place has them.
  */
 export interface FeedEnv extends LinkEnv { DB?: D1Database; R2?: R2Bucket; PLACE?: string; LOUNGE_SINCE?: string }
-export interface PageInfo { /** The Lounge: the kinds it is of (kinds.ts). */ kinds?: Kind[]; id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
+export interface PageInfo { /** The Lounge: what is said under it, one of it (said.ts). */ said?: Said; /** The Lounge: the kinds it is of (kinds.ts). */ kinds?: Kind[]; id: string; title: string; /** Its own name, where `title` is in the tongue of who asks (src/tongue/keep.ts inTongue). */ written?: string; /** Some of its words are in that tongue as it plays. */ tongue?: true; tiffin: string; color: string; likes: number; /** What the feed adds: how many comments the page holds (src/marks/comments.ts). */ comments?: number; /** Who paid for it, as its maker says (terms.ts). */ paid?: string; /** The card's picture. */ cover?: string; /** The curator's mark (curator.ts). */ by?: By }
 /** Pages listed together, by when they were posted. */
 export interface Posted { at: number; pages: PageInfo[] }
 /** What a place with stores adds to the lists. */
@@ -176,8 +177,8 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
     const asker = await asking;
     const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(db, listed);
-    const [paid, slid, counts] = await Promise.all([paidFor(db, groups), slidesFor(db, listed), countsFor(db, groups, asker?.id)]);
-    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), ...counts(x.id) });
+    const [paid, slid, counts, says] = await Promise.all([paidFor(db, groups), slidesFor(db, listed), countsFor(db, groups, asker?.id), mine ? new Map<string, Said>() : saidFor(db, groups)]);
+    const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), ...counts(x.id), ...(says.has(x.id) ? { said: says.get(x.id)! } : {}) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
     const used = new Map((await Promise.all(Array.from({ length: Math.ceil(own.length / 90) }, (_, i) => own.slice(i * 90, i * 90 + 90)).map(async (part) => (await db.prepare(`SELECT page_id, MAX(at) AS at FROM page_views WHERE page_id IN (${part.map(() => '?').join(',')}) GROUP BY page_id`)
