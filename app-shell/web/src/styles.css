@@ -4188,8 +4188,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (hover: hover) { .drawer-scroll:has(button:hover) button:not(:hover) { opacity: .6; } }
 .drawer :is(.drawer-place, .drawer-row):active { transform: scale(.98); }
 .drawer :is(.drawer-place, .drawer-row):focus-visible { outline-offset: -4px; border-radius: var(--r-m); }
-.drawer-house { width: 44px; height: 44px; margin: 16px 16px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
-.drawer-house svg { width: 22px; height: 22px; }
+/* tiffin's own source: not one more of the channels above it, so it stands apart from them, smaller and quieter. */
+.drawer-house { width: 44px; height: 44px; margin: 40px 16px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t3); }
+.drawer-house svg { width: 18px; height: 18px; }
 .drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; }
 /* On a short screen the names run under New: they end sooner there. */
 @media (max-height: 500px) { .drawer-foot { padding-top: 16px; } }
