@@ -2380,8 +2380,11 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .set h2 { margin: 28px 0 8px; font-size: var(--fs-8); font-weight: 500; line-height: 20px; color: var(--t2); }
 .set > div > h2:first-child { margin-top: 8px; }
 .set > div:first-child > h2:first-child { margin-top: 0; }
-.set > div:first-child:has(> .pf-group) + div > h2:first-child { margin-top: 28px; }
+@media (max-width: 719.98px) { .set > div + div > h2:first-child { margin-top: 28px; } }
 .set .pf-row { padding: 0; font-size: var(--fs-9); }
+.set .paste + .pf-row { margin-top: 8px; }
+.set-read { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; margin: 32px 0 0; font-size: var(--fs-2); }
+.set-read a { min-height: 44px; padding: 0 12px; display: flex; align-items: center; color: var(--t3); text-decoration: none; }
 .set .pf-group .pf-row { padding: 0 16px; }
 .set .pf-seg { margin-top: 12px; }
 .set .mcp { margin: 0; gap: 0; }
