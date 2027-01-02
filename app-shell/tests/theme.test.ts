@@ -46,7 +46,9 @@ describe('light mode', () => {
   it('has one switch, a groove with a piece of glass in it, and no flat one of its own anywhere', () => {
     expect(css.match(/^\.switch \{/gm)).toHaveLength(1);
     expect(css).not.toMatch(/pf-switch|\.switch::after \{ box-shadow/);
-    expect(css).toMatch(/\.switch i \{[^}]*background: rgb\(255 255 255 \/ \.94\); box-shadow: inset 0 0 0 \.75px/);
+    expect(css).toMatch(/\.switch i \{[^}]*background: var\(--knob-glass\); box-shadow: var\(--knob-edge\)/);
+    // At rest too one sees through it, as far as the person set their glass. The slider's knob is the same piece.
+    expect(css).toMatch(/\.switch, \.pf-slide \{ --knob-glass: rgb\(255 255 255 \/ calc\(\.34 \+ \.6 \* var\(--z, 0\)\)\)/);
     for (const f of ['Profile', 'Permissions', 'Connections']) expect(readFileSync(new URL(`../web/src/${f}.tsx`, import.meta.url), 'utf8'), f).toMatch(/<Switch \/>/);
   });
 
