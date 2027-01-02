@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameTo, doorOn, firstOf, heartsKept, keepHearts, keepLine, lineFor, lineKept, madeHere, othersOf, shut, underWay, type Carried } from '../web/src/guest.js';
+import { cameTo, doorOn, firstOf, heartsKept, keepHearts, keepLine, lineFor, lineKept, madeHere, beginsOf, othersOf, shut, underWay, type Carried } from '../web/src/guest.js';
 import { talkAt } from '../web/src/talkplace.js';
 
 /* What somebody with no account said, on its way through an AI of theirs and back (web/src/guest.ts). */
@@ -39,6 +39,13 @@ describe('a work opened by its link', () => {
     d = doorOn(d, 'stayed'); expect(d.is).toBe('small'); expect(doorOn(doorOn(d, 'touch'), 'rest').is).toBe('small');
   });
   it('has the two most liked beside theirs, and none they reported', () => { const c = (id: string, likes: number, at: number, reported = false) => ({ id, name: id, picture: '', text: id, likes, at, reported }); expect(othersOf([c('a', 1, 1), c('b', 0, 2), c('c', 0, 3), c('d', 9, 1, true)]).map((x) => x.id)).toEqual(['a', 'c']); });
+});
+it('what other people said of a work is somewhere to begin: never their own words, and only where there is room', () => {
+  const c = (id: string, likes: number, mine = false) => ({ id, name: id, picture: '', text: id, likes, at: 1, mine });
+  expect(beginsOf([c('own', 9, true), c('a', 1), c('b', 2)], 3).map((x) => x.id)).toEqual(['b', 'a']);
+  expect(beginsOf([c('a', 1), c('b', 2)], 1).map((x) => x.id)).toEqual(['b']);
+  expect(beginsOf([c('a', 1)], 0)).toEqual([]);
+  expect(beginsOf([], 3)).toEqual([]);
 });
 it('in a wide window has a column of its own, and the work the rest', () => { const z = talkAt(1440, 900, { mode: 'yours', room: false, full: true, keys: 0, rows: 3 }); expect([z.x, z.w, z.across]).toEqual([1003, 389, true]); expect(z.ground[1]).toBeLessThan(z.x / 1440); });
 it('with what they said over it, the colour is whole under the words and leaves the work the rest', () => {
