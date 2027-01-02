@@ -10,4 +10,9 @@ describe('a channel named in the drawer', () => {
     expect(rule).toContain('overflow-wrap: anywhere');
     expect(rule).not.toContain('nowrap');
   });
+
+  it('end where the glass is whole, before its edge fades and what lies behind can be read', () => {
+    const glass = Number(/\n\.drawer::before \{[^}]*mask-image: linear-gradient\(90deg, #000 (\d+)%/.exec(css)![1]), room = Number(/\n\.drawer-place, \.drawer-row \{[^}]*padding: 0 (\d+)% 0/.exec(css)![1]);
+    expect(room).toBeGreaterThanOrEqual(100 - glass);
+  });
 });
