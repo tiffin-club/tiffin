@@ -24,6 +24,7 @@ import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
 import { Named } from './Named.js';
 import { Grown } from './Grown.js';
+import { Ambient } from './Light.js';
 
 /** Play has the bending glass under it. */
 export const pressed = (el: HTMLButtonElement | null): (() => void) | void => (el ? leadGlass(el) : undefined);
@@ -216,7 +217,9 @@ export const Strip = forwardRef<HTMLDivElement, {
       {grown && <div className="grown-from" onClickCapture={(e) => { const at = (e.target as Element).closest('button'); if (at) out.current = boundsOf(at); }}><Grown of={p.title} branch={grown} still={quiet} onPlay={onPlay} onAll={() => onSpread(p)} /></div>}
     </article>;
   };
+  const stood = magazines.find((m) => stages?.get(m.key) === 0) ?? magazines[0], beheld = stood && workOf(stood);
   return <>
+    <Ambient of={beheld && { id: beheld.id, picture: beheld.cover, color: beheld.color }} light={document.documentElement.dataset['look'] === 'light'} />
     <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-lends={lent && reel ? '' : undefined} data-homes={lent && over && !reel ? '' : undefined} inert={over !== null && !lent}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>
