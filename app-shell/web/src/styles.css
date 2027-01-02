@@ -2346,8 +2346,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 /* What a person can set, on one page. */
 .pf-head { position: relative; z-index: 3; height: calc(var(--head-y) + 48px); margin: 0; padding: 0 24px 0 80px; align-items: flex-end; gap: 12px; }
 .pf-head::after { content: ''; position: absolute; z-index: -1; left: 0; right: 0; top: 0; height: calc(100% + 16px); background: linear-gradient(var(--deep) calc(100% - 16px), transparent); pointer-events: none; }
-.pf-head .pf-back { position: absolute; left: var(--rim); bottom: 0; width: 48px; height: 48px; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); color: var(--lg-ink); }
-.pf-back svg { width: 24px; height: 24px; }
+.pf-head .pf-back { position: absolute; left: var(--rim); bottom: 0; width: 48px; height: 48px; border-radius: 50%; color: var(--lg-ink); }
 .pf-head h1 { line-height: 48px; font-size: var(--fs-6); }
 .pf-head .pf-me { display: contents; }
 .pf-head .pf-photo { width: 40px; height: 40px; margin-bottom: 4px; font-size: var(--fs-9); font-weight: 500; }
@@ -2569,11 +2568,15 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .view > * { position: absolute; pointer-events: auto; }
 .view button { touch-action: manipulation; }
 :root:not([data-look='light']) .app[data-view] { --lg-fill: rgb(58 58 60 / calc(.62 + .37 * var(--z, 0))); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .3), 0 1px 10px rgb(0 0 0 / .24); }
-.view-back, .view-more, .view-acts { background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); color: var(--lg-ink); }
+.view-acts { background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
+.view-back, .view-more, .view-acts { color: var(--lg-ink); }
+/* A corner's button is small to the eye and whole to the finger: its glass is drawn a sixth in from the 48 px that hear it. */
+:is(.view-back, .view-more, .about > .about-back, .pf-head .pf-back)::before { content: ''; position: absolute; z-index: -1; inset: 8.333%; border-radius: 50%; background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
+:is(.view-back, .view-more, .about > .about-back, .pf-head .pf-back) { isolation: isolate; }
+:is(.view-back, .view-more, .about > .about-back, .pf-head .pf-back) svg { width: 20px; height: 20px; }
 .view-back, .view-more { top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); display: grid; place-items: center; border-radius: var(--r-full); }
 .view-back { left: var(--rim); }
 .view-more { right: var(--rim); }
-.view-back svg { width: 24px; height: 24px; }
 .view-head { left: 72px; right: 72px; top: calc(var(--head-y) + 2px); display: grid; justify-items: center; }
 .view-head h1 { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-4); font-weight: 500; line-height: 20px; }
 .view-head button { display: flex; align-items: center; gap: 8px; height: 24px; font-size: var(--fs-2); line-height: 18px; color: var(--t1); }
@@ -3743,9 +3746,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Opened from a card, what was told under the card and the card's Play are away: the same is told here. */
 .app:has(> .about) .strip :is(.lead-play, .glass, .work-say) { opacity: 0; transition: opacity 160ms var(--ease); }
 .about > .about-back { left: var(--rim); top: var(--head-y); width: calc(48px * var(--q)); height: calc(48px * var(--q)); }
-.about > .about-play { left: auto; right: var(--rim); top: var(--head-y); width: calc(104px * var(--q)); height: calc(48px * var(--q)); }
+.about > .about-play { left: auto; right: var(--rim); top: calc(var(--head-y) + 4px * var(--q)); width: calc(96px * var(--q)); height: calc(40px * var(--q)); }
+.about > .about-play::after { content: ''; position: absolute; inset: calc(-4px * var(--q)) 0; }
 /* Over what plays, and over the app beside it, the two are the app's own glass: its ink reads on it whatever the work's colour is, so the glass lies there twice. */
-.beside.about[data-live] > :is(.about-back, .about-play) { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
+.beside.about > .about-back { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.beside.about[data-live] > .about-back { color: var(--lg-ink); }
+.beside.about[data-live] > .about-back::before { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); }
+.beside.about[data-live] > .about-play { background: linear-gradient(var(--lg-fill), var(--lg-fill)) var(--lg-fill); color: var(--lg-ink); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
 .about > .about-words { left: 24px; right: 24px; width: auto; bottom: calc(max(28px, var(--safe-bottom)) + 108px); }
 .about:not([data-ready]) .about-words { opacity: 0; }
 /* No colour is there before its own: it does not change under the words. */

@@ -69,4 +69,10 @@ describe('light mode', () => {
     // the writing mark (the umbrella, once the dots) wears the bubble's own ink
     expect(css).toMatch(/\.brolly \.rib-out \{[^}]*fill: var\(--say-ink\)/);
   });
+
+  it('a button in a corner is small to the eye, 40 px of glass, and hears a finger over 48', () => {
+    for (const sel of ['.view-back, .view-more', '.about > .about-back']) expect(css).toContain(`${sel} {${sel.startsWith('.view') ? ' top: var(--head-y);' : ' left: var(--rim); top: var(--head-y);'} width: calc(48px * var(--q)); height: calc(48px * var(--q));`);
+    const drawn = /:is\(\.view-back, \.view-more, \.about > \.about-back, \.pf-head \.pf-back\)::before \{[^}]*inset: ([\d.]+)%;[^}]*background: var\(--lg-fill\)/.exec(css);
+    expect(Math.round(48 * (1 - 2 * Number(drawn?.[1]) / 100))).toBe(40);
+  });
 });
