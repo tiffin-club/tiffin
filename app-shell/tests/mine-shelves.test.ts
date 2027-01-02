@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, dotsOf, gridOf, inOrder, kinOf, laidWall, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
+import { boardsIn, cardOf, dotsOf, gridOf, inOrder, kinOf, laidWall, shelvesOf, wallOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -42,7 +42,7 @@ describe('Mine by upload day', () => {
     made.mockRestore();
   });
   it('sorts as the covers come, and a cover played stays where it was until they come again', () => {
-    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), groups = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
+    expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), boards = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
   it('says how many a tiffin holds beside its name under the picture', () => { expect(both()).toMatch(/<span className="cover-tag">[^\n]*className="cover-n">\{c\.count\}/); });
@@ -89,7 +89,7 @@ describe('a grid of a shelf', () => {
 describe('what a card in Mine does is what it shows', () => {
   const tsx = both();
   it('a work plays; a tiffin of several says how many, in one picture, and a tap lays it out', () => {
-    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: \[faceOf\(c\.faces\[0\] \?\? c, c\.subject\)\], go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
+    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: \[faceOf\(frontOf\(c\), c\.subject\)\], go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
   });
   it('leaves the keys to Focus while it plays over a grid, and closes a grid on the system back', () => {
     expect(tsx).toMatch(/if \(!awake \|\| under\) return;/);
@@ -161,40 +161,14 @@ describe('Mine as the groups their agent made', () => {
     expect(kinOf(covers, 'bread')).toHaveLength(7); expect(kinOf(covers, undefined)).toHaveLength(7);
     expect(kinOf([c('x', { group: g('One', 0) }), c('y')], 'x')).toHaveLength(2);
   });
-  const ROOMS = [[1403, 885], [1896, 977], [2536, 1290], [1256, 537], [1000, 665], [810, 1091], [645, 848], [366, 741], [351, 564], [406, 752], [442, 575]] as const;
-  it('every board is one size, whole on the screen, and its pictures can be tapped', () => {
-    for (const [w, h] of ROOMS) for (const n of [2, 3, 5, 8, 13, 26]) {
-      const b = boardsOf(w, h, n), at = `${n} on ${w}x${h}: ${JSON.stringify(b)}`;
-      expect(b.rows * b.h + (b.rows - 1) * BOARD_GAP, at).toBeLessThanOrEqual(h + 0.5);
-      expect(b.cols * b.w + (b.cols - 1) * BOARD_GAP, at).toBeLessThanOrEqual(w + 0.5);
-      // Nothing takes the screen: never more than half of it, from three boards up.
-      if (n > 2) expect((b.w * b.h) / (w * h), at).toBeLessThan(0.5);
-      for (const k of [1, 2, 3, 4, 9, 40]) {
-        const t = tilesOf(b.w, b.h - BOARD_NAME, k), small = t.cols ? (b.w - t.big - t.cols * TILE_GAP) / t.cols : b.w;
-        expect(t.holds, at).toBeLessThanOrEqual(k);
-        expect(Math.min(t.big, small, (b.h - BOARD_NAME - TILE_GAP) / 2), `${k} in ${at}`).toBeGreaterThanOrEqual(44);
-      }
-    }
-  });
-  it('twelve groups and what came last are all on a computer\'s screen at once, six on a phone\'s', () => {
-    const own = boardsOf(1403, 885, 13); expect(own.cols * own.rows).toBeGreaterThanOrEqual(13);
-    const phone = boardsOf(366, 697, 13); expect([phone.cols, phone.rows]).toEqual([2, 3]);
-  });
-  it('a cover on a board does what it does on the wall, its name opens the board, and more boards are a page beside with its buttons', () => {
-    const tsx = read('Boards.tsx');
-    expect(tsx).toMatch(/aria-label=\{c\.label\} onClick=\{c\.go\}/);
-    expect(tsx).toMatch(/className="mboard-name tap"[^\n]*aria-label=\{`\$\{name\}, \$\{n\}`\} onClick=\{go\}/);
-    expect(tsx).toMatch(/<Dots n=\{pages\.length\}/);
-    expect(read('MineCovers.tsx')).toMatch(/cards: front\(g\)\.map\(show\)/);
-    expect(read('styles.css')).toMatch(/\.mboards-pages \{[^}]*overscroll-behavior-x: contain; touch-action: pan-x;/);
+  it('each group has its place after what came last, and its name opens all of it', () => {
+    expect(read('MineCovers.tsx')).toMatch(/boards\.slice\(1\)\.map\(\(g\) => \(\{ name: g\.name, covers: whole\(g\)\.map\(frontOf\), go: \(\) => setOpen\(g\.key\) \}\)\)/);
+    expect(read('Piles.tsx')).toMatch(/aria-label=\{`\$\{name\}, \$\{n\}`\} onClick=\{go\}/);
   });
   it('the ask is copied for their own agent, and gone once every tiffin of theirs stands in a group', () => {
     const tsx = read('MineCovers.tsx');
     expect(tsx).toMatch(/const ASK = '[^']*my_tiffins[^']*group_tiffins[^']*';/);
     expect(tsx).toMatch(/covers\.some\(\(c\) => c\.own && !c\.group\)/);
     expect(tsx).toMatch(/copySoon\(Promise\.resolve\(ASK\)\)\.then\(setCopied\)/);
-  });
-  it('finds the work just left on the wall, in its group laid out, or among every one of them', () => {
-    expect(read('MineCovers.tsx')).toMatch(/laidOn\([^\n]*, \(row\) => \(!boards\.length \? holds : row === 'new' \? 1 : 0\)\);/);
   });
 });

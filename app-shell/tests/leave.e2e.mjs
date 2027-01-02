@@ -48,7 +48,7 @@ const leave = async (ctx, url, way) => {
 /** The face shown, the grid over it, its ringed card, and whether a card so named is whole on the screen. */
 const seen = (p, name) => p.evaluate((name) => {
   const face = document.querySelector('.face[data-on]'), grid = [...face.querySelectorAll('.mgrid, .bundle')].at(-1);
-  const inSight = [...(grid ?? face).querySelectorAll('.cover, .card, .bundle [data-key]')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight && (e.textContent.includes(name) || e.getAttribute('aria-label')?.includes(name)); });
+  const inSight = [...(grid ?? face).querySelectorAll('.cover, .card, .oth-pic, .bundle [data-key]')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= 0 && r.top < innerHeight && (e.textContent.includes(name) || e.getAttribute('aria-label')?.includes(name)); });
   return { face: face.dataset.face, grid: grid?.getAttribute('aria-label') ?? null, on: document.activeElement?.closest('.mshelf .cover')?.textContent.includes(name) ?? false, ring: grid?.querySelector('[aria-current="true"]')?.getAttribute('aria-label') ?? null, inSight };
 }, name);
 const want = (got, is, how) => { for (const [k, v] of Object.entries(is)) if (got[k] !== v) fail(`${how}: ${k} is ${JSON.stringify(got[k])}, not ${JSON.stringify(v)} (${JSON.stringify(got)})`); };
@@ -78,16 +78,16 @@ try {
     await p.close();
   }));
   // 2. The person's own work alone in its tiffin, past the end of its shelf's row: the shelf laid out, open where it is.
-  { const p = await leave(a.ctx, `/?p=${old}`, 'Escape'); want(await seen(p, 'Oldest work'), { face: 'profile', ring: 'Oldest work', inSight: true }, 'own work past the row\'s end'); await shot(p, 'own-old'); await p.close(); }
+  { const p = await leave(a.ctx, `/?p=${old}`, 'Escape'); want(await seen(p, 'Oldest work'), { face: 'profile', grid: null, on: true, inSight: true }, 'their oldest work, on the shelf where it stands'); await shot(p, 'own-old'); await p.close(); }
   // 3. A work of the Lounge's: the Lounge, on that work, not on another. Its maker's own link to it leads to Mine.
   for (const [i, id] of works.entries()) { const p = await leave(a.ctx, `/?p=${id}`, 'Escape'); want(await seen(p, `Lounge ${i}`), { face: 'lounge', inSight: true }, `the Lounge's work ${i}`); await p.close(); }
   { const p = await leave(b.ctx, `/?p=${works[0]}`, 'Escape'); want(await seen(p, 'Lounge 0'), { face: 'profile', on: true, inSight: true }, 'their own work in the Lounge'); await shot(p, 'own-cover'); await p.close(); }
-  // 4. Sent by a link: not kept, the Lounge holds it for them; kept, Mine under Received.
+  // 4. Sent by a link: not kept, the Lounge holds it for them; kept, Mine, among what stands there of others.
   const { key } = await a.j(`/api/pages/${old}/link`, {});
   if (!key) fail('no key for the link');
   { const p = await leave(b.ctx, `/?p=${old}&k=${key}`, 'Escape'); want(await seen(p, 'Oldest work'), { face: 'lounge', inSight: true }, 'sent, not kept'); await p.close(); }
   await b.j('/api/fork', { id: old, k: key });
-  { const p = await leave(b.ctx, `/?p=${old}&k=${key}`, 'Escape'); want(await seen(p, 'Received'), { face: 'profile', inSight: true }, 'sent and kept'); await p.close(); }
+  { const p = await leave(b.ctx, `/?p=${old}&k=${key}`, 'Escape'); want(await seen(p, 'Oldest work'), { face: 'profile', inSight: true }, 'sent and kept'); await p.close(); }
   // 5. Played from a tiffin laid out: two Escapes to the work's own screen, from which it plays again; one more to the tiffin, another to the shelves.
   await Promise.all([{ width: 390, height: 844 }, { width: 1440, height: 900 }].map(async (size) => {
     const p = await a.ctx.newPage(), at = `${size.width} wide`; await p.setViewportSize(size); await p.goto(BASE + '/'); await p.waitForTimeout(1200);

@@ -9,7 +9,7 @@ import { Heart, Lock } from './icons.js';
 import { Soft } from './Light.js';
 import { lineOfCover } from './mine-open.js';
 import { behind, lean } from './hand.js';
-import { AT, Got, HANDS, numbersOf, Shot, Small, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
+import { AT, Got, type Group, HANDS, numbersOf, PartName, Shot, Up, useOrder, versionsSaid, type Plays } from './Piles.js';
 import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
 import { useVersions } from './versions.js';
@@ -75,32 +75,31 @@ function Room({ at, on0, lies, shelf, lone }: { at: BenchAt; on0: string; lies: 
   useLayoutEffect(() => { for (const e of box.current?.querySelectorAll('[data-tr]') ?? []) e.toggleAttribute('data-on', (e as HTMLElement).dataset.tr === on); });
   useEffect(() => () => clearTimeout(rests.current), []);
   const over = (e: PointerEvent): void => { clearTimeout(rests.current); const tr = e.pointerType === 'mouse' ? of(e) : undefined; if (tr && tr !== on) rests.current = window.setTimeout(() => put(tr), BENCH.rest); };
-  return <section className="mshelf mbench" aria-label="Mine" data-lone={lone ? '' : undefined} style={{ '--v': at.v, '--m': `${at.m}px`, '--bw': `${at.w}px`, '--fh': `${at.h}px`, '--cs': at.hands, '--ds': at.small } as CSSProperties}>
+  return <section className="mshelf mbench" aria-label="Mine" data-lone={lone ? '' : undefined} style={{ '--v': at.v, '--m': `${at.m}px`, '--gap': `${at.gap}px`, '--bw': `${at.w}px`, '--fh': `${at.h}px`, '--cs': at.hands, '--ds': at.small } as CSSProperties}>
     {lies(on)}
     <div ref={box} className="bench-shelf" onPointerOver={over} onPointerLeave={() => clearTimeout(rests.current)} onFocus={(e) => { if (e.target.matches(':focus-visible')) put(of(e)); }}>{shelf}</div>
   </section>;
 }
 
-export function Bench({ at, covers, received, show, plays, asks, own, stands, foot, rows, ...does }: Does2 & { /** Beside a work that stands alone. */ rows?: ReactNode; at: (lone: boolean) => BenchAt; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; plays: Plays; asks: readonly Ask[]; own: PageInfo[]; stands: (p: PageInfo) => Stand & { open: boolean }; /** What stands under the last of the shelf. */ foot?: ReactNode }): JSX.Element {
-  const one = covers.length + Number(Boolean(received) && !covers.includes(null)) < 2, lone = one && !rows, seat = at(lone), { mine, first, same, months } = useOrder(covers, received, own, stands, Math.ceil(HANDS / seat.hands) * seat.hands);
-  const saidOf = (c: Cover): string | undefined => asks.find((a) => a.page === c.id || a.as === c.id)?.words ?? c.words, all = [...first.filter((c): c is Cover => c !== null), ...same, ...months.flatMap(([, l]) => l)], shows = (tr: string): Cover => all.find((c) => c.tr === tr) ?? all[0]!;
-  const cell = (c: Cover | null): JSX.Element => {
-    const card = c ? show(c) : received!, back = c ? behind(c).map((f) => faceOf(f, '').look) : card.faces.slice(1).map((f) => f.look), p = mine(c), st = p && stands(p);
-    return <div className="pile cover" key={card.key} data-tr={c?.tr}>
+export function Bench({ at, covers, groups, others, show, plays, asks, own, stands, foot, rows, ...does }: Does2 & { /** Beside a work that stands alone. */ rows?: ReactNode; at: BenchAt; covers: Cover[]; groups: readonly Group[]; /** What of others stands after them (Others.tsx). */ others?: ReactNode; show: (c: Cover) => Card; plays: Plays; asks: readonly Ask[]; own: PageInfo[]; stands: (p: PageInfo) => Stand & { open: boolean }; /** What stands under the last of the shelf. */ foot?: ReactNode }): JSX.Element {
+  const one = covers.length < 2, lone = one && !rows, { mine, first, same, parts } = useOrder(covers, groups, own, stands, Math.ceil(HANDS / at.hands) * at.hands);
+  const saidOf = (c: Cover): string | undefined => asks.find((a) => a.page === c.id || a.as === c.id)?.words ?? c.words, all = [...first, ...same, ...parts.flatMap((p) => p.works)], shows = (tr: string): Cover => all.find((c) => c.tr === tr) ?? all[0]!;
+  const cell = (c: Cover): JSX.Element => {
+    const card = show(c), back = behind(c).map((f) => faceOf(f, '').look), p = mine(c), st = p && stands(p);
+    return <div className="pile cover" key={card.key} data-tr={c.tr}>
       <button className="pile-hand tap" type="button" data-key={card.key} aria-label={card.label} style={{ '--an': `${lean(back.length + 1)}deg` } as CSSProperties} {...mouse(card, { plays: plays.of(card.key), over: plays.over, out: plays.out })} onClick={(e) => (card.all ? card.all(e.currentTarget.getBoundingClientRect()) : card.go())}>
         {back.map((look, k) => <i key={k} className="pile-back" style={{ '--j': k + 1, ...look } as CSSProperties} />).reverse()}
         <span className="pile-front"><Picture c={card} plays={plays.of(card.key)} /></span>
       </button>
       <b className="bench-name">{card.name}</b>
       {card.ai ? <span className="pile-ai"><i className="ask-mark cover-ai" data-has={card.ai.has} aria-hidden="true"><AiFace app={card.ai.name} /></i>{AT[card.ai.has]}</span>
-        : <span className="bench-is">{st && !st.open && <Lock />}{c?.yours ? 'New' : st?.st === 'held' && told(st) ? 'Held' : !c ? card.count ?? card.day : c.lined || c.count < 2 ? versionsSaid(numbersOf(c, own).versions) : card.count && `${card.count} · ${card.day}`}</span>}
+        : <span className="bench-is">{st && !st.open && <Lock />}{c.yours ? 'New' : st?.st === 'held' && told(st) ? 'Held' : c.lined || c.count < 2 ? (numbersOf(c, own).versions > 1 ? versionsSaid(numbersOf(c, own).versions) : card.day) : card.count && `${card.count} · ${card.day}`}</span>}
     </div>;
   };
-  const old = (c: Cover): JSX.Element => <div key={c.tr} data-tr={c.tr}><Small c={c} card={show(c)} plays={plays} /></div>;
-  return <Room at={seat} lone={lone} on0={all[0]!.tr} lies={(tr) => { const c = shows(tr), p = mine(c); return <Lies c={c} card={show(c)} p={p} stand={p && stands(p)} asked={saidOf(c)} own={own} does={does} />; }} shelf={<>
+  return <><Room at={at} lone={lone} on0={all[0]!.tr} lies={(tr) => { const c = shows(tr), p = mine(c); return <Lies c={c} card={show(c)} p={p} stand={p && stands(p)} asked={saidOf(c)} own={own} does={does} />; }} shelf={<>
     {one ? rows : <div className="bench-hands">{first.map(cell)}</div>}
-    {same.length > 0 && <div className="olds same">{same.map(old)}</div>}
-    {months.map(([name, works]) => <div className="mon" key={name}><h3>{name}</h3><div className="olds">{works.map(old)}</div></div>)}
+    {same.length > 0 && <div className="olds same">{same.map(cell)}</div>}
+    {parts.map((m) => <div className="mon" key={m.name}><PartName {...m} /><div className="olds">{m.works.map(cell)}</div></div>)}
     {foot}
-  </>} />;
+  </>} />{others && <div className="bench-oth" style={{ '--m': `${at.m}px`, '--gap': `${at.gap}px` } as CSSProperties}>{others}</div>}</>;
 }

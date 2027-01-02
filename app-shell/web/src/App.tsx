@@ -29,7 +29,7 @@ import { FRONT, GROUND, groundOf, keepOf, keptOf, LOUNGE, openOn } from './opene
 import { quietFor, staleOf } from './release.js';
 import { pressedOf } from './turn.js';
 import { backOf, startOver, talksKorean } from './talked.js';
-import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, coversNow, mineTiffins, type Marks, type Me, type PageInfo , type GoodNews as GoodNewsSaid } from './api.js';
+import { api, type LineNode, chaptersOf, type Cover, type Sheet, type HermesView, feed, coversNow, mineTiffins, type Marks, type Me, type MadeFrom, type PageInfo , type GoodNews as GoodNewsSaid } from './api.js';
 import { Pull } from './Pull.js';
 import { listOn } from './pull.js';
 import { CardRows, More } from './More.js';
@@ -1182,11 +1182,28 @@ export function App(): JSX.Element {
   /** What someone made from a work of theirs and showed them, while it is on the stage: not theirs to share, and seen by being there. */
   const lent = focus && !closed ? told.shown.find((a) => a.made?.page === page?.id) : undefined;
   useEffect(() => { if (lent && !lent.seen) { setNews(lent); void api.seenAsk(lent.id).then(() => told.again()); } }, [lent?.id]);
-  const receivedAll = useMemo(() => {
+  /** What others made from theirs (src/page/made-from.ts), and what of others they liked or saved: asked as Mine is shown, and again as what they marked changes. */
+  const [made, setMade] = useState<MadeFrom[]>([]), [marked, setMarked] = useState<{ favorite: PageInfo[]; like: PageInfo[] }>({ favorite: [], like: [] });
+  useEffect(() => { if (!me?.person) { setMade([]); return; } if (tab !== 'mine') return; let on = true; void api.madeFrom().then((l) => { if (on) setMade(l); }); return () => { on = false; }; }, [me?.person?.email, tab, told.list.length]);
+  useEffect(() => {
+    if (!me?.person) { setMarked({ favorite: [], like: [] }); return; }
+    if (tab !== 'mine' || !marksIn) return;
+    let on = true;
+    for (const k of ['favorite', 'like'] as const) void (marks[k].length ? feed(k) : Promise.resolve([])).then((ps) => { if (on) setMarked((was) => ({ ...was, [k]: ps })); }, () => undefined);
+    return () => { on = false; };
+  }, [me?.person?.email, tab, marksIn, marks.favorite.length, marks.like.length]);
+  /** What came of theirs: what was shown to them first, then the rest, the latest first. */
+  const yoursAll = useMemo(() => {
     const one = new Map<string, PageInfo>();
-    for (const a of told.shown) if (a.made && !one.has(a.made.page)) one.set(a.made.page, { id: a.made.page, title: a.title, tiffin: 'Received', color: a.color, likes: 0, kept: true, ...(a.cover ? { cover: a.cover } : {}), sent: { name: a.by?.name ?? '', said: cameOf(a), fresh: !a.seen } });
-    return [...one.values(), ...mine.filter((p) => p.kept && p.key && !one.has(p.id))];
-  }, [told.shown, mine]);
+    for (const a of told.shown) if (a.made && !one.has(a.made.page)) one.set(a.made.page, { id: a.made.page, title: a.title, tiffin: '', color: a.color, likes: 0, kept: true, ...(a.cover ? { cover: a.cover } : {}), sent: { name: a.by?.name ?? '', said: cameOf(a), fresh: !a.seen } });
+    for (const m of made) if (!one.has(m.id)) one.set(m.id, lounge.find((p) => p.id === m.id) ?? { id: m.id, title: m.title, tiffin: '', color: m.color, likes: 0, ...(m.cover ? { cover: m.cover } : {}), maker: { name: m.maker, picture: m.face ?? '' } });
+    return [...one.values()];
+  }, [told.shown, made, lounge]);
+  /** What of others they keep: saved, then liked. What is their own, or came of theirs, stands there already. */
+  const othersAll = useMemo(() => {
+    const not = new Set([...mine.filter((p) => !p.kept).map((p) => p.id), ...yoursAll.map((p) => p.id)]);
+    return [...new Map([...mine.filter((p) => p.kept), ...marked.favorite.filter((p) => marks.favorite.includes(p.id)), ...marked.like.filter((p) => marks.like.includes(p.id))].map((p) => [p.id, p])).values()].filter((p) => !not.has(p.id));
+  }, [mine, marked, marks, yoursAll]);
   /** To the maker of the work it was made from, and what went said once; or taken back. */
   const showTo = async (a: Ask, on: boolean): Promise<void> => {
     const r = await api.showAsk(a.id, on);
@@ -1826,7 +1843,7 @@ export function App(): JSX.Element {
   const savedOnes = [...mine.filter((p) => p.kept), ...lounge.filter((p) => marks.favorite.includes(p.id) && !mine.some((m) => m.id === p.id))];
   /** What an empty Mine begins with, and what of others stands in it (begins.ts). */
   const from = useMemo(() => leadOf(lounge), [lounge]), played = useMemo(() => playedOf(lounge, { ...read, ...plays }, new Set(mine.map((p) => p.id))), [lounge, read, plays, mine]);
-  const ofOthers = <Rows of={[{ name: 'Played', works: played }, { name: 'Saved', works: savedOnes.slice(0, 9) }]} onOpen={(line, id) => openReel(id, true, line)} />;
+  const ofOthers = <Rows of={[{ name: 'Played', works: played }]} onOpen={(line, id) => openReel(id, true, line)} />;
   /** Theirs, made from another's: that work opens, and what they would change is said over it. */
   const makeFrom = (p: PageInfo): void => { if (!me?.person) { begin('hello'); return; } setFocused({ line: [p], id: p.id }); askOver(); };
   const onMark = (): void => { if (tab === 'lounge' && !focused) { setHome((h) => h + 1); setOpening(false); } setReel(null); setFocused(null); setTab('lounge'); };
@@ -1993,9 +2010,9 @@ export function App(): JSX.Element {
           {/* Mine: the person's own, reached only by the pill. */}
           <div className="face" data-face="profile" data-on={tab === 'mine' ? '' : undefined} inert={tab !== 'mine'} style={{ transform: faceTransform(rest, tab === 'mine', 'mine') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.mine = p; }} of={LISTS.mine} onAgain={renewed} />}
-            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, receivedAll, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links, played, marks]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} received={receivedAll} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree && !menu} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onChange={changeCover} onVersion={versionOfCover} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
+            <Rests on={tab === 'mine' || turning} of={[mine, covers, told.list, theirs, yoursAll, othersAll, made, lounge, looked, shows, uploading.going, me, loaded, ko, sent, links, played, marks]}><MineCovers own={mine.filter((p) => !p.kept)} stands={(p) => ({ ...standOf(p), open: levelOf(p).at > 0 || p.goes !== undefined })} onWhere={whereTo} onSwitch={(id) => { setSwitched(id); if (id) setNotes((q) => (q.some((n) => n.goes === id) ? q.filter((n) => n.goes !== id) : q)); }} covers={covers} asks={told.list} ais={theirs} yours={yoursAll} others={othersAll} made={made} lounge={lounge} looked={looked} stage={focused?.mine || row ? page?.tr : undefined} awake={tab === 'mine' && !focused && !row && !tree && !menu} here={tab === 'mine'} clear={(curtain === 'closed' || panel > 0) && !profile && !more && !said && !row} onCover={playCover} onMore={(id) => { setPick({ id, shelf: bayOf(id) }); setMore(true); }} onChange={changeCover} onVersion={versionOfCover} onOpen={(chapters, id) => { const p = chapters.find((x) => x.id === id); if (p) openReel(id, true, chapters.length > 1 ? chapters : worksIn('.face[data-face="profile"] [data-key]', p)); }} onLine={lineUnder} playing={focused || row ? page : undefined} shows={shows} onShown={(done) => (done ? setShows(false) : void mineTiffins().then(setCovers))}
               upload={me?.person ? <UploadButton going={uploading.going} onFile={uploading.send} /> : undefined}
-              rows={played.length || savedOnes.length ? ofOthers : undefined} first={from} begins={loaded && me && from ? (at) => <Begins at={at} lead={from} lounge={lounge} here={tab === 'mine'} onMake={makeFrom} onOpen={(line, id) => openReel(id, true, line)}>{played.length || savedOnes.length ? ofOthers : undefined}</Begins> : undefined}
+              rows={played.length ? ofOthers : undefined} first={from} begins={loaded && me && from ? (at) => <Begins at={at} lead={from} lounge={lounge} here={tab === 'mine'} onMake={makeFrom} onOpen={(line, id) => openReel(id, true, line)}>{played.length ? ofOthers : undefined}</Begins> : undefined}
               empty={loaded && me && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} /></Rests>
           </div>
         </div>
@@ -2134,11 +2151,11 @@ export function App(): JSX.Element {
       onShown={() => { setMore(false); setFresh((f) => f + 1); notify({ title: 'Back in Mine' }); }}
       onToMine={(tab === 'lounge' || shows) && inLounge && page.id.startsWith('pg_') ? (hidden) => takeAway(page, 'mine', hidden) : undefined}
       onDelete={page.id.startsWith('pg_') ? () => takeAway(page, 'trash') : undefined} />}
-    {profile && me && <Profile onPlayed={(ids, id) => { setProfile(false); playGrown(ids, id); }} onLined={(id) => { const at = mine.find((x) => x.id === id) ?? lounge.find((x) => x.id === id); setProfile(false); if (at) lineUnder(at); else playGrown([id], id); }} me={me} marks={marks} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
+    {profile && me && <Profile me={me} hermes={hermes} onHermesOff={async (name) => { await api.hermesOff(name); setHermes(await api.hermes()); }} start={profile === 'hermes' ? 'hermes' : undefined}
       link={linking} onSeated={async () => { setLinking(null); setHermes(await api.hermes()); }}
       turning={pageTurn} onTurning={pickTurn} ko={ko}
       onBack={() => setProfile(false)}
-      onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)) ?? mine.find((m) => !m.kept && !m.journal); if (own) { fromSet.current = own.id; setMaker(own.id); } else setTab('mine'); }} onOpen={(line, id) => { setProfile(false); setFocused({ line, id }); }}
+      onYours={() => { setProfile(false); const own = lounge.find((x) => mine.some((m) => m.id === x.id && !m.kept)) ?? mine.find((m) => !m.kept && !m.journal); if (own) { fromSet.current = own.id; setMaker(own.id); } else setTab('mine'); }}
       sample={covers.find((c) => c.cover)?.cover ?? featured?.cover} onMineChanged={() => void mineTiffins().then(setCovers)}
       onJournal={(id) => { setProfile(false); wanted.current = shelfless.current = id; setLoaded(false); setFresh((f) => f + 1); }}
       onChanged={async () => { await who.anew(); }}

@@ -3,8 +3,8 @@ import { sameDay } from './dates.js';
 /*
  * What stands in Mine, and in what order, worked out once when the covers come, so a cover played stays in its
  * place until the next visit. DOM-free, with its own types (a test of it must not pull in api.ts).
- * Where the person's agent has grouped their tiffins (src/page/groups.ts), Mine is those groups, each a board of its covers
- * (`boardsOf`), what came last on a board before them. Ungrouped, it is one wall, by upload, latest first (owner 12-23:
+ * Where the person's agent has grouped their tiffins (src/page/groups.ts), Mine is what came last, then those groups,
+ * each in its own place (`boardsIn`). Ungrouped, it is one wall, by upload, latest first (owner 12-23:
  * "올리다 보니까 그게 없구만"): every tiffin with a chapter of the latest upload day; of the rest, those begun and not
  * finished; every other one. The three make one line (`inOrder`), with no name of their own on screen. What belongs together lies
  * together there (`laidWall`, owner 12-26): a work with the ones behind it, each apart from the next.
@@ -25,7 +25,7 @@ export type Board<C> = { key: string; name: string; covers: C[] };
 /** How many the board of what came last holds at the least, where the latest day brought fewer. */
 const NEW_LEAST = 5;
 
-/** Mine as boards: what came last, the groups in their agent's order, then what stands in none. None at all until there is a group. */
+/** Mine in its groups: what came last, the groups in their agent's order, then what stands in none. None at all until there is a group. */
 export function boardsIn<C extends Grouped>(covers: readonly C[]): Board<C>[] {
   const sorted = [...covers].sort((a, b) => b.latest - a.latest), of = new Map<string, C[]>();
   for (const c of [...sorted].sort((a, b) => (a.group?.at ?? Infinity) === (b.group?.at ?? Infinity) ? 0 : (a.group?.at ?? Infinity) - (b.group?.at ?? Infinity))) if (c.group) of.set(c.group.name, [...(of.get(c.group.name) ?? []), c]);
@@ -108,44 +108,6 @@ export function laidWall<T>(list: readonly T[], deep: (c: T) => boolean, cols: n
     put.push({ c: c!, wide }); room -= wide ? 2 : 1;
   }
   return { put, rest };
-}
-
-/** Between two boards, and the line a board's name stands on. */
-export const BOARD_GAP = 16;
-export const BOARD_NAME = 32;
-/** Between the pictures of one board: close, so they read as one. */
-export const TILE_GAP = 3;
-
-/**
- * The boards on one screen: `n` of them, all the same size, as many across and down as leave the least empty and none of
- * them smaller than its pictures can be told apart at. More than fit go on a page beside (`cols * rows` a page). `h`: a board's height.
- */
-export interface Boards { cols: number; rows: number; w: number; h: number }
-export function boardsOf(w: number, h: number, n: number): Boards {
-  const phone = w < ROOMY, least = phone ? 160 : 230, short = phone ? 176 : 180;
-  let best: Boards | null = null, score = Infinity;
-  for (let cols = 2; cols === 2 || (w - (cols - 1) * BOARD_GAP) / cols >= least; cols++) {
-    const bw = (w - (cols - 1) * BOARD_GAP) / cols, most = Math.max(1, Math.floor((h + BOARD_GAP) / (short + BOARD_GAP)));
-    for (let rows = 1; rows <= most; rows++) {
-      const bh = Math.min((h - (rows - 1) * BOARD_GAP) / rows, bw * 1.15 + BOARD_NAME), page = cols * rows;
-      // A place with no board in it, the screen left under them, and a board turned to rather than seen.
-      const blank = Math.max(0, page - n) / page, under = 1 - (rows * bh + (rows - 1) * BOARD_GAP) / h, away = n > page ? 0.1 + (n - page) / n : 0;
-      const shape = Math.abs(Math.log((bh - BOARD_NAME) / bw / 0.8));
-      const s = blank + under + 2 * away + 0.3 * shape;
-      if (s < score - 0.001) { score = s; best = { cols, rows, w: bw, h: bh }; }
-    }
-  }
-  return best!;
-}
-
-/** A board's pictures: the latest large at its left, a phone's screen in shape, the next ones two high beside it. `cols`: how
- *  many of those across; `big`: the large one's width; `holds`: how many pictures that is. Two stand side by side, one alone. */
-export interface Tiles { big: number; cols: number; holds: number }
-export function tilesOf(w: number, h: number, n: number): Tiles {
-  if (n < 3) return { big: n === 2 ? (w - TILE_GAP) / 2 : w, cols: n - 1, holds: n };
-  const big = Math.round(Math.min(h * 0.68, w * 0.62)), rest = w - big - TILE_GAP, small = ((h - TILE_GAP) / 2) * 0.7;
-  const cols = Math.max(1, Math.min(Math.round(rest / small), Math.ceil((n - 1) / 2)));
-  return { big, cols, holds: Math.min(n, 1 + 2 * cols) };
 }
 
 /** The three in one line: the latest day, those begun, all the rest. However many the latest day brings, two of those begun
