@@ -4129,23 +4129,22 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .kind-back svg { width: 24px; height: 24px; }
 .header .kind-name { position: fixed; left: 50%; top: calc(var(--safe-top) + 10px); margin-left: calc(-1 * min(50vw - 80px, 140px)); width: calc(2 * min(50vw - 80px, 140px)); height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-11); font-weight: 500; line-height: 28px; white-space: nowrap; color: var(--t1); }
 .kind-name svg { opacity: .72; }
-.drawer-veil { pointer-events: none; position: absolute; inset: 0; z-index: 13; width: 100%; background: rgb(0 0 0 / .36); opacity: 0; visibility: hidden; transition: opacity 320ms var(--ease), visibility 0s 320ms; }
+.drawer-veil { pointer-events: none; position: absolute; inset: 0; z-index: 13; width: 100%; background: rgb(0 0 0 / .24); opacity: 0; visibility: hidden; transition: opacity 320ms var(--ease), visibility 0s 320ms; }
 .drawer-veil[data-on] { pointer-events: auto; opacity: 1; visibility: visible; transition: opacity 320ms var(--ease); }
-/* One sheet of frosted paper that thins out into the page instead of ending in an edge: places, then one-line groups, then one pill and one capsule. No boxes, no rules. */
-.drawer { --paper: rgb(246 245 243); position: absolute; z-index: 14; left: 0; top: 0; bottom: 0; width: calc(100% - 56px); max-width: 360px; overflow: hidden; color: var(--t1); translate: -102% 0; visibility: hidden; touch-action: pan-y; isolation: isolate; transition: visibility 0s 480ms; }
-.drawer::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--paper) 74%, color-mix(in srgb, var(--paper) 94%, transparent)); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
-:root:not([data-look='light']) .drawer { --paper: rgb(26 25 24); }
+/* One pane of the app's glass, thick as a sheet's: what it came over goes on behind it as colour and light, and toward its right the glass thins out until there is none, with no edge to it. It follows the person's own clear to solid. */
+.drawer { --pane: color-mix(in srgb, var(--card) calc(70% + 28% * var(--z, 0)), transparent); --soft: color-mix(in srgb, var(--t1) 78%, transparent); position: absolute; z-index: 14; left: 0; top: 0; bottom: 0; width: calc(100% - 56px); max-width: 360px; overflow: hidden; color: var(--t1); translate: -102% 0; visibility: hidden; touch-action: pan-y; isolation: isolate; transition: visibility 0s 480ms; }
+.drawer::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--pane) 60%, color-mix(in srgb, var(--pane) 70%, transparent)); -webkit-backdrop-filter: blur(32px) saturate(1.8); backdrop-filter: blur(32px) saturate(1.8); -webkit-mask-image: linear-gradient(90deg, #000 70%, rgb(0 0 0 / .72) 82%, rgb(0 0 0 / .26) 92%, transparent); mask-image: linear-gradient(90deg, #000 70%, rgb(0 0 0 / .72) 82%, rgb(0 0 0 / .26) 92%, transparent); }
 /* It is moved by Drawer.tsx, which takes it up wherever it is (glide.ts). */
 .drawer[data-on] { translate: none; visibility: visible; transition: none; }
 :is(.drawer, .drawer-veil)[data-held] { transition: none; }
-.drawer-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: max(var(--safe-top), 32px) 0 calc(var(--safe-bottom) + 112px); }
+.drawer-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: max(var(--safe-top), 32px) 0 calc(var(--safe-bottom) + 112px); --under: linear-gradient(#000 calc(100% - var(--safe-bottom) - 124px), transparent calc(100% - var(--safe-bottom) - 76px)); -webkit-mask-image: var(--under); mask-image: var(--under); }
 .drawer-scroll::-webkit-scrollbar { display: none; }
 .drawer button, .drawer a { touch-action: pan-y; }
 .drawer-places, .drawer-group { display: grid; }
 .drawer-place, .drawer-row { display: flex; align-items: center; gap: 20px; min-width: 0; width: 100%; padding: 0 56px 0 28px; text-align: left; color: inherit; transition: opacity 160ms var(--ease), transform 160ms var(--ease); transform-origin: 28px 50%; }
 .drawer-place { min-height: 52px; font-size: var(--fs-11); line-height: 28px; }
 .drawer-place b { font-size: var(--fs-11); font-weight: 500; }
-.drawer-place em { margin-left: auto; font-style: normal; font-size: var(--fs-3); color: var(--t2); font-variant-numeric: tabular-nums; }
+.drawer-place em { margin-left: auto; font-style: normal; font-size: var(--fs-3); color: var(--soft); font-variant-numeric: tabular-nums; }
 .drawer-place svg { flex: none; width: 24px; height: 24px; }
 .drawer-row { min-height: 44px; font-size: var(--fs-4); line-height: 24px; }
 .drawer-row b { min-width: 0; font-size: var(--fs-4); font-weight: 400; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -4153,20 +4152,32 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-row :is(img, span, svg) { flex: none; width: 24px; height: 24px; border-radius: 50%; }
 .drawer-row span { display: grid; place-items: center; font-size: var(--fs-2); font-weight: 500; color: #fff; }
 .drawer-row svg { border-radius: 0; }
-.drawer-more { color: var(--t2); }
-.drawer h3 { margin: 0; padding: 28px 28px 4px; font-size: var(--fs-3); line-height: 20px; font-weight: 400; color: var(--t2); }
+/* What they played and saved is known by its picture first. */
+.drawer-row i { flex: none; width: 40px; height: 40px; border-radius: var(--r-old); background: center / cover no-repeat; box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .2); }
+.drawer-group:has(i) { gap: 4px; }
+.drawer-row:has(i) { min-height: 48px; gap: 16px; }
+.drawer-group:has(i) .drawer-more { padding-left: 36px; gap: 24px; }
+/* Where the news is, its last three works lie on one another. */
+.drawer-place em:has(i) { display: flex; align-items: center; }
+.drawer-place em i { width: 32px; height: 32px; margin-left: -12px; border-radius: var(--r-s); background: center / cover no-repeat; box-shadow: 0 0 0 1.5px var(--card); }
+.drawer-place em i:first-child { margin-left: 0; }
+.drawer-place em i + small { margin-left: 12px; font-size: var(--fs-3); }
+.drawer-more { color: var(--soft); }
+.drawer h3 { margin: 0; padding: 28px 28px 4px; font-size: var(--fs-3); line-height: 20px; font-weight: 400; color: var(--soft); }
 .drawer [aria-current] b { font-weight: 700; }
 @media (hover: hover) { .drawer-scroll:has(button:hover) button:not(:hover) { opacity: .6; } }
 .drawer :is(.drawer-place, .drawer-row):active { transform: scale(.98); }
 .drawer :is(.drawer-place, .drawer-row):focus-visible { outline-offset: -4px; border-radius: var(--r-m); }
 .drawer-house { width: 44px; height: 44px; margin: 16px 16px 0; display: grid; place-items: center; border-radius: var(--r-full); color: var(--t1); }
 .drawer-house svg { width: 22px; height: 22px; }
-.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; background: linear-gradient(transparent, color-mix(in srgb, var(--paper) 92%, transparent) 56%); -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
-/* On a short screen the names run under New: there the foot is solid paper behind its buttons. */
-@media (max-height: 500px) { .drawer-foot { padding-top: 16px; background: linear-gradient(transparent, var(--paper) 20%); } }
+.drawer-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; padding: 32px 20px max(28px, var(--safe-bottom)); pointer-events: none; z-index: 4; }
+/* On a short screen the names run under New: they end sooner there. */
+@media (max-height: 500px) { .drawer-foot { padding-top: 16px; } }
 .drawer-foot > * { pointer-events: auto; }
 .drawer-new { height: 52px; padding: 0 24px 0 16px; display: flex; align-items: center; gap: 8px; border-radius: var(--r-full); font-size: var(--fs-9); font-weight: 500; background: var(--t1); color: var(--deep); }
-.drawer-tools { display: flex; border-radius: var(--r-full); background: rgb(var(--ink) / .08); }
+.drawer-tools { display: flex; border-radius: var(--r-full); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
+/* The places stand aside for the foot of it. */
+@media not ((min-width: 700px) and (min-aspect-ratio: 1001/1000)) { .app:has(.drawer[data-on]) .header .tabs { opacity: 0; pointer-events: none; } }
 .drawer-tools button { width: 52px; height: 52px; display: grid; place-items: center; border-radius: var(--r-full); }
 .drawer-tools svg { width: 22px; height: 22px; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {

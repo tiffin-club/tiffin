@@ -20,7 +20,7 @@ describe('what came back', () => {
     expect(h.indexOf('data-news')).toBeGreaterThan(0);
     expect(h.indexOf('data-news')).toBeLessThan(h.indexOf('data-kind="games"'));
     expect(h).toMatch(/data-news[^>]*aria-label="News, 4"/);
-    expect(h.slice(h.indexOf('data-news'), h.indexOf('data-kind="games"'))).toContain('<em>4</em>');
+    expect(h.slice(h.indexOf('data-news'), h.indexOf('data-kind="games"'))).toContain('<small>4</small></em>');
   });
   it('is no row while nothing did', () => { expect(html()).not.toContain('News'); });
   it('opens where it hangs, on the cloth', () => { expect(app).toMatch(/<News [^>]*calls=\{/); });
@@ -55,4 +55,13 @@ describe('what counts as played', () => {
 
 describe('Settings', () => {
   it('are at its foot beside Search: their AIs, what goes to the Lounge, the look', () => { expect(html()).toMatch(/aria-label="Search".*aria-label="Settings"/); });
+});
+
+describe('what it is made of', () => {
+  const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8'), pane = /\n\.drawer::before \{([^}]*)\}/.exec(css)![1]!;
+  it('is the glass of a sheet, whose blur thins out with it toward the right', () => {
+    expect(css).toMatch(/\.drawer \{[^}]*--pane: color-mix\(in srgb, var\(--card\) calc\(70% \+ 28% \* var\(--z, 0\)\), transparent\)/);
+    expect(pane).toMatch(/(?<!-webkit-)backdrop-filter: blur\(32px\)/); expect(pane).toMatch(/(?<!-webkit-)mask-image: linear-gradient\(90deg, #000 70%[^;]*transparent\)/);
+  });
+  it('shows what they played and saved by its picture', () => { expect(html({ played: [{ ...w('p'), cover: '/c/p.webp' }] })).toMatch(/data-page="p"[^>]*><i aria-hidden="true" style="[^"]*c\/p\.webp/); });
 });

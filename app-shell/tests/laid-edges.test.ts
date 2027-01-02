@@ -9,7 +9,8 @@ describe('a work laid across a wide window', () => {
   });
 });
 describe('the drawer on a short screen', () => {
-  it('is solid behind New, where the names run under it', () => {
-    expect(css).toMatch(/@media \(max-height: 500px\) \{ \.drawer-foot \{[^}]*var\(--paper\) 20%/);
+  it('has the names gone before they come to New, on any height of screen', () => {
+    const fades = /^\.drawer-scroll \{[^}]*--under: linear-gradient\([^;]*transparent calc\(100% - var\(--safe-bottom\) - (\d+)px\)\)/m.exec(css), foot = /^\.drawer-foot \{[^}]*padding: 32px 20px max\((\d+)px/m.exec(css), tall = /^\.drawer-tools button \{ width: \d+px; height: (\d+)px/m.exec(css);
+    expect(Number(fades?.[1])).toBeGreaterThanOrEqual(Number(foot?.[1]) + Number(tall?.[1]) - 4);
   });
 });

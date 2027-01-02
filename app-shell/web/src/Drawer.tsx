@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type JSX, type PointerEvent as Press } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type JSX, type PointerEvent as Press } from 'react';
 import type { Drawer as Held } from '../../src/page/kinds.js';
 import { KINDS, type Kind } from '../../src/page/kinds.js';
 import type { PageInfo } from './api.js';
@@ -15,6 +15,7 @@ import { backCloses } from './opener.js';
 type Pic = Pick<PageInfo, 'id' | 'title' | 'color' | 'cover' | 'slides'>;
 /** A group shows this many, and the rest are asked for. */
 const FEW = 3;
+const look = (p: Pic): CSSProperties => ({ backgroundColor: p.color, ...(p.cover ? { backgroundImage: `url("${p.cover}")` } : {}) });
 /**
  * The drawer, from the left over the Lounge or Mine: what came back to the person, the kinds the Lounge is gone into by, what they
  * played and saved, whose pages stand open, a new work, a way to find one and their settings. It follows the hand to the left and goes on from there; what was looked at stays where it was.
@@ -70,11 +71,11 @@ export function Drawer({ open, held, kind, news, played, saved, wide, onKind, on
       <div className="drawer-scroll" ref={scroll}>
         <nav className="drawer-places" aria-label="Places">
           <button className="drawer-place drawer-all" type="button" aria-label="All of the Lounge" aria-current={kind ? undefined : 'true'} onClick={() => onKind(null)}><Lounge /><b>Lounge</b></button>
-          {news.length > 0 && <button className="drawer-place" type="button" data-news="" aria-label={`News, ${news.length}`} onClick={onNews}><Bell /><b>News</b><em>{news.length}</em></button>}
+          {news.length > 0 && <button className="drawer-place" type="button" data-news="" aria-label={`News, ${news.length}`} onClick={onNews}><Bell /><b>News</b><em>{news.slice(0, 3).map((p) => <i key={p.id} style={look(p)} />)}<small>{news.length}</small></em></button>}
         </nav>
         {held.kinds.length > 0 && <div className="drawer-group drawer-kinds">{held.kinds.map(({ id }) => <button key={id} className="drawer-row" type="button" data-kind={id} aria-current={kind === id ? 'true' : undefined} onClick={() => onKind(id)}><b>{KINDS[id]}</b></button>)}</div>}
         {([['played', 'Played', played], ['saved', 'Saved', saved]] as const).map(([at, name, of]) => of.length > 0 && <Fragment key={at}><h3>{name}</h3>
-          <div className="drawer-group">{of.slice(0, FEW).map((p) => <button key={p.id} className="drawer-row" type="button" data-page={p.id} onClick={() => onOpen(at, p.id)}><b>{titleParts(p.title).name}</b></button>)}
+          <div className="drawer-group">{of.slice(0, FEW).map((p) => <button key={p.id} className="drawer-row" type="button" data-page={p.id} onClick={() => onOpen(at, p.id)}><i aria-hidden="true" style={look(p)} /><b>{titleParts(p.title).name}</b></button>)}
             {of.length > FEW && <button className="drawer-row drawer-more" type="button" aria-label={`Show all ${name}`} onClick={() => onList(at)}><Chev /><b>Show all</b></button>}</div></Fragment>)}
         {channels.length > 0 && <><h3>Channels</h3>
           <div className="drawer-group drawer-channels">
