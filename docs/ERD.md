@@ -69,7 +69,7 @@ erDiagram
   people ||--o{ tiffins : "made from a store"
   tiffins ||--o{ published : "publishes"
   people ||--o{ forks : "made a Lounge tiffin theirs"
-  people ||--o{ kept_pages : "saved a page (Received)"
+  people ||--o{ kept_pages : "saved a page (From others)"
   people ||--o{ follows : "follows a maker"
   people ||--o| news_seen : "good news shown"
   people ||--o{ library_stewards : "runs a library"
@@ -182,7 +182,7 @@ User-facing words: a **tiffin** is a `tracks` row, and its **pages** are `pages`
 | `run_acts` | `run_id`, `n`, `what`, `page_id`, `code`, `at` | one change a keeping made while the person was away (patch, add, ask) or the checks refused (refused), in order |
 | `tiffins` | `id`, `origin`, `name`, `made_by`, `verified`, `data`, `made_at` | a store's tiffin |
 | `forks` | `id`, `person_id`, `tiffin_id`, `name`, `data`, `made_at`, `kept_at` | a Lounge store tiffin a person made their own: a 1:1 copy of what was read and the pages it was published with (in R2 at `forks/{id}.json`, or in `data` without R2), kept up from the store a day apart; it outlives the tiffin it came from |
-| `kept_pages` | `person_id`, `page_id`, `at`, `gen` | a page a person saved (Save, once "Make it mine"), from the Lounge or by a shared link: it stands in their Mine under Received as the page itself, while it is in the Lounge or, saved by a link, while that link lives; `gen`: the link number it was saved by (`pages.link_gen`), NULL when saved from the Lounge |
+| `kept_pages` | `person_id`, `page_id`, `at`, `gen` | a page a person saved (Save, once "Make it mine"), from the Lounge or by a shared link: it stands in their Mine under From others as the page itself, while it is in the Lounge or, saved by a link, while that link lives; `gen`: the link number it was saved by (`pages.link_gen`), NULL when saved from the Lounge |
 | `news_seen` | `person_id`, `at` | the time of the last good news a person has been shown (src/page/goodnews.ts): nothing at or before it is brought again |
 | `follows` | `person_id`, `maker_id`, `at` | a person following a maker (CONTEXT.md Follow), asked by one of the maker's Lounge works: the maker's @name page counts them, and the Lounge brings a followed maker's unread works first for the follower (src/page/maker.ts) |
 | `saved_tiffins` | `person_id`, `track_id`, `at` | a tiffin a person saved from the Lounge: its cover stands in their Mine beside their own tiffins and opens on all its Lounge chapters; it copies nothing |

@@ -8,18 +8,12 @@
 export const homeOf = (w: { /** The person made it. */ own: boolean; /** The Lounge shows it. */ lounge: boolean; /** They keep it in Mine. */ kept: boolean }): 'mine' | 'lounge' =>
   w.own || (w.kept && !w.lounge) ? 'mine' : 'lounge';
 
-/** The tiffin laid out that is none: what others sent. */
-export const RECEIVED = 'received';
-
 /**
- * What Mine shows for the work just left: its `cover`, brought into sight on the shelves, or in the one shelf laid out (`open`)
- * where what that row shows (`shelf`) ends before it; and over that, a tiffin of several has its chapters `laid` out. Null where Mine shows no such work.
+ * What Mine shows for the work just left: its `cover`, brought into sight on the shelves; over that, a tiffin of several has its chapters
+ * `laid` out. One of `others` (Others.tsx) has its own place among them. Null where Mine shows no such work.
  */
-export function laidOn(work: { id: string; tr?: string }, covers: readonly { tr: string; count: number }[], received: readonly string[], rows: readonly (readonly [string, readonly string[]])[], shelf: (row: string) => number): { cover: string; laid?: true; open?: string } | null {
-  const sent = received.includes(work.id), c = sent ? undefined : covers.find((x) => x.tr === work.tr);
-  if (!sent && !c) return null;
-  const cover = c?.tr ?? RECEIVED;
-  if ((c?.count ?? received.length) > 1) return { cover, laid: true };
-  const row = rows.find(([, keys]) => keys.includes(cover));
-  return row && row[1].indexOf(cover) >= shelf(row[0]) ? { cover, open: row[0] } : { cover };
+export function laidOn(work: { id: string; tr?: string }, covers: readonly { tr: string; count: number }[], others: readonly string[]): { cover: string; laid?: true } | null {
+  if (others.includes(work.id)) return { cover: work.id };
+  const c = covers.find((x) => x.tr === work.tr);
+  return c ? { cover: c.tr, ...(c.count > 1 ? { laid: true as const } : {}) } : null;
 }

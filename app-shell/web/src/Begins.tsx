@@ -49,7 +49,7 @@ export function Begins({ lead, lounge, here, at: bench, onMake, onOpen, children
 /** The same on a wide window: the work framed on the bench, what was made from it in a strip under it, and what they played in the shelf. One of the strip pressed again gives the first back. */
 function Wide({ bench, at, set, name, onMake, onOpen, onSet, children }: { bench: BenchAt; at: PageInfo; set: PageInfo[]; name: string; onMake: (p: PageInfo) => void; onOpen: Opens; onSet: (id: string) => void; children?: ReactNode }): JSX.Element {
   const first = set[0]!, spun = set.slice(1), shows = at.cover ? shotFor(at.cover) : at.color;
-  return <section className="mshelf mbench" aria-label="Mine" data-lone={children ? undefined : ''} style={{ '--v': bench.v, '--m': `${bench.m}px`, '--bw': `${bench.w}px`, '--fh': `${bench.h}px` } as CSSProperties}>
+  return <section className="mshelf mbench" aria-label="Mine" data-lone={children ? undefined : ''} style={{ '--v': bench.v, '--m': `${bench.m}px`, '--gap': `${bench.gap}px`, '--bw': `${bench.w}px`, '--fh': `${bench.h}px` } as CSSProperties}>
     <div className="bench">
       <Over of={shows} ms={BENCH.light} className="bench-light" draw={lit} />
       <button className="bench-frame beg-frame" type="button" aria-label={at.title} onClick={() => onOpen(set, at.id)}><Over of={shows} ms={BENCH.swap} className="bench-pic" draw={framed} /></button>

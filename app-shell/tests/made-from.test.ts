@@ -1,5 +1,5 @@
 import { askOf, takeAsk } from '../src/ask/asks.js';
-import type { AgentRecord } from '../src/page/agents.js';
+import type { MadeFrom } from '../src/page/made-from.js';
 import type { LineNode } from '../src/page/line.js';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -52,46 +52,36 @@ async function world() {
   return { raw, env, says, make, change, app, line };
 }
 
-/** What each of a person's agents did, from what is kept. */
-describe('an agent\'s record', () => {
-  const of = async (w: Awaited<ReturnType<typeof world>>, who: Who) => ((await (await feed(new Request(`${ORIGIN}/api/agents`, { headers: { cookie: 'tf_sess=' + who.repeat(8) } }), w.env as never))!.json()) as { agents: AgentRecord[] }).agents;
+/** What others made from a person's works, for their Mine. */
+describe('made from yours', () => {
+  const of = async (w: Awaited<ReturnType<typeof world>>, who: Who) => ((await (await feed(new Request(`${ORIGIN}/api/made-from`, { headers: { cookie: 'tf_sess=' + who.repeat(8) } }), w.env as never))!.json()) as { works: MadeFrom[] }).works;
+  const opened = async (w: Awaited<ReturnType<typeof world>>, title: string): Promise<string> => { const a = await w.make('p1', title); await shareCopy(w.env, 'p1', a); await allowRemix(w.env.DB, 'p1', a, true); return a; };
 
-  it('is the latest work it put up, what that came of and what others made from it', async () => {
-    const w = await world(), a = await w.make('p1', 'Storm');
-    await shareCopy(w.env, 'p1', a); await allowRemix(w.env.DB, 'p1', a, true);
-    const b = await w.make('p2', 'Shore', { made_from: await copyIdOf(a), private: true });
-    await shareCopy(w.env, 'p2', b);
-    expect((await of(w, 'p1')).map((r) => [r.app, r.n, r.work.title, r.branch?.kids.map((k) => k.title)])).toEqual([['Claude', 1, 'Storm', ['Shore']]]);
-    expect((await of(w, 'p2'))[0]!.branch?.from?.title).toBe('Storm');
+  it('is every work of anyone else that came of one of theirs, the latest first, with what it came of', async () => {
+    const w = await world(), a = await opened(w, 'Storm'), c = await opened(w, 'Harbour');
+    for (const [from, title] of [[a, 'Shore'], [c, 'Quay']] as const) await shareCopy(w.env, 'p2', await w.make('p2', title, { made_from: await copyIdOf(from), private: true }));
+    expect((await of(w, 'p1')).map((x) => [x.title, x.of.id, x.of.title])).toEqual([['Quay', c, 'Harbour'], ['Shore', a, 'Storm']]);
+    expect(await of(w, 'p2')).toEqual([]);
   });
 
-  it('offers what another made from it to be brought in, and says so while it is asked', async () => {
-    const w = await world(), a = await w.make('p1', 'Storm');
-    await shareCopy(w.env, 'p1', a); await allowRemix(w.env.DB, 'p1', a, true);
-    const b = await w.make('p2', 'Shore', { made_from: await copyIdOf(a), private: true });
+  it('leaves out what they made from their own, and what only its maker can play', async () => {
+    const w = await world(), a = await opened(w, 'Storm');
+    await shareCopy(w.env, 'p1', await w.make('p1', 'Storm again', { made_from: a }));
+    await w.make('p2', 'Shore', { made_from: await copyIdOf(a), private: true });
+    expect(await of(w, 'p1')).toEqual([]);
+  });
+
+  it('is offered to be brought in, and says so while it is asked and once it is', async () => {
+    const w = await world(), a = await opened(w, 'Storm'), b = await w.make('p2', 'Shore', { made_from: await copyIdOf(a), private: true });
     await shareCopy(w.env, 'p2', b);
-    const [offer] = (await of(w, 'p1'))[0]!.theirs;
-    expect(offer).toMatchObject({ title: 'Shore' });
+    const [offer] = await of(w, 'p1');
     expect(offer!.asked).toBeUndefined();
     expect('ask' in (await askOf(w.env as never, 'p1', a, 'Bring it in', null, null, null, offer!.id))).toBe(true);
-    expect((await of(w, 'p1'))[0]!.theirs[0]!.asked).toBe(true);
+    expect((await of(w, 'p1'))[0]!.asked).toBe(true);
     // Their AI takes it: told it is their own page to change, with the other work put to it.
     const id = (await w.env.DB.prepare('SELECT id FROM asks').first<{ id: string }>())!.id;
     expect(await takeAsk(w.env as never, 'p1', 'Claude', id)).toMatchObject({ own: true, page: a, with: { own: false } });
     await w.env.DB.prepare("UPDATE asks SET state = 'done', made_id = page_id, made_version = 2 WHERE id = ?").bind(id).run();
-    expect((await of(w, 'p1'))[0]!.theirs[0]).toMatchObject({ brought: true });
-    expect((await of(w, 'p2'))[0]!.theirs).toEqual([]);
-  });
-
-  it('has every work it counts to open: the latest and the rest', async () => {
-    const w = await world();
-    await w.make('p1', 'One'); await w.make('p1', 'Two'); await w.make('p1', 'Three');
-    const [r] = await of(w, 'p1');
-    expect([r!.n, r!.rest.length]).toEqual([3, 2]);
-    expect(new Set([r!.work.id, ...r!.rest.map((x) => x.id)]).size).toBe(3);
-  });
-
-  it('is nothing for someone whose agents have made nothing', async () => {
-    expect(await of(await world(), 'p1')).toEqual([]);
+    expect((await of(w, 'p1'))[0]).toMatchObject({ brought: true });
   });
 });

@@ -30,7 +30,7 @@ try {
   await ben.app.locator('.nw-hem', { hasText: 'Ana made one from yours' }).waitFor({ timeout: 12_000 }); await ben.app.locator('.tabs [data-fresh]').waitFor({ timeout: 4000 }); await ben.shot('r1-told');
   check(true, 'he is told whose it is, wherever he is, and Mine carries a mark');
   await ben.app.goto(BASE + '/'); await ben.app.locator('.tabs').getByRole('button', { name: /^Mine/ }).click(); await ben.app.waitForTimeout(900); await ben.shot('r2-mine');
-  const card = ben.app.locator('.mshelves .cover', { has: ben.app.getByText('Received', { exact: true }) }); check(await card.locator('.cover-new').count() === 1, 'in Mine it lies in Received, marked as new');
+  const card = ben.app.locator('section[aria-label="Made from yours"] .oth-one').first(); check(await card.locator('.cover-new').count() === 1, 'in Mine it lies under Made from yours, marked as new');
   await ben.play(harbour); await ben.app.locator('.focus-more[data-news]').waitFor({ timeout: 8000 }); check(await ben.onWork() === 0, 'a dot on the ⋯ tells him, and nothing stands over his work'); await ben.back(); await until(async () => await ben.says() === 'Ana: Snow falls, the waves slow down', 'what she made, said under his own work'); await ben.shot('r3-over-his');
   check((await ben.stage()).id === harbour, 'over his own work it is said, and his work plays on: nothing is swapped');
   await ben.press('Play'); await until(async () => (await ben.stage())?.id === snow, 'hers on his stage'); await ben.shot('r4-hers');

@@ -259,6 +259,13 @@ export async function branchesOf(db: D1Database, place: string, ids: readonly st
   return out;
 }
 
+/** What others made from this person's works and everyone may play, the latest first: `page` is the work itself, `id` what plays. An unchanged copy is none. */
+export async function madeOf(db: D1Database, place: string, person: string, most: number): Promise<(Omit<Twig, 'next'> & { page: string; of: { id: string; title: string } })[]> {
+  const rows = (await db.prepare(`SELECT w.*, o.title AS of_title FROM (${told()} AND q.id IS NOT NULL) w JOIN pages o ON o.id = w.remixed_from
+    WHERE o.made_by = ?3 AND o.deleted_at IS NULL AND w.made_by != ?3 AND COALESCE(w.blank, 0) = 0 ORDER BY w.made_at DESC, w.id LIMIT ?4`).bind('', place, person, most).all<Work & { of_title: string }>()).results;
+  return rows.map((w) => ({ page: w.id, id: w.seen!, title: w.seen_title, color: w.color, ...(w.seen_cover ? { cover: `/play/${w.seen}/assets/${w.seen_cover}` } : {}), maker: w.maker, ...(w.face ? { face: w.face } : {}), of: { id: w.remixed_from!, title: w.of_title } }));
+}
+
 /** What was said for a step, where a step is named by it. */
 const begins = (words: string): string => { const all = [...words.replace(/\s+/g, ' ')]; return all.length > 200 ? all.slice(0, 199).join('') + '…' : all.join(''); };
 /** A work's steps, the first first: every version kept of the asker's own; of anyone else's, the one that plays. */
