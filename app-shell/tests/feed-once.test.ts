@@ -7,7 +7,7 @@ describe('the feeds are asked once', () => {
   it('waits for who is here, answered or failed', () => {
     expect(app).toMatch(/asker\(api\.me, \(m\) => onWho\.current\(m\), \(\) => setAsked\(true\)\)/);
     expect(app).toMatch(/onWho\.current = \(m\) => \{\n    setMe\(.*\); setAsked\(true\);/);
-    expect(app).toMatch(/if \(!landed \|\| !asked\) return;/);
+    expect(app).toMatch(/if \(!landed \|\| !asked \|\| unknown\) return;/);
   });
   it('asks Mine only for someone signed in', () => {
     expect(app).toMatch(/me\?\.person \? \(was\?\.mine \?\? feed\('mine'\)\)\.catch\(\(\) => null\) : Promise\.resolve\(\[\]\)/);

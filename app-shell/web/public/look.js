@@ -8,12 +8,29 @@
 try { var t = localStorage.getItem('tiffin.tone'); if (t) document.documentElement.dataset.tone = t; } catch (e) {}
 /* A link that names a page (/?p=pg_…) opens on that page with no mark before it (owner 12-18, VC Lounge A1): index.html hides #opening. */
 if (/[?&]p=pg_[a-z0-9]{12,32}(?:&|$)/.test(location.search)) document.documentElement.dataset.arrive = 'page';
-/* The work it names is asked for now, not once the app's own code has been read (src/arrive.ts). One opened by a key kept on the device is asked for there. */
+/* What the first screen is made of is asked for now, not once the app's own code has been read: each answer waits for whoever asks for the same address (src/early.ts), a while. */
+function early(u) {
+  var all = window.tiffinAsked = window.tiffinAsked || {}, r = all[u] = fetch(u, { credentials: 'same-origin' });
+  r.catch(function () {}); setTimeout(function () { if (all[u] === r) delete all[u]; }, 15000);
+}
+/* Who is here; and the Lounge, in the tongue this device reads first (src/tongue.ts tongueNow), but for a link that opens on a page of its own. */
+try {
+  if (location.pathname === '/') {
+    early('/api/me');
+    if (/^(\?auth=ok)?$/.test(location.search)) {
+      var hl = localStorage.getItem('tiffin.as-written') !== null ? '' : (navigator.languages || []).map(function (l) {
+        var a = l.toLowerCase().split(/[-_]/), b = a.shift();
+        return b === 'zh' ? (a.some(function (r) { return /^(hant|tw|hk|mo)$/.test(r); }) ? 'zh-Hant' : 'zh-Hans') : /^(ko|en|ja|es|fr|de)$/.test(b) ? b : '';
+      }).filter(Boolean)[0];
+      early('/api/feed?tab=lounge' + (hl ? '&hl=' + hl : ''));
+    }
+  }
+} catch (e) {}
+/* The work a link names (src/arrive.ts). One opened by a key kept on the device is asked for there. */
 try {
   var q = new URLSearchParams(location.search), p = q.get('p') || '', k = q.get('k');
   if (document.documentElement.dataset.arrive === 'page' && (k || !(localStorage.getItem('tiffin.tokeep') || '').includes(p))) {
-    var u = '/api/pages/' + p + (k ? '?k=' + encodeURIComponent(k) : ''); window.tiffinAsked = {}; window.tiffinAsked[u] = fetch(u, { credentials: 'same-origin' });
-    window.tiffinAsked[u].catch(function () {});
+    early('/api/pages/' + p + (k ? '?k=' + encodeURIComponent(k) : ''));
   }
 } catch (e) {}
 /* The colour of the work the Lounge opens on, where the mark stood (src/opened.ts). Not for a link to a page, which has its own front. */

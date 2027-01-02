@@ -1,3 +1,4 @@
+import { soon } from './early.js';
 import { linkedOf } from './reach.js';
 
 /*
@@ -18,9 +19,6 @@ export const namesPage = (id: string | null): id is string => id !== null && PAG
 type Get = (url: string) => Promise<Response>;
 /** Waited for no longer than this: a request left hanging is one with no answer. */
 const PATIENCE = 8_000;
-/** The question public/look.js asked before the app's own code was there, by its address: answered once, to the first who asks the same. */
-const before = globalThis as { tiffinAsked?: Record<string, Promise<Response>> };
-const soon = (url: string): Promise<Response> | undefined => { const r = before.tiffinAsked?.[url]; delete before.tiffinAsked; return r; };
 const asked: Get = (url) => soon(url) ?? fetch(url, { credentials: 'same-origin', signal: AbortSignal.timeout(PATIENCE) } as RequestInit);
 
 /** How long before each asking after the first. */

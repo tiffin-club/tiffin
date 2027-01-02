@@ -1,3 +1,4 @@
+import { soon } from './early.js';
 import { appsNow, appsOf, forgetApps } from './apps.js';
 import type { Build } from './took.js';
 import type { Carried, CarriedLine } from './guest.js';
@@ -50,7 +51,7 @@ export interface Thread { count: number; /** Whether the asker made this page's 
 const AGAIN = 4000;
 /** A read the first screen waits for: asked for once more where no answer has come, and whichever comes first is taken. */
 async function sure(path: string): Promise<Response> {
-  const read = (): Promise<Response> => fetch(path, { credentials: 'same-origin' }), first = read();
+  const read = (): Promise<Response> => fetch(path, { credentials: 'same-origin' }), first = soon(path)?.catch(read) ?? read();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = await Promise.race([first.then(() => false, () => false), new Promise<boolean>((ok) => { timer = setTimeout(ok, AGAIN, true); })]);
   clearTimeout(timer);

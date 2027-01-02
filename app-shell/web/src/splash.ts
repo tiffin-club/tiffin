@@ -19,7 +19,7 @@ export function splash(lift: () => void, ms = SPLASH_MS): { now: () => void; hol
 
 /** How long the mark waits for the first work's picture once the Lounge has answered. */
 export const PICTURE_MS = 1500;
-const image = (src: string): Promise<void> => { const i = new (globalThis as unknown as { Image: new () => { src: string; decode: () => Promise<void> } }).Image(); i.src = src; return i.decode(); };
+const image = (src: string): Promise<void> => { const i = new (globalThis as unknown as { Image: new () => { src: string; fetchPriority: string; decode: () => Promise<void> } }).Image(); i.fetchPriority = 'high'; i.src = src; return i.decode(); };
 /**
  * The first work's picture is in (or it has none, it failed, or PICTURE_MS went by): the mark gives way to it, never to a card of
  * one flat colour (CONTENT_BOUNDARY.md: no empty frame while a page loads).
