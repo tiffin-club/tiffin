@@ -34,7 +34,8 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    first; no rail stands in the grid, and a finger that rests there does no more than a tap (owner 12-25).
 2. **Go to their own.** Only the header's Lounge and Mine turn the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
-   The person's picture, at the right, opens Settings: what can be set, what was hidden and the Trash; no list of works stands there. Escape and back go one step.
+   The person's picture, at the right, opens Settings: what can be set, what was hidden and the Trash; no list of works stands there. Escape and back go one step. An AI that is connected has a small still
+   point under its mark there, a hollow one where it has to be connected again.
    Mine scrolls down (01-02): what changed last, large, and on a wide window lying on a bench that stays while the shelf goes by; then the months or, grouped by their
    agent, the groups, each whole under its name, whose press lays that group out as a grid. Under them *Made from yours* and *From others* are a row each, swept across; its name opens
    all of it as a grid, so nothing needs the sweep. All opens every one, a page at a time; Ask my agent to group copies the line for their agent.

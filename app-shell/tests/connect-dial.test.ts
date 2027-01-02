@@ -19,4 +19,9 @@ describe('the curtain shows the dial of agents', () => {
     for (const s of ['on', 'stale']) expect(css).toMatch(new RegExp(`\\.mcp-icon\\[data-${s}='true'\\]::after \\{[^}]*right: calc\\(50% - var\\(--mark\\)[^}]*top: calc\\(50% - var\\(--mark\\)`));
     expect(css).toMatch(/\.mcp-app > svg \{ width: var\(--mark\); height: var\(--mark\); \}/);
   });
+  it('in Settings says an AI is connected by a small still point under its mark, hollow where it has to be connected again, never by a coloured badge on it', () => {
+    const css = read('styles.css'), on = /^\.set \.mcp-icon:is\(\[data-on='true'\], \[data-stale='true'\]\)::after \{([^}]*)\}/m.exec(css)![1]!, px = (k: string): number => Number(new RegExp(`(?:^|; | )${k}: (?:calc\\(50% [+-] )?(\\d+)px`).exec(on)?.[1]);
+    expect(px('width')).toBeLessThanOrEqual(4); expect(px('top')).toBeGreaterThan(26); expect(on).toMatch(/background: var\(--t2\)/); expect(on).not.toMatch(/--ok|animation/);
+    expect(css).toMatch(/^\.set \.mcp-icon\[data-stale='true'\]::after \{ background: none; box-shadow: 0 0 0 1px var\(--t2\); \}/m);
+  });
 });

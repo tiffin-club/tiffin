@@ -2424,9 +2424,10 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .set .mcp-icon:active, .set .mcp-row[data-armed] .mcp-icon[data-armed] { transform: none; color: #fff; }
 .set .mcp-icon:active .by-ai { transform: scale(.96); }
 .set .mcp-row[data-armed] .mcp-icon[data-armed] .by-ai { transform: scale(1.2); }
-.set .mcp-icon:is([data-on='true'], [data-stale='true'])::after { left: calc(50% + 12px); right: auto; top: calc(50% + 12px); width: 14px; height: 14px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--deep); transition: translate .24s var(--ease); }
-.set .mcp-icon[data-stale='true']::after { background: var(--deep); box-shadow: inset 0 0 0 3px var(--t3), 0 0 0 3px var(--deep); }
-.set .mcp-icon[data-armed]::after { translate: 8px 8px; }
+/* Connected is a small still point under the mark, and a hollow one where it has to be connected again. */
+.set .mcp-icon:is([data-on='true'], [data-stale='true'])::after { left: calc(50% - 2px); right: auto; top: calc(50% + 32px); width: 4px; height: 4px; border-radius: 50%; background: var(--t2); box-shadow: none; transition: translate .24s var(--ease); }
+.set .mcp-icon[data-stale='true']::after { background: none; box-shadow: 0 0 0 1px var(--t2); }
+.set .mcp-icon[data-armed]::after { translate: 0 4px; }
 .set .paste, .set .mcp-at { margin-top: 8px; border-radius: var(--r-l); background: var(--fill); }
 .set .pair { padding: 8px 14px 8px 20px; background: none; font-weight: 500; }
 .set .pair-name small { font-weight: 400; color: var(--t2); }
