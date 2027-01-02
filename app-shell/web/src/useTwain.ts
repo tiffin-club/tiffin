@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { HELD_MS } from './Door.js';
+import { levels } from './Sound.js';
 import { layDepth, laysDown, pinched, sweepOf, turnsTo, type Lie, type Point, type Two } from './gestures.js';
 
 /** The two fingers over the work (gestures.ts). While both are down nothing else hears them, and what the first had begun lets go. */
@@ -56,10 +57,12 @@ export function passTurn(el: Element, id: number, x: number, y: number): void {
 export function usePassTurn(over: string | null): void {
   useEffect(() => {
     if (!over) return;
-    let q: { el: Element; id: number; x: number; y: number; till: number } | null = null, taken = false;
+    let q: { el: Element; id: number; x: number; y: number; till: number; /** Not Sound's own (Sound.tsx `takes`). */ mine?: boolean } | null = null, taken = false;
     const down = (e: PointerEvent): void => { taken = false; const el = e.isPrimary && !e.button && e.pointerType === 'touch' && e.target instanceof Element ? e.target.closest(over) ?? (e.target.matches('.face') ? e.target : null) : null; q = el ? { el: e.target as Element, id: e.pointerId, x: e.clientX, y: e.clientY, till: el.matches('.focus-say') ? e.timeStamp + HELD_MS : Infinity } : null; };
     const move = (e: PointerEvent): void => {
-      if (!q || e.pointerId !== q.id || Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) return;
+      if (!q || e.pointerId !== q.id) return;
+      if (!q.mine) { const l = levels(q.el, e.clientX - q.x, e.clientY - q.y); if (l === null) return; if (l) { q = null; return; } q.mine = true; }
+      if (Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 10) return;
       const p = q; q = null; if (e.timeStamp > p.till) return; taken = true; passTurn(p.el, p.id, p.x, p.y);
     };
     const end = (): void => { q = null; }, click = (e: MouseEvent): void => { if (taken && e.detail) { taken = false; e.stopPropagation(); e.preventDefault(); } };

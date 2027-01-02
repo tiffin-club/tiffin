@@ -18,8 +18,8 @@ class Gain extends Node_ { gain = { value: 1, over: 0, cancelScheduledValues() {
 class Ctx { state = 'running'; currentTime = 0; destination = new End(this); createGain(): Gain { return new Gain(this); } resume(): Promise<void> { return Promise.resolve(); } suspend(): Promise<void> { return Promise.resolve(); } }
 class Offline extends Ctx {}
 
-function frame(name: string | undefined) {
-  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; vol = 1; get volume(): number { return this.vol; } set volume(v: number) { this.vol = v; } get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
+function frame(name: string | undefined, /** An iPhone: what a page sets there is not taken. */ keeps = false) {
+  class Media { real = false; paused = true; src = ''; auto = false; played = { length: 0 }; vol = 1; get volume(): number { return this.vol; } set volume(v: number) { if (!keeps) this.vol = v; } get muted(): boolean { return this.real; } set muted(v: boolean) { this.real = v; } get autoplay(): boolean { return this.auto; } set autoplay(v: boolean) { this.auto = v; } setAttribute(): void {} play(): Promise<void> { this.paused = false; return Promise.resolve(); } pause(): void { this.paused = true; } }
   const N = class extends Node_ {}, posts: { tiffin: string }[] = [], clips: Media[] = [];
   Object.defineProperties(N.prototype, { connect: { value: Node_.prototype.connect, writable: true }, disconnect: { value: Node_.prototype.disconnect, writable: true } });
   let added: ((l: { addedNodes: unknown[] }[]) => void) | null = null;
@@ -131,6 +131,36 @@ describe('while the person speaks over a work in the app', () => {
     const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination); f.sound(true);
     f.w.speechSynthesis.speak({ volume: 1 }); f.sound(true, {}, 'hush'); expect([(o.to[0] as Gain).gain.value, f.speech.join()]).toEqual([1, '']);
     f.sound(true, undefined, 'hush'); f.sound(true, undefined, 'hush'); f.sound(false, undefined, 'hush'); expect(f.speech).toEqual(['pause', 'resume']); expect(f.spoken).toHaveLength(1);
+  });
+});
+
+describe('how loud a work is, in the app', () => {
+  const settled = (): Promise<void> => new Promise((r) => setTimeout(r, 400));
+  const ends = (c: Ctx, o: Node_): number => { let g = 1, n: Node_ = o; while (n.to[0] && n !== c.destination) { n = n.to[0]; if (n instanceof Gain) g *= n.gain.value; } return g; };
+  const at = (f: ReturnType<typeof frame>, v: number, source: unknown = f.w.parent): void => { f.w.dispatchEvent(Object.assign(new Event('message'), { data: { tiffin: 'volume', at: v }, source })); };
+  it('Web Audio and media follow it, over the volume the page set, and its coming and going is over that', async () => {
+    const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c), song = new f.Media(); o.connect(c.destination); song.volume = .8; void song.play();
+    f.sound(true); await settled(); expect([ends(c, o), song.vol]).toEqual([1, .8]);
+    at(f, .25); await settled(); expect(ends(c, o)).toBeCloseTo(.25); expect(song.vol).toBeCloseTo(.2); expect(song.volume).toBe(.8);
+    song.volume = .4; expect(song.vol).toBeCloseTo(.1); expect(song.volume).toBe(.4);
+    f.sound(false); await settled(); expect([ends(c, o), song.real]).toEqual([0, true]);
+    f.sound(true); await settled(); expect(ends(c, o)).toBeCloseTo(.25); expect(song.vol).toBeCloseTo(.1);
+    // One it makes later is as loud; what it speaks too. Only the app may say it.
+    const d = new (f.w.AudioContext as typeof Ctx)(), p = f.node(d); p.connect(d.destination); expect(ends(d, p)).toBeCloseTo(.25);
+    f.w.speechSynthesis.speak({ volume: 1 }); expect(f.spoken.at(-1)!.volume).toBeCloseTo(.25);
+    at(f, 1, {}); await settled(); expect(ends(c, o)).toBeCloseTo(.25);
+  });
+  it('what a page has wired into its own Web Audio is turned down once', async () => {
+    const f = frame('tiffin-app'), c = new (f.w.AudioContext as typeof Ctx)(), song = new f.Media(), o = Object.assign(f.node(c), { mediaElement: song }); void song.play(); f.sound(true); at(f, .25);
+    o.connect(c.destination); await settled(); expect([ends(c, o), song.vol]).toEqual([.25, 1]);
+  });
+  it('a phone that keeps the volume of media for its own buttons is told of, for as long as nothing else sounds', async () => {
+    const f = frame('tiffin-app', true), song = new f.Media(); void song.play(); f.sound(true); at(f, .25); await new Promise((r) => setTimeout(r, 700));
+    expect(f.posts).toContainEqual({ tiffin: 'fixed', on: true }); expect(song.vol).toBe(1);
+    const g = frame('tiffin-app'), tune = new g.Media(); void tune.play(); g.sound(true); at(g, .25); await new Promise((r) => setTimeout(r, 700)); expect(g.posts.some((p) => p.tiffin === 'fixed')).toBe(false);
+  });
+  it('a card in a chat has no such thing: its sound reaches the end as it did', () => {
+    const f = frame('tiffin-loud'), c = new (f.w.AudioContext as typeof Ctx)(), o = f.node(c); o.connect(c.destination); at(f, .25); expect(ends(c, o)).toBe(1); expect(o.to[0]!.to).toEqual([c.destination]);
   });
 });
 
