@@ -29,6 +29,13 @@ export async function codeOf(r2: R2Bucket, page: string): Promise<{ html: string
   const scripts = await Promise.all(objects.filter((o) => isCode(o.key) && (left -= o.size) >= 0).slice(0, MOST).map(async (o) => [o.key.slice(files.length), await (await r2.get(o.key))?.text() ?? ''] as const));
   return { html, scripts: new Map(scripts) };
 }
+/** A page as it was sent, its files by name. */
+export interface Sent { html: string; assets: readonly { name: string; bytes: Uint8Array }[] }
+/** The same of it, as it was sent. */
+export function codeSent({ html, assets }: Sent): Awaited<ReturnType<typeof codeOf>> {
+  let left = HEAVY;
+  return { html, scripts: new Map(assets.filter((a) => isCode(a.name) && (left -= a.bytes.length) >= 0).slice(0, MOST).map((a) => [a.name, new TextDecoder().decode(a.bytes)] as const)) };
+}
 /** What they say they load; `changed`, when they last did; `had`, where they were read already. */
 export const foundOf = (r2: R2Bucket, page: string, changed: number, had?: Awaited<ReturnType<typeof codeOf>>): Promise<OpenSource[]> => once(`${page}/${changed}`, async () => {
   const { html, scripts } = had ?? await codeOf(r2, page);

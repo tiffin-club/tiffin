@@ -107,8 +107,8 @@ export const copyFault = (m: Match): Fault => ({ code: 'COPY', at: 'the html', s
 
 /** Keeps a page's print. The same sample as its latest is not kept twice, so a work keeps the time it first appeared. */
 export async function keepPrint(env: Env, page: string, print: Print, at: number, likeOf: string | null = null): Promise<void> {
-  const db = env.DB, digest = await write(env, page, pack(print.sample));
-  const last = await db.prepare('SELECT digest FROM page_prints WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first<{ digest: string | null }>();
+  const db = env.DB, [digest, last] = await Promise.all([write(env, page, pack(print.sample)),
+    db.prepare('SELECT digest FROM page_prints WHERE page_id = ? ORDER BY id DESC LIMIT 1').bind(page).first<{ digest: string | null }>()]);
   if (last?.digest === digest) return;
   const r = await db.prepare("INSERT INTO page_prints (page_id, at, mod, sample, digest, like_of) VALUES (?, ?, ?, '', ?, ?) RETURNING id").bind(page, at, print.mod, digest, likeOf).first<{ id: number }>();
   const keys = keysOf(print);
