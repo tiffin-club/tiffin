@@ -1496,7 +1496,7 @@ export function App(): JSX.Element {
   useEffect(() => { setCalled(null); }, [focus, reel, framed]);
   const standNow = useRef(standUp); standNow.current = standUp;
   useEffect(() => (lie ? backCloses(() => standNow.current()) : undefined), [lie !== 0]);
-  usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-hand, .beside-play, .beside-back' : '.held:not(.focus-sound), .focus-say, .reel-name, .view button, .view-head, .view-said') : null);
+  usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-hand, .beside-play, .beside-back' : '.held, .focus-say, .reel-name, .view button, .view-head, .view-said') : null);
   const workKey = useRef((_: KeyboardEvent): boolean => false); workKey.current = (e) => {
     if (!clear || focus || e.metaKey || e.ctrlKey || e.altKey || writing(e.target)) return false;
     if (e.key === 'Escape' && lie && !paused) { standUp(); return true; }

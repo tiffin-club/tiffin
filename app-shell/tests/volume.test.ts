@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { levelAt, pulled } from '../web/src/Sound.js';
+import { levelAt, pulled, takes } from '../web/src/Sound.js';
 
 /* Owner 2027-01-02: a press on Sound while a work is played sets how loud it is, and is not only on and off. In a real browser, by what is heard: tests/lounge-sound.e2e.mjs. */
 const read = (f: string): string => readFileSync(new URL(`../web/src/${f}`, import.meta.url), 'utf8');
@@ -33,9 +33,10 @@ describe('one level for every work, kept with the switch', () => {
 });
 
 describe('it is the finger\u2019s own, and nobody else\u2019s', () => {
-  it('neither the sweep that leaves the work nor the turn to the next takes a finger that began on it', () => {
-    expect(read('Pages.tsx')).toMatch(/closest\('\.held:not\(\.focus-sound\), \.focus-say'\)\) return;/);
-    expect(read('App.tsx')).toMatch(/usePassTurn\([^;]*'\.held:not\(\.focus-sound\), \.focus-say/);
+  it('along the glass it is how loud; across it, the sweep that leaves the work or turns to the next, as from any button of the row', () => {
+    expect(takes('right', 3, 3)).toBe(null); expect(takes('right', 9, 4)).toBe(true); expect(takes('left', -9, 4)).toBe(true); expect(takes('right', 2, 34)).toBe(false);
+    expect(takes('up', 2, -9)).toBe(true); expect(takes('up', 12, 3)).toBe(false);
+    expect(read('Pages.tsx')).toMatch(/closest\('\.held, \.focus-say'\)\) return;/); expect(read('Pages.tsx')).toMatch(/levels\(e\.target as Element/); expect(read('useTwain.ts')).toMatch(/levels\(q\.el/);
     expect(read('styles.css')).toMatch(/\.focus-sound \{ touch-action: none; \}/);
   });
   it('closes as the work is taken in the hands, or paused', () => { expect(read('App.tsx')).toMatch(/<Volume className="focus-sound held" way=\{[^}]*\} away=\{Boolean\(\(game && hands\) \|\| paused \|\| more\)\}/); });
