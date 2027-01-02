@@ -73,7 +73,7 @@ describe('the magazine, as the agent that uploads is told it (owner 2026-12-20)'
   it('a chapter is read as well as played: it reports its subject from sources, and may run on (owner 12-22)', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');
     expect(CHAPTER).toMatch(/read as well as played[\s\S]*sources[\s\S]*as many screens as the story needs/);
-    expect((await told()).instructions).toMatch(/IF preview_page is listed -> preview_page BEFORE publish_page.*IF NO_AUDIO_ASSET/);
+    expect((await told()).instructions).toMatch(/IF none and preview_page is listed -> preview_page, at the end.*IF NO_AUDIO_ASSET/);
   });
   it('names no other brand than the players the app plays', async () => {
     const { CHAPTER } = await import('../src/make/magazine.js');

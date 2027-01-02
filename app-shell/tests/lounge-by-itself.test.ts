@@ -19,8 +19,8 @@ const PRIVATE = html('<p>Call me on 010-2345-6789</p>');
 const put = async (w: W, args: Record<string, unknown> = {}) => { const { out } = await w.call('publish_page', { subject: 'Tides', title: 'Tides', html: html(), ...args }); await w.rest(); return { id: out.structuredContent!.page as string, says: out.content.map((c) => c.text).join('\n') }; };
 const state = (w: W, id: string): string | undefined => (w.raw.prepare('SELECT state FROM lounge_auto WHERE page_id = ?').get(id) as { state: string } | undefined)?.state;
 const isIn = (w: W, id: string): boolean => w.page(id).lounge_at !== null;
-const later = (w: W, id: string, ms = WAIT_MS) => w.timed(async () => { vi.setSystemTime(Date.now() + ms); return goNow(w.env, id); }).then((r) => r.out);
-const post = (w: W, id: string, on: boolean) => w.timed(async () => (await w.web(`/api/pages/${id}/lounge`, { method: 'POST', body: JSON.stringify({ on }) })).json()).then((r) => r.out);
+const later = (w: W, id: string, ms = WAIT_MS) => w.timed(async () => { vi.setSystemTime(Date.now() + ms); return goNow(w.env, id); }).then(async (r) => { await w.rest(); return r.out; });
+const post = (w: W, id: string, on: boolean) => w.timed(async () => (await w.web(`/api/pages/${id}/lounge`, { method: 'POST', body: JSON.stringify({ on }) })).json()).then(async (r) => { await w.rest(); return r.out; });
 const mine = (w: W) => w.timed(async () => { const { pagesOf } = await import('../src/page/bundle.js'); return pagesOf(w.db, 'g_1', ''); }).then((r) => r.out);
 
 describe('a new work with nothing of somebody\'s own in it', () => {
@@ -52,16 +52,25 @@ describe('a new work with nothing of somebody\'s own in it', () => {
     const b = await put(w, { title: 'Islands of paint, Friday', html: html(`${words}<p>Guests: Dana Whitlock</p>`), provenance });
     expect([b.says.includes('it may hold somebody\'s name'), state(w, b.id)]).toEqual([true, 'asks']);
   });
-  it('is taken by the clock where its message was lost, and waits for a check that has not passed', async () => {
+  it('is taken by the clock where its message was lost; is played then, once; and where it does not play, waits for a change that does', async () => {
     const w = place(), a = (await put(w, { personal: [] })).id;
-    w.raw.prepare("UPDATE page_checks SET state = 'waiting' WHERE page_id = ?").run(a);
     vi.setSystemTime(Date.now() + WAIT_MS);
-    expect((await w.timed(() => goDue(w.env))).out).toEqual([a]);
-    expect([isIn(w, a), w.row(a)!.lounge]).toEqual([false, 1]);
+    expect([w.n.calls, (await w.timed(() => goDue(w.env))).out, isIn(w, a), w.row(a)!.lounge]).toEqual([0, [a], false, 1]);
+    await w.rest();
+    expect([isIn(w, a), w.looks()]).toEqual([true, 1]);
     const b = (await put(w, { personal: [], title: 'Moon', html: html('Moon') })).id;
-    w.raw.prepare("UPDATE page_checks SET state = 'failed', found = '{\"says\":[\"x\"]}' WHERE page_id = ?").run(b);
-    expect([await later(w, b), isIn(w, b)]).toEqual(['goes', false]);
-    expect([await later(w, b, 25 * 3600_000), isIn(w, b)]).toEqual(['stopped', false]);
+    Object.assign(w.b, { errors: ['x is not defined'] });
+    expect([await later(w, b), isIn(w, b), w.row(b)]).toEqual(['went', false, { state: 'failed', tries: 1, paid: 1, lounge: 1 }]);
+    Object.assign(w.b, { errors: [] });
+    await w.call('update_page', { id: b, html: html('Moon, mended'), personal: [], change_description: 'Mended' }); await w.rest();
+    expect(isIn(w, b)).toBe(true);
+  });
+  it('that is given something of somebody\'s own while it is played does not go', async () => {
+    const w = place(), { id } = await put(w, { personal: [] });
+    await w.timed(async () => { vi.setSystemTime(Date.now() + WAIT_MS); return goNow(w.env, id); });
+    expect(w.row(id)!.lounge).toBe(1);
+    await w.timed(() => updatePage(w.env, 'g_1', id, { html: PRIVATE, change_description: 'x' })); await w.rest();
+    expect([state(w, id), isIn(w, id), w.row(id)]).toEqual(['asks', false, undefined]);
   });
   it('is stopped by one press, in the app, on the card or through the agent, and never goes by itself again', async () => {
     const w = place(), stop: ((id: string) => Promise<unknown>)[] = [
@@ -139,7 +148,7 @@ describe('a work its agent keeps back', () => {
     expect(await say(w, id, { personal: [] })).toContain('Nothing of');
     expect((await w.call('update_page', { id, lounge: true })).out.isError).toBe(true);
     expect([await later(w, id), isIn(w, id)]).toEqual([null, false]);
-    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toMatchObject({ lounge: 'in' });
+    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toMatchObject({ lounge: 'waits' }); await w.rest();
     expect([state(w, id), isIn(w, id)]).toEqual(['sent', true]);
   });
   it('for a picture nobody is credited for goes once its agent says whose it is, and only then', async () => {
@@ -173,7 +182,7 @@ describe('a work that may hold something of somebody\'s own', () => {
     await w.call('update_page', { id, lounge: false });
     expect([state(w, id), (await mine(w))[0]!.asks]).toEqual(['stopped', undefined]);
     const two = (await put(w, { personal: [], title: 'Two', html: html('<p>Call me on 010-2345-1111</p>') })).id;
-    expect((await w.call('update_page', { id: two, lounge: true })).out.content[0]!.text).toContain('is in the Lounge');
+    expect((await w.call('update_page', { id: two, lounge: true })).out.content[0]!.text).toContain('goes to the Lounge once its check passes: tiffin plays it now'); await w.rest();
     expect([state(w, two), isIn(w, two)]).toEqual(['sent', true]);
   });
   it('is held by the agent\'s word alone, and by a word that cannot be read', async () => {
@@ -260,7 +269,8 @@ describe('the card in the chat', () => {
     expect(await open()).toMatchObject({ lounge: 'goes', left: expect.any(Number) as number, spins: true });
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: false }, ''))).out).toEqual({ lounge: 'rest', left: expect.any(Number) as number, spins: true });
     expect((await w.timed(() => pageAction(w.env as never, 'someone', id, { lounge: true }, ''))).out).toBeNull();
-    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toEqual({ lounge: 'in', spins: true });
+    expect((await w.timed(() => pageAction(w.env as never, 'g_1', id, { lounge: true }, ''))).out).toEqual({ lounge: 'waits', spins: true }); await w.rest();
+    expect(await open()).toMatchObject({ lounge: 'in', spins: true });
     // One that was never to go by itself has no such button.
     const other = (await put(w, { title: 'Odd', html: html('Odd'), personal: ['nothing'] })).id;
     expect((await w.timed(() => pageAction(w.env as never, 'g_1', other, { lounge: true }, ''))).out).toBeNull();

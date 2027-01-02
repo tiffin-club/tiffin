@@ -16,6 +16,7 @@ try {
       check((await p.locator('.beg-of').innerText()).includes('Paper house') && await p.locator('.pile-back').count() === 1, at + 'it begins with the work most was made from, that behind it');
       check((await p.locator('section[aria-label="Played"] button').getAttribute('aria-label')) === 'Tide clock' && await p.locator('section[aria-label="Saved"]').count() === 0, at + 'Played is there, and no row with nothing in it');
       check(await p.locator('.mshelves').evaluate((e) => e.scrollWidth <= e.clientWidth), at + 'nothing goes past its side');
+      if (size.width < 700) { await until(async () => (await p.locator('.covers > .ambient > *').count()) > 0, at + 'its light is the ground'); await p.waitForTimeout(1500); await ben.shot('begins'); }
       await few.nth(1).click(); check((await p.locator('.beg-of').innerText()).includes('House in snow') && await few.nth(1).getAttribute('aria-pressed') === 'true', at + 'another of them comes to the front');
       await make.click(); await until(async () => (await ben.stage())?.id === snow, at + 'that work plays'); await p.getByRole('textbox', { name: /^Say what to change in House in snow/ }).waitFor();
       check(true, at + 'and takes what they would change');

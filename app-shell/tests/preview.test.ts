@@ -6,7 +6,6 @@ import { mcp } from '../src/connector/mcp.js';
 import { EXEMPLARS } from '../src/connector/exemplars.js';
 import { copyIdOf } from '../src/page/copy.js';
 import { askOf, previewLoad, previewOf, PREVIEW_MS, WAIT_MS } from '../src/page/preview.js';
-import { wasPreviewed } from '../src/page/previewed.js';
 import { WIDE_ASKS } from '../src/make/stages.js';
 import { APART } from '../src/tongue/apart.js';
 import { d1 } from './d1.js';
@@ -108,7 +107,6 @@ describe('preview_page', () => {
     // The phone look used the call's time: the tablet and the web are not asked for.
     expect(w.sent).toHaveLength(1);
     expect(r.structuredContent).toMatchObject({ error: 'PREVIEW_TIMEOUT', stopped: { stage: 'at0', skipped: ['tablet', 'web'] } });
-    expect(await wasPreviewed(w.db, 'p1', { html: HTML })).toBe(true);
   });
 
   it('a look cut after its first picture keeps what it saw and says where it stopped', async () => {
@@ -133,7 +131,6 @@ describe('preview_page', () => {
     expect(text(r)).toMatch(/Where it stopped: opening the page \(its load event\), before any step of the look\. The browser said: the page did not open in 20 s, waited on no request: the page itself was busy\. 20\.2 s in all\./);
     expect(text(r)).not.toMatch(/Not played:/);
     expect(r.structuredContent).toMatchObject({ error: 'PREVIEW_TIMEOUT', stopped: { stage: 'open', ms: 20_160 } });
-    expect(await wasPreviewed(w.db, 'p1', { html: HTML })).toBe(true);
   });
 
   it('a box that did not answer within the call\'s wait is a timeout that says how long it waited', async () => {

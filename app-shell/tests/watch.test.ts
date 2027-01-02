@@ -46,7 +46,7 @@ describe('watching a clip', () => {
   });
 
   it('plays the clip in C-Side only on a YouTube watch page, and stops at stills: no media is downloaded and no video is made', () => {
-    const server = at('cside/box/server.mjs');
+    const server = at('cside/box/play.mjs');
     expect(server).toMatch(/youtube\\\.com\\\/watch/);
     expect(server).toMatch(/else if \(s\.frames\) \{\s*outputs\.push\(await stills\(/);
     expect(server).not.toMatch(/ffmpeg|MediaRecorder|captureStream|recordVideo/);

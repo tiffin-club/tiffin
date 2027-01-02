@@ -33,6 +33,12 @@ describe('the desk', () => {
     w.raw.exec("UPDATE legal_requests SET state = 'refused', why = 'It <b>shows</b> no one.'"); expect(await (await get(to)).text()).toMatch(/was not removed[\s\S]*It &#60;b&#62;shows/);
     expect((await get('/report/request/lr_' + 'a'.repeat(24))).status).toBe(404);
   });
+  it('says that the page stops before its time where nobody has answered, and that it has once it did', async () => {
+    const to = (await send(FULL)).headers.get('location')!;
+    expect(await (await get(to)).text()).toMatch(/If nobody has shortly before that, the page stops playing until somebody does/);
+    w.raw.exec(`UPDATE pages SET disabled_at = ${NOW} WHERE id = '${PG}'`); const said = await (await get(to)).text();
+    expect(said).toMatch(/The page does not play while it waits/); expect(said).not.toMatch(/If nobody/);
+  });
   it('says what is missing beside it, keeps what was written, and keeps no half request', async () => {
     const r = await send({ kind: 'copyright', url: 'https://example.com/x', says: '"><script>1</script>', email: 'no' }), html = await r.text();
     expect(r.status).toBe(400); for (const n of ['url', 'work', 'name', 'email', 'acting', 'sworn']) expect(html, n).toContain(`id="bad-${n}"`);
@@ -60,5 +66,12 @@ describe('a person is wanted', () => {
     await send(FULL); expect(await ok(NOW)).toBe(true); expect(await ok(NOW + TIME_MS - SOON_MS)).toBe(false); expect(await ok(NOW + 9 * TIME_MS)).toBe(false);
     w.raw.exec("UPDATE legal_requests SET state = 'refused'"); expect(await ok(NOW + TIME_MS)).toBe(true);
     await send({ kind: 'child', url: PG, says: 'A child.' }); expect(await ok(NOW)).toBe(false);
+  });
+  it('for what somebody signed in reports of the same: a day after it, and at once for a child', async () => {
+    const report = (by: string, reason: string, at = NOW, page = PG) => w.raw.prepare('INSERT INTO page_reports (page_id, reporter, reason, note, at) VALUES (?, ?, ?, NULL, ?)').run(page, by, reason, at);
+    report('v:1', 'sexual'); report('v:2', 'child'); report('g_z', 'harm'); report('g_y', 'child', NOW, 'pg_gonegonegone'); expect(await ok(NOW + 9 * TIME_MS)).toBe(true);
+    report('g_b', 'copyright'); expect(await ok(NOW)).toBe(true); expect(await ok(NOW + TIME_MS - SOON_MS)).toBe(false);
+    w.raw.exec(`INSERT INTO page_decisions (page_id, at, decision, reason, by) VALUES ('${PG}', ${NOW + 1}, 'keep', 'kept', 'a')`); expect(await ok(NOW + 9 * TIME_MS)).toBe(true);
+    report('g_c', 'child', NOW + 2); expect(await ok(NOW + 3)).toBe(false);
   });
 });

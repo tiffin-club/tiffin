@@ -19,6 +19,11 @@ export interface Ask { id: string; says?: Say[]; files?: Given[]; /** What the A
   /** Someone else's, shown to this person as the maker of the work it was made from. */ by?: { name: string; picture: string } }
 export interface Beside { name: string; picture: string; app: string; since: number; /** It is their own work, and changes in place; anyone else's comes to a spin-off. */ maker: number }
 /** A change of their own page that they alone see until they keep it, whoever sent it (src/page/confirm.ts): its name, what it says, whose it is, and what it is seen against. */
+/** The change that waits in a work of Mine, as its cover has it: for where the work itself has not been asked. */
+export const heldIn = (covers: readonly { id: string; waits?: { at: number; picture?: string; said?: string } }[], page: string): Kept | null => {
+  const w = covers.find((c) => c.id === page)?.waits;
+  return w ? { change: `${page} ${w.at}`, at: w.at, before: 0, ready: false, ...(w.said ? { said: w.said } : {}), ...(w.picture ? { picture: w.picture } : {}) } : null;
+};
 export interface Kept { change: string; said?: string; app?: string; model?: string; thinking?: string; at?: number; /** Its own front. */ picture?: string; before: number | string; ready: boolean }
 /** tiffin's look at a page, on each kind of screen (src/page/checks.ts lookOn): it plays there, something was found there, or it has not been looked at there. */
 export interface Look { is: 'waiting' | 'passed' | 'failed' | 'stuck'; on: Record<'phone' | 'tablet' | 'web', 'ok' | 'fix' | 'unchecked'> }

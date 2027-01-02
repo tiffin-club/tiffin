@@ -17,8 +17,8 @@ describe('a work and its family', () => {
     expect(familyOf({ more: 0, nodes: [node('a', 1, 1), node('b', 1, 1, 'a@1')] }, 'b')!.from).toEqual({ id: 'a', v: 0 });
   });
   it('stands on a phone where it was drawn', () => {
-    const k = layKin(family(), phone); expect(box(k.root)).toEqual([115, 116, 160, 200]);
-    expect(k.nodes.slice(0, 1).map((n) => [Math.round(n.x), n.y, n.w])).toEqual([[24, 420, 101]]);
+    const k = layKin(family(), phone); expect(box(k.root)).toEqual([124, 116, 142, 178]);
+    expect(k.nodes.slice(0, 1).map((n) => [Math.round(n.x), n.y, n.w])).toEqual([[24, 396, 96]]);
   });
   it('stands there too with nothing made from it, under the work it came from', () => {
     const k = layKin(familyOf({ more: 0, nodes: [node('a', 1, 1), node('b', 1, 1, 'a@1')] }, 'b')!, phone); expect(k.root.w).toBeGreaterThan(160); expect(k.nodes.map((n) => n.org)).toEqual([true]);

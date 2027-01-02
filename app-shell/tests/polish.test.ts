@@ -7,7 +7,6 @@ import { PHONE, VIEWPORTS } from '../src/make/critic.js';
 import { polishOf } from '../src/make/polish.js';
 import { howPeopleRead } from '../src/make/kept.js';
 import { publishPage } from '../src/page/bundle.js';
-import { rememberPreview } from '../src/page/previewed.js';
 import { d1 } from './d1.js';
 import { floorPage, SAID } from './floor.js';
 
@@ -48,8 +47,6 @@ async function world(CSIDE: Fetcher) {
   let n = 0;
   const call = async (args: Record<string, unknown>) => {
     const full = { ...SAID, subject: 'Habits', ...args };
-    // preview_page had played this page first (the same page goes through: src/page/previewed.ts).
-    await rememberPreview(db, 'p1', full);
     return ((await (await mcp(new Request(ORIGIN + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + T, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method: 'tools/call', params: { name: 'publish_page', arguments: full } }) }), env as never)).json()) as { result: { isError?: boolean; content: { type: string; text?: string; data?: string }[] } }).result;
   };
   const pages = (): number => (raw.prepare('SELECT COUNT(*) AS n FROM pages').get() as { n: number }).n;

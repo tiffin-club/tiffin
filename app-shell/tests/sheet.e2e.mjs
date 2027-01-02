@@ -12,6 +12,8 @@ try {
   await p.goto(t.BASE + '/'); const says = p.locator('.work-counts [aria-label=Comments]').first(); await says.waitFor(); await p.waitForTimeout(1500);
   const cdp = await ana.ctx.newCDPSession(p), touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] });
   const drag = async (from, to, steps, gap) => { await touch('touchStart', from); for (let i = 1; i <= steps; i++) { await touch('touchMove', from + ((to - from) * i) / steps); await p.waitForTimeout(gap); } };
+  // A flick says when each of its touches was, 16 ms apart: how fast it is must not hang on how fast the machine sends them.
+  const flick = async (from, to, steps) => { const t0 = Date.now() / 1000; for (let i = 0; i <= steps + 1; i++) await cdp.send('Input.dispatchTouchEvent', { type: i === 0 ? 'touchStart' : i > steps ? 'touchEnd' : 'touchMove', touchPoints: i > steps ? [] : [{ x: 195, y: from + ((to - from) * i) / steps }], timestamp: t0 + i * .016 }); };
   const sheet = p.locator('.comments'), top = () => sheet.evaluate((e) => Math.round(e.getBoundingClientRect().top)), gone = async (m) => { await until(async () => !(await sheet.count()), m, 3000); check(true, m); };
   const open = async () => { await says.click(); await p.locator('.comments .c-row').first().waitFor(); await p.waitForTimeout(900); return top(); };
 
@@ -24,7 +26,9 @@ try {
   await p.locator('.c-list').evaluate((e) => { e.scrollTop = 400; }); await p.waitForTimeout(300); await drag(rest + 200, rest + 320, 8, 30); await touch('touchEnd'); await p.waitForTimeout(700);
   check(Math.abs(await top() - rest) <= 1 && await p.locator('.c-list').evaluate((e) => e.scrollTop) < 400, 'its list scrolls, and it stays');
   await drag(rest + 12, rest + 12 + Math.round(h * .3), 12, 40); await touch('touchEnd'); await gone('past a quarter of its height it closes');
-  await p.waitForTimeout(500); await open(); await drag(rest + 12, rest + 72, 3, 16); await touch('touchEnd'); await gone('a flick closes it');
+  await p.waitForTimeout(500); await open(); await flick(rest + 12, rest + 72, 3); await gone('a flick closes it');
+  // As far and slow, it is no flick.
+  await p.waitForTimeout(500); await open(); await drag(rest + 12, rest + 72, 8, 60); await p.waitForTimeout(200); await touch('touchEnd'); await p.waitForTimeout(900); check(await sheet.count() === 1, 'as far and slow, it stays'); await p.keyboard.press('Escape'); await gone('and goes by Escape');
   // Closed any other way it goes down too, and what is under it answers meanwhile.
   const falls = async (press, m) => {
     await p.evaluate(() => { window.tops = []; const t0 = performance.now(); (function f() { const e = document.querySelector('[data-falls].comments, [data-falls].share'); if (e) window.tops.push(Math.round(e.getBoundingClientRect().top)); if (performance.now() - t0 < 1400) requestAnimationFrame(f); })(); });

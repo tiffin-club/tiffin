@@ -117,6 +117,31 @@ describe('a take-down and its one appeal', () => {
   });
 });
 
+describe('a page stopped while a person has not answered', () => {
+  const stop = (raw: ReturnType<typeof d1>['raw'], id: string, at: number) => {
+    raw.prepare("INSERT INTO audit_log (at, actor, role, action, target, after) VALUES (?, 'clock', 'system', 'clock.hold', ?, '{}')").run(at, id);
+    raw.prepare('UPDATE pages SET disabled_at = ? WHERE id = ?').run(at, id);
+  };
+  it('is told to its maker as waiting, with no rule it broke and nothing to appeal yet', async () => {
+    const { db, raw } = world(), id = 'pg_aaaaaaaaaaaa1';
+    stop(raw, id, 500);
+    expect(await statusOf(db, 'g_own', id)).toEqual({ up: false, waits: true, at: 500 });
+    expect(await appealDecision(db, 'g_own', id, 'why')).toEqual({ error: 'WAITS' });
+  });
+  it('is a take-down once a person has decided, with its one appeal', async () => {
+    const { db, raw } = world(), id = 'pg_aaaaaaaaaaaa1';
+    stop(raw, id, 500); await decide(db, id, 'disable', 'copyright', 'a@x.example', 900);
+    expect(await statusOf(db, 'g_own', id)).toMatchObject({ up: false, reason: 'copyright', appeal: 'none' });
+    expect(await appealDecision(db, 'g_own', id, 'It is mine.')).toEqual({ ok: true });
+  });
+  it('is not spoken of by a take-down that was answered before it', async () => {
+    const { db, raw } = world(), id = 'pg_aaaaaaaaaaaa1';
+    await decide(db, id, 'disable', 'phishing', 'a@x.example', 100); await appealDecision(db, 'g_own', id, 'why', 110); await answerAppeal(db, id, 'restore', 'b@x.example', 2, 120);
+    stop(raw, id, 500);
+    expect(await statusOf(db, 'g_own', id)).toEqual({ up: false, waits: true, at: 500 });
+  });
+});
+
 describe('the Report row in the More menu', () => {
   const more = readFileSync(new URL('../web/src/More.tsx', import.meta.url), 'utf8');
   const report = readFileSync(new URL('../web/src/report.ts', import.meta.url), 'utf8');

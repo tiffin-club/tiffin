@@ -1,4 +1,6 @@
+import { Ambient } from './Light.js';
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useLeaves } from './falls.js';
 import { Agents } from './Agents.js';
 import { tintOf } from './initial.js';
 import { appsNow, YOUNG_MS } from './apps.js';
@@ -23,6 +25,7 @@ import { Trash } from './Trash.js';
 import { Permissions } from './Permissions.js';
 import { Templates } from './Templates.js';
 import { seatName } from './seat.js';
+import { Switch } from './Switch.js';
 import { appsLine } from './appsline.js';
 import { backCloses } from './opener.js';
 
@@ -107,7 +110,9 @@ export function Profile(p: ProfileProps): JSX.Element {
   const main = page === 'main', failed = (): void => p.onSay('That did not go through');
 
   const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
-  return <div className="pf" role="dialog" aria-label={title}>
+  const all = useRef<HTMLDivElement>(null); useLeaves(all, { x: 24 });
+  return <div ref={all} className="pf" role="dialog" aria-label={title}>
+    <Ambient of={p.sample ? { id: 'sample', picture: p.sample, color: '' } : undefined} light={(look === 'system' ? currentLook() : look) === 'light'} />
     <div className="pf-head">
       <button className="tap pf-back" type="button" aria-label="Back" onClick={back}><Back /></button>
       {main && person ? <Account me={person} onChanged={p.onChanged} onSay={p.onSay}><button className="tap pf-yours" type="button" aria-label="Your page" onClick={p.onYours}><Grid /></button></Account> : <h1>{title}</h1>}
@@ -120,11 +125,15 @@ export function Profile(p: ProfileProps): JSX.Element {
             <h2>Your AIs</h2>
             <PasteDial onApp={() => setPage('apps')} />
             <Agents onPlay={p.onPlayed} onLine={p.onLined} />
-            <h2>New works</h2>
+            <Row label="AI apps" value={apps ? appsLine(apps) : ''} chevron onClick={() => setPage('apps')} />
+            <h2>Your works</h2>
             {p.me.onlyMe !== undefined && <Turn label="To the Lounge" was={!p.me.onlyMe} set={(on) => api.onlyMe(!on)} onChanged={p.onChanged} onSay={p.onSay} />}
             {p.me.spins !== undefined && <Turn label="Spin-offs" was={p.me.spins} set={api.spins} onChanged={p.onChanged} onSay={p.onSay} />}
             <SpinAll onSay={p.onSay} />
-            {p.me.changesWait !== undefined && <><h2>Changes to your works</h2><Turn label="Wait for my yes" was={p.me.changesWait} set={api.changesWait} onChanged={p.onChanged} onSay={p.onSay} /></>}
+            {p.me.changesWait !== undefined && <Turn label="Changes wait for my yes" was={p.me.changesWait} set={api.changesWait} onChanged={p.onChanged} onSay={p.onSay} />}
+            {(['favorite', 'like'] as const).map((k) => p.marks[k].length > 0 && <Row key={k} label={TITLE[k]} value={p.marks[k].length} chevron onClick={() => setPage(k)} />)}
+            <Row label="Hidden" chevron onClick={() => setPage('hidden')} />
+            <Row label="Trash" chevron onClick={() => setPage('trash')} />
           </> : (p.me.google || p.me.test) && <div className="pf-group">
             {p.me.google && <Row icon={<GoogleG />} label="Continue with Google" chevron={false} onClick={() => location.assign('/auth/google/start')} />}
             {p.me.test && <Row label="Continue as a test person" chevron={false} onClick={p.onTest} />}
@@ -139,23 +148,17 @@ export function Profile(p: ProfileProps): JSX.Element {
           </div>
           <Glass cover={p.sample} />
           <Buttons />
+          {/* The turn and the tone have their own pages: their names here, what there is to try there. */}
+          <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} chevron onClick={() => setPage('turn')} />
+          {(look === 'dark' || (look === 'system' && currentLook() === 'dark')) && <Row label="Tone" chevron onClick={() => setPage('appearance')} />}
           <h2>Account</h2>
           {person && <>
-            <Row label="AI apps" value={apps ? appsLine(apps) : ''} chevron onClick={() => setPage('apps')} />
             {p.me.agents && <Row label="Hermes" value={p.hermes?.seats.map((s) => seatName(s.name)).join(' · ') ?? ''} chevron onClick={() => setPage('hermes')} />}
             {p.me.agents && <Row label="Plugins" chevron onClick={() => setPage('plugins')} />}
             {p.me.agents && <Row label="Open journal" onClick={() => void api.journal().then((j) => { if (j.page) p.onJournal(j.page); }, failed)} />}
             {p.me.agents && <Row label="Journal tokens" chevron onClick={() => setPage('journal')} />}
-            {(['favorite', 'like'] as const).map((k) => p.marks[k].length > 0 && <Row key={k} label={TITLE[k]} value={p.marks[k].length} onClick={() => setPage(k)} />)}
-            <Row label="Hidden" onClick={() => setPage('hidden')} />
           </>}
           <Row label="Permissions" chevron onClick={() => setPerms(true)} />
-          {person && <Row label="Trash" onClick={() => setPage('trash')} />}
-          {/* The turn and the tone have their own pages: their names here, what there is to try there. */}
-          <Row label={turnWord(p.ko)} value={turnName(p.turning, p.ko)} onClick={() => setPage('turn')} />
-          {(look === 'dark' || (look === 'system' && currentLook() === 'dark')) && <Row label="Tone" onClick={() => setPage('appearance')} />}
-          <Row label="Privacy" href="https://tiffin.club/privacy" />
-          <Row label="Terms" href="https://tiffin.club/terms" />
           {person && <>
             {person.topics.length > 0 && <Row label="Forget what I told" onClick={() => void api.about([]).then(p.onChanged, failed)} />}
             {person.picture && <Row label="Remove photo" onClick={() => void api.removePhoto().then(p.onChanged, failed)} />}
@@ -163,6 +166,8 @@ export function Profile(p: ProfileProps): JSX.Element {
             <Row label="Delete my data" red onClick={() => setConfirm(true)} />
           </>}
         </div>
+        {/* What is read, and nothing to set: apart from what is set, at the foot. */}
+        <p className="set-read"><a className="tap" href="https://tiffin.club/privacy" target="_blank" rel="noopener">Privacy</a><a className="tap" href="https://tiffin.club/terms" target="_blank" rel="noopener">Terms</a></p>
       </div>}
       {page === 'appearance' && <section className="pf-sec settings-tone" aria-label="Tone"><Tones /></section>}
       {page === 'turn' && <section className="pf-sec settings-turn" aria-label={turnWord(p.ko)}>
@@ -205,7 +210,7 @@ function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | n
     void api.spinAll(was ?? undefined).then((x) => setIds(was ? null : x), () => { setIds(was); onSay('That did not go through'); }).finally(() => setBusy(false));
   };
   return <button className="tap pf-row" type="button" role="switch" aria-checked={ids !== null} onClick={turn}>
-    <span className="pf-label">Spin-offs in the Lounge</span><span className="pf-val">{left}</span><span className="pf-switch" aria-hidden="true"><i /></span>
+    <span className="pf-label">Spin-offs in the Lounge</span><span className="pf-val">{left}</span><Switch />
   </button>;
 }
 
@@ -213,7 +218,7 @@ function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | n
 function Turn({ label, was, set, onSay, onChanged }: { label: string; was: boolean; set: (on: boolean) => Promise<unknown>; onSay: (title: string) => void; onChanged: () => void }): JSX.Element {
   const [on, setOn] = useState(was);
   const turn = (): void => { setOn(!on); void set(!on).then(onChanged, () => { setOn(on); onSay('That did not go through'); }); };
-  return <button className="tap pf-row" type="button" role="switch" aria-checked={on} onClick={turn}><span className="pf-label">{label}</span><span className="pf-switch" aria-hidden="true"><i /></span></button>;
+  return <button className="tap pf-row" type="button" role="switch" aria-checked={on} onClick={turn}><span className="pf-label">{label}</span><Switch /></button>;
 }
 
 /** The dial of the AIs, and under it the line to paste into any of them. */
@@ -255,14 +260,12 @@ function Hold({ label, onHeld }: { label: string; onHeld: () => void }): JSX.Ele
     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOn(true); } }} onContextMenu={(e) => e.preventDefault()}><span>{label}</span></button>;
 }
 
-/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron, or an arrow for a page outside. */
-function Row({ icon, label, value, onClick, href, red, chevron = false }: { icon?: ReactNode; label: string; value?: string | number; onClick?: () => void; href?: string; red?: boolean; chevron?: boolean }): JSX.Element {
+/** One row of a group: what it is, what it holds, and (when it leads somewhere) a chevron. */
+function Row({ icon, label, value, onClick, red, chevron = false }: { icon?: ReactNode; label: string; value?: string | number; onClick?: () => void; red?: boolean; chevron?: boolean }): JSX.Element {
   const inner = <>{icon}<span className="pf-label">{label}</span>
     {value !== undefined && value !== '' && <span className="pf-val">{value}</span>}
     {chevron && CHEVRON}</>;
-  return href
-    ? <a className="tap pf-row" href={href} target="_blank" rel="noopener">{inner}</a>
-    : <button className="tap pf-row" type="button" data-red={red || undefined} onClick={onClick}>{inner}</button>;
+  return <button className="tap pf-row" type="button" data-red={red || undefined} onClick={onClick}>{inner}</button>;
 }
 
 /**

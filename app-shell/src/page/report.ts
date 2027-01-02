@@ -60,6 +60,11 @@ export async function childHeld(db: D1Database, page: string): Promise<boolean> 
  * (src/page/legal.ts), that no person has decided yet. Until one has, nobody erases them: not their maker, not the clock.
  */
 export const UNDECIDED_CHILD = `SELECT r.page_id FROM page_reports r WHERE r.reason = 'child' AND ${COUNTED} AND ${OPEN} UNION SELECT q.page_id FROM legal_requests q WHERE q.kind = 'child' AND q.state = 'open'`;
+/**
+ * SQL for one row where a person is wanted for a report, asked before the time ?: of an intimate picture or a copied work, which the law gives a
+ * time for however it is told (src/page/legal.ts), or, at any time, of a child's safety.
+ */
+export const REPORT_WANTS = `SELECT 1 FROM page_reports r JOIN pages p ON p.id = r.page_id WHERE (r.reason = 'child' OR (r.reason IN ('sexual', 'copyright') AND r.at <= ?)) AND ${COUNTED} AND ${OPEN} LIMIT 1`;
 /** The question it asks, of a page named by `page` in SQL. */
 export const REPORTED_CHILD = (page: string): string => `SELECT 1 FROM page_reports r WHERE r.page_id = ${page} AND r.reason = 'child' AND ${COUNTED} AND ${OPEN}`;
 /** What plays in its place: tiffin's own words, nothing of the page. */
@@ -146,12 +151,20 @@ export async function decide(db: D1Database, page: unknown, decision: unknown, r
 type Decision = { page_id: string; at: number; decision: 'keep' | 'disable'; reason: string; by: string; appeal_note: string | null; appeal_at: number | null; appeal_state: 'waiting' | 'restored' | 'upheld' | null };
 const lastOf = (db: D1Database, id: string): Promise<Decision | null> => db.prepare('SELECT page_id, at, decision, reason, by, appeal_note, appeal_at, appeal_state FROM page_decisions WHERE page_id = ? ORDER BY at DESC LIMIT 1').bind(id).first<Decision>();
 
-/** How one of the owner's pages stands, for their agent: up, or taken down with the rule it broke and its appeal. */
-export async function statusOf(db: D1Database, person: string, id: string): Promise<{ error: string } | { up: true } | { up: false; reason: string; rule: string; at: number; appeal: 'none' | 'waiting' | 'restored' | 'upheld' }> {
+/**
+ * Whether a page stopped because nobody had answered in time what was asked or reported about it, and a person has still to say: it
+ * broke no rule that anyone read. The admin's clock stops it, and says so by an audit row of the same moment (`clock.hold`).
+ */
+const waitsForWord = async (db: D1Database, id: string, stopped: number, last: Decision | null): Promise<boolean> => !(last?.decision === 'disable' && last.at >= stopped)
+  && Boolean(await db.prepare("SELECT 1 FROM audit_log WHERE at = ? AND target = ? AND action = 'clock.hold'").bind(stopped, id).first());
+
+/** How one of the owner's pages stands, for their agent: up, stopped while a person has not answered, or taken down with the rule it broke and its appeal. */
+export async function statusOf(db: D1Database, person: string, id: string): Promise<{ error: string } | { up: true } | { up: false; waits: true; at: number } | { up: false; waits?: undefined; reason: string; rule: string; at: number; appeal: 'none' | 'waiting' | 'restored' | 'upheld' }> {
   const row = await db.prepare('SELECT disabled_at FROM pages WHERE id = ? AND made_by = ?').bind(id, person).first<{ disabled_at: number | null }>();
   if (!row) return { error: 'NOT_FOUND' };
   if (row.disabled_at === null) return { up: true };
   const d = await lastOf(db, id);
+  if (await waitsForWord(db, id, row.disabled_at, d)) return { up: false, waits: true, at: row.disabled_at };
   const reason = d?.decision === 'disable' ? d.reason : 'other';
   return { up: false, reason, rule: RULE[reason as Reason] ?? RULE.other, at: row.disabled_at, appeal: d?.appeal_state ?? 'none' };
 }
@@ -163,6 +176,7 @@ export async function appealDecision(db: D1Database, person: string, id: string,
   const s = await statusOf(db, person, id);
   if ('error' in s) return s;
   if (s.up) return { error: 'NOT_TAKEN_DOWN' };
+  if (s.waits) return { error: 'WAITS' };
   const d = await lastOf(db, id);
   if (!d || d.decision !== 'disable') return { error: 'NO_DECISION' };
   if (d.appeal_state) return { error: 'APPEALED' };

@@ -24,6 +24,7 @@ import { stageKeys } from './stageKeys.js';
 import { Pile, type Spread } from './Pile.js';
 import { Named } from './Named.js';
 import { Grown } from './Grown.js';
+import { Ambient } from './Light.js';
 
 /** Play has the bending glass under it. */
 export const pressed = (el: HTMLButtonElement | null): (() => void) | void => (el ? leadGlass(el) : undefined);
@@ -210,11 +211,15 @@ export const Strip = forwardRef<HTMLDivElement, {
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Like" aria-pressed={lead.liked(p)} onClick={() => lead.onLike(p)}><Heart on={lead.liked(p)} size={22} />{(p.likes + (lead.liked(p) ? 1 : 0)) > 0 && <b>{p.likes + (lead.liked(p) ? 1 : 0)}</b>}</button>
           <button className="tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label="Comments" onClick={() => lead.onComments(p)}><Bubble size={22} />{lead.comments(p) > 0 && <b>{lead.comments(p)}</b>}</button>
         </div>}
+        {lead && p.said && <button className="work-said tap" type="button" tabIndex={quiet ? -1 : undefined} aria-label={`${p.said.name}: ${p.said.text}`} onClick={() => lead.onComments(p)}>
+          {p.said.picture ? <img src={p.said.picture} alt="" referrerPolicy="no-referrer" /> : <i aria-hidden="true" style={{ background: tintOf(p.said.name) }}>{p.said.name.slice(0, 1).toUpperCase()}</i>}<span dir="auto"><b>{p.said.name}</b>{p.said.text}</span></button>}
       </div>
       {grown && <div className="grown-from" onClickCapture={(e) => { const at = (e.target as Element).closest('button'); if (at) out.current = boundsOf(at); }}><Grown of={p.title} branch={grown} still={quiet} onPlay={onPlay} onAll={() => onSpread(p)} /></div>}
     </article>;
   };
+  const stood = magazines.find((m) => stages?.get(m.key) === 0) ?? magazines[0], beheld = stood && workOf(stood);
   return <>
+    <Ambient of={beheld && { id: beheld.id, picture: beheld.cover, color: beheld.color }} light={document.documentElement.dataset['look'] === 'light'} />
     <div className="strip" ref={box} data-opening={opening ? '' : undefined} data-lends={lent && reel ? '' : undefined} data-homes={lent && over && !reel ? '' : undefined} inert={over !== null && !lent}>
       {shown.length ? <section className="feed" aria-label="Lounge">{shown.map(work)}</section> : empty}
     </div>

@@ -15,7 +15,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { chromiumHere } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -38,10 +38,7 @@ const server = createServer((q, r) => {
 await new Promise((ok) => server.once('listening', ok));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-let chromium;
-// Playwright where the session has it: the project's own, or one installed globally (NODE_PATH, which import() ignores).
-for (const load of [() => import('playwright'), async () => createRequire(join(process.cwd(), 'x.js'))('playwright'), async () => createRequire(import.meta.url)('playwright')]) { try { ({ chromium } = await load()); break; } catch { /* the next place */ } }
-if (!chromium) { console.error('Playwright is missing: npm i -D playwright && npx playwright install chromium'); process.exit(2); }
+const chromium = await chromiumHere();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const thrown = [], refused = new Set();

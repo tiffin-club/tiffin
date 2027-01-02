@@ -341,11 +341,8 @@ _Avoid_: harness, guide, playbook, recipe
 **Preview**:
 A page played once on a phone in C-Side for the agent that made it, before anything is published (`preview_page`,
 src/page/preview.ts): its frames at the seconds asked, what a real finger did, and whether the Gate would send it back. It
-names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It stands beside the agent's own browser, which comes first, and keeps nothing. Where it is listed, it is
-also the step before an app's `publish_page`: that page must have been played by `preview_page` first, the same person, html,
-data and files within a day (`PREVIEW_FIRST`, src/page/previewed.ts; a box that did not answer, `PREVIEW_DOWN`, or a look
-that ran out of time before a picture, `PREVIEW_TIMEOUT`, which says where the time went, still count);
-a person's own upload and a put_url's `then` are not held to it.
+names the worst problems first, five rows at most (problem / where / exact fix, src/make/director.ts), and sets the page beside an Exemplar. It is for an agent with no browser of its own: one that has a browser plays the page there and runs tiffin's check on it
+(Look). It keeps nothing, and `publish_page` waits for none.
 _Avoid_: draft, dry run
 
 **Loop guard**:
@@ -358,14 +355,24 @@ _Avoid_: retry limit, kill switch
 **Gate**:
 The one check every page passes before it is kept, whoever made it: a person, Hermes, a connected app, or tiffin's own
 maker and keeper. What is safe, what plays and what a finger does are checked the same for everyone, with no list of
-exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). The page is played once on phone
-screens in C-Side, where that is bound, and refused only for what never plays: it reaches a server, throws, shows nothing,
-or wears tiffin's own glass controls. A connected app's new page is also refused, before the look, when it is a long scroll of
-prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts), and when it has not been through
-`preview_page` (`PREVIEW_FIRST`); a Featured account's is held to neither. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
+exceptions (src/make/inspect.ts `heldBy`, `playedBy`); only what is said of the craft differs by account (Featured account). It
+refuses only what is not safe or never plays: a page that reaches a server, throws, shows nothing, or wears tiffin's own glass
+controls. What code can read of that is read as the page is sent, and refuses it then; the rest is the **Look**'s to find. A connected app's new page is also refused, before the look, when it is a long scroll of
+prose alone with no scene and nothing that moves (`AI_SLOP_ESSAY`, src/make/slop.ts); a Featured account's is not held to it. What the static read finds (faces, arrival, calm, a source link, the stage's floor)
 goes back to its maker as advice. Every change to it is written in POLICY_CHANGELOG.md and never applied to what is
 already up.
 _Avoid_: lint, validator, review
+
+**Look**:
+A work played in C-Side on phone, tablet and web screens, once, just before everyone has it (src/page/checks.ts): when the Lounge is
+wanted for it, by itself or by its maker's press, and for a change of a work there once nobody's word is waited for any more. One that
+passes goes in by itself; one that does not stays out, with what was found told to its maker and their agent (`page_status`), until a
+change of it passes. Before that a page is read by code alone (Gate), and is up in its maker's Mine and by its link as it was sent,
+however often it changes: no browser is woken for a version nobody keeps. The same html and files are never played twice. Where a place
+has no queue for its looks, a page is played as it is sent.
+Its maker's own AI finds the same first: the plugin's check (`plugins/tiffin/check`, run by the see-it-play skill) is this look's
+code, playing the page in the maker's own session before it goes up. What it says there decides nothing here.
+_Avoid_: scan, moderation, second gate
 
 **Featured account**:
 An account whose works arrive finished, so what its connected agents upload goes up as it was made (src/page/featured.ts,
@@ -562,12 +569,12 @@ The owner's yes to a change an app of theirs sent to a page others can reach tha
 tiffin's card in a chat for it and now on the two buttons of tiffin itself (web/src/AskLine, AskTalk; it stands beside **Only you**,
 which the change is until then): until it they alone see the change, where they watch; by its link, in the Lounge, in a chat and in a spin-off
 the page is as it was, and so are its title and its picture. A new work goes to the Lounge by itself; a change to one waits for Everyone
-(owner 2026-12-29), until its person turns that off in Settings (**Wait for my yes**). From then on a change lands by itself once its check has
+(owner 2026-12-29), until its person turns that off in Settings (**Wait for my yes**). From then on a change lands by itself, in the Lounge once its Look has
 passed, but for one that brings something of somebody's own the work did not have before (said in `personal`, or read by tiffin;
 src/page/byitself.ts bringsOwn) and one the person asked to see first (`hold` true). It is pressed in tiffin, or on tiffin's card in a chat: that press is taken with what the card is given
 beside the page (src/connector/foot.ts), and no tool offered to an app's model says it for them. **Before** turns to the page as it
 was and back, **Undo** lets the change go, and it can be brought back until another comes. A change made upon one not shown yet
-waits with it. Shown, it takes the page's place under the same link once its check has passed, as one more version. What lands at
+waits with it. Nothing plays it while it waits. Shown, it takes the page's place under the same link as one more version, in the Lounge once its Look has passed. What lands at
 once: a page nobody else can reach, what the person changes themselves, an earlier version brought back, and, with **Wait for my yes** off,
 any change an app sends that brings nothing new of somebody's own. Not the `keep` an upload names for its data, which is how a page is kept up.
 _Avoid_: approve, accept, confirm, merge, publish, draft, Keep (in connector copy: Everyone)

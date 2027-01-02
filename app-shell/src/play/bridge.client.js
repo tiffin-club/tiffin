@@ -724,6 +724,8 @@
       freed = false;
     });
   }
+  // Every Escape pressed here is told, whatever the work does with it: over the whole screen, two lead out.
+  addEventListener("keydown", function(e) { if (e.key === "Escape" && !e.repeat && e.isTrusted) say({ tiffin: "esc" }); }, true);
   // Escape a game keeps for itself (its own pause) still brings the app's marks, ✕ among them: the key is never a dead end (owner 12-23).
   var escaped = false;
   addEventListener("keydown", function(e) {

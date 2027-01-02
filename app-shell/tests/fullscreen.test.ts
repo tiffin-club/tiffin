@@ -18,8 +18,18 @@ describe('a work over the whole screen', () => {
     expect(app).toMatch(/: <button className="focus-turn[^\n]*aria-label="Turn"/);
   });
 
-  it('says how to leave with two keys and no words, and keeps still when asked for less motion', () => {
-    expect(read('../web/src/fullscreen.ts')).toContain("k.textContent = 'esc'");
-    expect(read('../web/src/styles.css')).toContain('@media (prefers-reduced-motion: reduce) { .whole-keys kbd { animation: none !important; } }');
+  it('says to press Escape twice, and keeps still when asked for less motion', () => {
+    expect(read('../web/src/fullscreen.ts')).toContain("once ? 'once more to exit' : '×2 to exit'");
+    expect(read('../web/src/styles.css')).toContain('@media (prefers-reduced-motion: reduce) { .whole-keys { animation: none; } }');
+  });
+
+  it('keeps one Escape with the work: the key is kept for the page, the work tells it, and no menu comes under it', () => {
+    expect(read('../web/src/fullscreen.ts')).toContain("keyboard()?.lock?.(['Escape'])");
+    expect(read('../src/play/bridge.client.js')).toContain('say({ tiffin: "esc" })');
+    expect(read('../web/src/Pages.tsx')).toContain("m.key === 'Escape' && document.fullscreenElement) return;");
+  });
+
+  it('a work takes a wide window from the first', () => {
+    expect(read('../web/src/App.tsx')).toContain('const [flat, setFlat] = useState(true);');
   });
 });

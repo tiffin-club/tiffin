@@ -5,7 +5,7 @@ import { whereSaid } from '../../page/byitself.js';
 import { asMade, isFeatured } from '../../page/featured.js';
 import { remixPage } from '../../page/remix.js';
 import { appealDecision, statusOf } from '../../page/report.js';
-import { checkOf } from '../../page/checks.js';
+import { checkOf, playsOnce } from '../../page/checks.js';
 import { placeOf } from '../../page/place.js';
 import { pressKey } from '../../page/link.js';
 import { FINDS_MOST } from '../../page/edits.js';
@@ -83,7 +83,7 @@ async function stands({ env, who, args }: Call): Promise<unknown> {
   const st = await statusOf(env.DB!, who.person, id);
   if ('error' in st) return text(SAID.NOT_FOUND!, true);
   const seen = st.up ? await checkOf(env.DB!, id) : null;
-  return text(st.up ? `${id} is up.${lookSaid(seen && await isFeatured(env.DB!, who.person) ? asMade(seen) : seen)}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`);
+  return text(st.up ? `${id} is up.${lookSaid(seen && await isFeatured(env.DB!, who.person) ? asMade(seen) : seen, playsOnce(env))}${await loungeSaid(env.DB!, id)}${await spinsSaid(env.DB!, id)}` : st.waits ? `${id} does not play since ${at(st.at)}: something was asked or reported about it, and a person at tiffin has still to answer. Nobody has found that it broke a rule. It is kept as it is, and plays again if the answer is that it may stay. Do not put it up again meanwhile; call page_status later for the answer.` : `${id} was taken down on ${at(st.at)} for ${st.rule} (${st.reason}). ${st.appeal === 'none' ? 'It can be appealed once: call page_status again with appeal, the person\'s own line on why it should come back.' : st.appeal === 'waiting' ? 'The appeal is waiting for a person at tiffin.' : st.appeal === 'restored' ? 'The appeal was granted and the page is back.' : 'The appeal was read and the take-down kept; this is final.'}`);
 }
 
 async function cards({ env, who, app, origin, name, args }: Call): Promise<unknown> {

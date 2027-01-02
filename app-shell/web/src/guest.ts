@@ -48,6 +48,9 @@ export interface Other { id: string; name: string; picture: string; text: string
 /** Whose words stand beside theirs: the two most liked that were said to the work, the newer first where two are alike. */
 export const othersOf = (l: readonly (Other & { at: number; hearted?: boolean; reported?: boolean })[]): Other[] => l.filter((c) => c.text.trim() && !c.reported).sort((a, b) => b.likes - a.likes || b.at - a.at).slice(0, 2).map(({ id, name, picture, text, likes }) => ({ id, name, picture, text, likes }));
 
+/** What other people said of it, as somewhere to begin a change of it: as many as there is room for, and never their own words. */
+export const beginsOf = (l: readonly (Other & { at: number; mine?: boolean; hearted?: boolean; reported?: boolean })[], room: number): Other[] => othersOf(l.filter((c) => !c.mine)).slice(0, Math.max(0, room));
+
 /** The words of others they would say too, by a heart and with no account: kept in this browser, and told to the server once they are signed in. Nobody else's number is moved by it before. */
 const HEARTS = 'tiffin.hearts', HEARTS_MOST = 40;
 export function heartsKept(store: Store): string[] { try { const l = JSON.parse(store.getItem(HEARTS) ?? '[]') as unknown; return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string').slice(-HEARTS_MOST) : []; } catch { return []; } }

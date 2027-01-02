@@ -3,6 +3,7 @@ import { Filter, Found, useSift } from './Filter.js';
 import type { Does, Stand } from './stands.js';
 import { Bench } from './Bench.js';
 import { BIG, benchOf, type BenchAt } from './bench.js';
+import { families } from './hand.js';
 import { Piles, Small } from './Piles.js';
 import { SIDE } from './sidework.js';
 import type { Cover, LineNode, PageInfo, Pile } from './api.js';
@@ -18,6 +19,7 @@ import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
 import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
+import { Ambient } from './Light.js';
 import { usePlaying } from './Preview.js';
 
 /*
@@ -44,7 +46,8 @@ const BEHIND = 3;
 /** A work this near to being whole on the screen, in px, is not scrolled to. */
 const NEAR = 72;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, first, rows, upload }: {
+  /** The work a person with none begins from: its light is the ground then. */ first?: PageInfo | null | undefined;
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -125,9 +128,9 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
       return laidWall(line, deep, wall?.cols ?? 1, wall?.rows ?? 0);
     };
     return lay(lay(wall?.holds ?? 0).put.length);
-  }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
+  }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, kept = useMemo(() => families([...put.map((x) => x.c), ...rest]), [put, rest]), all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
   /** A press on a work of several versions: they come under it, or on a wide screen the work itself, which has them beside it. */
-  const lineOf = (c: Cover, from: DOMRect): void => { if (matchMedia(SIDE).matches) onOpen([pageOfCover(c)], c.id, true); else onLine(pageOfCover(c), from); };
+  const lineOf = (c: Cover, from: DOMRect): void => { if (matchMedia(SIDE).matches) onOpen([pageOfCover(c)], c.id, true); else onLine(pageOfCover(kept.top.get(c.tr) ?? c), from); };
   const begun = (c: Cover): boolean => c.seen > 0 && c.seen < c.count;
   const show = (c: Cover): Card => ({ ...(begun(c) ? going(c) : card(c)), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
   /** The same with what lies behind it beside it: its picture plays, and those behind it and its name open all of it. */
@@ -162,7 +165,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     if (!(covers.length || received.length)) return;
     const to = laidOn(played.current, covers, received.map((p) => p.id), boards.length ? groups.map((g) => [g.key, g.covers.map((c) => c.tr)] as const) : [['all', list.map((c) => c.key)]], (row) => (!boards.length ? holds : row === 'new' ? 1 : 0));
     if (!to) return;
-    const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(to.cover)}"]`);
+    const el = box.current?.querySelector<HTMLElement>(`.mshelves [data-key="${CSS.escape(boards.length || sift.found ? to.cover : kept.in.get(to.cover) ?? to.cover)}"]`);
     const y = floor?.scrollTop ?? 0; el?.scrollIntoView({ block: 'nearest', inline: 'start' }); el?.focus({ preventScroll: true });
     // All but there already, on a phone that lies: the few px would only leave half the header over the edge.
     if (floor && Math.abs(floor.scrollTop - y) < NEAR) floor.scrollTop = y;
@@ -190,12 +193,15 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     ask = loose && <button className="mshelf-ask tap" type="button" onClick={() => void copySoon(Promise.resolve(ASK)).then(setCopied)}><span role="status">{copied === null ? 'Ask my agent to group' : copied ? 'Copied' : 'Not copied'}</span></button>;
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
+  // The light of the work in front, as the Lounge has it of the one that stands there.
+  const ahead = kept.one.find((c) => c !== null) ?? (begins && !covers.length ? first ?? undefined : undefined);
   return <div className="covers" ref={box}>
+    <Ambient of={ahead && { id: ahead.id, picture: ahead.cover || undefined, color: ahead.color }} light={document.documentElement.dataset['look'] === 'light'} />
     {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
       {!sift.found && !bench && all1}{!sift.found && !bench && ask}
       {!covers.length && !given.length ? begins?.(bench ? benchOf(room.w, room.all, !rows) : null) : sift.found ? <Found sift={sift} found={sift.found} old={(c) => <Small c={c} card={show(c)} plays={plays} />} /> : boards.length ? room.w > 0 && <Boards boards={boards} w={room.w - 24} h={room.h} plays={plays} awake={awake && !over} />
-        : bench ? <Bench rows={rows} at={(lone) => benchOf(room.w, room.all, lone)} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
-        : <Piles rows={rows} covers={[...put.map((x) => x.c), ...rest]} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onVersion={onVersion} />}
+        : bench ? <Bench rows={rows} at={(lone) => benchOf(room.w, room.all, lone)} covers={kept.one} received={given[0]} show={show} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onChange={onChange} onVersion={onVersion} onChapter={(c, id) => onOpen(lineOfCover(c) ?? [pageOfCover(c)], id, true)} foot={(all1 || ask) && <div className="bench-foot">{all1}{ask}</div>} />
+        : <Piles rows={rows} covers={kept.one} top={kept.top} received={given[0]} show={show} all={all.length} plays={plays} asks={asks} own={own} stands={stands} onWhere={onWhere} onSwitch={here ? onSwitch : undefined} onPlay={(c) => onCover(c, true)} onMore={onMore} onVersion={onVersion} />}
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
     {!over && here && <Filter sift={sift} away={!awake} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}

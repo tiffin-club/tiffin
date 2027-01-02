@@ -30,7 +30,7 @@ describe('the row and its page', () => {
   const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
   // Owner 12-13: the tiles moving in the middle of the profile were too much; the turn has its own page, as Look & Tone.
   it('is one row in the settings that opens the turn\'s page, with no tiles in it', () => {
-    expect(profile).toMatch(/<Row label=\{turnWord\(p\.ko\)\} value=\{turnName\(p\.turning, p\.ko\)\} onClick=\{\(\) => setPage\('turn'\)\} \/>/);
+    expect(profile).toMatch(/<Row label=\{turnWord\(p\.ko\)\} value=\{turnName\(p\.turning, p\.ko\)\} chevron onClick=\{\(\) => setPage\('turn'\)\} \/>/);
     expect(profile).not.toMatch(/<Turnings /);
     expect(css).not.toMatch(/\.turnings/);
     expect(css).not.toMatch(/animation-iteration-count: infinite;[^}]*\}\s*\.turnings/);

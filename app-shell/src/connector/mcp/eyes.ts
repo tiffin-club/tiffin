@@ -1,4 +1,4 @@
-import { keepSeen, lastSeen, rememberPreview, seenTitleOf } from '../../page/previewed.js';
+import { keepSeen, lastSeen, seenTitleOf } from '../../page/previewed.js';
 import { deltaOf, loopOf, seenOf } from '../../page/delta.js';
 import { faultLines } from '../../make/director.js';
 import { findInLounge } from '../../page/find.js';
@@ -31,15 +31,9 @@ export async function previews({ env, who, origin, get, args }: Call): Promise<u
   up.args = whole.args;
   const v = await previewPage({ ...env, DB: env.DB!, R2: env.R2 }, who.person, up.args, get);
   if ('error' in v) {
-    // A box that did not answer, or a look that ran out of time, says nothing about the page: the agent asked for the
-    // preview, so the page is recorded as previewed and its publish is not refused for a look that could not be had
-    // (src/page/previewed.ts); anything else refused (the page's own faults, a bad ask) is no preview.
-    if (v.error === 'PREVIEW_DOWN' || v.error === 'PREVIEW_TIMEOUT') await rememberPreview(env.DB!, who.person, up.args);
     const lines = [SAID[v.error] ?? v.error, ...(v.stopped ? stoppedLines(v.stopped) : []), ...(v.error === 'PREVIEW_TIMEOUT' ? [TIMEOUT_NEXT] : []), ...faultLines(v.faults ?? [])];
     return { ...(text(lines.join('\n'), true) as object), ...(v.error === 'PREVIEW_TIMEOUT' && v.stopped ? { structuredContent: { error: v.error, stopped: v.stopped } } : {}) };
   }
-  // It has been through preview_page: publish_page of the same page goes through (src/page/previewed.ts).
-  await rememberPreview(env.DB!, who.person, up.args);
   const html0 = String(up.args.html ?? '');
   const titled = /<title[^>]*>([^<]*)/i.exec(html0)?.[1] ?? '';
   // Before and after (2026-12-28, src/page/delta.ts): the same work's last preview is held, and this one is told

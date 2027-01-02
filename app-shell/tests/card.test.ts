@@ -68,7 +68,7 @@ describe('a private page, opened in the chat that made it', () => {
     expect(init.result!.capabilities).toMatchObject({ tools: {}, resources: {} });
     const listed = (await w.call(me, 'resources/list')).result!.resources as { uri: string; mimeType: string }[];
     // The page's two, the Lounge row's two, and the addresses they had before, still read.
-    expect(listed).toHaveLength(71);
+    expect(listed).toHaveLength(73);
     // Each view is one script put together of shared pieces (view.ts): no piece says a name that another has said.
     for (const r of listed) {
       const js = /<script>([\s\S]*)<\/script>/.exec((((await w.call(me, 'resources/read', { uri: r.uri })).result!.contents) as { text: string }[])[0]!.text)![1]!;
@@ -207,12 +207,12 @@ function mountView(html: string) {
   const made = document.createElement.bind(document), wins = new Map<any, unknown>();
   document.createElement = (t: string) => { const n = made(t); if (t === 'iframe') { wins.set(n, { postMessage: (m: unknown) => framePosted.push(m) }); Object.defineProperty(n, 'contentWindow', { get: () => wins.get(n) }); } n.focus = () => undefined; return n; };
   for (const n of document.querySelectorAll('*')) n.focus = () => undefined;
-  Object.defineProperty(root, 'offsetHeight', { get: () => 0 }); Object.defineProperty(document.getElementById('under'), 'offsetHeight', { get: () => 90 });
+  Object.defineProperty(root, 'offsetHeight', { get: () => 0 }); Object.defineProperty(document.getElementById('under'), 'offsetHeight', { get: () => 90 }); const top = document.getElementById('top'); if (top) Object.defineProperty(top, 'offsetHeight', { get: () => (top.hidden ? 0 : 60) });
   const window: any = { parent: { postMessage: (m: Said) => posted.push(m) }, tiffinGlass: () => ({ picture: () => undefined, over: () => undefined, draw: () => undefined }) };
   const script = [...document.querySelectorAll('script')].at(-1).textContent;
   new Function('window', 'document', 'tiffinGlass', 'matchMedia', 'addEventListener', 'innerWidth', 'innerHeight', 'BroadcastChannel', 'setInterval', 'clearInterval', script)(
     window, document, window.tiffinGlass, () => ({ matches: false, addEventListener: () => undefined }), (t: string, fn: any) => { if (t === 'message') listeners.push(fn); }, 390, 500, undefined, (fn: () => void) => { timers.push(fn); return timers.length; }, (n: number) => { delete timers[n - 1]; });
-  const byId: Record<string, any> = Object.fromEntries(['stage', 'enter', 'shut'].map((k) => [k, document.getElementById(k)]));
+  const byId: Record<string, any> = Object.fromEntries(['top', 'go', 'stage', 'enter', 'shut'].map((k) => [k, document.getElementById(k)]));
   const host = (data: unknown, source: unknown = window.parent) => { for (const l of listeners) l({ data, source }); };
   const tick = () => new Promise((r) => setTimeout(r, 0));
   const frame = () => [...byId.stage.querySelectorAll('iframe')].at(-1);
@@ -238,7 +238,7 @@ describe('the card as Claude renders it', () => {
     expect(v.posted[2]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 1 } });
     // 3. The host hands the card publish_page's result; the card asks for the page with the person's own tools/call.
     v.host(published('pg_1')); await v.tick();
-    expect(v.posted[3]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 480 } });
+    expect(v.posted[3]).toMatchObject({ method: 'ui/notifications/size-changed', params: { width: 390, height: 540 } });
     expect(v.posted[4]).toMatchObject({ jsonrpc: '2.0', method: 'tools/call', params: { name: 'open_page', arguments: { page: 'pg_1' } } });
     await v.answers('open_page', OPENED);
     expect(v.frame().srcdoc).toBe('<!doctype html><p>Marble</p>');
@@ -263,6 +263,32 @@ describe('the card as Claude renders it', () => {
     expect(v.posted).toHaveLength(before);
     v.host({ jsonrpc: '2.0', id: 99, method: 'ui/resource-teardown', params: { reason: 'closed' } });
     expect(v.posted).toContainEqual({ jsonrpc: '2.0', id: 99, result: {} });
+  });
+
+  it('has the way to tiffin on its first line, before anything is played and before the work has come', async () => {
+    const v = mountView(await card()), went = () => v.posted.filter((m) => m.method === 'ui/open-link').map((m) => m.params.url);
+    await v.starts({ displayMode: 'inline', availableDisplayModes: ['inline', 'fullscreen'] });
+    expect(v.byId.top.hidden).toBe(true);
+    v.host(published('pg_1')); await v.tick();
+    // Above the work, never over it: an app may fold a long message, and what is a page's own stands at its top.
+    expect([v.byId.top.hidden, v.byId.top.contains(v.byId.go), v.byId.go.hidden, v.byId.go.getAttribute('aria-label')]).toEqual([false, true, false, 'Open in tiffin']);
+    expect(v.byId.top.querySelector('.name').textContent).toBe('Marble Grand Prix');
+    v.byId.go.onclick(); expect(went()).toEqual([`${ORIGIN}/?p=pg_1`]);
+    await v.answers('open_page', OPENED); loaded(v.frame());
+    v.byId.go.onclick(); expect(went()).toEqual([`${ORIGIN}/?p=pg_1`, OPENED.url]);
+    // One press, and no room beside the chat asked for on the way.
+    expect(v.posted.some((m) => m.method === 'ui/request-display-mode')).toBe(false);
+    // In their hands the work has the whole height, and the same button stands on it.
+    v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'fullscreen' } });
+    expect(v.byId.stage.contains(v.byId.go)).toBe(true);
+    v.host({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { displayMode: 'inline' } });
+    expect(v.byId.top.contains(v.byId.go)).toBe(true);
+  });
+
+  it('has no way to a page that did not come', async () => {
+    const v = mountView(await card()); await v.starts({ displayMode: 'inline' });
+    v.host(published('pg_1')); await v.tick(); await v.answers('open_page', null);
+    expect([v.byId.shut.hidden, v.byId.top.hidden]).toEqual([false, true]);
   });
 
   it('gives the page into the person\'s hands, tells the agent what they watch, and brings a change up in the same place', async () => {

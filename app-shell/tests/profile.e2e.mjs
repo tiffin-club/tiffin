@@ -37,8 +37,14 @@ try {
   await p.getByRole('switch', { name: 'Spin-offs', exact: true }).click(); await p.waitForTimeout(500);
   if ((await me()).spins !== false) fail('the switch is not kept');
   if ((await me()).changesWait !== true) fail('a change does not wait at first');
-  await p.getByRole('switch', { name: 'Wait for my yes' }).click(); await p.waitForTimeout(500);
+  await p.getByRole('switch', { name: 'Changes wait for my yes' }).click(); await p.waitForTimeout(500);
   if ((await me()).changesWait !== false) fail('that changes no longer wait is not kept');
+  // A finger takes the glass across: on the way it swells past its groove, let go past the middle it is on, and once; let go short of it, nothing is turned.
+  const wait = p.getByRole('switch', { name: 'Changes wait for my yes' }), groove = wait.locator('.switch'), g = await groove.boundingBox(), y = g.y + g.height / 2;
+  const across = async (to) => { await p.mouse.move(g.x + 16, y); await p.mouse.down(); for (let i = 1; i <= 6; i++) { await p.mouse.move(g.x + 16 + to * i / 6, y); await p.waitForTimeout(30); } await p.waitForTimeout(140); const h = (await groove.locator('i').boundingBox()).height; await shot('across'); await p.mouse.up(); await p.waitForTimeout(500); return h; };
+  const tall = await across(7); if (tall <= g.height) fail(`held, the glass of the switch does not stand out of its groove (${tall} in ${g.height})`);
+  if ((await me()).changesWait !== false) fail('a switch let go short of the middle was turned');
+  await across(20); if ((await me()).changesWait !== true || await wait.getAttribute('aria-checked') !== 'true') fail('a switch taken across is not on');
   const glass = p.getByRole('slider', { name: 'Glass, from clear to solid' }); await glass.focus(); for (let i = 0; i < 30; i++) await p.keyboard.press('ArrowRight');
   await p.getByRole('radio', { name: 'Light' }).click(); await shot('set');
   await open(); const kept = await p.evaluate(() => [document.documentElement.dataset.look, Number(getComputedStyle(document.documentElement).getPropertyValue('--z')).toFixed(2), document.querySelector('[role=switch]').getAttribute('aria-checked')].join());

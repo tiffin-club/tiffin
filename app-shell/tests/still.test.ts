@@ -7,7 +7,7 @@ import { BARE_PLAYER } from '../../cside/box/still.mjs';
  * player draws its chrome over the clip (the progress bar, the buttons, the time): a still with it on is a screenshot of
  * YouTube, so it is hidden before the player is shot.
  */
-const server = readFileSync(new URL('../../cside/box/server.mjs', import.meta.url), 'utf8');
+const server = readFileSync(new URL('../../cside/box/play.mjs', import.meta.url), 'utf8');
 
 describe('a clip\'s still is the clip, not the player', () => {
   it('hides the player\'s chrome and moves the pointer off it before the first still is shot', () => {

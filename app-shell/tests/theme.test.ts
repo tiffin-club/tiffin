@@ -43,11 +43,18 @@ describe('light mode', () => {
     expect(light).toMatch(/--card: #fff/);
   });
 
-  it('gives the switch a white knob that casts a shadow, not an ink one', () => {
-    expect(css).toMatch(/\.switch::after[^}]*background: var\(--knob\)/);
-    expect(css).toMatch(/\.pf-switch i[^}]*background: var\(--knob\)/);
-    expect(light).toMatch(/\.switch::after \{ box-shadow/);
-    expect(css).toMatch(/\.pf-switch i \{[^}]*filter: drop-shadow/);
+  it('has one switch, a groove with a piece of glass in it, and no flat one of its own anywhere', () => {
+    expect(css.match(/^\.switch \{/gm)).toHaveLength(1);
+    expect(css).not.toMatch(/pf-switch|\.switch::after \{ box-shadow/);
+    expect(css).toMatch(/\.switch i \{[^}]*background: var\(--knob-glass\); box-shadow: var\(--knob-edge\)/);
+    // At rest too one sees through it, as far as the person set their glass. The slider's knob is the same piece.
+    expect(css).toMatch(/\.switch, \.pf-slide \{ --knob-glass: rgb\(255 255 255 \/ calc\(\.34 \+ \.6 \* var\(--z, 0\)\)\)/);
+    for (const f of ['Profile', 'Permissions', 'Connections']) expect(readFileSync(new URL(`../web/src/${f}.tsx`, import.meta.url), 'utf8'), f).toMatch(/<Switch \/>/);
+  });
+
+  it('draws every sheet of the same glass, whole where there is no blur', () => {
+    for (const sel of ['.comments', '.may', '.pf-sheet', '.keep-sheet', '.share']) expect(css, sel).toMatch(new RegExp(`^\\${sel} \\{[^}]*background: var\\(--sheet-fill\\)[^}]*backdrop-filter: var\\(--sheet-filter\\)`, 'm'));
+    expect(css).toContain('{ .comments, .may, .pf-sheet, .keep-sheet, .share { background: var(--card); } }');
   });
 
   it('turns the wordmark dark where it sits on a light card', () => {
@@ -63,5 +70,11 @@ describe('light mode', () => {
     }
     // the writing mark (the umbrella, once the dots) wears the bubble's own ink
     expect(css).toMatch(/\.brolly \.rib-out \{[^}]*fill: var\(--say-ink\)/);
+  });
+
+  it('a button in a corner is small to the eye, 40 px of glass, and hears a finger over 48', () => {
+    for (const sel of ['.view-back, .view-more', '.about > .about-back']) expect(css).toContain(`${sel} {${sel.startsWith('.view') ? ' top: var(--head-y);' : ' left: var(--rim); top: var(--head-y);'} width: calc(48px * var(--q)); height: calc(48px * var(--q));`);
+    const drawn = /:is\(\.view-back, \.view-more, \.about > \.about-back, \.pf-head \.pf-back\)::before \{[^}]*inset: ([\d.]+)%;[^}]*background: var\(--lg-fill\)/.exec(css);
+    expect(Math.round(48 * (1 - 2 * Number(drawn?.[1]) / 100))).toBe(40);
   });
 });

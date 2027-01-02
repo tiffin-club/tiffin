@@ -4,6 +4,66 @@ Every change to the gate (what refuses a page) or to how pages are shared is wri
 what it changes. A change holds for what is uploaded after it. It is never applied to a page that is already up: such a
 page is neither taken down nor let through again under the new rule.
 
+## 2026-12-30: a work too heavy for tiffin's browser is played twice, not four times
+
+**Why.** A work is to be played once and properly. One that tiffin's browser gave no answer for was played up to four times over half an
+hour, though the browser was well and the answer was the same: it has no GPU, and the work needs one.
+
+**What changes.** Where the page gets no answer, or one on the phone alone, tiffin opens an empty page. If that opens, the page is tried
+once more, a minute later, and then stands: on its way to the Lounge, or as a change of a work there, a person at tiffin opens it on a
+phone; played on the phone alone, it stands by that. Where the empty page does not open either, the browser is silent, and the page
+keeps its four tries.
+
+**Effect.** For looks from now on. Nothing refuses a page that did not before, and none already up is played again. Held by
+`app-shell/tests/page-checks.test.ts`.
+
+## 2026-12-30: no page waits for a preview
+
+**Why.** Since the entry below a work is played in tiffin's browser once, just before everyone has it, and the plugin carries the
+code of that look, so a maker's own AI runs it in its own session first. A preview owed before every upload played the page once
+more, in the same browser, for a version nobody may keep.
+
+**What changes.** `publish_page` no longer refuses an app's page for not having been through `preview_page` (`PREVIEW_FIRST`,
+2026-12-27). `preview_page` stays, for an agent with no browser of its own, and what it tells is as it was. An agent with a
+browser is told to play the page there and to run tiffin's check on it. The other half of the 2026-12-27 entry stands: a long
+scroll of prose alone is refused (`AI_SLOP_ESSAY`).
+
+**Effect.** For what an agent puts up after this. What is refused as unsafe or as never playing is unchanged, and so is what keeps a
+work out of the Lounge. No page already up is touched. Held by `app-shell/tests/mcp-quality-gate.test.ts` and
+`app-shell/tests/featured-account.test.ts`.
+
+## 2026-12-30: a work is played once, just before everyone has it
+
+**Why.** tiffin's own browser played a page as it was sent, and again at every change, though most versions are replaced before anyone else
+sees them. What everyone is to have is what should be played, whole.
+
+**What changes.** Where works are played by a queue (staging and production):
+- As a page or a change is sent, code alone reads it. A script that does not parse, an import from a host a page may not reach, a fake
+  sign-in, tiffin's own glass controls and all that is not safe are refused then, as before; so is the same html that was played and did not play.
+- The browser plays a work once, on phone, tablet and web screens, when the Lounge is wanted for it: ten minutes after it is up, or by its
+  maker's press. One that passes goes in; one that throws, shows nothing or reaches a server stays out, and its maker's agent reads why in
+  `page_status`. A change that passes puts it in by itself.
+- A change of a work in the Lounge is played before it takes the work's place there: at once, or, where it waits for its maker's yes, once
+  they press Everyone. Until it passes the work plays as it was.
+- A page that does not play is therefore no longer refused as it is sent: it is up in its maker's Mine and by its link, unplayed, and the
+  answer says so.
+
+**Effect.** For what is sent or changed after it. Nothing that is up is played again, taken down or let in under the new rule. What refuses a
+page is as it was. Held by `app-shell/tests/upload-soon.test.ts`, `app-shell/tests/change-apart.test.ts` and `app-shell/tests/confirm.test.ts`.
+
+## 2026-12-30: a page nobody has answered about stops before its 48 hours are over
+
+**Why.** What the law gives 48 hours for (an intimate image shared without consent, a work used without permission) is answered by a
+person. Where none has answered in time, the page should not go on playing.
+
+**What changes.** Twelve hours before the 48 are over, a page a request was sent about (`/report/request`) stops playing, with every copy
+found of it, and so does a page somebody signed in reported for either of the two. It is not a take-down: nothing is erased, no rule is
+said to be broken, and the page plays again if the answer is that it may stay. Its maker's agent reads as much in `page_status`, and the
+request's own page says it too. A report by a visitor still stops nothing, and a child's safety still stops a page at once.
+
+**Effect.** For requests and reports that are open now and for those sent after it. What refuses an upload is as it was. Held by
+`app-shell/tests/legal.test.ts` and `app-shell/tests/page-report.test.ts`.
+
 ## 2026-12-30: on staging, somebody's health is told by what a work keeps, and an empty log is nobody's
 
 **Why.** Health was read in a work's sentences alone. Numbers kept under `sleep`, `heart_rate` or `blood_pressure` were not seen where the

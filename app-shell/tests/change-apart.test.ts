@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchData, revertPage, updatePage } from '../src/page/bundle.js';
-import { checkPage, OWN_MS, PUT_S } from '../src/page/checks.js';
+import { patchData, revertPage, toLounge, updatePage } from '../src/page/bundle.js';
+import { checkPage, checksDue, PUT_S } from '../src/page/checks.js';
 import { fakeClock, html, world, type Box } from './look-world.js';
 
 /*
  * A change is kept apart until its look passes (src/page/next.ts): the page people play stays as it was, its maker alone
- * sees the change, and the next change is made upon it. A work in the Lounge waits for every screen; any other for the phone.
+ * sees the change, and the next change is made upon it. So in the Lounge; a page that is not there changes at once.
  */
 beforeEach(fakeClock);
 afterEach(() => { vi.useRealTimers(); });
@@ -15,9 +15,10 @@ type W = ReturnType<typeof world>;
 const FINE: Box = { phone: 1000, rest: 1000 }, SLOW: Partial<Box> = { phone: 40_000, rest: 1000 };
 /** A page up and passed, `lounge` in the Lounge, on a box that is then `box`. */
 async function up(box: Partial<Box>, lounge = false): Promise<{ w: W; id: string }> {
-  const w = world({ ...FINE }), id = ((await w.put({ data: { n: 1 }, lounge })).out[0] as Out).id;
+  const w = world({ ...FINE }), id = ((await w.put({ data: { n: 1 }, lounge: true })).out[0] as Out).id;
   await w.rest();
   expect(w.row(id)!.state).toBe('passed');
+  if (!lounge) await toLounge(w.db, id, false);
   Object.assign(w.b, box);
   return { w, id };
 }
@@ -28,7 +29,7 @@ const kept = (w: W): string[] => [...w.kept.keys()].filter((k) => k.startsWith('
 describe('a change whose look is not in yet', () => {
   it('plays for its maker alone, and takes the page\'s place once it passes', async () => {
     const { w, id } = await up(SLOW, true), o = await change(w, id, { html: html('Two'), title: 'Second', data: { n: 2 } });
-    expect([o.id, o.title, o.held, o.checking, o.version]).toEqual([id, 'Second', true, 'phone', undefined]);
+    expect([o.id, o.title, o.held, o.checking, o.version]).toEqual([id, 'Second', true, 'now', undefined]);
     expect(w.text(`pages/${id}/index.html`)).toContain('Front');
     expect(await plays(w, id, null)).toContain('<h1>Front</h1>');
     expect(await plays(w, id, 'maker')).toContain('<h1>Two</h1>');
@@ -38,13 +39,14 @@ describe('a change whose look is not in yet', () => {
     expect([w.raw.prepare('SELECT title FROM pages WHERE id = ?').get(id), w.row(id)!.state, kept(w)]).toEqual([{ title: 'Second' }, 'passed', []]);
   });
 
-  it('in the Lounge waits for every screen, and elsewhere for the phone', async () => {
+  it('in the Lounge waits for every screen; elsewhere it is up at once, and is played when the Lounge is wanted', async () => {
     for (const lounge of [true, false]) {
-      const { w, id } = await up({ phone: 1000, rest: 60_000 }, lounge), o = await change(w, id, { html: html('Two') });
-      expect([lounge, o.held, o.checking]).toEqual([lounge, lounge || undefined, 'screens']);
+      const { w, id } = await up({ phone: 1000, rest: 60_000 }, lounge);
+      const calls = w.n.calls, o = await change(w, id, { html: html('Two') });
+      expect([lounge, o.held, o.checking]).toEqual([lounge, lounge || undefined, lounge ? 'now' : 'lounge']);
       expect((await plays(w, id, null)).includes('Two') || !lounge).toBe(!lounge);
       await w.rest();
-      expect(w.text(`pages/${id}/index.html`)).toContain('Two');
+      expect([w.text(`pages/${id}/index.html`).includes('Two'), w.n.calls > calls, w.row(id)?.state]).toEqual([true, lounge, lounge ? 'passed' : undefined]);
     }
   });
 
@@ -65,16 +67,17 @@ describe('a change whose look is not in yet', () => {
     expect(kept(w)).toEqual([]);
   });
 
-  it('that fails in time is refused, as before', async () => {
-    const { w, id } = await up({ phone: 5000, errors: ['x is not defined'] }, true), o = await change(w, id, { html: html('Broken') });
-    expect([o.error, kept(w), w.row(id)!.state]).toEqual(['CHECK_FAILED', [], 'passed']);
+  it('that code alone can refuse is refused, and nothing of it is kept', async () => {
+    const { w, id } = await up({}, true), calls = w.n.calls, o = await change(w, id, { html: html('Broken', 'let a = ;') });
+    expect([o.error, kept(w), w.row(id)!.state, w.n.calls]).toEqual(['CHECK_FAILED', [], 'passed', calls]);
   });
 
-  it('is played by the queue where the Worker did not live to end its look', async () => {
-    const { w, id } = await up({ phone: 100_000 }, true);
+  it('is played by the clock where the queue lost it', async () => {
+    const { w, id } = await up({}, true);
     await change(w, id, { html: html('Two') });
-    w.b.phone = 1000;
-    await vi.advanceTimersByTimeAsync(OWN_MS);
+    w.sent.length = 0;
+    await checksDue(w.env);
+    expect(w.sent).toEqual([{ look: id, delay: 0 }]);
     expect((await w.timed(() => checkPage(w.env, id))).out).toEqual({ state: 'passed' });
     expect(w.text(`pages/${id}/index.html`)).toContain('Two');
   });
@@ -124,10 +127,8 @@ describe('what comes to a page while a change waits', () => {
       const put = async (name: string) => (await w.web(`/api/pages/${id}/assets/${name}`, { method: 'PUT', body: 'let a = 1;' })).json();
       expect(await Promise.all([put('a.js'), put('b.js')])).toMatchObject([{ ok: true, held: true }, { ok: true, held: true }]);
       expect(w.kept.has(`pages/${id}/assets/a.js`)).toBe(false);
+      expect(w.sent.at(-1)).toEqual({ look: id, delay: PUT_S + 1 });
       await w.rest();
-      w.b.phone = 1000;
-      await vi.advanceTimersByTimeAsync(PUT_S * 1000);
-      expect((await w.timed(() => checkPage(w.env, id))).out).toEqual({ state: 'passed' });
       expect([w.kept.has(`pages/${id}/assets/a.js`), w.kept.has(`pages/${id}/assets/b.js`), kept(w)]).toEqual([true, true, []]);
       expect(w.text(`pages/${id}/index.html`)).toContain(waits ? 'Two' : 'Front');
     }

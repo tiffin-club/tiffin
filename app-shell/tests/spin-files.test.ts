@@ -95,7 +95,7 @@ describe('a work made from another', () => {
     const w = await world(), [, c] = await w.boat(), page = { html: BOAT('Ben'), made_from: c }; w.eyes(true);
     const look = await w.ai('Ben', 'preview_page', page); expect(look.isError, text(look)).toBeFalsy();
     expect(w.sent[0]!.files.map((f) => f.name).sort()).toEqual(['sound/oar.png', 'sun.png']);
-    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', ...page }))).not.toContain('it has not been through preview_page');
+    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', ...page }))).toMatch(/id: pg_/);
   });
   it('is not previewed as made from what its maker keeps closed', async () => {
     const w = await world(), [a, c] = await w.boat(); await allowRemix(w.env.DB, 'Ana', a, false); w.eyes(true);
@@ -133,8 +133,7 @@ describe('a work made from another by what changes in it', () => {
     const w = await world(), [, c] = await w.boat(); w.eyes(true);
     const page = { made_from: c, edits: EDIT }, look = await w.ai('Ben', 'preview_page', page); expect(look.isError, text(look)).toBeFalsy();
     expect(w.sent[0]!.page).toContain('<p>Ben</p>'); expect(w.sent[0]!.files.map((f) => f.name).sort()).toEqual(['sound/oar.png', 'sun.png']);
-    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', ...page }))).not.toContain('it has not been through preview_page');
-    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', made_from: c, edits: [{ find: '<p>Ana</p>', put: '<p>Bo</p>' }] }))).toContain('it has not been through preview_page');
+    expect(text(await w.ai('Ben', 'publish_page', { subject: 'Boats', title: 'Mine', ...page }))).toMatch(/id: pg_/);
   });
   it.each([
     ['with no word of what it is made from', { made_from: undefined }, /made_from/],

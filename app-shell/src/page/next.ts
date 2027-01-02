@@ -7,26 +7,26 @@ import type { Gates } from '../make/verdict.js';
  * page. Which change a page has is `page_checks.next`, and one page has one: a later change is made upon it and takes its
  * place. The name is random, so a file of it is found only by whom it was given to.
  *
- * One that waits for its owner's word too (`page_checks.yours`, src/page/confirm.ts) is not let go of when another is made
- * upon it: the later one names those under it (`upon`, the nearest first), so it can be undone to them. `look.json` holds
- * what its look came to, for the moment its owner keeps it.
+ * One that waits for its owner's word (`page_checks.yours`, src/page/confirm.ts) rests: it is not played until they keep it. It is not
+ * let go of when another is made upon it: the later one names those under it (`upon`, the nearest first), so it can be undone
+ * to them. `look.json` holds what is known of it before that, where the same html and files were played already.
  */
 const under = (page: string, name = ''): string => `next/${page}/${name ? name + '/' : ''}`;
 export const nextName = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 20);
 /** A file of a change, as its base names it: /play/<page>/…~n<name>/<path>. */
 export const NEXT_PATH = /^~n([a-f0-9]{20})\/(.+)$/;
 
-export interface Next { name: string; state: string; /** It waits for its owner's word. */ yours: boolean }
+export interface Next { name: string; /** How its look stands; `none` while it waits for its owner's word. */ state: string; /** It waits for its owner's word. */ yours: boolean }
 /** The change a page waits for, or that did not pass and is still its maker's to fix; null where there is none. */
 export async function nextOf(db: D1Database, page: string): Promise<Next | null> {
-  const r = await db.prepare('SELECT next, state, yours FROM page_checks WHERE page_id = ? AND next IS NOT NULL').bind(page).first<{ next: string; state: string; yours: number }>();
+  const r = await db.prepare("SELECT next, CASE WHEN yours = 1 THEN 'none' ELSE state END AS state, yours FROM page_checks WHERE page_id = ? AND next IS NOT NULL").bind(page).first<{ next: string; state: string; yours: number }>();
   return r ? { name: r.next, state: r.state, yours: r.yours === 1 } : null;
 }
 
 /** A row of page_checks, `c`, whose change stands and waits for its owner's word. */
-export const WAITS_FOR_WORD = "c.next IS NOT NULL AND c.yours = 1 AND c.state != 'failed'";
+export const WAITS_FOR_WORD = 'c.next IS NOT NULL AND c.yours = 1';
 
-/** What the look of a change came to. There is none before the phone has played it; `passed` once every screen has, or where none is to. */
+/** What is known of a change: `looked` where it was played, `passed` once every screen has, or where none is to. */
 export interface Look { looked: boolean; passed: boolean; gates: Gates | null; card?: string }
 export const keepLook = (r2: R2Bucket, page: string, name: string, look: Look): Promise<unknown> => r2.put(under(page, name) + 'look.json', JSON.stringify(look), { httpMetadata: { contentType: 'application/json' } });
 export const dropLook = (r2: R2Bucket, page: string, name: string): Promise<void> => r2.delete(under(page, name) + 'look.json');
@@ -36,7 +36,7 @@ export async function lookOf(r2: R2Bucket, page: string, name: string): Promise<
 }
 /** The changes under a change, the nearest first. */
 export const uponOf = async (r2: R2Bucket, page: string, name: string): Promise<string[]> => (await changeOf<{ upon?: string[] }>(r2, page, name))?.upon ?? [];
-/** Whether what is known of its look is enough for it to take the page's place: in the Lounge every screen's, elsewhere the phone's. */
+/** Whether what is known of a change is enough for it to take the page's place: in the Lounge every screen has played it, elsewhere none has to. */
 export const enough = (look: Look | null, lounge: boolean): look is Look => look !== null && (look.passed || !lounge);
 /** The change its maker is shown: the page's, or where that did not pass, the one it was made upon. */
 export async function shownOf(r2: R2Bucket, page: string, n: Pick<Next, 'name' | 'state'> | null, lounge: boolean): Promise<string | null> {

@@ -12,9 +12,16 @@ try {
     await app.route(/\/api\/hear(\/done|\/log)?$/, (r) => r.fulfill({ json: r.request().method() === 'POST' && r.request().url().endsWith('/api/hear') ? { id: 'h1', seconds: 60, url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?t=1' } : { ok: true } }));
     await app.routeWebSocket(/api\.elevenlabs\.io/, (ws) => { scribe.open = ws; ws.onMessage((m) => { const x = JSON.parse(m); if (x.message_type === 'input_audio_chunk') scribe.sound++; if (x.commit && scribe.last) ws.send(JSON.stringify({ message_type: 'committed_transcript', text: scribe.last })); }); ws.onClose(() => { if (scribe.open === ws) scribe.open = null; }); });
     connect(p); sql(`INSERT INTO app_tokens (hash, kind, person_id, app_id, expires_at) SELECT '${p.name}-2', 'refresh', id, 'c_2', ${Date.now() + 9e7} FROM people WHERE email = '${p.email}'`);
-    const boats = await put(p, 'Paper boats', work('Paper boats', '#1F4B5A', '#fff')), asks = async () => (await p.j(`/api/pages/${boats}/asks`)).mine;
+    const boats = await put(p, 'Paper boats', work('Paper boats', p === ana ? '#1F4B5A' : '#1F4B5C', '#fff')), asks = async () => (await p.j(`/api/pages/${boats}/asks`)).mine;
     const open = async () => { if (!(await app.locator('.focus-say').isVisible())) await p.back(); await app.locator('.focus-say').click(); await app.locator('.tk').waitFor(); };
     await p.play(boats); await open();
+
+    // ---- Somewhere to begin: what somebody else said of it, in the field to be changed, and not sent.
+    check(!(await app.locator('.tk-from').count()), 'nobody has said anything of it, and nothing is made up');
+    sql(`UPDATE pages SET lounge_at = ${Date.now()}, link_gen = 1 WHERE id = '${boats}'`);
+    await (p === ana ? ben : ana).j('/api/comment', 'POST', { page: boats, text: 'A third boat' }); await app.keyboard.press('Escape'); await app.locator('.tk').waitFor({ state: 'detached' }); await open();
+    if (app.viewportSize().width < 700) { const row = await box('.tk-chips'); check(row.x === 0 && row.width === app.viewportSize().width, 'on a phone they run on to the edges of the screen'); }
+    await app.locator('.tk-from').click(); check(await field.inputValue() === 'A third boat' && !(await asks()).length, 'their words are in the field, and wait there'); await field.fill(''); sql(`UPDATE pages SET lounge_at = NULL WHERE id = '${boats}'`);
 
     // ---- Written: the keys at once, a draft kept, Send at the end.
     check(await field.evaluate((e) => e === document.activeElement), 'one press and the field has the keys');

@@ -104,7 +104,6 @@ export const SAID: Record<string, string> = {
   BAD_BRAND_KIT: 'brand_kit is not valid (find_capabilities kind brand): the page was not played.',
   BAD_PREVIEW: `at is 1 to ${AT_MOST} seconds; touch is up to ${TOUCHES_MOST} paths, each 1 to 24 [x, y] points inside ${SHOT.width} by ${SHOT.height}.`,
   PAID_UNSAID: 'The page was not kept: each work of this account says who paid for it. Ask the person, and send the same page again with provenance: sponsor (who paid for it, or gave what it shows) or unpaid true (nobody did). Never your own guess.',
-  PREVIEW_FIRST: 'The page was not kept: it has not been through preview_page. Call preview_page with this same page (the same html, edits or upload_id, its made_from, assets and data), fix what its worst-first rows say, then call publish_page again.',
   PREVIEW_REFUSED: 'Not played: publish_page would send this page back as it is. Fix these first:',
   PREVIEW_TOO_BIG: 'The html and its files are too large for tiffin\'s browser to play at once. ' + COMPRESS + ', or play it in a browser of your own (Playwright).',
   PREVIEW_DOWN: 'The page was not seen: tiffin\'s browser did not answer in time. This says nothing about the page. Play it in a browser of your own (Playwright) where you have one, or call this again with fewer seconds.',
@@ -128,6 +127,7 @@ export const APPEAL_SAID: Record<string, string> = {
   BAD_APPEAL: 'Give the person\'s one line on why the page should come back.',
   NOT_FOUND: 'There is no such page of this person\'s.',
   NOT_TAKEN_DOWN: 'The page is up; there is nothing to appeal.',
+  WAITS: 'Nobody has decided about this page yet, so there is nothing to appeal: it plays again if the answer is that it may stay.',
   NO_DECISION: 'The page was not taken down by a review, so there is no decision to appeal.',
   APPEALED: 'This take-down was appealed already; each decision is appealed once.',
 };

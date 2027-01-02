@@ -53,7 +53,7 @@ const DEVICE_LEFT_MS = 9_000;
 export const AT_MOST = 6, TOUCHES_MOST = 4, PLAY_MOST = 20;
 
 type Path = [number, number][];
-/** What the box measured of a page after a load's time ran out (cside/box/server.mjs afterCut): whether its main thread answered, one frame's length then (ms), and its canvases' pixel sizes. */
+/** What the box measured of a page after a load's time ran out (cside/box/play.mjs afterCut): whether its main thread answered, one frame's length then (ms), and its canvases' pixel sizes. */
 export interface AfterCut { answered: boolean; frameMs?: number; canvas?: number[][]; capMs?: number }
 /** Where a look stopped when its time ran out, and what the box had measured by then. */
 export interface Stopped {

@@ -37,6 +37,20 @@ describe('comments on a Lounge page', () => {
     expect(list.items[0]!.replies.map((r) => r.text)).toEqual(['Agreed']);
   });
 
+  it('a reply says whom it answers where that is another reply, and only one under the same comment', async () => {
+    const { db, raw } = d1(), sid = await signedIn(db);
+    raw.prepare("UPDATE people SET name = 'Ada Lovelace'").run();
+    for (const text of ['One', 'Two']) await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text });
+    const [one, two] = (await read(db, 'weather', null)).items.sort((a, b) => a.text.localeCompare(b.text)), replies = async () => (await read(db, 'weather', null)).items.find((c) => c.id === one!.id)!.replies as unknown as { id: string; text: string; to?: string }[];
+    await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'To one', replyTo: one!.id });
+    const first = (await replies())[0]!; expect(first.to).toBeUndefined();
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'To it', replyTo: one!.id, to: first.id }))!.status).toBe(200);
+    expect((await replies()).find((r) => r.text === 'To it')!.to).toBe('Ada');
+    expect((await ask(db, 'POST', '/api/comment', sid, { page: 'weather', text: 'x', replyTo: two!.id, to: first.id }))!.status).toBe(404);
+    await comments(new Request(`${ORIGIN}/api/comment?id=${first.id}`, { method: 'DELETE', headers: { 'x-tiffin': '1', cookie: sid } }), { DB: db });
+    expect((await replies())[0]!.to).toBeUndefined();
+  });
+
   it('shows a first name only, never the email', async () => {
     const { db, raw } = d1(), sid = await signedIn(db);
     raw.prepare("UPDATE people SET name = 'Ada Lovelace'").run();

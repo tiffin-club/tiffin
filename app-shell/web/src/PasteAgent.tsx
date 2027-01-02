@@ -5,7 +5,7 @@ import { McpLogo } from './Connect.js';
 import { mayOf } from './Connections.js';
 import { cloth, clothLit, type Hung } from './cloth.js';
 import { LIFT } from './cloth-shape.js';
-import { GOES, type Goes } from './agents.js';
+import { dyeOf, GOES, type Goes } from './agents.js';
 import { Ai } from './Beside.js';
 import { copySoon } from './copy-soon.js';
 import { Face } from './Faces.js';
@@ -156,6 +156,8 @@ export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, 
     step(t0);
   }, [to]);
   useEffect(() => (to ? backCloses(() => turn(null)) : undefined), [to]);
+  // With the place the cloth takes the AI's hue, as it moves anyway: nothing is drawn beside the line on its way. Then the hue of whoever came in.
+  const hue = dyeOf(came || to?.name); useEffect(() => { c.dye(hue, 300); }, [hue]);
   /** The AI, in a new tab. A browser that keeps it shut leaves them at the place, whose own button opens it. */
   const opens = (g: Goes): void => { later.current.forEach(clearTimeout); later.current = []; const w = window.open(g.to, '_blank'); went.current = Boolean(w); if (w) try { w.opener = null; } catch { /* already its own */ } };
   /** A face is pressed: the line is copied within the press, goes into the face, the place it is pasted in stands there, and the AI opens. */
@@ -216,8 +218,8 @@ export function OnCloth({ line, copied, waits, of, first, onHand, onTo, onFile, 
         <div className="cl-acts"><button className="cl-goes" type="button" disabled={old} onClick={() => goes(to)}>{`Open ${to.name}`}</button>
           {late && put && <button className="cl-add" type="button" onClick={() => file.current?.click()}>Add the file</button>}{ring}</div>
         <input ref={file} type="file" hidden accept={of ? '.html,.htm,text/html' : ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && put) { put(f); up(); } }} /></div>
-      : <div className="cl-body" key="choice"><h2>Open and paste</h2>
-      <div className="cl-six">{GOES.map((g, i) => <button key={g.id} className="cl-ai" type="button" data-goes={g.id} data-large={i < 2 || undefined} data-at={gives === g || undefined} style={{ '--i': i } as CSSProperties} onClick={() => send(g)}>
+      : <div className="cl-body" key="choice"><h2>Paste to any agent</h2>
+      <div className="cl-six">{GOES.map((g, i) => <button key={g.id} className="cl-ai" type="button" data-goes={g.id} data-at={gives === g || undefined} style={{ '--i': i } as CSSProperties} onClick={() => send(g)}>
         <span><Ai app={g.wears} />{g.types && <u>{TYPES}</u>}</span><b>{g.name}</b></button>)}</div>
       <div className="cl-slip" ref={slip}>
         <div className="cl-fold" ref={fold} aria-hidden={!open}><p className="cl-line">{say.map(([t, b], i) => (b ? <b key={i}>{t}</b> : t))}{name && <span>{`\n${name}: ${code}`}</span>}</p></div>
