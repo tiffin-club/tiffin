@@ -43,6 +43,10 @@ export function weighs(card: object, up: boolean): void { if (heavy.has(card) ==
 export const onWeighed = (f: () => void): (() => void) => { weighed.add(f); return () => { weighed.delete(f); }; };
 /** One more heavy page may come up beside the screen: two are never passed, as a turn from one to another holds. */
 export const roomNow = (): boolean => heavy.size < 2;
+const wanting = new Set<object>();
+/** The very next one is heavy and finds no room, though the work on the screen stands: the heavy one behind it gives its place. */
+export function wants(card: object, on: boolean): void { if (wanting.has(card) === on) return; if (on) wanting.add(card); else wanting.delete(card); for (const f of weighed) f(); }
+export const wantedNow = (): boolean => wanting.size > 0;
 
 /** A page has loaded and still does not say it stands: after this long it holds nothing back any more. */
 export const GIVES_WAY_MS = 4000;

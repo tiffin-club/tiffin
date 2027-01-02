@@ -1,5 +1,6 @@
 // The Lounge on a thin line: how soon the work on screen stands, with light works beside it and with one of 30 MB.
 //   node tests/lounge-heavy.e2e.mjs [dist] [--report]
+// And how soon the third of three heavy ones in a row stands, turned to after a stay on the second.
 // The built app and its pages come over real HTTP from this test, all through one line of LINE bytes a second, so what loads
 // beside the work on screen takes from it. Each work holds back its loader until its own file is in.
 import { createRequire } from 'node:module';
@@ -15,8 +16,8 @@ const LINE = 2_000_000, OWN = 2_000_000, HEAVY = 30_000_000, IDS = [0, 1, 2, 3, 
 const TYPES = { js: 'text/javascript', css: 'text/css', html: 'text/html', svg: 'image/svg+xml', json: 'application/json', webmanifest: 'application/json', woff2: 'font/woff2', png: 'image/png' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** One run: the works' weights, in order. How long the first, and the next one turned to at once, took to stand. */
-async function run(weights) {
+/** One run: the works' weights, in order. How long the first, and the next one turned to at once, took to stand; or, `each`, one after another with a stay on the second. */
+async function run(weights, each = false) {
   const lines = new Set(), asked = [];
   // The line: every 20 ms its bytes are shared by whoever is waiting for some.
   const tick = setInterval(() => { const each = Math.floor(LINE / 50 / Math.max(1, lines.size)); for (const l of lines) { const n = Math.min(each, l.left); if (!l.res.write(Buffer.alloc(n))) { /* the socket holds it */ } l.left -= n; if (!l.left) { lines.delete(l); l.res.end(); } } }, 20);
@@ -45,6 +46,12 @@ async function run(weights) {
     const order = [];
     const stands = async () => { const t = Date.now(); await page.waitForSelector(ON + ' .card-live[data-drawn]', { state: 'attached', timeout: 45_000 }); order.push(IDS.indexOf(await which())); return Date.now() - t; };
     const first = await stands();
+    if (each) {
+      const to = (n) => page.evaluate((n) => document.querySelectorAll('.slot')[n].scrollIntoView({ block: 'center' }), n), at = (n) => page.waitForFunction(([q, id]) => document.querySelector(q + ' .card')?.dataset.page === id, [ON, IDS[n]]);
+      await to(1); await at(1); await stands(); await sleep(12_000);
+      const ahead = asked.includes(2), up = await page.evaluate(() => document.querySelectorAll('.slot > .card-live').length); await to(2); await at(2);
+      return { ahead, up, third: await stands(), order, asked };
+    }
     // On at once to the next row: the work reached must have the line to itself again, though a heavy one is beside it and another next.
     await page.evaluate(() => document.querySelectorAll('.slot')[2].scrollIntoView({ block: 'center' })); await page.waitForFunction((q) => document.querySelector(q) !== document.querySelector('.slot'), ON);
     const second = await stands();
@@ -53,8 +60,10 @@ async function run(weights) {
 }
 
 const light = IDS.map(() => OWN), beside = [OWN, HEAVY, OWN, HEAVY, OWN, HEAVY];
-const [alone, heavy] = await Promise.all([run(light), run(beside)]);
-console.log(JSON.stringify({ alone, heavy }));
+const [alone, heavy, row] = await Promise.all([run(light), run(beside), run(IDS.map(() => 6_000_000), true)]);
+console.log(JSON.stringify({ alone, heavy, row }));
 const faults = [];
+if (!row.ahead || row.third > 400) faults.push(`the third heavy one in a row: ${row.ahead ? 'loaded ahead' : 'not begun before it was turned to'}, ${row.third} ms`);
+if (row.up > 2) faults.push(`${row.up} heavy works up at once`);
 for (const k of ['first', 'second']) if (heavy[k] > alone[k] * 1.1 + 150) faults.push(`${k}: ${heavy[k]} ms beside a work of 30 MB, ${alone[k]} ms beside light ones`);
 if (faults.length) { console.log(faults.join('\n')); if (!REPORT) process.exit(1); }

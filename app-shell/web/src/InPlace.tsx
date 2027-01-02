@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react';
 import { api, type PageInfo } from './api.js';
 import { Staged } from './Leaves.js';
-import { AFTER, BEHIND, GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, onWeighed, playSrc, reachOf, restNow, roomNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, weighs, withdraw } from './inplace.js';
+import { AFTER, BEHIND, GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, onWeighed, playSrc, reachOf, restNow, roomNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, wantedNow, wants, WARM_MS, weighs, withdraw } from './inplace.js';
 import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
 import { endLent, holds, lentAt, lentFrame, lentNow, lentStands, onLent } from './lent.js';
@@ -59,8 +59,10 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const reach = !phone ? reachOf(wide) : begun.current ? BEHIND : when === 'still' ? AFTER : 1;
   // A page that has begun to load goes on, whatever comes on screen: only one not begun waits. A heavy one loads on the
   // screen or as the very next, once the work there stands: turned past before it stood, it gives the line to the work that came.
-  const heavy = (p.bytes ?? 0) > HEAVY, room = useSyncExternalStore(onWeighed, roomNow);
-  const may = liveOf(staged, quiet, still.current, alone || (left && quiet) ? 0 : reach), waits = staged > 0 && ((heavy && !(staged === 1 && (begun.current || room))) || when === 'never');
+  const heavy = (p.bytes ?? 0) > HEAVY, room = useSyncExternalStore(onWeighed, roomNow), wanted = useSyncExternalStore(onWeighed, wantedNow);
+  // The heavy one behind gives its place to a heavy next one, unless it was in the hand: what was done in it stays.
+  const handled = useRef(false), gives = heavy && staged === BEHIND && wanted && !handled.current;
+  const may = gives ? null : liveOf(staged, quiet, still.current, alone || (left && quiet) ? 0 : reach), waits = staged > 0 && ((heavy && !(staged === 1 && (begun.current || room))) || when === 'never');
   // One beside the screen begins only while the app is still: a page put in as a turn settles or a work opens stops it on a phone (moving.ts).
   const next = Boolean(may) && !waits && staged > 0 && staged <= upTo && !begun.current, comes = phone && when !== 'still' && staged === 0 && Boolean(may) && !quiet && !begun.current, [, goOn] = useState(0);
   useEffect(() => (next || comes) && movingNow() ? onceStill(() => goOn((n) => n + 1)) : undefined, [next, comes]);
@@ -71,7 +73,8 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const was = useRef(false), [ends, setEnds] = useState(false), run = goes ?? (was.current && voice && !ends ? 'held' : null);
   useEffect(() => { if (goes) { was.current = goes === 'live'; setEnds(false); return; } if (!was.current) return; const t = window.setTimeout(() => { was.current = false; setEnds(true); }, FADES_MS); return () => clearTimeout(t); }, [goes]);
   useEffect(() => { begun.current = run !== null; weighs(begun, heavy && run !== null); }, [run, heavy]);
-  useEffect(() => () => weighs(begun, false), []);
+  useEffect(() => wants(begun, heavy && staged === 1 && upTo >= 1 && !room && !run && Boolean(may) && !quiet && when !== 'never'), [heavy, staged, upTo, room, run, may, quiet, when]);
+  useEffect(() => () => { weighs(begun, false); wants(begun, false); }, []);
   const frame = useRef<HTMLIFrameElement>(null);
   // Turned far from: the frame goes, and the reel's leaf for it loads its own if it is come back to.
   useEffect(() => { if (lends && !run) endLent(); }, [lends, run]);
@@ -95,6 +98,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const rests = useSyncExternalStore(onTake, restNow), stands = run === 'held' ? quiet || shown || warm : run === 'live' && rests;
   // Taken into Focus (Pages.tsx): Focus pauses and answers it then; given back, it is held or plays as the card is.
   const held = useSyncExternalStore(onTake, takenFrame), mine = held !== null && held === frame.current;
+  if (mine) handled.current = true;
   // The tongue it is asked for in. One that plays in it is turned where it stands, and is loaded anew only as it asks for it; of
   // the others, one Focus holds stays as it is until it is given back, and any behind Focus until the work there has changed.
   const asked = useSyncExternalStore(onRead, tongueAsked), coming = useSyncExternalStore(onTake, isComing), hl = useRef(asked), anew = useRef(false), [, draw] = useState(0);
