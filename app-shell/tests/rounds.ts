@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
-/** `db`, counting how many times it was waited for one after another: what is asked together is one round. */
-export const counted = (db: D1Database) => {
+/** `db`, and the files beside it, counting how many times they were waited for one after another: what is asked together is one round. */
+export const counted = (db: D1Database, r2?: R2Bucket) => {
   let rounds = 0, open: Promise<void> | null = null;
   const turn = (): Promise<void> => open ??= new Promise((r) => { setTimeout(() => { rounds++; open = null; r(); }, 8); });
   const real = new WeakMap<object, object>();
@@ -13,5 +13,5 @@ export const counted = (db: D1Database) => {
     // A batch is one round, of the statements themselves.
     return async (...a: unknown[]) => { await turn(); return f.apply(t, k === 'batch' ? [(a[0] as object[]).map((s) => real.get(s) ?? s)] : a); };
   } });
-  return { db: slow(db) as D1Database, of: async (work: () => Promise<Response>) => { rounds = 0; const r = await work(); expect(r.status).toBe(200); return rounds; } };
+  return { db: slow(db) as D1Database, r2: r2 && slow(r2) as R2Bucket, of: async (work: () => Promise<Response>) => { rounds = 0; const r = await work(); expect(r.status).toBe(200); return rounds; } };
 };

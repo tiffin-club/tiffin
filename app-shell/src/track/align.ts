@@ -46,9 +46,10 @@ export async function tiffinFor(db: D1Database, personId: string, by: { id?: unk
   const field = typeof by.field === 'string' ? subjectOf(by.field) : null;
   if (!(await roomForTiffin(db, personId, key, env))) return { error: 'TIFFIN_LIMIT' };
   const now = Date.now();
-  await db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING')
-    .bind(newId(), personId, key, subject, field, now, now, place).run();
-  return tiffinOf((await db.prepare(`SELECT ${COLS} FROM tracks WHERE person_id = ? AND key = ?`).bind(personId, key).first<TiffinRow>())!);
+  const [, kept] = await db.batch<TiffinRow>([
+    db.prepare('INSERT INTO tracks (id, person_id, key, subject, field, made_at, asked_at, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (person_id, key) DO NOTHING').bind(newId(), personId, key, subject, field, now, now, place),
+    db.prepare(`SELECT ${COLS} FROM tracks WHERE person_id = ? AND key = ?`).bind(personId, key)]);
+  return tiffinOf(kept!.results[0]!);
 }
 
 /** Adds a line to a tiffin's alignment. The tiffin must be the person's. */

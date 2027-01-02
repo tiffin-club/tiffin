@@ -710,38 +710,43 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   const id = as, now = Date.now();
   // The card's picture where the maker gave none: the first screen the check just shot, kept now with the page (critic.ts
   // coverOf). No box is woken again for it: a page the check shot blank (3D with no GPU) is left to the clock (covers.ts).
-  const pic = cover ?? (card ? COVER_NAME : null);
-  if (pic !== cover) await env.R2.put(key(id, 'assets/' + COVER_NAME), Uint8Array.from(atob(card!), (c) => c.charCodeAt(0)), FRONT_AS);
+  const pic = cover ?? (card ? COVER_NAME : null), front = pic !== cover ? [{ name: COVER_NAME, bytes: Uint8Array.from(atob(card!), (c) => c.charCodeAt(0)) }] : [];
+  // All of it at once, its row after: a page is there for nobody before that, so never without a file it names.
   await Promise.all([
+    ...front.map((f) => env.R2.put(key(id, 'assets/' + f.name), f.bytes, FRONT_AS)),
     ...assets.map((a) => env.R2.put(key(id, 'assets/' + a.name), a.bytes, { httpMetadata: { contentType: a.type } })),
     env.R2.put(key(id, 'data.json'), data, { httpMetadata: { contentType: 'application/json' } }),
+    // As the maker sent it, where tiffin changed it on the way in, so it is exported as sent (src/page/export.ts).
+    html !== b.html ? env.R2.put(key(id, 'sent.html'), String(b.html), { httpMetadata: { contentType: 'text/html; charset=utf-8' } }) : null,
+    env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } }),
   ]);
-  // As the maker sent it, where tiffin changed it on the way in, so it is exported as sent (src/page/export.ts).
-  if (html !== b.html) await env.R2.put(key(id, 'sent.html'), String(b.html), { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
-  // The html goes last: a page is playable only once everything it names is there.
-  await env.R2.put(key(id, 'index.html'), html, { httpMetadata: { contentType: 'text/html; charset=utf-8' } });
   // What it is like, read once now from its own html (src/page/feat.ts), and what it is about, as its upload said (tags.ts):
   // the person's device orders the Lounge by them.
   const about = aboutOf(b, title, tiffin.subject ?? (typeof b.subject === 'string' ? b.subject : null));
   const gen = hidden ? -1 : 1;
   await env.DB.prepare('INSERT INTO pages (id, track_id, made_by, title, subtitle, cover, color, made_at, updated_at, origin, take_of, place, feat, datasets, link_gen, remixed_from, remixed_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, tiffin.id, personId, title, subtitle, pic, color, now, now, originOf(by), takeOf, placeOf(env), JSON.stringify(featOf(html, color, about)), reads?.length ? JSON.stringify(reads) : null, gen, parent?.id ?? null, parent?.version ?? null).run();
-  const dataSha = await revise(env, id, data, by, now);
-  // Said either way, it is their word from here on; left out, it is open as it goes to the Lounge, or with its link (below, and door.ts).
-  const may = mayBranch(b);
-  if (may !== undefined) await allowRemix(env.DB, personId, id, may);
-  if (print) await keepPrint(env, id, print, now, likeOf);
-  await keepTerms(env.DB, id, terms, now);
-  // Its history begins (P0-2): version 1, the page as it was put up.
-  await record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files: await filesOfAssets(assets), by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: typeof b.change_description === 'string' && b.change_description.trim() ? oneLine(b.change_description) : LINES.publish(title), dataSha });
-  if (sent) await followed(env, id, sent);
-  await kept(env.DB, tiffin.id, by, now);
+  const may = mayBranch(b), dataSha = await shaOf(data), files = await filesOfAssets(assets);
+  const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env);
+  // What is written of it does not wait for what else is: the database and the files are a way off, and each wait is that way again.
+  const [keepsMine, before] = await Promise.all([
+    mayGo ? onlyMe(env.DB, personId) : false, mayGo ? stoppedBefore(env.DB, personId, title) : false,
+    revise(env, id, data, by, now),
+    // Said either way, it is their word from here on; left out, it is open as it goes to the Lounge, or with its link (below, and door.ts).
+    may !== undefined ? allowRemix(env.DB, personId, id, may) : null,
+    print ? keepPrint(env, id, print, now, likeOf) : null,
+    // Its history begins (P0-2): version 1, the page as it was put up, with the open source its terms name, and then its words of that version.
+    keepTerms(env.DB, id, terms, now)
+      .then(async () => record(env.DB, id, { title, subtitle, cover: pic, color, html: await shaOf(html), sent: html !== b.html ? await shaOf(b.html as string) : null, data: dataSha, files, by, via: viaOf(by), message: typeof b.change_description === 'string' ? b.change_description.slice(0, 200) : null }, now, { via: 'publish', line: typeof b.change_description === 'string' && b.change_description.trim() ? oneLine(b.change_description) : LINES.publish(title), dataSha }))
+      .then(() => (sent ? followed(env, id, sent) : undefined)),
+    kept(env.DB, tiffin.id, by, now),
+  ]);
+  const weighed = weigh(env, id, now, { html, assets: [...front, ...assets], files });
   // Sent to the Lounge as it goes up, where the person said yes to it (D1, owner 12-21); left out, it stays in their Mine, or goes by itself (above).
   // One whose look is still to come goes there once it passes.
   // By itself, ten minutes from now, unless the agent or tiffin's own reading saw something of somebody's own (byitself.ts).
   const said = saidOf(b.personal), own = by.startsWith('app:') && !hidden ? personalIn({ title: `${title}\n${subtitle ?? ''}\n${elsewhere}`, html, data: b.data, files: assets, credit: creditOf(terms.provenance) }) : [];
-  const mayGo = by.startsWith('app:') && !hidden && !takeOf && byItselfOn(env), keepsMine = mayGo && await onlyMe(env.DB, personId);
-  const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), kept: saysKeep(b), onlyMe: keepsMine, before: await stoppedBefore(env.DB, personId, title) }) : null;
+  const auto = mayGo ? firstWord({ said, found: own, ...(typeof b.lounge === 'boolean' ? { asked: b.lounge } : {}), kept: saysKeep(b), onlyMe: keepsMine, before }) : null;
   if (auto?.auto) await begin(env, id, auto.auto, auto.kinds, now, auto.held);
   // Private, by its agent's word: its maker sends it by one press, and nobody else can.
   else if (hidden && by.startsWith('app:') && byItselfOn(env)) await begin(env, id, 'stopped', [], now, saysKeep(b) ? null : 'private');
@@ -767,8 +772,9 @@ export async function publishPage(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & Pa
   else if (unplayed && wish) { const waits = await noRoom(env, personId); if (waits) advice = [waits, ...advice]; await wishLounge(env, id, now); }
   // A take stands in the Lounge with its first page.
   else if (unplayed && takeOf) await playedLater(env, id);
-  await drop();
-  await weigh(env, id, now);
+  await weighed;
+  // The same upload is answered with the page itself by now, so nobody waits for its claim to go.
+  if (wait) wait(drop()); else await drop();
   const k = await linkKey(env, id, gen);
   return [{ ...manifestOf({ id, track_id: tiffin.id, made_by: personId, title, subtitle, cover: pic, color, updated_at: now, lounge_at: lounge ? now : null }, env.APP_ORIGIN ?? ''), about, ...notice, ...(lounge ? { lounge: true } : {}), ...(asks || unplayed ? { checking: asks ? 'later' : wish ? 'now' : 'lounge', ...(wish ? { lounge_asked: true } : {}) } : {}), ...(hidden ? { private: true } : {}), ...(auto ? { by_itself: { state: auto.sends ? 'sent' : auto.auto ?? 'stays', kinds: auto.kinds, said: said !== null, ...(auto.held ? { held: auto.held } : {}), ...(keepsMine ? { only_me: true } : {}) } } : {}), ...(k ? { link: `${env.APP_ORIGIN ?? ''}/?p=${id}&k=${k}` } : {}), ...(advice.length ? { advice: advice.slice(0, 12) } : {}), ...onCraft, ...quality }, 200];
 }
@@ -800,14 +806,15 @@ async function sameUpload(env: Required<Pick<PageEnv, 'DB' | 'R2'>> & PageEnv, p
   const origin = env.APP_ORIGIN ?? '';
   const linked = async (id: string, gen = 1): Promise<{ link?: string }> => { const k = await linkKey(env, id, gen); return k ? { link: `${origin}/?p=${id}&k=${k}` } : {}; };
   const whole = by.startsWith('app:');
-  const up = (await env.DB.prepare(`SELECT p.id, p.track_id, p.made_by, p.title, p.subtitle, p.cover, p.color, p.updated_at, p.lounge_at, p.link_gen, v.files FROM pages p JOIN page_versions v ON v.page_id = p.id
+  const claim = `pending/${personId}/${await shaOf([placeOf(env), ...(whole ? [] : [by, track, title]), htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
+  const [rows, held] = await Promise.all([env.DB.prepare(`SELECT p.id, p.track_id, p.made_by, p.title, p.subtitle, p.cover, p.color, p.updated_at, p.lounge_at, p.link_gen, v.files FROM pages p JOIN page_versions v ON v.page_id = p.id
     AND v.version = (SELECT MAX(version) FROM page_versions WHERE page_id = p.id)
     WHERE p.made_by = ?1 AND p.place = ?2 AND p.deleted_at IS NULL AND p.disabled_at IS NULL AND p.origin != 'share' AND v.html_sha = ?3 AND v.data_sha = ?4
     ${whole ? '' : 'AND p.track_id = ?5 AND p.title = ?6 AND v.by = ?7'} ORDER BY (p.track_id = ?5 AND p.title = ?6) DESC, p.made_at DESC`)
-    .bind(personId, placeOf(env), htmlSha, dataSha, track, title, ...(whole ? [] : [by])).all<Row & { link_gen: number; files: string }>()).results.find((r) => same(JSON.parse(r.files) as Files, files));
+    .bind(personId, placeOf(env), htmlSha, dataSha, track, title, ...(whole ? [] : [by])).all<Row & { link_gen: number; files: string }>(),
+    Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean; track?: string; title?: string }>() : null)).catch(() => null)]);
+  const up = rows.results.find((r) => same(JSON.parse(r.files) as Files, files));
   if (up) return { ...manifestOf(up, origin), ...(await linked(up.id, up.link_gen)), ...(up.lounge_at !== null ? { lounge: true } : {}), ...((await checkOf(env.DB, up.id))?.state === 'waiting' ? { checking: 'now' as const } : {}), again: 'up' };
-  const claim = `pending/${personId}/${await shaOf([placeOf(env), ...(whole ? [] : [by, track, title]), htmlSha, dataSha, JSON.stringify(Object.entries(files).sort())].join('\n'))}`;
-  const held = await Promise.resolve().then(() => env.R2.get(claim)).then((o) => (o ? o.json<{ id: string; at: number; hidden?: boolean; track?: string; title?: string }>() : null)).catch(() => null);
   if (held && Date.now() - held.at < CLAIM_MS) return { ...manifestOf({ id: held.id, track_id: held.track ?? track, made_by: personId, title: held.title ?? title, subtitle: null, cover: null, color: '#121110', updated_at: held.at, lounge_at: null }, origin), ...(await linked(held.id, held.hidden ? -1 : 1)), again: 'checking' };
   await env.R2.put(claim, JSON.stringify({ id, at: Date.now(), track, title, ...(hidden ? { hidden } : {}) }), { httpMetadata: { contentType: 'application/json' } });
   return { id, claim };
