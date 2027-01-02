@@ -283,7 +283,7 @@ try {
   // Out of Focus, Mine holds its tiffin as a cover (MineCovers.tsx), and the rail's Chapters lays its chapters out over the page.
   await app.locator('.focus-exit').click();
   // A chapter leads out to its tiffin laid out, itself marked (leave.ts): the second chapter was made since Mine was last asked, and it is asked again.
-  await app.locator('.mgrid .cover[aria-current]', { hasText: 'Banff, this week' }).waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
+  await app.locator('.bundle [aria-current][aria-label$="Banff, this week"]').waitFor({ timeout: 8000 }).catch(() => fail('the chapter did not lead out to its tiffin'));
   await toFace(app, 'Mine', 'profile');
   await app.locator('.mgrid-back').click();
   const cover = app.locator('.face[data-face="profile"] .covers .cover', { hasText: 'Banff trip' }).first();
@@ -293,21 +293,21 @@ try {
   const all2 = cover.locator('.pile-hand');
   await all2.waitFor({ timeout: 8000 }).catch(() => fail('the tiffin left part way is not on Continue'));
   await all2.click();
-  const laid = app.locator('.mgrid-page > .cover');
+  const laid = app.locator('.bundle [data-key]'), inIt = (t) => app.locator(`.bundle [data-key][aria-label$="${t}"]`);
   await laid.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('the tiffin did not lay its chapters out'));
   if ((await laid.count()) !== 2) fail('the tiffin laid out ' + (await laid.count()) + ' chapters, not 2');
-  await laid.filter({ hasText: 'Banff, next week' }).click();
+  await inIt('Banff, next week').click();
   await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the chapter did not play'));
   await app.locator('.view-back, .beside-back').first().click();
-  await laid.filter({ hasText: 'Banff, next week' }).and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
+  await inIt('Banff, next week').and(app.locator('[aria-current]')).waitFor({ timeout: 4000 }).catch(() => fail('✕ did not come back to the tiffin, the chapter left marked'));
   await laid.first().click();
   await app.locator('.view-play').waitFor({ timeout: 4000 }).catch(() => fail('the first chapter did not play'));
   await app.locator('.view-play').click(); await app.waitForTimeout(500);
   await rest(app, 'Chapters');
-  const all = app.locator('.chapters .mgrid-page .cover');
+  const all = app.locator('.chapters .bundle [data-key]');
   await all.nth(1).waitFor({ timeout: 4000 }).catch(() => fail('Chapters did not lay the tiffin out'));
-  if ((await all.first().locator('.cover-name').textContent()) !== 'Banff, this week') fail('the tiffin\'s chapters do not hold the published page');
-  if ((await app.locator('.chapters [aria-current] .cover-name').first().textContent()) !== 'Banff, this week') fail('the chapter on stage is not marked');
+  if ((await all.first().getAttribute('aria-label')) !== '1. Banff, this week') fail('the tiffin\'s chapters do not hold the published page');
+  if ((await app.locator('.chapters [aria-current]').first().getAttribute('aria-label')) !== '1. Banff, this week') fail('the chapter on stage is not marked');
   await app.keyboard.press('Escape');
   await app.locator('.chapters').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail('Escape did not close the chapters alone'));
   // Up and down go along the chapters it was opened from: to the second, and back.

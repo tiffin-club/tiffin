@@ -101,16 +101,14 @@ try {
   if (await p.locator('.mgrid .mgrid-page > .cover').count() !== 4) fail('the board opened does not hold its four');
   await p.evaluate(() => history.back()); await p.locator('.mgrid').waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('the system\'s back did not close the board'));
 
-  // 5. A cover of several lays its chapters out with its group around it; one plays, and leaving it comes back to the boards.
+  // 5. A cover of several lays its chapters out and nothing of its group; one plays, and leaving it comes back to the boards.
   const nature = p.locator('.mboard[aria-label="Nature"]');
   await nature.locator(`[data-key="${tr.Kyoto}"]`).tap(); await p.waitForTimeout(900); await shot(p, 'laid');
-  if (await p.locator('.mgrid-page > .cover').count() !== 2) fail('the tiffin of two did not lay out');
-  const beside = (await p.locator('.mgrid-beside .cover-name').allTextContents()).sort().join();
-  if (beside !== 'Koi,Owl,Tides') fail(`around it stand ${beside}, not its group`);
+  if (await p.locator('.bundle [data-key]').count() !== 2) fail('the tiffin of two did not lay out its two, and nothing else');
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await nature.locator(`[data-key="${tr.Owl}"]`).tap(); await p.locator('.app[data-focus]').waitFor({ timeout: 5000 }).catch(() => fail('a cover of one did not play'));
   await p.waitForTimeout(900); await p.evaluate(() => history.back()); await p.waitForTimeout(900);
-  if (!(await p.locator('.mboard').count()) || await p.locator('.mgrid').count()) fail('leaving it did not lead back to the boards');
+  if (!(await p.locator('.mboard').count()) || await p.locator('.mgrid, .bundle').count()) fail('leaving it did not lead back to the boards');
   console.log('boards ok: grouped by the agent, one size, every cover and name a tap away');
 } finally {
   await browser.close();

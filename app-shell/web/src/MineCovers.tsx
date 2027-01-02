@@ -7,15 +7,16 @@ import { families } from './hand.js';
 import { Piles, Small } from './Piles.js';
 import { SIDE } from './sidework.js';
 import type { Cover, LineNode, PageInfo, Pile } from './api.js';
-import { boardsIn, cardOf, inOrder, kinOf, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
+import { boardsIn, cardOf, inOrder, laidWall, shelvesOf, WALL_UNDER, wallOf } from './shelves.js';
 import { type Ask, type Hears, isOpen, standOf } from './asking.js';
 import { nameOf } from './madeby.js';
 import { type BoardCards, Boards } from './Boards.js';
 import { copySoon } from './copy-soon.js';
 import { dayName } from './dates.js';
-import { type Card, Chevron, Face, Grid, Laid } from './CoverGrid.js';
+import { type Card, Chevron, Face, Grid } from './CoverGrid.js';
+import { Bundle } from './Bundle.js';
 import { faceOf } from './badge.js';
-import { besideOf, lineOfCover, pageOfCover } from './mine-open.js';
+import { lineOfCover, pageOfCover } from './mine-open.js';
 import { laidOn, RECEIVED } from './leave.js';
 import { everyWork, found } from './find.js';
 import { Find } from './icons.js';
@@ -101,13 +102,12 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   /** What lies behind the picture of one: the others of its line and the page as it was, or its other chapters, the latest first. */
   const behindOf = (c: Cover): Pile['of'] => (c.lined ? [...(c.pile?.of ?? []), ...(c.was ?? [])] : c.count > 1 ? c.faces.filter((f) => f.id !== c.id) : []).slice(0, BEHIND);
   const card = (c: Cover): Card => ({ key: c.tr, name: c.subject, day: c.spun ? `Spin-off · ${dayName(c.latest)}` : dayName(c.latest), ...(c.yours ? { unseen: true } : {}), ...(c.count > 1
-    ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: c.faces.map((f) => faceOf(f, f.title)), go: () => setLaid(c.tr) }
+    ? { label: `${c.subject}, ${c.count} chapters`, count: `${c.count}`, faces: [faceOf(c.faces[0] ?? c, c.subject)], go: () => setLaid(c.tr) }
     : { label: c.spun ? `${c.subject}, a spin-off` : c.subject, faces: [faceOf(c, c.subject)], page: pageOfCover(c), go: () => onCover(c), ...(c.lined ? { lined: true, all: (from) => lineOf(c, from), ...(c.pile ? { pile: c.pile } : {}) } : {}) }) });
-  const going = (c: Cover): Card => ({ key: c.tr, name: c.subject, label: `${c.title}, chapter ${c.at} of ${c.count} of ${c.subject}`, count: `${c.at}/${c.count}`, far: c.at / c.count, day: dayName(c.latest), ...(c.yours ? { unseen: true } : {}), faces: [faceOf(c, c.title)], page: pageOfCover(c), go: () => onCover(c), all: () => setLaid(c.tr) });
   /** One of Received: a page by its name; one made from a work of theirs and shown to them, by what changed and who made it. */
   const whose = (p: PageInfo): string => (p.sent ? `${p.sent.name}: ${p.sent.said}` : p.title);
   const sentCard = (p: PageInfo): Card => ({ key: p.id, name: whose(p), label: whose(p), faces: [faceOf(p, p.title)], unseen: p.sent?.fresh ?? false, go: () => onOpen(received, p.id, false) });
-  const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: received.slice(0, 4).map((p) => faceOf(p, p.title)),
+  const given: Card[] = !received[0] ? [] : [{ key: RECEIVED, name: 'Received', label: `Received, ${received.length}`, faces: [faceOf(received[0], received[0].title)],
     unseen: received.some((p) => p.sent?.fresh), ...(received[0].sent ? { day: received[0].sent.name } : {}), ...(received.length > 1 ? { count: `${received.length}`, go: () => setLaid(RECEIVED) } : { go: () => onOpen(received, received[0]!.id, false) }) }];
   const sift = useSift(covers, own);
   const [floor, setFloor] = useState<HTMLDivElement | null>(null), [room, setRoom] = useState({ w: 0, h: 0, all: 0 });
@@ -131,8 +131,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   }, [shelves, wall?.cols, wall?.rows, given.length]), holds = put.length, kept = useMemo(() => families([...put.map((x) => x.c), ...rest]), [put, rest]), all = [...put.map((x) => x.c), ...rest].filter((c) => c !== null);
   /** A press on a work of several versions: they come under it, or on a wide screen the work itself, which has them beside it. */
   const lineOf = (c: Cover, from: DOMRect): void => { if (matchMedia(SIDE).matches) onOpen([pageOfCover(c)], c.id, true); else onLine(pageOfCover(kept.top.get(c.tr) ?? c), from); };
-  const begun = (c: Cover): boolean => c.seen > 0 && c.seen < c.count;
-  const show = (c: Cover): Card => ({ ...(begun(c) ? going(c) : card(c)), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
+  const show = (c: Cover): Card => ({ ...card(c), ...aiOn(c) }), list = [...put.map((x) => x.c), ...rest].map((c) => (c ? show(c) : given[0]!));
   /** The same with what lies behind it beside it: its picture plays, and those behind it and its name open all of it. */
   const wide = (c: Cover): Card => ({ ...show(c), wide: true, behind: behindOf(c), faces: [faceOf(c, c.lined ? c.subject : c.title)], page: pageOfCover(c), go: () => onCover(c), all: c.lined ? (from) => lineOf(c, from) : () => setLaid(c.tr) });
   const more = list.length > holds || groups.length > 0;
@@ -176,8 +175,6 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   const cover = laid ? covers.find((c) => c.tr === laid && !c.lined) : undefined;
   const board = groups.find((g) => g.key === open), grid = board ? { name: board.name, list: board.covers.map(show) } : open === 'all' && more ? { name: 'All', list } : null, sent = laid === RECEIVED && received.length > 0;
   const over = Boolean(grid || cover || sent || asked !== null);
-  /** What stands around the one laid out: its group's others. */
-  const kin = kinOf(all, cover?.tr);
   const plays = usePlaying(awake && !over && clear);
   const big = useSyncExternalStore(onBig, () => matchMedia(BIG).matches), bench = big && !sift.found && !boards.length && (covers.length > 0 || Boolean(begins && !given.length)) && room.w > 0;
   // The mark, the face and what stands with them go up with the works; the bar stays, and the works show through its glass.
@@ -195,7 +192,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   // The light of the work in front, as the Lounge has it of the one that stands there.
   const ahead = kept.one.find((c) => c !== null) ?? (begins && !covers.length ? first ?? undefined : undefined);
-  return <div className="covers" ref={box}>
+  return <div className="covers" data-laid={cover ? '' : undefined} ref={box}>
     <Ambient of={ahead && { id: ahead.id, picture: ahead.cover || undefined, color: ahead.color }} light={document.documentElement.dataset['look'] === 'light'} />
     {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
       {!sift.found && !bench && all1}{!sift.found && !bench && ask}
@@ -205,7 +202,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
     </div></> : <>{asked === null && empty}{find}{!over && upload}</>}
     {!over && here && <Filter sift={sift} away={!awake} />}
     {grid && <Grid key={open} name={grid.name} count={grid.list.length} {...marked(grid.list)} under={Boolean(cover || sent)} awake={awake} here={here} onBack={() => { setOpen(null); setMark(null); }} />}
-    {cover && <Laid tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} onBack={() => setLaid(null)} beside={{ n: kin.length - 1, of: (k) => besideOf(kin, cover.tr, k).map(card) }} />}
+    {cover && <Bundle tr={cover.tr} name={cover.subject} count={cover.count} page={pageOfCover(cover)} known={lineOfCover(cover)} kind={cover.kind} looked={looked} awake={awake} here={here} onOpen={(line, id) => onOpen(line, id, true)} {...(cover.own ? { onChange: (p: PageInfo) => onChange({ ...cover, id: p.id, title: p.title, color: p.color, ...(p.cover ? { cover: p.cover } : {}) }) } : {})} onBack={() => setLaid(null)} />}
     {sent && <Grid works name="Received" {...marked(received.map(sentCard))} awake={awake} here={here} onBack={() => { setLaid(null); setMark(null); }} />}
     {asked !== null && <Grid works name="Search" find={{ asked, onAsk: setAsked }} count={hits.length} list={hits.map((p) => ({ key: p.id, name: p.title, label: p.title, faces: [faceOf(p, p.title)], go: () => onOpen(hits, p.id, false) }))} awake={awake} here={here} onBack={() => setAsked(null)} />}
   </div>;

@@ -15,6 +15,6 @@ describe('chapters sheet and Escape', () => {
   });
   it('closes the sheet itself on Escape', () => {
     expect(sheet).toMatch(/awake here onBack=\{onClose\}/);
-    expect(grid).toMatch(/e\.key === 'Escape'\) \{ e\.stopImmediatePropagation\(\); onBack\(\);/);
+    expect(grid).toMatch(/e\.key === 'Escape'\) \{ e\.stopImmediatePropagation\(\); \(inner\.current \?\? back\.current\)\(\);/);
   });
 });

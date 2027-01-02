@@ -138,7 +138,7 @@ describe('a tiffin of several in Mine', () => {
     const { w, cover, ids } = await four();
     await w.go(`/api/pages/${ids[1]}/seen`, { method: 'POST' });
     const c = await cover(), { chapters } = (await (await w.go(`/api/tiffins/${c.tr}/chapters`)).json()) as { chapters: Record<string, unknown>[] };
-    expect(c.line).toEqual(chapters.map(({ id, title, color, seen, cover: picture, lounge }) => ({ id, title, color, ...(picture ? { cover: picture } : {}), ...(lounge ? { lounge } : {}), ...(seen ? { seen } : {}) })));
+    expect(c.line).toEqual(chapters.map(({ id, title, color, made, likes, seen, cover: picture, lounge }) => ({ id, title, color, made, likes, ...(picture ? { cover: picture } : {}), ...(lounge ? { lounge } : {}), ...(seen ? { seen } : {}) })));
     expect(c.line.map((p) => [p.title, Boolean(p.seen)])).toEqual([['One', false], ['Two', true], ['Three', false], ['Four', false], ['Five', false]]);
   });
   it('is gone on from the chapter looked at last, not the newest one made', async () => {

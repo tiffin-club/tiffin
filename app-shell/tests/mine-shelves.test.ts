@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dayName } from '../web/src/dates.js';
-import { aroundOf, BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, cutOf, dotsOf, gridOf, inOrder, kinOf, laidWall, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
+import { BOARD_GAP, BOARD_NAME, boardsIn, boardsOf, cardOf, dotsOf, gridOf, inOrder, kinOf, laidWall, shelvesOf, TILE_GAP, tilesOf, wallOf } from '../web/src/shelves.js';
 
 const DAY = 24 * 3600_000;
 
@@ -45,11 +45,7 @@ describe('Mine by upload day', () => {
     expect(read('MineCovers.tsx')).toMatch(/useMemo\(\(\) => shelvesOf\(covers\), \[covers\]\), groups = useMemo\(\(\) => boardsIn\(covers\), \[covers\]\)/);
     expect(read('App.tsx')).toMatch(/void mineTiffins\(\)\.then\(\(c\) => \{ if \(on\) setCovers\(c\); \}\); return \(\) => \{ on = false; \}; \}, \[loaded, tab, sheetOf, me\?\.person\?\.email\]\);/);
   });
-  it('says how many a tiffin holds, and where Continue goes on, beside its name under the picture', () => {
-    const tsx = both();
-    expect(tsx).toMatch(/<span className="cover-tag">[^\n]*className="cover-n">\{c\.count\}/);
-    expect(tsx).toContain('count: `${c.at}/${c.count}`');
-  });
+  it('says how many a tiffin holds beside its name under the picture', () => { expect(both()).toMatch(/<span className="cover-tag">[^\n]*className="cover-n">\{c\.count\}/); });
 });
 
 // P1-8 and P2-20 (audit 12-21): All was one row 11,571 px wide that a mouse could not reach the end of, and Mine stopped
@@ -85,52 +81,19 @@ describe('more than the wall holds', () => {
   });
 });
 
-// Owner 12-24 ("layout of mine is the worst") and 12-25 ("쓸데없이 너무커"): a tiffin of three stood as three posters, first with an
-// empty band under them, then with the rest of Mine as small cards around them.
-describe('a tiffin laid out', () => {
-  const ROOMS = [[1403, 902], [1896, 994], [2536, 1304], [1256, 554], [1000, 682], [810, 1108], [645, 865], [366, 700], [351, 540]] as const;
-  it('stands its chapters and the tiffins around it at one size, no poster among them, and they fill the screen', () => {
-    for (const [w, h] of ROOMS) for (const n of [1, 2, 3, 5]) {
-      const g = aroundOf(w, h, n, 200)!, at = `${n} on ${w}x${h}: ${JSON.stringify(g)}`, natural = g.rows * cardOf(w, g.cols, 44) + (g.rows - 1) * 10, card = (w - (g.cols - 1) * 10) / g.cols;
-      expect(Math.max(0, h - natural) / h, at).toBeLessThan(0.17);
-      expect(natural / h, at).toBeLessThanOrEqual(1.24);
-      expect(card, at).toBeGreaterThanOrEqual(100); expect(card, at).toBeLessThanOrEqual(200);
-      expect(g.cols * g.rows, at).toBeGreaterThan(n);
-    }
-  });
-  it('leaves a long tiffin and one with none around it to the grid of pages', () => {
-    expect(aroundOf(1403, 902, 46, 200)).toBeNull();
-    expect(aroundOf(1403, 902, 3, 0)).toBeNull();
-  });
-  it('draws one line between its chapters and the others, whichever place the chapters end in', () => {
-    const cuts = (n: number, cols: number, of: number) => Array.from({ length: of - n }, (_, i) => cutOf(n + i, n, cols) ?? '-').join(' ');
-    expect(cuts(2, 4, 8)).toBe('l - t t - -');
-    expect(cuts(4, 4, 12)).toBe('t t t t - - - -');
-    expect(cuts(6, 4, 12)).toBe('lt t t t - -');
-  });
-  it('fills a wide screen with whole rows, and stands no card wider than a chapter there', () => {
-    expect(gridOf(1403, 800)).toEqual({ cols: 8, rows: 3 });
-    for (const [w, h] of ROOMS.filter(([w]) => w >= 720)) for (const n of [2, 3, 5]) expect((w - (gridOf(w, h, n, 44).cols - 1) * 10) / gridOf(w, h, n, 44).cols, `${n} on ${w}`).toBeLessThanOrEqual(410);
-  });
-  it('is one layout in Mine and over the page playing, each tiffin around it named and a tap away', () => {
-    expect(read('MineCovers.tsx')).toMatch(/<Laid [^\n]*beside=\{/);
-    expect(read('ChapterSheet.tsx')).toMatch(/<Laid [^\n]*beside=\{/);
-  });
+describe('a grid of a shelf', () => {
+  it('fills a wide screen with whole rows', () => { expect(gridOf(1403, 800)).toEqual({ cols: 8, rows: 3 }); });
 });
 
 // Owner 12-22: 40 works stood behind one picture that played one of them ("안 보이는 것들이 너무 많아 … 구분이 좀 이상해").
 describe('what a card in Mine does is what it shows', () => {
   const tsx = both();
-  it('one picture plays it; several are a tiffin of several, laid out by a tap', () => {
-    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: c\.faces\.map\([^\n]*go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
-  });
-  it('A tiffin begun shows the one chapter left off and plays it; its name lays the tiffin out, 44 px tall', () => {
-    expect(tsx).toMatch(/const going =[^\n]*faces: \[faceOf\(c, c\.title\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), all: \(\) => setLaid\(c\.tr\)/);
-    expect(read('styles.css')).toMatch(/\.cover-all::after \{ content: ''; position: absolute; inset: -18px 0 -8px; \}/);
+  it('a work plays; a tiffin of several says how many, in one picture, and a tap lays it out', () => {
+    expect(tsx).toMatch(/c\.count > 1\n\s*\? \{[^\n]*faces: \[faceOf\(c\.faces\[0\] \?\? c, c\.subject\)\], go: \(\) => setLaid\(c\.tr\) \}\n\s*: \{[^\n]*faces: \[faceOf\(c, c\.subject\)\], page: pageOfCover\(c\), go: \(\) => onCover\(c\), /);
   });
   it('leaves the keys to Focus while it plays over a grid, and closes a grid on the system back', () => {
     expect(tsx).toMatch(/if \(!awake \|\| under\) return;/);
-    expect(tsx).toMatch(/here \? backCloses\(onBack\) : undefined/);
+    expect(tsx).toMatch(/here \? backCloses\(\(\) => back\.current\(\)\) : undefined/);
   });
   it('fetches only the pictures of the page shown and those beside it', () => {
     expect(tsx).toMatch(/Math\.abs\(i - at\) < 2 && page\.map/);
@@ -172,11 +135,9 @@ describe('Mine not grouped is one wall that fills the screen', () => {
     expect(inOrder({ recent: [1, 2, 3, 4, 5], going: [7, 8, 9], all: [] }, 4)).toEqual([1, 2, 7, 8, 9, 3, 4, 5]);
     expect(inOrder({ recent: [1, 2], going: [3], all: [] }, 1)).toEqual([1, 3, 2]);
   });
-  it('a name has two lines, and how far into a tiffin the person is stands under its picture, never over it', () => {
+  it('a name has two lines', () => {
     const css = read('styles.css');
     expect(css).toMatch(/\.mgrid:not\(\[data-works\]\)\) \.cover-name \{[^}]*-webkit-line-clamp: 2;[^}]*word-break: keep-all;/);
-    expect(css).toMatch(/\.cover\[data-far\] \.cover-all::before \{[^}]*top: -5px;[^}]*height: 3px;/);
-    expect(read('MineCovers.tsx')).toContain('far: c.at / c.count');
   });
 });
 

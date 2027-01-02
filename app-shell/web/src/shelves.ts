@@ -70,35 +70,6 @@ export function gridOf(w: number, h: number, n = Infinity, under = WALL_UNDER): 
   return { cols, rows: Math.max(1, fit(cols)) };
 }
 
-/** What stands under a picture there: its name, on two lines. */
-export const AROUND_UNDER = 44;
-
-/**
- * A tiffin laid out: its `n` chapters first, and in every place left the `others` it stands among, all of one size, so the
- * two fill the screen and nothing on it is a poster (owner 12-25). Of the widths a card may have, the one that leaves the
- * least empty. Null where the chapters fill the screen by themselves, or there is none around them.
- */
-export interface Around { cols: number; rows: number }
-export function aroundOf(w: number, h: number, n: number, others: number): Around | null {
-  if (!others || !Number.isFinite(n)) return null;
-  const phone = w < ROOMY, [least, most] = phone ? [100, 150] : [140, 200];
-  let best: Around | null = null, empty = Infinity;
-  for (let cols = 3; (w - (cols - 1) * GAP) / cols >= least; cols++) {
-    if ((w - (cols - 1) * GAP) / cols > most) continue;
-    const card = cardOf(w, cols, AROUND_UNDER) + GAP, rows = Math.floor((h * (phone ? SQUEEZE_PHONE : SQUEEZE) + GAP) / card);
-    if (rows < 1 || n >= cols * rows) continue;
-    const left = Math.max(0, h + GAP - rows * card);
-    if (left < empty - GAP) { empty = left; best = { cols, rows }; }
-  }
-  return best;
-}
-/** The line between the chapters and the others, on the other in place `k`: at its left, over it, or neither. */
-export function cutOf(k: number, n: number, cols: number): string | undefined {
-  const row = Math.floor(k / cols), last = Math.floor((n - 1) / cols), over = n % cols;
-  const top = row === last + 1 ? !over || k % cols < over : row === last && last > 0;
-  return `${k === n && over ? 'l' : ''}${top ? 't' : ''}` || undefined;
-}
-
 /** What stands under a picture on the wall: its name on two lines, its day and how many it holds, and the air over them. */
 export const WALL_UNDER = 60;
 
