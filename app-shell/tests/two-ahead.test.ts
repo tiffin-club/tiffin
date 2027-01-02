@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AFTER, BEHIND, liveOf, mayLoad, onWeighed, reachOf, roomNow, stagedOf, weighs } from '../web/src/inplace.js';
+import { AFTER, BEHIND, liveOf, mayLoad, onWeighed, reachOf, roomNow, stagedOf, wantedNow, wants, weighs } from '../web/src/inplace.js';
 
 /*
  * Owner 12-23: "컨텐츠가 미리 좀 다운로드가 되어있어야하나 그리고 화면전환하면 바로 재생되게". The Lounge loads the next two works,
@@ -41,6 +41,15 @@ describe('a heavy work is loaded ahead as the very next one', () => {
     weighs(b, true); weighs(b, true); expect(roomNow()).toBe(false);
     weighs(a, false); weighs(a, false); expect(roomNow()).toBe(true);
     expect(told).toBe(3); off(); weighs(b, false); expect(told).toBe(3);
+  });
+  it('and the heavy one behind gives its place to it, unless it was in the hand', () => {
+    const next = {}; let told = 0; const off = onWeighed(() => { told += 1; });
+    expect(wantedNow()).toBe(false);
+    wants(next, true); wants(next, true); expect(wantedNow()).toBe(true);
+    wants(next, false); expect(wantedNow()).toBe(false); expect(told).toBe(2); off();
+    const card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
+    expect(card).toMatch(/gives = heavy && staged === BEHIND && wanted && !handled\.current/);
+    expect(card).toMatch(/if \(mine\) handled\.current = true;/);
   });
   it('and in the card: the next alone, kept once it has begun, let go where it is turned past before it stood', () => {
     const card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
