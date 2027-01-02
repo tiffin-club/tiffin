@@ -242,9 +242,9 @@ describe('the line of a work', () => {
     await allowRemix(w.env.DB, 'p1', a, true); await shareCopy(w.env, 'p1', a);
     const la = await copyIdOf(a), b = await w.make('p2', 'Shore', { made_from: la }), mine = async (who: Who) => (await mineTiffins(w.env.DB, who))[0]!;
     // Not in the Lounge, it is told to its maker alone.
-    expect([(await mine('p1')).pile, (await mine('p2')).pile]).toEqual([undefined, { n: 1, root: la, of: [{ color: '#121110' }] }]);
+    expect([(await mine('p1')).pile, (await mine('p2')).pile]).toEqual([undefined, { n: 1, root: la, by: [{ name: expect.any(String) }], of: [{ color: '#121110' }] }]);
     await shareCopy(w.env, 'p2', b);
-    expect((await mine('p1')).pile).toEqual({ n: 1, of: [{ color: '#121110' }] });
+    expect((await mine('p1')).pile).toEqual({ n: 1, by: [{ name: expect.any(String) }], of: [{ color: '#121110' }] });
   });
 
   it('holds the place of a version kept no longer, stands on the page where no version is known, and counts what is too many to show', async () => {

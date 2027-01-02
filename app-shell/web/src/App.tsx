@@ -82,7 +82,7 @@ import { draftOf, forgetDrafts, keepDraft } from './draft.js';
 import { forgetGiven, givenOf, keepGiven } from './given.js';
 import { AskList, AskTalk, Waiting } from './AskTalk.js';
 import { nameOf } from './madeby.js';
-import { allOf, cameOf, handsOf, heldAsk, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
+import { allOf, cameOf, handsOf, heldAsk, heldIn, holdAsk, isOpen, lineOf as askLine, nowOf, short, type Ask, type Kept, type Second, type Told } from './asking.js';
 import { useApps, useAsks, useTold } from './useAsks.js';
 import { useLiving } from './useLiving.js';
 import { MineCovers } from './MineCovers.js';
@@ -2030,7 +2030,7 @@ export function App(): JSX.Element {
         came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} onVersion={olderOf} onRestore={bringVersion} onWork={(id) => void kinTo(id)} onWhole={() => lineUnder(beheld)} />}
       {framed && !side && beheld && <WorkView page={beheld} came={cameNow ?? undefined} was={wasOn} onWas={setWasOn} said={saidOf} liked={has('like')} onLike={() => mark('like', !has('like'))} talk={talk} onBack={() => (said ? unsaid.current() : backFromSeat())} onMore={() => setMore(true)} onPlay={playFramed} onTouch={touchFramed} onMaker={beheld.maker ? () => setMaker(beheld.id) : undefined}
         onRestore={own && older ? () => bringVersion(older) : undefined} onShare={beheld.journal || lent ? undefined : () => share()} shared={shared === beheld.id} />}
-      {trees.map((t) => <TreeOf key={t.n} page={t.page} viaKey={t.page.key ?? (t.page.id === sharedPage ? sharedKey : null)} news={`${lineNews} ${t.page.id === askPage?.id ? unkept?.change ?? '' : ''}`} held={t.page.id === askPage?.id ? unkept : null} me={asMe} hidden={treeUnder || t !== tree || Boolean(maker && !makerUnder)}
+      {trees.map((t) => <TreeOf key={t.n} page={t.page} viaKey={t.page.key ?? (t.page.id === sharedPage ? sharedKey : null)} news={`${lineNews} ${t.page.id === askPage?.id ? unkept?.change ?? '' : ''}`} held={t.page.id === askPage?.id && unkept ? unkept : heldIn(covers, t.page.id)} me={asMe} hidden={treeUnder || t !== tree || Boolean(maker && !makerUnder)}
         onBack={leaveTree} onVersion={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version)} onWork={(id) => void fromTree(id, null)} onPlay={(n) => void fromTree(n.page_id, n.version === null || n.current ? null : n.version, true)} onMaker={setMaker} />)}
       {focus && page && !closed && <Rail page={page} liked={has('like')} onLike={() => mark('like', !has('like'))}
         said={talk}

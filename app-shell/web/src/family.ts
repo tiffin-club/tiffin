@@ -100,16 +100,18 @@ function bend(x0: number, y0: number, x1: number, y1: number, down: boolean): st
   return !s ? `M${x0} ${y0}L${x1} ${y1}` : down ? `M${x0} ${y0}V${m - r}Q${x0} ${m} ${x0 + s * r} ${m}H${x1 - s * r}Q${x1} ${m} ${x1} ${m + r}V${y1}` : `M${x0} ${y0}H${m - r}Q${m} ${y0} ${m} ${y0 + s * r}V${y1 - s * r}Q${m} ${y1} ${m + r} ${y1}H${x1}`;
 }
 /** The family. Taller than wide it grows down, wider than tall to the side; few enough to be read at once. */
+/** Under a picture on a phone: its name, and whose it is. */
+const SAID = 50;
 export function layKin(f: Family, z: Room): KinLay {
   const love = (id: string): string[] => f.works.get(id)!.kids.flat().sort((a, b) => f.works.get(b)!.likes - f.works.get(a)!.likes);
   const W = z.W - 2 * padOf(z), y0 = (z.side ? 100 : 116) + z.top, foot = z.side ? 56 : 104, A = z.H - y0 - foot, l1 = love(f.of.id).slice(0, z.small ? 3 : 4), l2 = l1.map((id) => love(id)[0]), n = l1.length, deep = l2.some(Boolean), arms: Arm[] = [], nodes: Node[] = [], pw = R(z.side ? 72 : 64), ph = R(pw * 1.25), src = f.from ? ph + 38 : 0;
   const node = (id: string, x: number, y: number, w: number, h: number, tw: number, d: number, org?: true): void => { nodes.push({ id, x, y, w, h, tw, d, beside: z.side || Boolean(org), ...(org ? { org } : {}) }); };
   if (!z.side) {
-    const s = Math.min(1.7, A / ((f.from ? 118 : 0) + 192 + 64 + 40 + (n ? 157 : 0) + (deep ? 161 : 0)), n ? W / (n * 100 + (n - 1) * 20) : 1.7), cw = R(100 * s), ch = R(125 * s), gw = R(76 * s), gh = R(95 * s), used = src + 64 + (n ? R(40 * s) + ch + 32 : 0) + (deep ? R(34 * s) + gh + 32 : 0);
+    const s = Math.min(1.7, A / ((f.from ? 118 : 0) + 192 + 64 + 40 + (n ? 125 + SAID : 0) + (deep ? 129 + SAID : 0)), n ? W / (n * 100 + (n - 1) * 20) : 1.7), cw = R(100 * s), ch = R(125 * s), gw = R(76 * s), gh = R(95 * s), used = src + 64 + (n ? R(40 * s) + ch + SAID : 0) + (deep ? R(34 * s) + gh + SAID : 0);
     const rh = Math.min(R((n ? 260 : 400) * s), A - used), rw = R(rh * .8), rx = R((z.W - rw) / 2), ry = y0 + Math.max(0, R((A - used - rh) / 2)) + src;
     if (f.from) { node(f.from.id, z.W / 2 - pw / 2, ry - ph - 38, pw, ph, 150, 0, true); arms.push({ d: `M${z.W / 2} ${ry - 32}V${ry - 6}`, i: 0 }); }
     const y1 = ry + rh + 64 + R(40 * s), gap = n > 1 ? Math.min(R(44 * s), (W - n * cw) / (n - 1)) : 0, x0 = (z.W - n * cw - (n - 1) * gap) / 2;
-    l1.forEach((id, i) => { const x = R(x0 + i * (cw + gap)); node(id, x, y1, cw, ch, 0, 1 + i); arms.push({ d: bend(z.W / 2, ry + rh + 62, x + cw / 2, y1 - 6, true), i: 1 + i }); const k = l2[i]; if (k) { const gy = y1 + ch + 32 + R(34 * s); node(k, x + R((cw - gw) / 2), gy, gw, gh, 0, 4 + i); arms.push({ d: `M${x + cw / 2} ${y1 + ch + 32}V${gy - 6}`, i: 4 + i }); } });
+    l1.forEach((id, i) => { const x = R(x0 + i * (cw + gap)); node(id, x, y1, cw, ch, 0, 1 + i); arms.push({ d: bend(z.W / 2, ry + rh + 62, x + cw / 2, y1 - 6, true), i: 1 + i }); const k = l2[i]; if (k) { const gy = y1 + ch + SAID + R(34 * s); node(k, x + R((cw - gw) / 2), gy, gw, gh, 0, 4 + i); arms.push({ d: `M${x + cw / 2} ${y1 + ch + SAID}V${gy - 6}`, i: 4 + i }); } });
     return { root: { x: rx, y: ry, w: rw, h: rh }, nodes, arms };
   }
   const gap = z.big ? 40 : 20, ch = R(Math.min(z.big ? 168 : 132, (A - (n - 1) * gap) / Math.max(n, 1))), cw = R(ch * .8), gh = R(ch * .8), gw = R(gh * .8), tw = z.big ? 150 : 108, g1 = z.big ? 88 : 44, g2 = z.big ? 56 : 28, right = n ? g1 + cw + 14 + tw + (deep ? g2 + gw + 14 + tw : 0) : 0;

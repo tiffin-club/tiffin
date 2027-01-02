@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { behind, lean } from '../web/src/hand.js';
-import { Shot } from '../web/src/Piles.js';
+import { behind, families, lean } from '../web/src/hand.js';
+import { numbersOf, Shot } from '../web/src/Piles.js';
 import type { Cover } from '../web/src/api.js';
 
 /* A work in Mine is a hand of cards: the versions behind it fan out to the right and down. They never lie over its name, and a version nobody kept a picture of is no blank card. */
@@ -48,5 +48,19 @@ describe('a hand of cards in Mine', () => {
   it('says which version it is where one in the row was kept with no picture, and nothing over a picture', () => {
     expect(renderToStaticMarkup(createElement(Shot, { color: '#070b14', n: 2 }))).toMatch(/<i aria-hidden="true" style="background:#070b14;color:[^"]+">2<\/i>/);
     expect(renderToStaticMarkup(createElement(Shot, { color: '#070b14', picture: '/a.jpg', n: 2 }))).toMatch(/<i aria-hidden="true" style="background-image:[^>]+><\/i>/);
+  });
+});
+
+describe('a family in Mine', () => {
+  const work = (id: string, latest: number, pile?: { n: number; root?: string }, more: object = {}): Cover => ({ id, title: id, tr: `t_${id}`, own: true, lined: true, latest, count: 1, faces: [], line: [{ id }], ...(pile ? { pile: { of: [], ...pile } } : {}), ...more }) as unknown as Cover;
+  const a = work('a', 1, { n: 4 }, { versions: 6 }), b = work('b', 9, { n: 4, root: 'a' }), c = work('c', 5, { n: 4, root: 'a' }), lone = work('d', 7), bens = work('e', 8, { n: 2, root: 'ben' });
+  it('stands in one place, what changed last in front, and a press lays out the work it came of', () => {
+    const f = families([b, bens, lone, null, c, a]);
+    expect(f.one.map((x) => x?.id ?? null)).toEqual(['b', 'e', 'd', null]);
+    expect(f.top.get('t_b')).toBe(a); expect(f.top.size).toBe(1);
+    expect([f.in.get('t_a'), f.in.get('t_c'), f.in.get('t_d')]).toEqual(['t_b', 't_b', undefined]);
+  });
+  it('says the numbers of what opens: the versions of that work, and every work that came of it', () => {
+    expect(numbersOf(a, [])).toEqual({ versions: 6, spins: 4 }); expect(numbersOf(lone, [])).toEqual({ versions: 1, spins: 0 });
   });
 });
