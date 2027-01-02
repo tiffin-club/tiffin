@@ -1,3 +1,4 @@
+import { Ambient } from './Light.js';
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { useLeaves } from './falls.js';
 import { Agents } from './Agents.js';
@@ -111,6 +112,7 @@ export function Profile(p: ProfileProps): JSX.Element {
   const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
   const all = useRef<HTMLDivElement>(null); useLeaves(all, { x: 24 });
   return <div ref={all} className="pf" role="dialog" aria-label={title}>
+    <Ambient of={p.sample ? { id: 'sample', picture: p.sample, color: '' } : undefined} light={(look === 'system' ? currentLook() : look) === 'light'} />
     <div className="pf-head">
       <button className="tap pf-back" type="button" aria-label="Back" onClick={back}><Back /></button>
       {main && person ? <Account me={person} onChanged={p.onChanged} onSay={p.onSay}><button className="tap pf-yours" type="button" aria-label="Your page" onClick={p.onYours}><Grid /></button></Account> : <h1>{title}</h1>}

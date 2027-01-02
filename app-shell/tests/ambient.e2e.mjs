@@ -23,5 +23,9 @@ try {
   const end = w.at(-1)[1]; check(Math.abs(end[1] - home.y) <= 2 && Math.abs(end[0] - home.x) <= 2, `and lands where its card is (${end}; ${Math.round(home.x)}, ${Math.round(home.y)})`);
   // What is told of a work, opened from its card, is told once.
   await p.locator('.work-more').first().click(); await p.locator('.about[data-ready]').waitFor(); await p.waitForTimeout(700); await ana.shot('4-more'); check(await p.locator('.work-say').first().evaluate((e) => getComputedStyle(e).opacity) === '0', 'and under what is told of it, its card says nothing more');
+  // Mine and the settings have a light too: that of the work in front of theirs.
+  const mine = await ana.j('/api/pages', 'POST', { title: 'Plum', subject: 'Plum', color: '#8020a0', html: work('Plum', '#8020a0', '#fff') }); check(Boolean(mine.id), 'a work of their own'); await p.goto(t.BASE + '/');
+  await p.getByRole('button', { name: 'Mine', exact: true }).click(); await p.locator('.covers > .ambient > *').first().waitFor({ state: 'attached' }); await p.waitForTimeout(1800); const ground = await at(4, 700); await ana.shot('5-mine');
+  check(hue(ground) !== null, `Mine has the light of the work in front (${ground})`); check(hue(await at(4, 4)) === null, 'and the top of it has none');
   check(!ana.errors.length, `no errors ${ana.errors}`); console.log('ambient: all ok');
 } finally { await t.done(); }
