@@ -1271,7 +1271,8 @@ body[data-player-full] { overflow: hidden; }
 .comments[data-drag] { user-select: none; -webkit-user-select: none; animation: none; }
 .comments[data-drag] > * { pointer-events: none; }
 .comments .sheet-grip { margin: 8px auto 0; flex: none; }
-/* Under the work in its frame (a phone's work screen): the frame gives way to 245 px, and the handle takes the words up to its top. */
+/* Under the work in its frame (a phone's work screen): the frame gives way to 245 px, and the handle takes the words up to its top. The work plays on at the size it has, and its middle shows. */
+.app[data-view][data-said]:not([data-side], [data-lie]) :is(.reel .slot > .card-live, .player-stage .pages:not(:has(.deck))) { translate: 0 calc((round(29dvh, 1px) - var(--fit-h) * var(--fit)) * .42); }
 .app[data-view][data-said] :is(.reel, .player-stage) { bottom: auto; height: round(29dvh, 1px); }
 .app[data-view][data-said] :is(.view-said, .view-foot, .focus-say, .view-hand, .view-play, .view-sound) { opacity: 0; pointer-events: none; }
 .veil.under { top: calc(var(--head-y, max(var(--safe-top), 12px)) + 60px); background: none; animation: none; }
@@ -1309,6 +1310,18 @@ body[data-player-full] { overflow: hidden; }
 .c-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 8px 20px 12px; }
 .c-row { position: relative; display: flex; gap: 12px; padding-bottom: 14px; -webkit-touch-callout: none; }
 .c-row[data-menu] { z-index: 2; }
+/* One line runs from who began down to everyone who answered. */
+.c-thread { --wire: color-mix(in srgb, currentColor 18%, transparent); }
+.c-row[data-heads]::before, .c-rest::before, .c-row[data-reply]:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 0; bottom: 0; width: 1.5px; background: var(--wire); }
+.c-row[data-heads]::before { top: 40px; }
+.c-row[data-reply]::after { content: ''; position: absolute; left: 15px; top: 0; width: 22px; height: 16px; border: solid var(--wire); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 12px; pointer-events: none; }
+.c-rest { position: relative; display: flex; align-items: center; width: 100%; min-height: 44px; padding-left: 44px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.c-row[data-sent] { animation: c-sent 360ms var(--ease); }
+@keyframes c-sent { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .c-row[data-sent] { animation: none; } }
+.c-list:has(> .c-opens) { display: flex; }
+.c-opens { flex: 1; }
+.c-opens::after { content: ''; position: absolute; left: 15px; top: 40px; bottom: -4px; width: 1.5px; background: linear-gradient(color-mix(in srgb, currentColor 18%, transparent), color-mix(in srgb, currentColor 6%, transparent)); }
 .c-row[data-reply] { padding: 4px 0 14px 44px; }
 .c-face { flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--raised); color: var(--t2); font-weight: 500; aspect-ratio: 1; }
 .c-body { flex: 1; min-width: 0; }
@@ -1316,6 +1329,9 @@ body[data-player-full] { overflow: hidden; }
 .c-meta b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .c-meta span { flex: none; opacity: .7; }
 /* Which version answered it, beside its name. */
+.c-meta time { flex: none; color: var(--t2); font-variant-numeric: tabular-nums; }
+.c-meta .c-whom { display: flex; align-items: center; gap: 4px; min-width: 0; opacity: 1; flex: 0 1 auto; }
+.c-whom svg { rotate: -90deg; width: 10px; height: 10px; opacity: .6; }
 .c-meta .c-in { padding: 0 8px; border-radius: var(--r-full); background: color-mix(in srgb, currentColor 14%, transparent); opacity: 1; font-variant-numeric: tabular-nums; }
 .c-text { margin: 0; white-space: pre-line; font-size: var(--fs-3); line-height: 22px; overflow-wrap: anywhere; }
 .c-actions { display: flex; gap: 20px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; opacity: .8; }
@@ -1331,6 +1347,8 @@ body[data-player-full] { overflow: hidden; }
 .c-dots:focus-visible, .c-dots[aria-expanded='true'] { opacity: 1; pointer-events: auto; }
 @media (hover: hover) { .c-row:hover .c-dots { opacity: 1; pointer-events: auto; } }
 .c-to { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 20px; min-height: 36px; background: var(--raised); color: var(--t2); font-size: var(--fs-2); flex: none; }
+.c-to span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-to b { margin-right: 8px; font-weight: 500; color: var(--t1); }
 .c-to button { width: 36px; height: 36px; display: grid; place-items: center; }
 .c-compose { display: flex; align-items: center; gap: 10px; padding: 10px 20px calc(var(--safe-bottom) + 10px); flex: none; }
 .comments[data-keys] .c-compose { padding-bottom: 12px; }
@@ -2264,7 +2282,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .lead-play:active { transform: scale(var(--gx, .97), var(--gy, .94)); }
 @media (prefers-reduced-motion: reduce) { .lead-play { transition: none; } .lead-play:active { transform: none; } }
 .lead-play::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: rgb(34 34 36 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .16), 0 1px 10px rgb(0 0 0 / .24); -webkit-backdrop-filter: blur(8px) saturate(1.8); backdrop-filter: blur(8px) saturate(1.8); }
-.work .work-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'paid paid' 'line line' 'maker counts'; align-items: center; gap: 0; padding-top: 14px; position: relative; margin-bottom: 0; }
+.work .work-say { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name name' 'paid paid' 'line line' 'maker counts' 'said said'; align-items: center; gap: 0; padding-top: 14px; position: relative; margin-bottom: 0; }
 .work .work-words { display: contents; }
 .work:first-child .work-words b { grid-area: name; margin-right: 36px; align-self: start; font-size: var(--fs-7); line-height: 33px; letter-spacing: -.015em; -webkit-line-clamp: 2; }
 .work .paid { grid-area: paid; margin-top: 2px; color: var(--t1); }
@@ -2281,6 +2299,13 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .work-counts { grid-area: counts; display: flex; margin-top: 4px; margin-right: -10px; color: var(--t2); }
 .work-counts button { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 44px; font-size: var(--fs-2); line-height: 22px; font-variant-numeric: tabular-nums; color: var(--t2); transition: transform 190ms var(--press, var(--ease)); }
 .work-counts b { font-weight: 400; }
+/* One thing people say of it, hung from its maker by the thread's own line; pressed, the talk opens. Where a card has the whole width. */
+.work-said { display: none; }
+.work:is(:first-child, :nth-child(5n+4), :nth-child(5n+6)) .work-said { grid-area: said; position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: -4px; padding-left: 36px; text-align: left; font-size: var(--fs-3); line-height: 20px; color: var(--t2); }
+.work-said::before { content: ''; position: absolute; left: 13px; top: -4px; width: 18px; height: calc(50% + 4px); border: solid color-mix(in srgb, currentColor 32%, transparent); border-width: 0 0 1.5px 1.5px; border-bottom-left-radius: 12px; }
+.work-said > :is(img, i) { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font: 500 var(--fs-1)/1 var(--font); color: #fff; }
+.work-said > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.work-said b { margin-right: 8px; font-weight: 500; color: var(--t1); }
 .work-counts button[aria-pressed='true'] svg { fill: #e5484d; color: #e5484d; }
 /* The Lounge's rhythm, ten works and again: halves, a whole one, one beside its words, a tall one (the design's). On a phone in two columns, sizes by the screen's width. */
 .feed { --px: min(100cqw / 390, 1.7px); --gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px var(--gap); padding-inline: 24px; align-items: start; }
@@ -2523,8 +2548,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-view] .reel { top: calc(var(--head-y) + 60px); bottom: calc(var(--foot) + var(--card-low)); left: var(--card-in); right: var(--card-in); border-radius: var(--r-card); isolation: isolate; --cast: .34; box-shadow: 0 14px 12px rgb(0 0 0 / calc(.154 * var(--cast))), 0 14px 40px rgb(0 0 0 / calc(.887 * var(--cast))), 0 14px 96px rgb(0 0 0 / calc(.956 * var(--cast))); }
 :root[data-look='light'] .app[data-view] .reel { --cast: .16; }
 /* What plays there is laid out as the whole screen will have it, and is seen from its top as in the grid (sidework.ts fromTop): Play lays nothing out anew, so a game's picture is not made again just as it is pressed. */
-.app[data-view]:not([data-side], [data-lie], [data-said]) { --fit: tan(atan2(calc(var(--sw) - 2 * var(--card-in)), var(--sw))); --fit-h: calc(var(--sh) - var(--safe-top) - 12px - 48px * var(--q)); }
-.app[data-view]:not([data-side], [data-lie], [data-said]) :is(.reel .slot > .card-live, .player-stage .pages:not(:has(.deck))) { inset: 0 auto auto 0; width: var(--sw); height: var(--fit-h); transform-origin: 0 0; transform: scale(var(--fit)); }
+.app[data-view]:not([data-side], [data-lie]) { --fit: tan(atan2(calc(var(--sw) - 2 * var(--card-in)), var(--sw))); --fit-h: calc(var(--sh) - var(--safe-top) - 12px - 48px * var(--q)); }
+.app[data-view]:not([data-side], [data-lie]) :is(.reel .slot > .card-live, .player-stage .pages:not(:has(.deck))) { inset: 0 auto auto 0; width: var(--sw); height: var(--fit-h); transform-origin: 0 0; transform: scale(var(--fit)); }
 /* A turn under way: only the work and the ways round it are looked at. */
 .app[data-view]:has(.reel .leaves[data-turning]) :is(.view-head, .view-said), .app[data-side]:has(.reel .leaves[data-turning]) .beside-words { opacity: .18; transition: opacity .16s; }
 .app:has(.reel .leaves[data-turning]) :is(.view-hand, .view-play, .view-sound, .beside-hand, .beside-play, .beside-sound) { opacity: 0; pointer-events: none; }

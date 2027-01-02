@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { tintOf } from './initial.js';
 import { api, type PageInfo, type Remark, type Thread } from './api.js';
-import { Close, Dots, Heart, Person, Send, ThumbDown, Trash } from './icons.js';
+import { Chev, Close, Dots, Heart, Person, Send, ThumbDown, Trash } from './icons.js';
 import { lift } from './keyboard.js';
 import { withKeys } from './withkeys.js';
 import { ReportRow } from './More.js';
@@ -27,6 +27,7 @@ export const drafting = (): boolean => drafts.size > 0;
 /** The last one read: opened again it is there at once, and then asked for anew. */
 const had = new Map<string, Thread>();
 /** Beside the stage: how long a work stays on it before its comments are asked for, and how often they are asked again. */
+const FOLD = 3, SHOWN = 2;
 const RESTS = 250, AGAIN = 20_000;
 
 /** A sheet over the page; or `docked`, a column beside the stage that stays while the works turn, its field at the head as on a computer. */
@@ -35,7 +36,12 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const [sort, setSort] = useState<'top' | 'new'>('top');
   const [draft, setDraft] = useState(() => drafts.get(page.id) ?? draftOf(saidOf(page.id)));
   useEffect(() => { if (draft.trim()) drafts.set(page.id, draft); else drafts.delete(page.id); keepDraft(saidOf(page.id), draft); }, [draft]);
-  const [to, setTo] = useState<{ id: string; name: string } | null>(null);
+  /** What is answered: the comment its thread is under, and, of its replies, which. */
+  const [to, setTo] = useState<{ id: string; reply?: string; name: string; text: string } | null>(null);
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  /** Just sent: brought into sight once it is in the list. */
+  const [sent, setSent] = useState<string | null>(null), sending = useRef(false);
+  useEffect(() => { if (sent) list.current?.querySelector(`[data-id="${sent}"]`)?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, [sent]);
   const field = useRef<HTMLInputElement>(null), [tall, setTall] = useState(false);
   const panel = useRef<HTMLElement>(null);
   // The ⋮ menu of one comment, and a report armed in it (two taps, report.ts).
@@ -98,14 +104,15 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   }, [onClose]);
   const post = async (): Promise<void> => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || sending.current) return;
     if (!me) { onNeedSignIn(); return; }
+    sending.current = true;
     try {
-      const t = await api.comment(page.id, text, to?.id);
-      take(t); setDraft('');
+      const t = await api.comment(page.id, text, to?.id, to?.reply), under = to ? t.items.find((c) => c.id === to.id)?.replies : t.items;
+      take(t); setDraft(''); setSent(under?.filter((r) => r.mine).sort((a, b) => b.at - a.at)[0]?.id ?? null);
       if (!to) setSort('new');
       setTo(null);
-    } catch { /* kept in the field: nothing was sent */ }
+    } catch { /* kept in the field: nothing was sent */ } finally { sending.current = false; }
   };
   // The thumb answers the tap at once; the server's list replaces it, and a refusal puts it back.
   const vote = (r: Remark, v: 'up' | 'down'): void => {
@@ -128,22 +135,22 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
   const held = useRef(0), letGo = (): void => clearTimeout(held.current);
   const ask = (id: string, e: HTMLElement): void => { setUp(e.getBoundingClientRect().bottom + 200 > (list.current?.getBoundingClientRect().bottom ?? 0)); setMenu(menu === id ? null : id); };
   useEffect(() => letGo, []);
-  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}
+  const row = (r: Remark, parent: Top, reply: boolean): JSX.Element => <div key={r.id} className="c-row" data-id={r.id} data-sent={sent === r.id ? '' : undefined} data-heads={!reply && parent.replies.length ? '' : undefined} data-reply={reply ? '' : undefined} data-menu={menu === r.id ? '' : undefined}
     onContextMenu={(e) => { e.preventDefault(); if (menu !== r.id) ask(r.id, e.currentTarget); }}
     onPointerDown={(e) => { const t = e.currentTarget; letGo(); if (e.pointerType !== 'mouse' && !(e.target as Element).closest('button')) held.current = window.setTimeout(() => ask(r.id, t), 450); }} onPointerMove={(e) => { if (e.movementX || e.movementY) letGo(); }} onPointerUp={letGo} onPointerCancel={letGo}>
     <Face name={r.name} picture={r.picture} size={reply ? 24 : 32} />
     <div className="c-body">
-      <div className="c-meta"><b>{r.name}</b>{r.maker && <span>Maker</span>}{r.answeredIn && <span className="c-in">In v{r.answeredIn}</span>}</div>
+      <div className="c-meta"><b>{r.name}</b>{r.to && <span className="c-whom" aria-label={`to ${r.to}`}><Chev /><b>{r.to}</b></span>}{r.maker && <span>Maker</span>}<time dateTime={new Date(r.at).toISOString()}>{ago(r.at)}</time>{r.answeredIn && <span className="c-in">In v{r.answeredIn}</span>}</div>
       <p className="c-text" dir="auto">{r.text}</p>
       <div className="c-actions">
         <button type="button" aria-label="Like" aria-pressed={r.liked} onClick={() => vote(r, 'up')}><Heart on={r.liked} size={17} />{r.likes > 0 && <span>{r.likes}</span>}</button>
-        <button type="button" onClick={() => { setTo({ id: parent.id, name: r.name }); field.current?.focus(); }}>Reply</button>
+        <button type="button" onClick={() => { setTo({ id: parent.id, ...(reply ? { reply: r.id } : {}), name: r.name, text: r.text }); field.current?.focus(); }}>Reply</button>
       </div>
     </div>
     <button className="c-dots" type="button" aria-label="More" aria-expanded={menu === r.id} onClick={(e) => ask(r.id, e.currentTarget)}><Dots /></button>
     {menu === r.id && <><button className="c-catch" type="button" aria-label="Close" onClick={() => setMenu(null)} />
       <div className="c-menu rows" data-up={up || undefined}>
-        <p>{ago(r.at)}{r.app && <> · with {r.app}</>}{r.hearted && <> · <Heart on size={14} /> Maker</>}</p>
+        {(r.app || r.hearted) && <p>{r.app && <>with {r.app}</>}{r.app && r.hearted && ' · '}{r.hearted && <><Heart on size={14} /> Maker</>}</p>}
         {!reply && thread?.owner && <button className="row tap" type="button" aria-pressed={r.hearted} onClick={() => { heart(r); setMenu(null); }}><span className="row-mark"><Heart on={r.hearted} size={18} /></span>{r.hearted ? 'Hearted' : 'Heart'}</button>}
         <button className="row tap" type="button" aria-pressed={r.disliked} onClick={() => { vote(r, 'down'); setMenu(null); }}><span className="row-mark"><ThumbDown on={r.disliked} /></span>{r.disliked ? 'Disliked' : 'Dislike'}</button>
         {items.length > 1 && <button className="row tap" type="button" onClick={() => { setSort(sort === 'top' ? 'new' : 'top'); setMenu(null); }}><span className="row-mark">{sort === 'top' ? <Send /> : <Heart size={18} />}</span>{sort === 'top' ? 'Newest first' : 'Most loved first'}</button>}
@@ -152,7 +159,7 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
       </div></>}
   </div>;
   const compose = <>
-    {to && <div className="c-to"><span>{to.name}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
+    {to && <div className="c-to"><span dir="auto"><b>{to.name}</b>{to.text}</span><button className="tap" type="button" aria-label="Cancel reply" onClick={() => setTo(null)}><Close /></button></div>}
     <form className="c-compose" onSubmit={(e) => { e.preventDefault(); void post(); }}>
       {me ? <Face name={me.name} picture={me.picture} size={28} /> : <span className="c-face" style={{ width: 28, height: 28 }}><Person /></span>}
       {/* Not signed in, a tap on the field goes to signing in, never to a keyboard that cannot send. */}
@@ -171,9 +178,12 @@ export function Comments({ page, me, onClose, onCount, onNeedSignIn, docked = fa
       {docked && !bare && <p className="c-of">{page.title}</p>}
       {docked && !bare && compose}
       <div ref={list} className="c-list" aria-busy={thread === null}>
+        {/* Nothing said yet: its maker's own line heads the talk, and the thread runs from it down to the person's face by the field. */}
+        {thread && !items.length && page.maker && <div className="c-row c-opens"><Face name={page.maker.name} picture={page.maker.picture} size={32} /><div className="c-body"><div className="c-meta"><b>{page.maker.name.split(' ')[0]}</b><span>Maker</span></div><p className="c-text" dir="auto">{page.subtitle ?? page.title}</p></div></div>}
         {items.map((c) => <div key={c.id} className="c-thread">
           {row(c, c, false)}
-          {c.replies.map((r) => row(r, c, true))}
+          {c.replies.length > FOLD && !whole.has(c.id) && <button className="c-rest" type="button" onClick={() => setWhole((w) => new Set([...w, c.id]))}>{c.replies.length - SHOWN} more</button>}
+          {(c.replies.length > FOLD && !whole.has(c.id) ? c.replies.slice(-SHOWN) : c.replies).map((r) => row(r, c, true))}
         </div>)}
       </div>
       {(!docked || bare) && compose}

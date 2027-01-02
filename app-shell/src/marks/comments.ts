@@ -25,7 +25,7 @@ const idOf = (): string => [...crypto.getRandomValues(new Uint8Array(9))].map((b
 /** What a person's agents may say in a day, in all: a loop of theirs, or a text that steers one, fills no page. */
 export const AGENT_A_DAY = 20;
 
-interface Row { app: string | null; id: string; parent_id: string | null; text: string; at: number; person_id: string; name: string; picture: string; likes: number; vote: 'up' | 'down' | null; hearted: number; reported: number; answered_in: number | null }
+interface Row { app: string | null; id: string; parent_id: string | null; text: string; at: number; person_id: string; name: string; picture: string; likes: number; vote: 'up' | 'down' | null; hearted: number; reported: number; answered_in: number | null; to_id: string | null }
 /** Whose a page is: an uploaded work's maker, a store tiffin's maker; the house's weather has none. */
 async function makerOf(db: D1Database, page: string): Promise<string | null> {
   if (page.startsWith('pg_')) return (await db.prepare('SELECT made_by FROM pages WHERE id = ?').bind(page).first<{ made_by: string }>())?.made_by ?? null;
@@ -43,13 +43,14 @@ async function talk({ DB: db, R2 }: Env, page: string, asker: string | null) {
   const maker = await makerOf(db, page), ids = await idsOf(db, page);
   const rows = (await db.prepare(`SELECT c.id, c.parent_id, c.app, c.text, c.at, c.person_id, ${shownName('p')} AS name, ${shownPicture('p')} AS picture,
       (SELECT COUNT(*) FROM comment_votes v WHERE v.comment_id = c.id AND v.vote = 'up') AS likes,
-      (SELECT vote FROM comment_votes v WHERE v.comment_id = c.id AND v.person_id = ?) AS vote, c.hearted, c.answered_in,
+      (SELECT vote FROM comment_votes v WHERE v.comment_id = c.id AND v.person_id = ?) AS vote, c.hearted, c.answered_in, c.to_id,
       (SELECT COUNT(*) FROM comment_reports x WHERE x.comment_id = c.id AND x.person_id = ?) AS reported
     FROM comments c JOIN people p ON p.id = c.person_id WHERE c.page_id IN (?, ?) ORDER BY c.at, c.id LIMIT ?`)
     .bind(asker ?? '', asker ?? '', ...ids, MAX_PER_PAGE * 4).all<Row>()).results;
   // A Lounge copy plays what was last shared, which may be from before the version that answered.
   const up = page === ids[0] || !rows.some((r) => r.answered_in !== null) ? Infinity : R2 ? (await playing({ DB: db, R2 }, page)).version ?? 0 : 0;
-  const view = (r: Row) => ({ id: r.id, name: r.name.trim().split(/\s+/)[0] ?? '', picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker, likes: r.likes, liked: r.vote === 'up', disliked: r.vote === 'down', maker: r.person_id === maker, hearted: r.hearted === 1 && !r.parent_id, reported: r.reported > 0, ...(r.answered_in !== null && r.answered_in <= up ? { answeredIn: r.answered_in } : {}), ...(r.app ? { app: r.app } : {}) });
+  const first = (r: Row): string => r.name.trim().split(/\s+/)[0] ?? '', by = new Map(rows.map((r) => [r.id, r]));
+  const view = (r: Row) => ({ id: r.id, name: first(r), picture: r.picture, text: r.text, at: r.at, mine: r.person_id === asker, likes: r.likes, liked: r.vote === 'up', disliked: r.vote === 'down', maker: r.person_id === maker, hearted: r.hearted === 1 && !r.parent_id, reported: r.reported > 0, ...(r.answered_in !== null && r.answered_in <= up ? { answeredIn: r.answered_in } : {}), ...(r.app ? { app: r.app } : {}), ...(r.to_id && by.has(r.to_id) ? { to: first(by.get(r.to_id)!) } : {}) });
   const items = rows.filter((r) => !r.parent_id).map((r) => ({ ...view(r), replies: rows.filter((x) => x.parent_id === r.id).map(view) }));
   return { count: rows.length, owner: asker !== null && asker === maker, items };
 }
@@ -67,20 +68,21 @@ const READ = 40, REPLIES = 10;
 
 export type SayError = 'NOT_FOUND' | 'EMPTY' | 'FULL' | 'PRIVATE' | 'DAY';
 /** One comment written, or why not. `app`: the agent that wrote it for them, by the name it connected under. */
-export async function say(db: D1Database, person: string, page: string, words: string, parent: string | null, app: string | null, now = Date.now()): Promise<SayError | null> {
+export async function say(db: D1Database, person: string, page: string, words: string, parent: string | null, app: string | null, now = Date.now(), /** The reply under the same comment that it answers. */ to: string | null = null): Promise<SayError | null> {
   if (!PAGE.test(page) || !(await open(db, page))) return 'NOT_FOUND';
   const text = words.trim().slice(0, MAX_TEXT);
   if (!text) return 'EMPTY';
   if (app && privateFaults(text).length) return 'PRIVATE';
   const ids = await idsOf(db, page);
   if (parent && !(await db.prepare('SELECT id FROM comments WHERE id = ? AND page_id IN (?, ?) AND parent_id IS NULL').bind(parent, ...ids).first())) return 'NOT_FOUND';
+  if (to && !(parent && await db.prepare('SELECT id FROM comments WHERE id = ? AND parent_id = ?').bind(to, parent).first())) return 'NOT_FOUND';
   const n = await db.prepare('SELECT COUNT(*) AS n FROM comments WHERE page_id IN (?, ?)').bind(...ids).first<{ n: number }>();
   if ((n?.n ?? 0) >= MAX_PER_PAGE * 4) return 'FULL';
   if (app) {
     const day = await db.prepare('INSERT INTO spend (key, day, n) VALUES (?, ?, 1) ON CONFLICT(key, day) DO UPDATE SET n = n + 1 RETURNING n').bind('comment:' + person, new Date(now).toISOString().slice(0, 10)).first<{ n: number }>();
     if ((day?.n ?? 0) > AGENT_A_DAY) return 'DAY';
   }
-  await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at, app) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(idOf(), ids[0], person, parent, text, now, app).run();
+  await db.prepare('INSERT INTO comments (id, page_id, person_id, parent_id, text, at, app, to_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(idOf(), ids[0], person, parent, text, now, app, to).run();
   return null;
 }
 
@@ -128,10 +130,10 @@ export async function comments(request: Request, env: CommentsEnv): Promise<Resp
   }
 
   if (request.method === 'POST') {
-    const b = (await request.json().catch(() => ({}))) as { page?: unknown; text?: unknown; replyTo?: unknown };
+    const b = (await request.json().catch(() => ({}))) as { page?: unknown; text?: unknown; replyTo?: unknown; to?: unknown };
     const page = String(b.page ?? '');
     if (!PAGE.test(page)) return json({ error: 'BAD_PAGE' }, 400);
-    const e = await say(db, p.id, page, typeof b.text === 'string' ? b.text : '', typeof b.replyTo === 'string' ? b.replyTo : null, null);
+    const e = await say(db, p.id, page, typeof b.text === 'string' ? b.text : '', typeof b.replyTo === 'string' ? b.replyTo : null, null, Date.now(), typeof b.to === 'string' ? b.to : null);
     if (e) return json({ error: e }, e === 'NOT_FOUND' ? 404 : e === 'FULL' ? 409 : 400);
     return list(at, page, p.id);
   }
