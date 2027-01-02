@@ -20,7 +20,7 @@ try {
     check(!(await app.locator('.tk-from').count()), 'nobody has said anything of it, and nothing is made up');
     sql(`UPDATE pages SET lounge_at = ${Date.now()}, link_gen = 1 WHERE id = '${boats}'`);
     await (p === ana ? ben : ana).j('/api/comment', 'POST', { page: boats, text: 'A third boat' }); await app.keyboard.press('Escape'); await app.locator('.tk').waitFor({ state: 'detached' }); await open();
-    await app.locator('.tk-from').click(); check(await field.inputValue() === 'A third boat' && !(await asks()).length, 'their words are in the field, and wait there'); await field.fill('');
+    await app.locator('.tk-from').click(); check(await field.inputValue() === 'A third boat' && !(await asks()).length, 'their words are in the field, and wait there'); await field.fill(''); sql(`UPDATE pages SET lounge_at = NULL WHERE id = '${boats}'`);
 
     // ---- Written: the keys at once, a draft kept, Send at the end.
     check(await field.evaluate((e) => e === document.activeElement), 'one press and the field has the keys');
