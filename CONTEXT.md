@@ -113,13 +113,13 @@ _Avoid_: draft, unlisted
 
 **Save**:
 What someone who opened a page by its link does to keep it: the first Save asks them to sign in once, and the page goes
-into their Mine, under Received. It does not copy the page; it keeps their way back to it.
+into their Mine, under From others. It does not copy the page; it keeps their way back to it.
 _Avoid_: fork, make it mine, bookmark
 
-**Received**:
-The pages in Mine that other people shared and this person saved. Beside it, **Shared** holds the pages the person put
-up themself.
-_Avoid_: inbox, saved items
+**From others**:
+The row in Mine of other people's pages this person keeps: saved, from the Lounge or by a link, or liked. What others made from this
+person's own works is not there but before it, in **Made from yours**.
+_Avoid_: received, inbox, saved items
 
 **Translation**:
 A work's words as somebody reads them in their own tongue. The agent that made the work sends them with it, or after (`translations` on publish_page and update_page, src/tongue/sent.ts): the work's own lines, and what each is in another tongue. tiffin keeps them beside the work and puts them over its own as it plays, so one link opens in its viewer's tongue at once, in every browser, and tiffin asks no model for it. They pass the checks the work's own words pass.
@@ -621,32 +621,32 @@ Who a page was made for, in one line its agent wrote at upload (`for_whom`): the
 _Avoid_: persona, target, segment
 
 **Mine**:
-The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
-they saved). A tiffin there is a folder of pages on one subject, never a new unit.
+The tab of the pages that are this person's: what they put up, and after it, quieter, what others made from that (**Made from
+yours**) and what of others they keep (**From others**). A tiffin there is a folder of pages on one subject, never a new unit.
 A card shows what a tap on it does, in one picture: a work plays; a tiffin of several, which says how many it holds, is **laid out**:
 its own works and nothing of another tiffin, in Mine's place, the one left off marked (`web/src/Bundle.tsx`). Each kind has its own pace
 (`src/page/bundlekind.ts`): an **arena**, one subject by several models or made again from one another, has the work liked most in front
 and compares them side by side; a **daily**, an issue a day, has the latest in front and the rest by the day; a **series** is its parts in order.
+Its card shows the one in front, and of a series the part it was left at (`web/src/hand.ts` `frontOf`).
 A tiffin whose pages are all one line (Spin-off: made from each other, or one page changed) is one work, not several: its card is the
 latest, with the others of its line and the page as it was before lying behind it, and plays it; those and its name play it with the line under it, and so do the cards on the rail as it plays.
 A page of it made from nothing makes it a tiffin of several again (`src/page/chapters.ts` `lined`).
-It is one screen that never scrolls down, and nothing on it stands over the rest: no lead, no large first card (owner 2026-12-25).
-Where the person's agent has grouped their tiffins, Mine is its **boards**, all of one size: **New** (the latest upload day's, five at the
-least), then every **Group** in the agent's order, then **Other**, what stands in none. A board shows its latest covers side by side; a
-cover does what it does anywhere, the board's name opens it whole. More boards than the screen holds are a page beside
-(`web/src/shelves.ts` `boardsIn`, `boardsOf`, `web/src/Boards.tsx`).
-Not grouped, it is one wall of pictures of one size, each with its day under its name (`wallOf`, `inOrder`): the latest day's, those
-begun, Received, every other one. A tiffin's day is when it last moved: a page of it sent or changed, or something said to one that waits
-for an AI. What belongs together lies together (`laidWall`): a work with its versions, a tiffin with its chapters, takes two places, its
-picture first and up to three more out from behind it, each a way to all of it; anything else takes one. While an AI of theirs is on a
+It scrolls down. What changed last is large: on a wide window it lies on the bench (`web/src/bench.ts`), which stays while the shelf beside it goes by,
+three works across and four in what comes after, each in one picture with its name and room around it; on a phone it is the first of the column.
+After what came last stand the earlier months or, where the person's agent has grouped their tiffins, every **Group** in the agent's order and then
+**Other**, what stands in none: each whole in its place, its name saying how many it opens as a grid (`web/src/shelves.ts` `boardsIn`, `web/src/Piles.tsx` `useOrder`).
+Under all of their own stand two rows, each there only with something in it, its name opening all of it (`web/src/Others.tsx`). **Made from yours**: works others
+made from theirs, what was shown to them first, each with **Bring in**, which asks their own AI to bring what it added into their work
+(`src/page/made-from.ts`). **From others**: what they saved, and what they liked. Settings lists neither.
+A tiffin's day is when it last moved: a page of it sent or changed, or something said to one that waits for an AI. While an AI of theirs is on a
 work, or it waits for one, that AI's mark stands in the day's place. **All** opens every one, a page at a time. **Ask my agent to group**, there while a tiffin of
 theirs stands in no group, copies the line to give their agent; tiffin sorts nothing by itself, and there is no sorting by hand.
 With a mouse a card plays its page once it rests there, over its own picture, small, silent and out of reach of a press, one at a time
 (`web/src/plays.ts`); none for a person who asked for less motion or less data.
 With nothing of theirs in it yet, Mine begins with a work of the Lounge anyone may make a spin-off of, the one most was made from, with
 those behind it and **Make yours** on it: a press opens that work and takes what they would change. Under it, or beside it on a wide
-screen, stand **Played**, the works of others they played, the latest first, and what they saved; a row with nothing in it is not there.
-Beside a first work that stands alone they stand as well (`web/src/begins.ts`, `web/src/Begins.tsx`).
+screen, stands **Played**, the works of others they played, the latest first; a row with nothing in it is not there.
+Beside a first work that stands alone it stands as well (`web/src/begins.ts`, `web/src/Begins.tsx`).
 _Avoid_: On demand, my feed, hero, banner
 
 **Group**:

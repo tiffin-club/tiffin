@@ -1391,7 +1391,6 @@ body[data-player-full] { overflow: hidden; }
 .pf-chev { flex: none; color: var(--t3); }
 .pf-set { margin-left: auto; color: var(--t2); }
 /* The person's works, on the width the screen has: three across on a phone, six from 720 px, where the page is a tablet's or a computer's. */
-.pf-body[data-works] { gap: 24px; --col: 1200px; }
 .pf-shelf { display: flex; flex-direction: column; }
 .pf-shelf h2 { margin: 0; display: flex; align-items: center; min-height: 44px; font-size: var(--fs-4); font-weight: 500; }
 .pf-shelf h2 button { display: flex; align-items: center; min-height: 44px; margin-right: auto; font: inherit; color: inherit; }
@@ -2015,25 +2014,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .cover-all:active .cover-behind > i { transform: translateX(calc((var(--k) + 1) * -3px)); }
 @media (hover: hover) { .cover-all:hover .cover-behind > i { transform: translateX(calc((var(--k) + 1) * -3px)); } }
 @media (prefers-reduced-motion: reduce) { .cover-all .cover-behind > i { transition: none; transform: none !important; } }
-/* The boards (Boards.tsx, shelves.ts boardsOf, tilesOf): each one object, rounded as a whole, its pictures a hair apart. */
-.mboards { height: 100%; display: flex; flex-direction: column; }
-.mboards-pages { flex: 1; min-height: 0; display: flex; margin: 0 -12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
-.mboards-pages::-webkit-scrollbar { display: none; }
-.mboards-page { flex: none; box-sizing: border-box; width: 100%; padding: 0 12px; display: grid; align-content: start; scroll-snap-align: start; }
-.mboard { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-/* Its line is 32 px and its reach 44: the rest is the gap over it. */
-.mboard-name { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px; text-align: left; color: var(--t1); }
-.mboard-name::before { content: ''; position: absolute; inset: -12px 0 0; }
-.mboard-name b { min-width: 0; font-size: var(--fs-3); line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mboard-name svg { flex: none; margin-left: auto; color: var(--t3); }
-.mboard-tiles { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); border-radius: var(--r-m); overflow: hidden; }
-.mtile { position: relative; min-width: 0; min-height: 0; display: flex; text-align: left; }
-.mtile:first-child, .mboard-tiles[data-n='2'] > .mtile { grid-row: 1 / -1; }
-.mtile[data-wide] { grid-column: span 2; }
-.mtile .cover-face { border-radius: 0; }
-.mtile .face-title { margin: 8px; font-size: clamp(11px, 12cqi, 20px); }
-.mtile:focus-visible { outline-offset: -3px; }
-@media (hover: hover) { .mtile .cover-face { transition: opacity 160ms var(--ease); } .mtile:hover .cover-face { opacity: .86; } .mtile:has(.cover-live):hover .cover-face { opacity: 1; } .mboard-name:hover svg { color: var(--t1); } }
 .mshelf-name { margin: 0; padding: 0 16px; font-size: var(--fs-2); line-height: 18px; font-weight: 500; color: var(--t2); }
 /* A tiffin's name on two lines, and under it its day and how many it holds. */
 :is(.mshelf, .mgrid:not([data-works])) .cover .cover-tag { height: 54px; flex-wrap: wrap; align-content: flex-start; gap: 0 8px; }
@@ -3290,8 +3270,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Mine on a wide window (Bench.tsx): the bench stays, the shelf goes by. */
 /* Its months are not drawn until they are near: what they turn out to measure moves nothing. */
 .mshelves[data-bench]:has(.mbench) { overflow-anchor: none; padding: 0; background: var(--deep); overflow-y: auto; touch-action: pan-y; scrollbar-width: none; overscroll-behavior: contain; }
-:root[data-bench] .header > .mark { translate: none; }
-.mshelf.mbench { height: auto; max-width: none; margin: 0; padding: 0 var(--m); display: grid; grid-template-columns: var(--bw) minmax(0, 1fr); column-gap: 48px; align-items: start; overflow-y: clip; }
+:root[data-bench] .header > .mark { translate: 0 var(--mark-y, 0); }
+.mshelf.mbench { height: auto; max-width: none; margin: 0; padding: 0 var(--m); display: grid; grid-template-columns: var(--bw) minmax(0, 1fr); column-gap: var(--gap); align-items: start; overflow-y: clip; }
 .mbench[data-lone] { grid-template-columns: var(--bw); justify-content: center; }
 .bench { position: sticky; top: 0; min-width: 0; height: 100dvh; padding-top: 96px; }
 .bench-frame { position: relative; height: var(--fh); border-radius: var(--r-hero); overflow: hidden; box-shadow: 0 24px 64px -16px rgb(0 0 0 / .36); }
@@ -3310,7 +3290,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .bench-light canvas { width: 100%; height: 100%; object-fit: cover; }
 .bench-in { animation: bench-in .32s var(--ease) backwards; }
 @keyframes bench-in { from { opacity: 0; transform: translateY(8px); } }
-.bench-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; margin-top: calc(20px * var(--v)); }
+.bench-words { display: grid; gap: 12px; margin-top: calc(20px * var(--v)); }
 .bench-head { display: flex; align-items: center; gap: 4px; }
 .bench-head h2 { min-width: 0; margin: 0; font-size: var(--fs-19); line-height: 1.2; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; }
 .bench-head .pile-more { display: grid; margin: 0; }
@@ -3332,21 +3312,45 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .bench-row b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--fs-8); line-height: 20px; font-weight: 500; overflow-wrap: anywhere; }
 .bench-row small { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); font-variant-numeric: tabular-nums; }
 .bench-row small svg { margin-left: 8px; }
-.bench-shelf { min-width: 0; padding: 96px 0 120px; }
-.bench-hands { display: grid; grid-template-columns: repeat(var(--cs), minmax(0, 1fr)); gap: calc(28px * var(--v)) 16px; }
-.mbench .bench-hands .pile { position: relative; display: block; min-width: 0; --cw: 74%; --ar: 1 / .98; }
+.bench-shelf { min-width: 0; padding: 96px 0; }
+.bench-hands { display: grid; grid-template-columns: repeat(var(--cs), minmax(0, 1fr)); gap: calc(40px * var(--v)) var(--cg); }
+.mbench { --cg: calc(var(--gap) / 2); }
+.mbench .pile { position: relative; display: block; min-width: 0; --cw: 82%; --ar: 1 / 1.08; }
 .mbench .pile-hand { margin: 0; }
 .bench-name { display: block; margin-top: 16px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; }
 .bench-is { display: flex; align-items: center; gap: 4px; font-size: var(--fs-2); line-height: 18px; color: var(--t2); font-variant-numeric: tabular-nums; }
 .bench-is svg { width: 12px; height: 12px; }
 .mbench :is(.pile, [data-tr])[data-on] :is(.pile-front, .old-hand > .pile-front) { box-shadow: 0 0 0 3px var(--deep), 0 0 0 5px var(--t1); }
-.mbench .olds { grid-template-columns: repeat(var(--ds), minmax(0, 1fr)); gap: 16px 14px; margin-right: 0; }
-.mbench .olds.same { margin-top: calc(32px * var(--v)); }
-.mbench .mon { contain-intrinsic-size: auto 240px; margin: 0; padding: calc(40px * var(--v)) 0 0; }
-.mbench .mon h3 { font-weight: 500; font-size: var(--fs-11); line-height: 28px; margin-bottom: 12px; }
+.mbench .olds { grid-template-columns: repeat(var(--ds), minmax(0, 1fr)); gap: calc(40px * var(--v)) var(--cg); margin-right: 0; }
+.mbench .olds.same { margin-top: calc(56px * var(--v)); }
+.mbench .mon { contain-intrinsic-size: auto 240px; margin: 0; padding: calc(64px * var(--v)) 0 0; }
+.mbench .mon h3 { font-weight: 500; font-size: var(--fs-11); line-height: 28px; margin-bottom: 20px; }
 .bench-foot { display: flex; justify-content: space-between; padding-top: 32px; }
 .bench-foot > button { position: static; }
 .beg-frame { display: block; width: 100%; padding: 0; }
+/* What of others stands in Mine (Others.tsx): a row each, under all of their own. */
+.mon-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0; padding: 0; font: inherit; color: inherit; text-align: left; }
+.mon-all .cover-n { margin: 0; }
+.mon-all svg { flex: none; color: var(--t3); }
+.oth { display: grid; gap: 48px; min-width: 0; margin-top: 72px; }
+.oth > section { min-width: 0; }
+.oth h3 { font-size: var(--fs-6); line-height: 28px; margin: 0 0 16px; }
+.oth-row { display: flex; gap: 16px; margin: 0 -24px; padding: 0 24px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: 24px; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x pan-y; }
+.oth-one { flex: none; width: 148px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; }
+.oth-pic { position: relative; width: 100%; aspect-ratio: 4 / 5; padding: 0; }
+.oth-pic > i:first-child { position: absolute; inset: 0; border-radius: var(--r-pic); background-position: center; background-size: cover; box-shadow: 0 0 0 1px var(--line); }
+.oth-pic:focus-visible { outline-offset: -3px; }
+.oth-one b { width: 100%; margin-top: 12px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.oth-by { display: flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 4px; font-size: var(--fs-2); line-height: 20px; color: var(--t2); overflow: hidden; white-space: nowrap; }
+.oth-by .who { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: var(--r-full); object-fit: cover; font-size: var(--fs-1); font-style: normal; color: #fff; }
+.oth-in { min-height: 44px; margin-top: 4px; padding: 0; font-size: var(--fs-2); font-weight: 500; color: var(--t1); }
+.oth-in:disabled { color: var(--t2); }
+.bench-oth { position: relative; padding: 0 var(--m) calc(var(--safe-bottom) + 136px); }
+.bench-oth .oth { margin-top: 24px; }
+.bench-oth h3 { font-size: var(--fs-11); font-weight: 500; }
+.bench-oth .oth-row { gap: calc(var(--gap) / 2); }
+.bench-oth .oth-one { width: 200px; }
+.mbench:last-child { padding-bottom: 40px; }
 .bench .beg-of { margin-block: 4px 0; font-size: var(--fs-3); line-height: 28px; color: var(--t2); }
 .bench .beg-of .who { width: 28px; height: 28px; }
 .bench-shelf .beg-rows { padding-top: 16px; }
@@ -4468,28 +4472,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .good-up i { width: 40px; height: 5px; border-radius: var(--r-full); background: color-mix(in srgb, var(--t2) 60%, transparent); }
 @media (orientation: landscape) and (max-height: 500px) { .good-in { flex-direction: row; gap: 24px; padding-top: calc(var(--safe-top) + 12px); } .good-pic { width: min(32vw, 52dvh); } .good-say { max-width: 36vw; } }
 @media (prefers-reduced-motion: reduce) { .good, .app { animation: none; transition: none; } }
-/* ---- What each agent did (Agents.tsx): what it took in, what it made, what grew of that. ---- */
-.ag { display: flex; flex-direction: column; gap: 32px; }
-.ag-one { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.ag-one h3 { display: flex; gap: 8px; margin: 0; font-size: var(--fs-3); font-weight: 500; }
-.ag-one h3 span { color: var(--t2); font-weight: 400; }
-.ag-in { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding-bottom: 8px; }
-.ag-from { width: 48px; height: 60px; border-radius: var(--r-s); }
-.ag-lib { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: var(--r-full); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t2) 45%, transparent); font-size: var(--fs-2); color: var(--t1); text-decoration: none; }
-.ag-work { width: min(60%, 200px); aspect-ratio: 4 / 5; border-radius: var(--r-m); }
-.ag-title { font-size: var(--fs-3); font-weight: 500; text-align: center; }
-.ag-one .grown { width: 100%; }
 .maker .slot .grown { grid-column: 1 / -1; min-width: 0; }
 .maker-from { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-2); color: var(--t2); grid-column: 1 / -1; }
 .maker-from i { width: 32px; height: 40px; border-radius: var(--r-s); }
-.ag-bring { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-top: 8px; }
-.ag-in-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 16px 4px 8px; border-radius: var(--r-full); background: rgb(var(--ink) / .08); font-size: var(--fs-2); }
-.ag-in-btn i { width: 28px; height: 36px; border-radius: var(--r-s); }
-.ag-in-btn:disabled { color: var(--t2); }
 .grown-from { display: contents; }
-.ag { padding-top: 24px; }
-.ag-rest { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; overscroll-behavior: contain; scrollbar-width: none; padding-top: 8px; }
-.ag-rest button { flex: none; width: 48px; height: 60px; border-radius: var(--r-s); }
 /* Over the whole screen: how to leave, said as a game says it, under where the browser says its own; then gone. */
 :fullscreen > iframe[aria-hidden='false'] { border-radius: 0; }
 .whole-keys { position: fixed; z-index: 2147483000; left: 50%; top: 96px; translate: -50% 0; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 8px; border-radius: var(--r-m); background: rgb(20 20 22 / .72); color: #fff; font-size: var(--fs-3); line-height: 20px; white-space: nowrap; pointer-events: none; animation: whole-gone 5000ms var(--ease) forwards; }

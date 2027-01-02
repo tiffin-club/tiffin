@@ -1,7 +1,6 @@
 import { Ambient } from './Light.js';
 import { Suspense, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { useLeaves } from './falls.js';
-import { Agents } from './Agents.js';
 import { tintOf } from './initial.js';
 import { appsNow, YOUNG_MS } from './apps.js';
 import { chooseLook, currentChoice, currentLook, type Choice } from './look.js';
@@ -10,9 +9,7 @@ import { onGlass, slideButtons, slideGlass } from './glassway.js';
 import { leadGlass } from './leadglass.js';
 import { AGENTS, Connect } from './Connect.js';
 import { PasteAgent } from './PasteAgent.js';
-import { api, feed, type HermesView, type Marks, type Me, type PageInfo } from './api.js';
-import { faceOf } from './badge.js';
-import { type Card, Face } from './CoverGrid.js';
+import { api, type HermesView, type Me } from './api.js';
 import { HermesMark } from './HermesMark.js';
 import { HermesPage, Plugins, Tokens } from './later.js';
 import { Linkup } from './Linkup.js';
@@ -36,10 +33,8 @@ import { backCloses } from './opener.js';
  * Signed out it is what needs no one, with the way in on top. State is carried by shape, not by sentences; every change is saved
  * as it is made, the screen first.
  */
-type Page = 'main' | Kept | 'apps' | 'plugins' | 'hermes' | 'appearance' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
-const TITLE: Record<Page, string> = { main: 'Settings', favorite: 'Favorites', like: 'Liked', apps: 'AI apps', plugins: 'Plugins', hermes: 'Hermes', appearance: 'Tone', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
-type Kept = 'like' | 'favorite';
-/** The cards a shelf shows before the rest is a tap away: two rows on a phone, one on a wide screen. */
+type Page = 'main' | 'apps' | 'plugins' | 'hermes' | 'appearance' | 'turn' | 'journal' | 'trash' | 'hidden' | 'templates';
+const TITLE: Record<Page, string> = { main: 'Settings', apps: 'AI apps', plugins: 'Plugins', hermes: 'Hermes', appearance: 'Tone', turn: 'Page turn', journal: 'Journal tokens', trash: 'Trash', hidden: 'Hidden', templates: 'Templates' };
 
 const I = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 const CHEVRON = <svg {...I} className="pf-chev"><path d="M9 5l7 7-7 7" /></svg>;
@@ -55,14 +50,13 @@ async function squarePhoto(file: File): Promise<Blob> {
 }
 
 export interface ProfileProps {
-  me: Me; marks: Marks; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
+  me: Me; hermes: HermesView | null; onHermesOff: (name: string) => Promise<void>;
   /** Opened on Profile → Hermes (a QR the phone's camera opened, or "Hermes" answered in the first talk), with that QR's link. */
   start?: 'hermes'; link?: { link: string; host: string; code: string } | null; onSeated: () => void;
   /** How the pages turn up and down (turning.ts), and the talk's language for the row's one word. */
   turning: Turning; onTurning: (t: Turning) => void; ko: boolean;
   onBack: () => void;
-  /** A work played along the shelf it stands in; their own page, as others see it. */
-  onOpen: (line: PageInfo[], id: string) => void; onYours: () => void; /** A work of an agent's record is played. */ onPlayed: (ids: string[], id: string) => void; /** A work's line is opened from there. */ onLined: (id: string) => void;
+  /** Their own page, as others see it. */ onYours: () => void;
   /** The picture the look is tried on: a work of theirs, else the Lounge's first. */
   sample?: string;
   /** A page shown in Mine again from Profile → Hidden: Mine's covers are fetched again. */
@@ -88,14 +82,6 @@ export function Profile(p: ProfileProps): JSX.Element {
     void appsNow(YOUNG_MS).then((c) => { if (on && c) setApps([...new Set(c.filter((a) => a.live).map((a) => a.name))]); });
     return () => { on = false; };
   }, [page, person?.email]);
-  // The works kept, asked for once the page is open; until they come their places stand.
-  const [kept, setKept] = useState<Partial<Record<Kept, PageInfo[]>>>({});
-  useEffect(() => {
-    if (!person) return;
-    let on = true;
-    for (const k of ['favorite', 'like'] as const) if (p.marks[k].length) void feed(k).then((ps) => { if (on) setKept((was) => ({ ...was, [k]: ps })); }, () => undefined);
-    return () => { on = false; };
-  }, [person?.email]);
   const back = (): void => (page === 'main' ? p.onBack() : setPage('main'));
   // Escape and the system's back go the way of the button in its head: out of a page of it, then out of it (review 12-23: Escape did nothing, and back left the site).
   const backNow = useRef(back); backNow.current = back;
@@ -106,7 +92,6 @@ export function Profile(p: ProfileProps): JSX.Element {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
-  const works = (k: Kept): (Card | null)[] => kept[k]?.map((w): Card => ({ key: w.id, name: w.title, label: w.title, faces: [faceOf(w, w.title)], go: () => p.onOpen(kept[k]!, w.id) })) ?? p.marks[k].map(() => null);
   const main = page === 'main', failed = (): void => p.onSay('That did not go through');
 
   const title = page === 'turn' ? turnWord(p.ko) : TITLE[page];
@@ -117,21 +102,18 @@ export function Profile(p: ProfileProps): JSX.Element {
       <button className="tap pf-back" type="button" aria-label="Back" onClick={back}><Back /></button>
       {main && person ? <Account me={person} onChanged={p.onChanged} onSay={p.onSay}><button className="tap pf-yours" type="button" aria-label="Your page" onClick={p.onYours}><Grid /></button></Account> : <h1>{title}</h1>}
     </div>
-    <div className="pf-body" key={page} data-set={main ? '' : undefined} data-works={page === 'favorite' || page === 'like' ? '' : undefined}>
-      {(page === 'favorite' || page === 'like') && <Works list={works(page)} />}
+    <div className="pf-body" key={page} data-set={main ? '' : undefined}>
       {main && <div className="set">
         <div>
           {person ? <>
             <h2>Your AIs</h2>
             <PasteDial onApp={() => setPage('apps')} />
-            <Agents onPlay={p.onPlayed} onLine={p.onLined} />
             <Row label="AI apps" value={apps ? appsLine(apps) : ''} chevron onClick={() => setPage('apps')} />
             <h2>Your works</h2>
             {p.me.onlyMe !== undefined && <Turn label="To the Lounge" was={!p.me.onlyMe} set={(on) => api.onlyMe(!on)} onChanged={p.onChanged} onSay={p.onSay} />}
             {p.me.spins !== undefined && <Turn label="Spin-offs" was={p.me.spins} set={api.spins} onChanged={p.onChanged} onSay={p.onSay} />}
             <SpinAll onSay={p.onSay} />
             {p.me.changesWait !== undefined && <Turn label="Changes wait for my yes" was={p.me.changesWait} set={api.changesWait} onChanged={p.onChanged} onSay={p.onSay} />}
-            {(['favorite', 'like'] as const).map((k) => p.marks[k].length > 0 && <Row key={k} label={TITLE[k]} value={p.marks[k].length} chevron onClick={() => setPage(k)} />)}
             <Row label="Hidden" chevron onClick={() => setPage('hidden')} />
             <Row label="Trash" chevron onClick={() => setPage('trash')} />
           </> : (p.me.google || p.me.test) && <div className="pf-group">
@@ -192,12 +174,6 @@ export function Profile(p: ProfileProps): JSX.Element {
       </div></>}
   </div>;
 }
-
-/** Works as cards, in rows. Null: a card's place, until it comes. */
-const Works = ({ list, children }: { list: (Card | null)[]; children?: ReactNode }): JSX.Element => <div className="pf-works">
-  {list.map((c, i) => (c ? <Face key={c.key} c={c} /> : <span key={i} className="cover" aria-hidden="true"><i className="cover-face" /><span className="cover-tag" /></span>))}
-  {children}
-</div>;
 
 /** One press for the works that were in the Lounge before it opened a work to spin-offs by itself (src/page/door.ts); there while there is any. Turned, it stays to be turned back. */
 function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | null {

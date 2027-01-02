@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 
 /*
  * Save (owner 12-18 "Make it mine"; the upload pivot: from any shared link, D5): the page stands in the person's Mine,
- * under Received, as the page itself, not a copy, so a page kept up every day stays alive there. A page in the Lounge
+ * under From others, as the page itself, not a copy, so a page kept up every day stays alive there. A page in the Lounge
  * of this place, or one whose link the person holds (src/page/link.ts): saved by a link, it stays while that link lives.
  */
 export async function keepPage(env: SavedEnv, personId: string, id: string, key: string | null): Promise<[unknown, number]> {
@@ -22,7 +22,7 @@ export async function keepPage(env: SavedEnv, personId: string, id: string, key:
   return [{ fork: { id, name: r.subject }, page: id }, 200];
 }
 
-/** What Mine names the pages a person saved: one place beside their own subjects (the upload pivot: Mine is Shared and Received). */
+/** What Mine names the pages a person saved: one place beside their own subjects. */
 export const RECEIVED = 'Received';
 
 /** The pages the person saved, newest first, while each is in the Lounge or the link it was saved by lives; that link's key goes with it, so it plays. */

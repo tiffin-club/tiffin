@@ -8,7 +8,7 @@ import { ENOUGH, isPull, LIFT_MS, pulled, turnsOf, VEIL_MS } from './pulling.js'
  * are in, and a light goes down over them, one after another, and takes the glass along.
  */
 
-const PICTURES = '.slot, .pile-front, .mtile', still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PICTURES = '.slot, .pile-front', still = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
 
 /** What a face scrolls, the first of these that is there: with no works in it yet, what stands in their place. */

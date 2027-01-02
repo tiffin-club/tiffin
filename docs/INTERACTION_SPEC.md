@@ -34,12 +34,10 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    first; no rail stands in the grid, and a finger that rests there does no more than a tap (owner 12-25).
 2. **Go to their own.** Only the header's Lounge and Mine turn the cube to the Profile (their uploads, what they saved,
    what they read); no sweep or overscroll does.
-   The person's picture, at the right, opens the page of the person and their works: Mine, Favorites and Liked, six cards of each, a
-   shelf's name leading to the rest. What can be set is behind the button at its top right; Escape and back go one step.
-   Mine is one screen, and nothing on it scrolls down (12-25). Grouped by their agent it is boards of one size (`Boards.tsx`): a cover
-   plays or lays out, a board's name opens the board; more boards than fit are a page beside, by a sweep, a button a page or the
-   arrow keys. Not grouped it is one wall of cards of one size. All, at its top left, opens every one, a page at a time; Ask my agent
-   to group, by the glass, copies the line for their agent.
+   The person's picture, at the right, opens Settings: what can be set, what was hidden and the Trash; no list of works stands there. Escape and back go one step.
+   Mine scrolls down (01-02): what changed last, large, and on a wide window lying on a bench that stays while the shelf goes by; then the months or, grouped by their
+   agent, the groups, each whole under its name, whose press lays that group out as a grid. Under them *Made from yours* and *From others* are a row each, swept across; its name opens
+   all of it as a grid, so nothing needs the sweep. All opens every one, a page at a time; Ask my agent to group copies the line for their agent.
    A card plays while a mouse rests on it 0.3 s, one at a time; never by itself or under a finger, nor with reduced
    motion or data saving. A press does what it did: it is an extra, and a key loses nothing by it.
    In Mine a card shows what a tap does (12-22): a work plays; a tiffin of several is one picture with how many it holds, and a tap lays

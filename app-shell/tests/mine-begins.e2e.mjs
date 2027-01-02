@@ -25,7 +25,7 @@ try {
   {
     // Wide, it lies on the bench as one of theirs would, what was made from it under it, and Played in the shelf.
     const p = ben.app, box = (s) => p.locator(s).first().boundingBox().then((b) => [b.x, b.y, b.width, b.height].map(Math.round).join()); await p.setViewportSize({ width: 1440, height: 900 }); await p.goto(t.BASE + '/'); await p.getByRole('button', { name: 'Mine', exact: true }).first().click(); await p.locator('.beg-frame').waitFor(); await until(async () => await p.locator('.bench-row').count() === 1, 'what was made from it, under it'); await p.waitForTimeout(700);
-    check(await box('.beg-frame') === '40,96,806,504', `framed on the bench: ${await box('.beg-frame')}`); const played = (await box('.beg-row button')).split(',').map(Number); check(played[0] === 894 && played[2] === 158, `Played beside it, in columns of 158: ${played}`); await ben.shot('bench-none');
+    check(await box('.beg-frame') === '64,96,549,439', `framed on the bench: ${await box('.beg-frame')}`); const played = (await box('.beg-row button')).split(',').map(Number); check(played[0] === 677 && played[2] > 200, `Played beside it, with room around each: ${played}`); await ben.shot('bench-none');
     await p.locator('.bench-row').click(); check((await p.locator('.beg-of').innerText()).includes('House in snow'), 'one of them on the bench'); await p.locator('.bench-row').click(); check((await p.locator('.beg-of').innerText()).includes('Paper house'), 'pressed again, the first');
     await p.locator('.beg-make').click(); await until(async () => (await ben.stage())?.id === house, 'Make yours: it plays'); await p.getByRole('textbox', { name: /^Say what to change in Paper house/ }).waitFor();
   }
