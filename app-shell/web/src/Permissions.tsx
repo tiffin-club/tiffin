@@ -4,6 +4,7 @@ import { Mic } from './icons.js';
 import { useFalls } from './falls.js';
 import { backCloses } from './opener.js';
 import { LOOK, pictureOf } from './PhoneAsk.js';
+import { Switch } from './Switch.js';
 import { titleParts } from './titleparts.js';
 
 /** All that was let, work by work, and tiffin's own; each turned off here is off at once in what plays. */
@@ -27,4 +28,4 @@ export function Permissions({ onChanged, onClose }: { onChanged: () => void; onC
     </div></>;
 }
 const One = ({ face, name, says, on, onTurn }: { face: ReactNode; name: string; says: string; on: boolean; onTurn: () => void }): JSX.Element =>
-  <button className="may-one" type="button" role="switch" aria-checked={on} onClick={onTurn}>{face}<span><b>{name}</b><span>{says}</span></span><span className="pf-switch" aria-hidden="true"><i /></span></button>;
+  <button className="may-one" type="button" role="switch" aria-checked={on} onClick={onTurn}>{face}<span><b>{name}</b><span>{says}</span></span><Switch /></button>;
