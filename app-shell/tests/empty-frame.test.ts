@@ -65,7 +65,7 @@ describe('a page with no picture is never an empty frame', () => {
     expect(src('src/Pages.tsx')).toMatch(/className="still-on" data-bare=\{\w+\.cover \? undefined : ''\}[^\n]*<Passing on=\{groundUnder\(\w+\)\} \/>/);
     expect(src('src/Pages.tsx')).toMatch(/className="still-on"[^\n]*data-gone=\{swap\?\.id === current\.id \|\| up \? '' : undefined\}/);
     expect(css).toMatch(/\n\.still-on\[data-gone\] \{ opacity: 0; visibility: hidden; transition: opacity \.3s/);
-    expect(css).toMatch(/\.still-on \{ position: absolute;[^}]*card-late 300ms var\(--ease\) 4s backwards; \}/);
+    expect(css).toMatch(/\.still-on \{ position: absolute;[^}]*card-late 300ms var\(--ease\) 1s backwards; \}/);
     expect(css).toMatch(/\.still-on\[data-gone\] > \.passing::after \{ animation-play-state: paused; \}/); expect(src('index.html')).not.toMatch(/data-(?:bare|front)\]\.gone/);
   });
   it('it is a shade on a light colour, a light on a dark one or over a maker\'s picture', () => {
@@ -114,9 +114,9 @@ describe('a page that says it is still loading keeps its picture', () => {
     vi.advanceTimersByTime(STAND_MAX_MS); expect(silent).toHaveBeenCalledTimes(1); expect(waits).not.toHaveBeenCalled();
     vi.advanceTimersByTime(WAITING_MS); expect(waits).toHaveBeenCalledTimes(1);
   });
-  it('over a picture the light comes only once the wait is long, and is gone with it', () => {
+  it('over a picture the light comes once the wait is felt, and is gone with it', () => {
     const css = src('src/styles.css');
-    expect(css).toMatch(/\.still-on \{[^}]*animation: card-late 300ms var\(--ease\) 4s backwards;/);
+    expect(css).toMatch(/\.still-on \{[^}]*animation: card-late 300ms var\(--ease\) 1s backwards;/);
     expect(css).toMatch(/\.still-on\[data-gone\] \{ opacity: 0; visibility: hidden;/);
   });
   it('tiffin\'s own shot of the page stands still, a picture its maker chose comes nearer', () => {

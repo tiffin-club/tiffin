@@ -5,7 +5,7 @@ import { fromTop } from './sidework.js';
  * put elsewhere loads again, so the grid's card lends its frame: the reel's leaf for that work holds a hole (InPlace.tsx Hole), and
  * the frame, under the reel in the page's own order, is laid where the hole is, frame by frame (follow). Closed, it is in its card again.
  */
-export interface Lent { /** The work's key among the Lounge's works. */ key: string; id: string; /** The slot of the card that lends. */ slot: HTMLElement; /** How far the leaf with the hole is from the screen. */ far: number }
+export interface Lent { /** The work's key among the Lounge's works. */ key: string; id: string; /** The slot of the card that lends. */ slot: HTMLElement; /** How far the leaf with the hole is from the screen. */ far: number; /** It has drawn, or has given way (InPlace.tsx): only then do the works beside it begin. */ stands: boolean }
 let lent: Lent | null = null, hole: HTMLElement | null = null;
 const heard = new Set<() => void>();
 const say = (to: Lent | null): void => { lent = to; for (const f of heard) f(); };
@@ -13,11 +13,12 @@ export const lentNow = (): Lent | null => lent;
 export const onLent = (f: () => void): (() => void) => { heard.add(f); return () => { heard.delete(f); }; };
 /** The frame that is lent, as it is now: a new version of the work is a new frame in the same card. */
 export const lentFrame = (): HTMLIFrameElement | null => lent?.slot.querySelector<HTMLIFrameElement>(':scope > .card-live') ?? null;
-/** A card lends its frame as its work is opened, once the work has drawn in it. */
-export const lend = (key: string, id: string, slot: HTMLElement): void => { if (slot.querySelector(':scope > .card-live[data-drawn]')) say({ key, id, slot, far: 0 }); };
+/** A card lends its frame as its work is opened. One still on its way goes on loading where it is: taken down and made anew, it began again from nothing. */
+export const lend = (key: string, id: string, slot: HTMLElement): void => { const f = slot.querySelector(':scope > .card-live'); if (f) say({ key, id, slot, far: 0, stands: f.hasAttribute('data-drawn') }); };
 export const holds = (el: HTMLElement | null): void => { hole = el; };
 /** The leaf says where it is now. */
 export const lentAt = (far: number): void => { if (lent && lent.far !== far) say({ ...lent, far }); };
+export const lentStands = (stands: boolean): void => { if (lent && lent.stands !== stands) say({ ...lent, stands }); };
 /** Given back: the frame lies in its card as its card has it. */
 export function endLent(): void {
   if (!lent) return;
