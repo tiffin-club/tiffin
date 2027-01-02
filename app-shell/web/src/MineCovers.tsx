@@ -46,7 +46,8 @@ const BEHIND = 3;
 /** A work this near to being whole on the screen, in px, is not scrolled to. */
 const NEAR = 72;
 
-export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, rows, upload }: {
+export function MineCovers({ covers, asks, ais, received, lounge, looked, stage, playing, shows, onShown, awake, here, clear, onCover, onOpen, onLine, onMore, onChange, onVersion, own, stands, onWhere, onSwitch, empty, begins, first, rows, upload }: {
+  /** The work a person with none begins from: its light is the ground then. */ first?: PageInfo | null | undefined;
   covers: Cover[]; /** What they said to works, theirs among them, that is not over. */ asks: readonly Ask[]; /** Their AIs, null until they are read. */ ais: readonly Hears[] | null; received: PageInfo[]; /** The Lounge's works, to look through. */ lounge: PageInfo[];
   /** The pages on stage this visit, seen before the server says so. */
   looked: ReadonlySet<string>;
@@ -193,7 +194,7 @@ export function MineCovers({ covers, asks, ais, received, lounge, looked, stage,
   // What a grid covers stays as it was left, out of reach: the way back is to the same place.
   const find = works.length > 0 && !over && <button className="mfind tap" type="button" aria-label="Search" onClick={() => setAsked('')}><Find /></button>;
   // The light of the work in front, as the Lounge has it of the one that stands there.
-  const ahead = kept.one.find((c) => c !== null);
+  const ahead = kept.one.find((c) => c !== null) ?? (begins && !covers.length ? first ?? undefined : undefined);
   return <div className="covers" ref={box}>
     <Ambient of={ahead && { id: ahead.id, picture: ahead.cover || undefined, color: ahead.color }} light={document.documentElement.dataset['look'] === 'light'} />
     {covers.length || given.length || begins ? <><div className="mshelves-top" inert={over}>{find}{upload}</div><div className="mshelves" data-bench={bench ? '' : undefined} ref={setFloor} inert={over} data-size={sift.size}>
