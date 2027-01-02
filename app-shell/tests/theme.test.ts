@@ -43,11 +43,16 @@ describe('light mode', () => {
     expect(light).toMatch(/--card: #fff/);
   });
 
-  it('gives the switch a white knob that casts a shadow, not an ink one', () => {
-    expect(css).toMatch(/\.switch::after[^}]*background: var\(--knob\)/);
-    expect(css).toMatch(/\.pf-switch i[^}]*background: var\(--knob\)/);
-    expect(light).toMatch(/\.switch::after \{ box-shadow/);
-    expect(css).toMatch(/\.pf-switch i \{[^}]*filter: drop-shadow/);
+  it('has one switch, a groove with a piece of glass in it, and no flat one of its own anywhere', () => {
+    expect(css.match(/^\.switch \{/gm)).toHaveLength(1);
+    expect(css).not.toMatch(/pf-switch|\.switch::after \{ box-shadow/);
+    expect(css).toMatch(/\.switch i \{[^}]*background: rgb\(255 255 255 \/ \.94\); box-shadow: inset 0 0 0 \.75px/);
+    for (const f of ['Profile', 'Permissions', 'Connections']) expect(readFileSync(new URL(`../web/src/${f}.tsx`, import.meta.url), 'utf8'), f).toMatch(/<Switch \/>/);
+  });
+
+  it('draws every sheet of the same glass, whole where there is no blur', () => {
+    for (const sel of ['.comments', '.may', '.pf-sheet', '.keep-sheet', '.share']) expect(css, sel).toMatch(new RegExp(`^\\${sel} \\{[^}]*background: var\\(--sheet-fill\\)[^}]*backdrop-filter: var\\(--sheet-filter\\)`, 'm'));
+    expect(css).toContain('{ .comments, .may, .pf-sheet, .keep-sheet, .share { background: var(--card); } }');
   });
 
   it('turns the wordmark dark where it sits on a light card', () => {

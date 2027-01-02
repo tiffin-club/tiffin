@@ -44,12 +44,14 @@
   --t1: #f2f2ef; --t2: #b0b0ab; --t3: #92928d; --ink: 242 242 239; --line: rgb(var(--ink) / .14);
   --on-t1: #111112; --on-accent: #141414; --knob: #fff; --well: #111112;
   --say: #262627; --say-ink: #f2f2ef; --me: #f2f2ef; --on-me: #111112; --peak: #fff; --hover: #2a2a2d; --track: #3a3a3e;
-  --accent: #d97757; --heart: #e5484d; --star: #f5c518;
+  --accent: #d97757; --lamp: #d98a33; --heart: #e5484d; --star: #f5c518;
   --red: #ff8a8d; --on-red: #1a0d0b; --ok: #2f9e5f; --glyph: #d6d8dd;
   /* A faint fill on the ground (a track, a field), and the glass of the controls that lie over tiffin's own ground. */
-  --fill: rgb(255 255 255 / .09); --chosen: rgb(255 255 255 / .18); --thumb: rgb(255 255 255 / .16);
+  --groove: rgb(255 255 255 / .16); --fill: rgb(255 255 255 / .09); --chosen: rgb(255 255 255 / .18); --thumb: rgb(255 255 255 / .16);
   --lg-fill: rgb(34 34 36 / calc(.62 + .37 * var(--z, 0))); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .16), 0 1px 10px rgb(0 0 0 / .24);
   --lg-filter: blur(8px) saturate(1.8); --lg-ink: #f6f6f4;
+  /* A sheet is the same glass, thicker: what it came over goes on behind it as colour and no shape. It follows the person's own clear to solid. */
+  --sheet-fill: color-mix(in srgb, var(--card) calc(74% + 26% * var(--z, 0)), transparent); --sheet-filter: blur(28px) saturate(1.8); --sheet-edge: inset 0 0 0 .75px rgb(255 255 255 / .14), 0 8px 40px rgb(0 0 0 / .28);
   color-scheme: dark;
 }
 /* The tones (tone.ts), four darks the person picks from: each the same four steps of light, graphite the default. They tint the
@@ -67,12 +69,12 @@
   --t1: #161614; --t2: #565651; --t3: #6c6c66; --ink: 22 22 20; --line: rgb(var(--ink) / .12);
   --on-t1: #fff; --peak: #000; --hover: #e9e9e6; --track: #d1d1cc; --knob: #fff;
   --accent: #d97757; --red: #c8353a; --on-red: #fff; --ok: #2f9e5f; --glyph: #48484a;
-  --fill: rgb(22 22 20 / .06); --chosen: #fff; --thumb: rgb(22 22 20 / .09);
+  --groove: rgb(22 22 20 / .14); --fill: rgb(22 22 20 / .06); --chosen: #fff; --thumb: rgb(22 22 20 / .09);
   --lg-fill: rgb(255 255 255 / calc(.62 + .37 * var(--z, 0))); --lg-edge: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); --lg-ink: #161614;
+  --sheet-fill: color-mix(in srgb, var(--card) calc(78% + 22% * var(--z, 0)), transparent); --sheet-edge: inset 0 0 0 .75px rgb(255 255 255 / .8), 0 8px 40px rgb(0 0 0 / .1);
   color-scheme: light;
 }
 :root[data-look='light'] .curtain-top img { filter: invert(1); }
-:root[data-look='light'] .switch::after { box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 :root[data-look='light'] .pf-sheet, :root[data-look='light'] .out-link { box-shadow: 0 8px 32px rgba(0, 0, 0, .16); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* A control answers a tap at once, with no wait for a double tap (docs/INTERACTION_SPEC.md §2); a rule of its own that sets
@@ -85,9 +87,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 /* Pressed, anything goes in by four pixels and is back as it is let go, never past its size (press.ts measures it and draws the curve). */
 .tap { transition: transform 190ms var(--press, var(--ease)), background-color 140ms var(--ease); }
 .tap:active { transform: scale(var(--gx, .96), var(--gy, .96)); }
-/* The two places give by their thumb, which grows toward the glass's edge; the words stand still. */
+/* The two places are one bar, and it goes in whole. */
 .tabs button.tap:active { transform: none; opacity: 1; }
-.tabs:active .thumb { top: 2px; height: 40px; }
+.tabs:active { transform: scale(var(--gx, .98), var(--gy, .93)); }
 @media (prefers-reduced-motion: reduce) {
   .tap { transition: background-color 140ms var(--ease); }
   .tap:active { transform: none; opacity: .86; }
@@ -203,7 +205,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .round:hover { background: rgb(var(--ink) / .08); }
 .round .dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--accent); box-shadow: 0 0 0 2px rgba(15, 15, 16, .6); }
 /* Where the person is: a pill of glass with the two places in it, and the thumb that slides under the one they are on. */
-.tabs { --seg: 88px; --i: 0; --n: 2; position: relative; display: flex; padding: 4px; border-radius: var(--r-full); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); transition: opacity 200ms var(--ease); }
+.tabs { --seg: 88px; --i: 0; --n: 2; position: relative; display: flex; padding: 4px; border-radius: var(--r-full); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); transition: transform 190ms var(--press, var(--ease)), opacity 200ms var(--ease); }
 .tabs button { position: relative; z-index: 1; width: var(--seg); height: 36px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--lg-ink); }
 /* Drawn 36 px tall in a 44 px pill: hit across the pill's padding too, 44 px (docs/INTERACTION_SPEC.md §2). */
 .tabs button::after { content: ''; position: absolute; inset: -4px 0; }
@@ -220,7 +222,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 /* On a link's page that does not open (Shut.tsx) neither is where the person is. */
 .tabs[data-tab='none'] .thumb { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .tabs .thumb { transition: none !important; } }
-@media (prefers-reduced-motion: reduce) { .tabs { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tabs { transition: none; } .tabs:active { transform: none; } }
 /* Three places (hermes.tiffin.club, Living first), as wide on a phone as the two; and a screen narrower than any iPhone class (a folded cover). */
 .tabs[data-living] { --seg: 58px; }
 @media (max-width: 389px) { .tabs[data-living] { --seg: 52px; } .tabs[data-living] button { font-size: var(--fs-2); } }
@@ -572,7 +574,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @keyframes lit-in { from { opacity: 0; } }
 /* What is asked first, and all that was let (PhoneAsk.tsx, Permissions.tsx). */
 .may-veil { position: fixed; z-index: 45; inset: 0; background: rgb(0 0 0 / .32); touch-action: none; animation: lit-in 240ms; }
-.may { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--keys, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 28px 24px 24px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: may-up 640ms var(--sheet, var(--ease)); }
+.may { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--keys, 0px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 28px 24px 24px; border-radius: var(--r-stage); background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); color: var(--t1); outline: none; overscroll-behavior: contain; touch-action: manipulation; user-select: none; -webkit-user-select: none; animation: may-up 640ms var(--sheet, var(--ease)); }
 .may[data-keys] { bottom: calc(var(--keys) + 8px); }
 .may-head { display: grid; justify-items: center; gap: 4px; text-align: center; }
 .may-head h3 { max-width: 300px; margin: 20px 0 0; font-size: var(--fs-11); line-height: 26px; font-weight: 500; text-wrap: balance; overflow-wrap: anywhere; }
@@ -580,7 +582,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .may-head p { max-width: 300px; margin: 0; font-size: var(--fs-3); line-height: 22px; color: var(--t2); text-wrap: balance; }
 .may-pic { position: relative; display: block; width: 80px; height: 100px; }
 .may-pic i { position: absolute; inset: 0; border-radius: var(--r-thumb); }
-.may-pic u { position: absolute; right: -16px; bottom: -12px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--on-t1); box-shadow: 0 0 0 4px var(--card); text-decoration: none; }
+.may-pic u { position: absolute; right: -16px; bottom: -12px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--on-t1); text-decoration: none; }
 .may[data-off] .may-pic { width: 64px; height: 64px; }
 .may[data-off] .may-pic u { position: relative; inset: 0; width: 64px; height: 64px; background: var(--bench); color: var(--t1); box-shadow: none; }
 .may[data-off] .may-pic u::after, .phone-lit button[data-no]::after { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 28px; margin: -14px 0 0 -1px; background: currentColor; color: inherit; transform: rotate(-45deg); }
@@ -594,7 +596,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .may-all h3 { margin: 0; padding: 4px 0 12px; font-size: var(--fs-9); line-height: 24px; font-weight: 500; }
 .may-list { display: grid; margin-top: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .may-one { display: flex; align-items: center; gap: 14px; min-height: 72px; text-align: left; color: var(--t1); }
-.may-one > span:not(.pf-switch) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.may-one > span:not(.switch) { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .may-one b { font-size: var(--fs-4); line-height: 22px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .may-one b + span { font-size: var(--fs-8); line-height: 20px; color: var(--t2); }
 .may-face { flex: none; width: 44px; height: 56px; border-radius: var(--r-old); display: grid; place-items: center; background: var(--bench); }
@@ -639,9 +641,8 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 @media (min-width: 700px) { .pause::before { -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); } }
 :root[data-look='light'] .pause::after { background: rgb(255 255 255 / .88); -webkit-backdrop-filter: saturate(1.7); backdrop-filter: saturate(1.7); }
 .pause button { position: absolute; display: grid; place-items: center; border-radius: var(--r-full); touch-action: manipulation; }
-.pause button i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: inherit; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); transition: scale 160ms var(--ease); }
+.pause button i { width: 100%; height: 100%; display: grid; place-items: center; border-radius: inherit; color: #fff; background: rgb(34 34 36 / .42); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .32), 0 1px 10px rgb(0 0 0 / .24); }
 :root[data-look='light'] .pause button i { color: #161614; background: rgb(255 255 255 / .62); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .6), 0 1px 10px rgb(0 0 0 / .07); }
-.pause button:active i { scale: .97; transition-duration: 90ms; }
 .pause button i svg { width: 24px; height: 24px; }
 .pause-play i svg { width: 28%; height: 28%; }
 .app:has(.pause) :is(.focus-more, .focus-say, .focus-hand) i { color: #fff !important; background: rgb(34 34 36 / .42) !important; }
@@ -1028,10 +1029,17 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
 .row + .row { box-shadow: inset 0 1px 0 var(--line); }
 .row span { color: var(--t3); }
 .row[data-danger] { color: var(--danger, #e5484d); }
-.switch { flex: none; position: relative; width: 44px; height: 28px; border-radius: var(--r-full); background: var(--track); transition: background-color 200ms var(--ease); }
-.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: var(--r-full); background: var(--knob); transition: transform 200ms var(--ease); }
-.row[aria-checked='true'] .switch { background: var(--accent); }
-.row[aria-checked='true'] .switch::after { transform: translateX(16px); }
+/* The app's one switch (Switch.tsx): a groove, and a piece of glass in it that lights as it is turned on. Under the finger the glass swells past
+   the groove and clears, and goes with the finger; let go it takes its side. Only its place and size move, never past where it goes. */
+.switch { --at: 0; --on: color-mix(in srgb, var(--lamp) 86%, transparent); flex: none; position: relative; display: block; width: 56px; height: 30px; border-radius: var(--r-full); background: var(--groove); box-shadow: inset 0 0 0 .75px var(--line); touch-action: pan-y; cursor: pointer; }
+.switch::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--on); opacity: var(--at); transition: opacity 260ms var(--ease); }
+.switch::after { content: ''; position: absolute; inset: -7px 0; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 30px; height: 24px; border-radius: var(--r-full); background: rgb(255 255 255 / .94); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .7), 0 1px 4px rgb(0 0 0 / .22); transform: translateX(calc(var(--at) * 20px)); transition: transform 320ms var(--ease), scale 200ms var(--ease), background-color 200ms var(--ease); }
+[aria-checked='true'] > .switch { --at: 1; }
+[role='switch']:active > .switch i, .switch[data-drag] i { scale: 1.3 1.5; background: rgb(255 255 255 / .34); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .86), 0 2px 10px rgb(0 0 0 / .26); }
+.switch[data-drag] i { transition: scale 200ms var(--ease), background-color 200ms var(--ease); }
+.switch[data-drag]::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .switch i, .switch::before { transition: none; } }
 .tiles { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { height: 48px; padding: 0 8px; border-radius: var(--r-m); background: var(--raised); font-size: var(--fs-3); font-weight: 500; white-space: nowrap; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .tiles .tile { height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-2); }
@@ -1052,7 +1060,7 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent); }
 .mcp-track { display: flex; width: max-content; will-change: transform; }
 .mcp-icon { position: relative; flex: none; width: 76px; height: 52px; display: grid; place-items: center; border-radius: var(--r-m); --mark: 28px; color: var(--glyph); transition: transform 280ms var(--ease), opacity 200ms var(--ease), color 200ms var(--ease); }
-.mcp-icon:active { transform: scale(.9); }
+.mcp-icon:active { transform: scale(var(--gx, .95), var(--gy, .92)); }
 .mcp-icon:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 .mcp-app { display: grid; place-items: center; color: inherit; }
 .mcp-app > svg { width: var(--mark); height: var(--mark); }
@@ -1080,20 +1088,15 @@ body:has(> .notice:not([data-leaving]) > .notice-mark) .header > * { pointer-eve
 a.conn-name { min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-decoration: none; touch-action: manipulation; }
 a.conn-name:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; border-radius: var(--r-s); }
 .conns li[data-on='false'] .conn-face, .conns li[data-on='false'] .conn-name { opacity: .4; }
-.switch { position: relative; flex: none; width: 52px; height: 32px; border: 0; border-radius: var(--r-full); background: var(--line); transition: background 200ms var(--ease); }
-.switch i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--t1); transition: transform 200ms var(--ease); }
-.switch[aria-checked='true'] { background: var(--t2); }
-.switch[aria-checked='true'] i { transform: translateX(20px); }
-.switch:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
+.conn-switch { flex: none; display: grid; place-items: center; min-height: 44px; border-radius: var(--r-full); }
+.conn-switch:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 a.fix { flex: none; display: grid; place-items: center; width: 52px; height: 32px; border-radius: var(--r-full); background: var(--line); color: var(--t1); text-decoration: none; }
 a.fix[data-fix='reconnect'] { background: var(--t1); color: var(--deep); }
 /* An AI app's unlink: a quiet round button; asked, it grows into the red word (Connections.tsx AppRow). */
 .drop { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; margin-right: -6px; padding: 0 12px; border: 0; border-radius: var(--r-full); background: transparent; color: var(--t2); font: inherit; font-size: var(--fs-3); font-weight: 500; transition: background 200ms var(--ease), color 200ms var(--ease); }
-/* The settings row's knob (.switch::after) is not this list's: its knob is the <i>. */
-.conns .switch::after { content: none; }
 .conns li[data-asking] .drop { min-width: 112px; margin-right: 0; background: var(--red); color: var(--on-red); }
 .drop:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .switch, .switch i, .conn-face, .conn-name, .drop { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .conn-face, .conn-name, .drop { transition: none; } }
 /* How what they say gets to it, when it last called, and what it said it runs on, under its name. */
 .conns .conn-name small { display: block; white-space: normal; color: var(--t3); font-size: var(--fs-1); line-height: 16px; }
 /* The Trash (Trash.tsx): an AI app's row, a page's colour for its face and the days it has left under its title. */
@@ -1259,7 +1262,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row[data-armed] .row-mark path { fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .more-menu, .more-menu .row-mark, .veil, .more-menu[data-details] > * { animation: none; } }
 /* The Lounge's comments, as YouTube's panel: from the foot, its own head, the field with your face at the bottom. */
-.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--card); color: var(--t1); animation: sheet-up 640ms var(--sheet, var(--ease)) both; overscroll-behavior: contain; }
+.comments { position: fixed; z-index: 41; left: 50%; bottom: 0; width: min(var(--col), 100%); height: min(72dvh, 640px); transform: translateX(-50%); display: flex; flex-direction: column; border-radius: var(--r-l) var(--r-l) 0 0; background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); color: var(--t1); animation: sheet-up 640ms var(--sheet, var(--ease)) both; overscroll-behavior: contain; }
 /* A sheet on its way out (falls.ts): a likeness of it, that nothing presses. */
 [data-falls] { animation: none !important; pointer-events: none !important; }
 [data-falls] * { animation: none !important; transition: none !important; }
@@ -1283,7 +1286,8 @@ body[data-player-full] { overflow: hidden; }
 @media (min-width: 600px) { .comments[data-under] { --in: max(32px, 50% - 320px); } }
 .comments[data-under] .c-list { padding: 0 var(--in) 12px; }
 /* Taken up by its handle (raise.ts) the sheet is laid out whole and stands low; the line to write on stays at its foot. */
-.comments[data-under] .c-compose { position: relative; background: var(--card); }
+.comments[data-under] .c-compose { position: relative; }
+.comments[data-raises] .c-compose { background: color-mix(in srgb, var(--card) 88%, transparent); }
 .comments[data-under] .c-compose { padding-inline: var(--in); padding-top: 12px; padding-bottom: max(24px, calc(var(--safe-bottom) + 6px)); }
 .comments[data-under][data-keys] .c-compose { padding-bottom: 12px; }
 .c-grip { flex: none; height: 32px; margin-top: 0; display: block; position: relative; touch-action: none; }
@@ -1374,15 +1378,13 @@ body[data-player-full] { overflow: hidden; }
 .pf-line { display: block; width: 44%; height: 12px; border-radius: var(--r-full); }
 .ghost { background: var(--raised); animation: breathe 1.4s var(--ease) infinite alternate; }
 @keyframes breathe { to { opacity: .5; } }
-.pf-seg { display: flex; gap: 0; padding: 4px; border-radius: var(--r-full); background: var(--fill); }
-.pf-seg button { flex: 1 1 0; height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: transform 190ms var(--press, var(--ease)), background-color 160ms; }
-.pf-seg button[aria-checked='true'] { background: var(--chosen); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
-.pf-switch { flex: none; position: relative; width: 48px; height: 28px; border-radius: var(--r-full); background: var(--line); transition: background-color 200ms; }
-.pf-switch i { position: absolute; inset: 3px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .24)); }
-.pf-switch i::after { content: ''; position: absolute; inset: 0; background: var(--knob); --tl: 0px; --tr: 20px; clip-path: inset(0 var(--tr) 0 var(--tl) round var(--r-full)); transition: --tl 450ms var(--jump), --tr 220ms var(--ease); }
-:is(.pf-row, .may-one)[aria-checked='true'] .pf-switch { background: var(--ok); }
-:is(.pf-row, .may-one)[aria-checked='true'] .pf-switch i::after { --tl: 20px; --tr: 0px; transition: --tl 220ms var(--ease), --tr 450ms var(--jump); }
-@media (prefers-reduced-motion: reduce) { .pf-switch i::after { transition: none !important; } }
+.pf-seg { --n: 3; --i: 0; position: relative; display: flex; gap: 0; padding: 4px; border-radius: var(--r-full); background: var(--fill); box-shadow: inset 0 0 0 .75px var(--line); }
+/* The one chosen lies under a piece of glass that slides to it. */
+.pf-seg::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: var(--r-full); background: var(--chosen); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .24), 0 1px 6px rgb(0 0 0 / .14); transform: translateX(calc(var(--i) * 100%)); transition: transform 360ms var(--ease); }
+.pf-seg:has(> :nth-child(2):last-child) { --n: 2; } .pf-seg:has(> :nth-child(4):last-child) { --n: 4; }
+.pf-seg:has(> :nth-child(2):is([aria-checked='true'], [aria-selected='true'])) { --i: 1; } .pf-seg:has(> :nth-child(3):is([aria-checked='true'], [aria-selected='true'])) { --i: 2; } .pf-seg:has(> :nth-child(4):is([aria-checked='true'], [aria-selected='true'])) { --i: 3; }
+.pf-seg button { position: relative; flex: 1 1 0; height: 44px; border-radius: var(--r-full); font-size: var(--fs-3); font-weight: 500; color: var(--t1); transition: transform 190ms var(--press, var(--ease)); }
+@media (prefers-reduced-motion: reduce) { .pf-seg::before { transition: none; } }
 .pf-me { display: flex; align-items: center; gap: 16px; min-height: 64px; }
 .pf-photo { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--raised); font-size: var(--fs-6); font-weight: 500; cursor: pointer; }
 .pf-photo img { width: 100%; height: 100%; object-fit: cover; }
@@ -1396,7 +1398,7 @@ body[data-player-full] { overflow: hidden; }
 .pf-field input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; font-size: var(--fs-4); }
 .pf-field button { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--t1); color: var(--on-t1); }
 .pf-veil { position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, .5); }
-.pf-sheet { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 16px; background: var(--card); border-radius: var(--r-l); animation: sheet-up 640ms var(--sheet, var(--ease)) both; }
+.pf-sheet { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--safe-bottom) + 8px); width: min(var(--col), calc(100% - 24px)); transform: translateX(-50%); display: flex; flex-direction: column; gap: 12px; padding: 24px 16px 16px; background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); border-radius: var(--r-l); animation: sheet-up 640ms var(--sheet, var(--ease)) both; }
 .pf-sheet b { font-size: var(--fs-4); font-weight: 500; text-align: center; padding-bottom: 4px; }
 .pf-sheet button { height: 52px; border-radius: var(--r-full); font-size: var(--fs-4); }
 .pf-danger { background: var(--red); color: var(--on-red); font-weight: 500; }
@@ -1408,7 +1410,7 @@ body[data-player-full] { overflow: hidden; }
 .pf-danger span { position: relative; }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) { .pf-sheet[data-wipe] { bottom: auto; top: 26%; width: 360px; } }
 .keep-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .3); animation: fade 240ms var(--ease) backwards; }
-.keep-sheet { position: fixed; z-index: 46; left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); bottom: 0; padding: 0 16px max(28px, calc(var(--safe-bottom) + 12px)); display: grid; justify-items: center; outline: none; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--card); color: var(--t1); touch-action: none; animation: keep-up 480ms var(--ease) backwards; }
+.keep-sheet { position: fixed; z-index: 46; left: max(0px, calc(50% - 280px)); right: max(0px, calc(50% - 280px)); bottom: 0; padding: 0 16px max(28px, calc(var(--safe-bottom) + 12px)); display: grid; justify-items: center; outline: none; border-radius: var(--r-card) var(--r-card) 0 0; background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); color: var(--t1); touch-action: none; animation: keep-up 480ms var(--ease) backwards; }
 @keyframes keep-up { from { translate: 0 102%; } }
 .keep-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: 100%; min-height: 56px; font-size: var(--fs-9); }
 .keep-head b { grid-column: 2; font-weight: 500; }
@@ -1476,7 +1478,6 @@ button.sc-go { position: absolute; inset: 0; display: grid; place-items: center;
 /* P0-5 (audit 12-21): `margin: 4px 0 8px` undid `.pf-body > *`'s margin-inline: auto, so AI apps sat at the left edge of a wide
    screen while every other Profile page was centred. Only its block margins are its own. */
 .linkup { display: flex; flex-direction: column; gap: 16px; margin-block: 4px 8px; min-width: 0; }
-.pf-seg button[aria-selected='true'] { background: var(--chosen); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
 /* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. The marks under it are small: it is the one thing here. */
 .paste > .mcp { margin-top: 8px; gap: 0; }
 .paste .mcp-icon { --mark: 20px; }
@@ -2357,19 +2358,19 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pf-s2 { right: 16px; width: calc(100px * var(--q)); gap: 12px; }
 .pf-s2 i { display: grid; }
 .pf-s2 svg { width: 26px; height: 26px; }
-.pf-slide { position: relative; height: 56px; margin-top: 16px; border-radius: var(--r-card); overflow: hidden; }
+.pf-slide { --knob-glass: rgb(255 255 255 / .94); --knob-edge: inset 0 0 0 .75px rgb(255 255 255 / .86), 0 0 0 .75px var(--line), 0 2px 10px rgb(0 0 0 / .24); position: relative; height: 56px; margin-top: 16px; border-radius: var(--r-card); overflow: hidden; }
 .pf-slide i { position: absolute; inset: 0; pointer-events: none; background: center / cover var(--raised); }
 .pf-slide i:nth-child(2) { inset: -12px; filter: blur(9px); -webkit-mask-image: linear-gradient(90deg, transparent 12%, #000 52%); mask-image: linear-gradient(90deg, transparent 12%, #000 52%); }
 .pf-slide i:nth-child(3) { background: linear-gradient(90deg, transparent 30%, var(--card) 94%); }
 .pf-slide input { position: absolute; inset: 0; width: 100%; height: 56px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: grab; touch-action: pan-y; }
 .pf-slide input::-webkit-slider-runnable-track { height: 56px; display: flex; align-items: center; }
-.pf-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 48px; height: 48px; margin: 0 4px; border-radius: 50%; background: color-mix(in srgb, var(--card) calc(22% + 78% * var(--z, 0)), transparent); box-shadow: 0 0 0 1px var(--line), inset 1px 1px .5px rgb(255 255 255 / .9), 0 4px 14px rgb(0 0 0 / .22); transition: transform .24s var(--ease); }
+.pf-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 48px; height: 48px; margin: 0 4px; border-radius: 50%; background: color-mix(in srgb, var(--card) calc(22% + 78% * var(--z, 0)), transparent); box-shadow: var(--knob-edge); transition: transform .24s var(--ease); }
 .pf-slide input::-moz-range-thumb { width: 48px; height: 48px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--card) calc(22% + 78% * var(--z, 0)), transparent); box-shadow: 0 0 0 1px var(--line), 0 4px 14px rgb(0 0 0 / .22); }
 /* How large the buttons are: a wedge, and on it the round one, which is as large as they. */
 .pf-slide[data-buttons] { overflow: visible; }
 .pf-slide[data-buttons] i { background: var(--fill); clip-path: polygon(0 42%, 100% 6%, 100% 94%, 0 58%); }
-.pf-slide[data-buttons] input::-webkit-slider-thumb { background: var(--t1); box-shadow: none; transform: scale(calc(.3 + .54 * var(--q))); }
-.pf-slide[data-buttons] input::-moz-range-thumb { background: var(--t1); box-shadow: none; transform: scale(calc(.3 + .54 * var(--q))); }
+.pf-slide[data-buttons] input::-webkit-slider-thumb { background: var(--knob-glass); box-shadow: var(--knob-edge); transform: scale(calc(.3 + .54 * var(--q))); }
+.pf-slide[data-buttons] input::-moz-range-thumb { background: var(--knob-glass); box-shadow: var(--knob-edge); transform: scale(calc(.3 + .54 * var(--q))); }
 .pf-slide:not([data-buttons]) input:active { cursor: grabbing; }
 .pf-slide:not([data-buttons]) input:active::-webkit-slider-thumb { transform: scale(.96); }
 .pf-slide input:focus-visible { outline: 2px solid var(--t1); outline-offset: -2px; border-radius: var(--r-card); }
@@ -2392,7 +2393,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .tabs { --mw: 48px; --seg: min(96px, calc((100vw - 190px) / 2)); position: fixed; left: 50%; bottom: max(28px, var(--safe-bottom)); translate: -50% 0; z-index: 11; height: 56px; padding-left: calc(4px + var(--mw)); }
 .tabs button { height: 48px; font-size: var(--fs-3); line-height: 22px; }
 .tabs .thumb { height: 48px; }
-.tabs:active .thumb { top: 2px; height: 52px; }
 .tabs[data-living] { --seg: max(48px, min(68px, calc((100vw - 190px) / 3))); }
 @media (min-width: 700px) and (min-aspect-ratio: 1001/1000) {
   .header { top: max(var(--safe-top), 28px); left: 52px; right: 64px; }
@@ -2400,7 +2400,6 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
   .tabs { --mw: 0px; --seg: 104px; top: max(var(--safe-top), 28px); bottom: auto; height: 52px; }
   .tabs[data-living] { --seg: 88px; }
   .tabs button, .tabs .thumb { height: 44px; }
-  .tabs:active .thumb { top: 2px; height: 48px; }
   .app { --head: 72px; }
   .feed { padding-top: 28px; }
 }
@@ -3658,7 +3657,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .pin-bar, .pin-shapes i { animation: none; } }
 .app[data-pinning] :is(.focus-hand, .focus-dock, .focus-none, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .reel-name, .phone-lit) { opacity: 0 !important; pointer-events: none !important; transition-duration: 320ms; }
 .share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
-.share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--card); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
+.share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .comments, .may, .pf-sheet, .keep-sheet, .share { background: var(--card); } }
 @keyframes share-up { from { transform: translateY(110%); } }
 .share-card { align-self: center; padding: 8px; border-radius: 22px; background: #fff; color: #161614; box-shadow: 0 0 0 1px rgb(22 22 20 / .06), 0 16px 40px -12px rgb(22 22 20 / .34); }
 .share-card > i { display: block; width: 192px; height: 240px; border-radius: var(--r-thumb); }

@@ -23,6 +23,7 @@ import { Trash } from './Trash.js';
 import { Permissions } from './Permissions.js';
 import { Templates } from './Templates.js';
 import { seatName } from './seat.js';
+import { Switch } from './Switch.js';
 import { appsLine } from './appsline.js';
 import { backCloses } from './opener.js';
 
@@ -205,7 +206,7 @@ function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | n
     void api.spinAll(was ?? undefined).then((x) => setIds(was ? null : x), () => { setIds(was); onSay('That did not go through'); }).finally(() => setBusy(false));
   };
   return <button className="tap pf-row" type="button" role="switch" aria-checked={ids !== null} onClick={turn}>
-    <span className="pf-label">Spin-offs in the Lounge</span><span className="pf-val">{left}</span><span className="pf-switch" aria-hidden="true"><i /></span>
+    <span className="pf-label">Spin-offs in the Lounge</span><span className="pf-val">{left}</span><Switch />
   </button>;
 }
 
@@ -213,7 +214,7 @@ function SpinAll({ onSay }: { onSay: (title: string) => void }): JSX.Element | n
 function Turn({ label, was, set, onSay, onChanged }: { label: string; was: boolean; set: (on: boolean) => Promise<unknown>; onSay: (title: string) => void; onChanged: () => void }): JSX.Element {
   const [on, setOn] = useState(was);
   const turn = (): void => { setOn(!on); void set(!on).then(onChanged, () => { setOn(on); onSay('That did not go through'); }); };
-  return <button className="tap pf-row" type="button" role="switch" aria-checked={on} onClick={turn}><span className="pf-label">{label}</span><span className="pf-switch" aria-hidden="true"><i /></span></button>;
+  return <button className="tap pf-row" type="button" role="switch" aria-checked={on} onClick={turn}><span className="pf-label">{label}</span><Switch /></button>;
 }
 
 /** The dial of the AIs, and under it the line to paste into any of them. */

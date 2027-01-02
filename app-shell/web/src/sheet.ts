@@ -18,6 +18,9 @@ export const mayDrag = (scrollTop: number, scrolledAt: number, now: number): boo
 /** Let go `gap` px short of its high place, moving `v` px/ms (down is positive), `all` px from low to high: whether it goes up. */
 export const goesUp = (gap: number, v: number, all: number): boolean => (Math.abs(v) > FLICK ? v < 0 : gap < all / 2);
 
+/** A switch taken across (Switch.tsx), let go: on, where its glass stands past the middle, or was going that way faster than a hand that rests. */
+export const turnsOn = (at: number, v: number): boolean => (Math.abs(v) > .004 ? v > 0 : at > .5);
+
 /** The way a sheet goes once it is let go `dy` px down, moving `v` px/ms: back up, or off its foot, on from the speed of the hand. `gone` is when it is out of sight. */
 export function letGo(dy: number, v: number, h: number, close: boolean): { steps: number[]; ms: number; gone: number } {
   const to = close ? h : 0, { ms } = SPRINGS.sheet, steps = stepsOf(way(dy, to, SPRINGS.sheet, v * 1000), to, ms).map((y) => Math.max(0, y));

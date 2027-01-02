@@ -4,6 +4,7 @@ import { api, type AiApp, type Connection } from './api.js';
 import { McpLogo } from './Connect.js';
 import { ago } from './living.js';
 import { runsOn } from './modelname.js';
+import { Switch } from './Switch.js';
 
 /*
  * What is connected, one row each with a switch (as Claude's connectors list). The state is the switch's
@@ -43,7 +44,7 @@ export function AppRow({ app, asking, onFlip, onAsk, onDrop }: { app: Pick<AiApp
     <span className="conn-face">{face(app.name)}</span>
     {/* How far it has come, and what to do where it stopped: the doctor's page (src/connector/doctor.ts). */}
     <a className="conn-name" href="/mcp/doctor" aria-label={`Check ${app.name}`}>{app.name}{app.may && <small>{reachOf(app)}{last && ` · ${last === 'now' ? 'just now' : `${last} ago`}`}</small>}{runs && <small>{runs}</small>}</a>
-    {!asking && <button className="tap switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><i /></button>}
+    {!asking && <button className="conn-switch" type="button" role="switch" aria-checked={app.on} aria-label={app.name} onClick={onFlip}><Switch /></button>}
     {asking
       ? <button className="tap drop" type="button" onClick={onDrop}>Disconnect</button>
       : <button className="tap drop" type="button" aria-label={`Disconnect ${app.name}`} onClick={onAsk}>{UNLINK}</button>}
@@ -84,6 +85,6 @@ export function Connections({ came = 0, google = false }: { came?: number; googl
     {c.fix
       // Not working, or not connected yet: one tap on the mark goes to Google; it has no switch until it works.
       ? <a className="tap fix" href="/auth/google/workspace/start" aria-label={`${c.fix === 'connect' ? 'Connect' : 'Reconnect'} ${c.name}`} data-fix={c.fix}>{c.fix === 'connect' ? PLUS : REDO}</a>
-      : <button className="tap switch" type="button" role="switch" aria-checked={c.on} aria-label={c.name} onClick={() => flip(c)}><i /></button>}
+      : <button className="conn-switch" type="button" role="switch" aria-checked={c.on} aria-label={c.name} onClick={() => flip(c)}><Switch /></button>}
   </li>)}</ul>;
 }
