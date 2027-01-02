@@ -22,10 +22,17 @@ async function once(at: string, read: () => Promise<{ html: string | undefined; 
 }
 const isCode = (name: string): boolean => /\.m?js$/i.test(name);
 
-/** What the page's html and scripts, as they play, say they load; `changed`, when they last did. */
-export const foundOf = (r2: R2Bucket, page: string, changed: number): Promise<OpenSource[]> => once(`${page}/${changed}`, async () => {
-  const html = await (await r2.get(`pages/${page}/index.html`))?.text(), { objects } = await r2.list({ prefix: `pages/${page}/assets/` }); let left = HEAVY;
-  return { html, code: await Promise.all(objects.filter((o) => isCode(o.key) && (left -= o.size) >= 0).slice(0, MOST).map(async (o) => (await r2.get(o.key))?.text())) };
+/** The page's html and its scripts by name, as they play. */
+export async function codeOf(r2: R2Bucket, page: string): Promise<{ html: string | undefined; scripts: Map<string, string> }> {
+  const files = `pages/${page}/assets/`; let left = HEAVY;
+  const [html, { objects }] = await Promise.all([r2.get(`pages/${page}/index.html`).then((o) => o?.text()), r2.list({ prefix: files })]);
+  const scripts = await Promise.all(objects.filter((o) => isCode(o.key) && (left -= o.size) >= 0).slice(0, MOST).map(async (o) => [o.key.slice(files.length), await (await r2.get(o.key))?.text() ?? ''] as const));
+  return { html, scripts: new Map(scripts) };
+}
+/** What they say they load; `changed`, when they last did; `had`, where they were read already. */
+export const foundOf = (r2: R2Bucket, page: string, changed: number, had?: Awaited<ReturnType<typeof codeOf>>): Promise<OpenSource[]> => once(`${page}/${changed}`, async () => {
+  const { html, scripts } = had ?? await codeOf(r2, page);
+  return { html, code: [...scripts.values()] };
 });
 /** The same of a version of it. */
 export const foundAt = (env: { DB: D1Database; R2: R2Bucket }, page: Parameters<typeof current>[1], v: Version): Promise<OpenSource[]> => once(`${page.id}/v${v.version}`, async () => {
