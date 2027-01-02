@@ -81,7 +81,7 @@ On an upright screen a work is laid out once, as the whole screen has it, and is
 A work goes from its card to its own screen in 380 ms (`1 - (1 - t)^4`), to the whole screen in 400 and back in 380 (`(1 - (1 + 9t)e^(-9t)) / (1 - 10e^(-9))`), from where it stands and as round as it is, never past where it ends. The ground stays until it has all but filled the screen, and the new buttons come from 190 ms; Back is there throughout. With reduced motion it is there at once (`web/src/sidework.ts`).
 
 Back alone never grows small, fades or moves (owner 12-28): whole at rest, as a work turns, on its side and in the work's hands, inside the device's own edges. One press of it
-leaves the whole screen, out of the hands too. Over a game the row stands as it is, and takes no press while a finger is down on the game. In B the row is swept from anywhere in it, from a button too: across, to the next or the previous work; down, out of the hands.
+leaves the whole screen, out of the hands too. Over a game the row stands as it is, and takes no press while a finger is down on the game, nor for 280 ms after (`ROW_OFF`). Its glass is one material, lit from above and as clear or as solid as the person has set the app's (`glassway.ts`; `--lg-row`, `--lg-rim`), on the row's own ground with no blur, so a game pays nothing for it. In B the row is swept from anywhere in it, from a button too: across, to the next or the previous work; down, out of the hands.
 **What is heard** (owner 12-28, `sound/heard.ts`): the one work on the screen, in the Lounge as in the whole screen, and never two. Nothing before the person's first touch, which a browser
 asks for (a scroll alone is none); from then on each work sounds as it comes, with nothing to press. It goes on without a break into its card, the whole screen, the hands and back. One left
 goes out over about 110 ms and is then stopped; a page's own `<audio>` or `<video>` stops at once on an iPhone, which lets no page set its volume. Under a sheet, in Mine and in the Index it is silent.
@@ -120,7 +120,7 @@ the work. Paused and gone on with, and as the phone is turned, it is full screen
    **A game** (it says so, `tiffin-mode` `play`, or its category is Games) has the whole screen while it is played, and its own sticks and buttons keep their places
    (owner 12-26: `✕`, `⋯` and "Change it" lay on a stick; hung from the top edge instead, they were out of the thumb's reach. `safe.ts` `sidesUp`).
    - All that is the app's stands in the row over it, or at its sides (§0.3): none of it lies on the game.
-   - While a finger, a mouse's button or a key is down on it the row takes no press; at the sides they are gone, and for 2 s after.
+   - While a finger, a mouse's button or a key is down on it, and for 280 ms after, the row takes no press; at the sides they are gone, and for 2 s after.
    - `⋯`, or a tap at the game's top edge, sets it back. A press on it gives it the screen, and is not one in the game; a key played on does too.
      An Escape the game keeps for itself sets it back; one it does not opens the menu.
    What a work is and who made it is said as it opens; the person's own work is not described to them, nor a game once played.
@@ -228,6 +228,9 @@ Over Focus it also counts in `sheet` (App.tsx). Held by `tests/escape.test.ts` a
   stand apart from them. Over the whole screen the thumb's room is the work's own: a game's stick, a sheet, a player's keys are there, so the app's row is at the other end, and the ways out of it by a gesture (a pull down, the system back) are under the thumb.
 - **Press feedback** (ours; no source names a number): the pressed look starts on `:active`, with no delay: 4 px in
   each way whatever the size, there within 190 ms, back as it is let go and never past its size (`web/src/press.ts`).
+  Over a work that is played it is a spring's (owner 2027-01-02): the row, what the tab of full screen draws out and the pause menu go in to
+  .88 of themselves in 90 ms, and let go come back past their size once, by 3 % at the most, and rest within 480 ms; the glass a button
+  stands in gives with it (`PLAYED`). Transform alone, and none of it with reduced motion.
 - **Controls**: `touch-action: manipulation` (no double-tap zoom wait) (Vercel MUST); `-webkit-tap-highlight-color`
   set (Vercel SHOULD).
 - **Zoom is never shut off** (Vercel NEVER: `user-scalable=no`, `maximum-scale=1`). The one exception:
