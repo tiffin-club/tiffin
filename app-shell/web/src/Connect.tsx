@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { arrived } from './arrived.js';
 import { appsNow, YOUNG_MS } from './apps.js';
-import { AGENT_LINKS, markFor, type AgentLink } from './agents.js';
+import { AGENT_LINKS, dyeOf, markFor, type AgentLink } from './agents.js';
 
 /*
  * Connecting an AI app to tiffin (Campsite Studio's address and turning dial, "MCP 연결 누르면 나오면 좋겠어"),
@@ -29,8 +29,8 @@ export const AGENTS: Agent[] = AGENT_LINKS.map((a) => ({ ...a, face: mark(markFo
 export const CONNECTED = 'tiffin:connected';
 
 /** `still`: the marks in a row at rest, one tap each, where something else turns (opening/Room.tsx). */
-export function Connect({ still = false, bare = false, row, onApp }: { still?: boolean; /** Beside the line to paste (PasteAgent), no address stands: the marks copy it. */ bare?: boolean;
-  /** In the settings: each app on its own colour, and under the dial one row, `row` until an app is lifted, which then stands there itself. */ row?: ReactNode; /** One of theirs is opened. */ onApp?: () => void } = {}): JSX.Element {
+export function Connect({ still = false, bare = false, row, onApp, onHue }: { still?: boolean; /** Beside the line to paste (PasteAgent), no address stands: the marks copy it. */ bare?: boolean;
+  /** In the settings: each app on its own colour, and under the dial one row, `row` until an app is lifted, which then stands there itself. */ row?: ReactNode; /** One of theirs is opened. */ onApp?: () => void; /** The hue of the one that was here last, for the cloth this hangs on. */ onHue?: (hue: string | undefined) => void } = {}): JSX.Element {
   const url = location.origin + '/mcp';
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null);
   const timer = useRef(0);
@@ -51,7 +51,7 @@ export function Connect({ still = false, bare = false, row, onApp }: { still?: b
       const { now, fresh } = arrived(live.current, c);
       if (fresh) window.dispatchEvent(new Event(CONNECTED));
       live.current = now;
-      setApps(c);
+      setApps(c); onHue?.(dyeOf([...c].filter((x) => x.live && dyeOf(x.name)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.name)?.[1]);
     }); }, read = (): void => ask();
     ask(YOUNG_MS);
     document.addEventListener('visibilitychange', read);

@@ -99,6 +99,9 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
     const f = () => { const now = performance.now() - t0, r = s.getBoundingClientRect(); l.push([now, r.width / a.width, r.height / a.height, s.isConnected ? Number(getComputedStyle(s).opacity) : 0, document.querySelector('.cl-paste h2').textContent, document.querySelector('.cloth').style.getPropertyValue('--hy')]); if (now < 1700) requestAnimationFrame(f); else done({ l, opened: l.opened }); }; f(); }));
   const to = await came; if (new URL(to.url()).href !== 'https://chatgpt.com/codex') fail(`${tag}: it opened ${to.url()}`);
   const pasted = await p.evaluate(() => navigator.clipboard.readText()).catch(() => ''); if (!codeIn(pasted) || pasted !== await cl.locator('.cl-typed span').textContent()) fail(`${tag}: what is copied is "${pasted}"`);
+  // The cloth takes the hue of the AI it is pasted in: blue for this one, where it had none.
+  const blue = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const c = [...document.querySelectorAll('.cloth canvas')].find((x) => x.width > 9), x = document.createElement('canvas'); x.width = x.height = 1; const g = x.getContext('2d'); if (!c) return done(null); g.drawImage(c, c.width * .3, c.height * .2, 4, 4, 0, 0, 1, 1); done([...g.getImageData(0, 0, 1, 1).data]); })));
+  if (blue && blue[3] && !(blue[2] > blue[0] + 6)) fail(`${tag}: on its way to Codex the cloth is ${blue}`);
   // Within the second Safari gives a press. Drawn with no graphics card the cloth of a desk takes frames long enough to keep a timer waiting.
   if (way.opened < 815 || way.opened > (width < 900 ? 900 : 1100)) fail(`${tag}: the AI opened at ${way.opened} ms`);
   const stood = way.l.find((x) => x[4] === 'Paste it in Codex')?.[0]; if (!(stood < (reducedMotion === 'reduce' ? 60 : 480))) fail(`${tag}: the place stood there at ${stood} ms`);
@@ -113,7 +116,7 @@ async function slips([name, width, height], reducedMotion = 'no-preference') {
   if (await cl.locator('.cl-add').count()) fail(`${tag}: the file is asked for before they came back`);
   await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await cl.locator('.cl-add').waitFor(); await shot('late');
   const sent = p.waitForRequest((r) => r.url().includes('/api/upload')); await cl.locator('input[type=file]').setInputFiles({ name: 'work.html', mimeType: 'text/html', buffer: Buffer.from('<!doctype html><title>Work</title><h1>Work</h1>') }); await sent; await cl.waitFor({ state: 'detached' });
-  await p.locator('.curtain-body .pair').click(); await cl.waitFor(); await p.waitForTimeout(900); if (await cl.locator('h2').textContent() !== 'Open and paste') fail(`${tag}: opened anew it is not the choice`);
+  await p.locator('.curtain-body .pair').click(); await cl.waitFor(); await p.waitForTimeout(900); if (await cl.locator('h2').textContent() !== 'Paste to any agent') fail(`${tag}: opened anew it is not the choice`);
   // All of the line, unfolded over its code, and folded again.
   await cl.locator('.cl-code').click(); await p.waitForTimeout(700); await shot('3');
   const all = await p.evaluate(() => { const f = document.querySelector('.cl-fold').getBoundingClientRect(), b = document.querySelector('.cl-body').getBoundingClientRect(), c = document.querySelector('.cl-copy').getBoundingClientRect(); return { h: f.height, top: b.top, foot: c.bottom, y: parseFloat(document.querySelector('.cloth').style.getPropertyValue('--hy')) }; });

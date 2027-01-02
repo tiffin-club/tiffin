@@ -16,6 +16,12 @@ const WEARS: [RegExp, string][] = [
   [/claude/i, MARKS.claude], [/chatgpt|openai/i, MARKS.openai], [/gemini|antigravity/i, MARKS.gemini], [/grok|xai/i, MARKS.grok],
   [/\bmuse\b/i, MARKS.muse], [/\bpickle\b/i, MARKS.pickle],
 ];
+/** The cloth's hue with an AI on it, from the top down to the hem: its own colour, kept deep above so that words stand on it. A mark tiffin has no hue for leaves the cloth as it was. */
+const DYES: [RegExp, [top: string, hem: string]][] = [
+  [/claude/i, ['#8f4230', '#e08a66']], [/codex/i, ['#39407f', '#9aa6ea']], [/chatgpt|openai/i, ['#1f5a50', '#74bfa9']],
+  [/gemini|antigravity/i, ['#3f4590', '#b79be0']], [/grok|xai/i, ['#3f4650', '#a7b0bd']],
+];
+export const dyeOf = (name: string | null | undefined): [string, string] | null => (name ? DYES.find(([its]) => its.test(name))?.[1] ?? null : null);
 export const markFor = (name: string): string | null => WEARS.find(([its]) => its.test(name))?.[1] ?? null;
 
 /**
@@ -54,7 +60,7 @@ export function tapOf(row: { id: string; state: AgentRow['state'] }, url: string
   return { open: a.add(url), copy: a.copy ? url : null };
 }
 
-/** Where the line with a code is pasted (PasteAgent.tsx): a new talk in each. The code itself is never in an address. `wears` is the mark; `types`: the one that works in a terminal. The first two stand large. */
+/** Where the line with a code is pasted (PasteAgent.tsx): a new talk in each. The code itself is never in an address. `wears` is the mark; `types`: the one that works in a terminal. */
 export interface Goes { id: string; name: string; wears: string; to: string; types?: boolean }
 export const GOES: Goes[] = [
   { id: 'chatgpt', name: 'ChatGPT', wears: 'chatgpt', to: 'https://chatgpt.com/' },

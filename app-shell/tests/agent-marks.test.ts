@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MARKS } from '../src/connector/marks.js';
-import { markFor } from '../web/src/agents.js';
+import { dyeOf, GOES, markFor } from '../web/src/agents.js';
 
 /*
  * An agent is shown by its own mark wherever it is named (owner 2026-12-26): Muse and Pickle, which connect by themselves and
@@ -31,5 +31,13 @@ describe('an agent wears its own mark', () => {
       expect(Math.max(...at)).toBeLessThanOrEqual(26.5);
       expect(d).toMatch(/^M[^a-z]*Z$/);
     }
+  });
+  it('gives the cloth a hue of its own for each place a line is pasted in, and none for a mark it does not know', () => {
+    for (const g of GOES) expect(dyeOf(g.name), g.name).not.toBeNull();
+    expect(dyeOf('Codex')).not.toEqual(dyeOf('ChatGPT')); expect(dyeOf('Claude Code')).toBe(dyeOf('Claude'));
+    for (const n of ['Pickle', '', null, undefined]) expect(dyeOf(n)).toBeNull();
+    // White words stand on the top of it: 4.5 to 1 and more.
+    const lum = (h: string): number => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)); return .2126 * r! + .7152 * g! + .0722 * b!; };
+    for (const g of GOES) expect(1.05 / (lum(dyeOf(g.name)![0]) + .05), g.name).toBeGreaterThan(4.5);
   });
 });
