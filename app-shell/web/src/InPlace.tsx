@@ -4,7 +4,7 @@ import { Staged } from './Leaves.js';
 import { AFTER, BEHIND, GIVES_WAY_MS, HEAVY, isComing, laidIn, laidNow, liveOf, mayLoad, offer, onRead, onTake, playSrc, reachOf, restNow, takenFrame, tongueAsked, turnIn, turnsWhereItStands, versionOf, WARM_MS, withdraw } from './inplace.js';
 import { boxOf, type Safe, safeQuery } from './safe.js';
 import { Deck } from './Deck.js';
-import { endLent, holds, lentAt } from './lent.js';
+import { endLent, holds, lentAt, lentFrame, lentNow, lentStands, onLent } from './lent.js';
 import { atRest, frameName, isBehind } from './kept.js';
 import { FADES_MS, hear, unheard } from './sound/heard.js';
 import { aloneNow, LEFT_MS, movingNow, onAlone, onceStill, pins, small } from './moving.js';
@@ -31,12 +31,14 @@ export function useNear(): [number, (card: unknown, at: { staged: number; stands
  */
 /** The reel's place for a work whose frame the grid's card lends (lent.ts): it says how far it is, and the frame is laid here. */
 export function Hole({ p, onNear, onStage }: { p: PageInfo; onNear?: (card: unknown, at: { staged: number; stands: boolean } | null) => void; onStage?: (id: string) => void }): JSX.Element {
-  const staged = useContext(Staged), card = useRef({}), el = useRef<HTMLElement>(null);
+  const staged = useContext(Staged), card = useRef({}), el = useRef<HTMLElement>(null), stands = useSyncExternalStore(onLent, () => lentNow()?.stands ?? true);
+  // As the frame is when it is lent; from then on follow() keeps it so (lent.ts).
+  const [drawn] = useState(() => lentFrame()?.hasAttribute('data-drawn') ?? false);
   useEffect(() => { if (staged === 0) onStage?.(p.id); }, [staged, p.id]);
-  useEffect(() => { onNear?.(card.current, { staged, stands: true }); lentAt(staged); }, [staged, onNear]);
+  useEffect(() => { onNear?.(card.current, { staged, stands }); lentAt(staged); }, [staged, stands, onNear]);
   useLayoutEffect(() => { holds(el.current); return () => { holds(null); lentAt(2); }; }, []);
   useEffect(() => () => onNear?.(card.current, null), [onNear]);
-  return <i ref={el} className="card-live card-hole" data-drawn="" aria-hidden="true" />;
+  return <i ref={el} className="card-live card-hole" data-drawn={drawn ? '' : undefined} aria-hidden="true" />;
 }
 
 /** What the device takes of a work's edges once it has the whole screen: told from its first frame in the card, so that it is not laid out anew there. */
@@ -79,6 +81,7 @@ export function InPlace({ p, quiet, upTo = 2, onNear, onStage, onTone, onFace, s
   const card = useRef({}), done = stood || gaveWay || !may || (waits && !run);
   useEffect(() => { onNear?.(card.current, { staged, stands: done }); }, [staged, done, onNear]);
   useEffect(() => () => onNear?.(card.current, null), [onNear]);
+  useEffect(() => { if (lends) lentStands(done); }, [lends, done]);
   // Once it has played on screen it stays shown while held (covered), paused on the frame it was at.
   const [shown, setShown] = useState(false);
   // A neighbour never played yet runs unseen for WARM_MS once it says it drew, then is paused and shown: it comes in under the

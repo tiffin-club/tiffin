@@ -1703,7 +1703,7 @@ button.sc-go { position: absolute; inset: 0; display: grid; place-items: center;
 @media (min-width: 720px) { .pages .wait { background-size: contain; background-repeat: no-repeat; } }
 /* While a page loads a picture its maker chose comes slowly nearer, and rests where it is once the page stands over it; tiffin's own shot
    of the page stands still, for the page comes up in its very place. A light goes over it (Passing.ts): over a plain colour at once, over a
-   picture only when the wait is long. It is the one sign that it goes on: no figure, name, bar or wheel (owner 12-24, 12-26). */
+   picture once the wait is felt. It is the one sign that it goes on: no figure, name, bar or wheel (owner 12-24, 12-26). */
 @keyframes nearer { to { scale: 1.08; } }
 .passing { position: absolute; inset: 0; overflow: hidden; pointer-events: none; --light: 255 255 255; --lit: .11; }
 .passing[data-shade] { --light: 0 0 0; --lit: .05; }
@@ -1711,7 +1711,7 @@ button.sc-go { position: absolute; inset: 0; display: grid; place-items: center;
 .passing::after { content: ''; position: absolute; inset: 0 -100%; animation: pass 3200ms cubic-bezier(.45, 0, .55, 1) infinite; background: linear-gradient(105deg, transparent 30%, rgb(var(--light) / calc(var(--lit) * .18)) 37%, rgb(var(--light) / calc(var(--lit) * .72)) 44.5%, rgb(var(--light) / var(--lit)) 50%, rgb(var(--light) / calc(var(--lit) * .72)) 55.5%, rgb(var(--light) / calc(var(--lit) * .18)) 63%, transparent 70%); }
 @keyframes pass { from { transform: translateX(-50%); } to { transform: translateX(50%); } }
 #opening > .passing { animation: card-late 300ms var(--ease) 300ms both; }
-.still-on { position: absolute; z-index: 31; inset: 0; pointer-events: none; /* Let go once it is there: held, it would keep it from fading. */ animation: card-late 300ms var(--ease) 4s backwards; }
+.still-on { position: absolute; z-index: 31; inset: 0; pointer-events: none; /* Let go once it is there: held, it would keep it from fading. */ animation: card-late 300ms var(--ease) 1s backwards; }
 .still-on[data-bare] { animation-delay: 300ms; }
 /* The work is there: the light goes as it stands. */
 .still-on[data-gone] { opacity: 0; visibility: hidden; transition: opacity .3s ease-out, visibility 0s .3s; }
@@ -1855,7 +1855,7 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 /* Opened from any other list than the Lounge, it stands over all of the stage. */
 .reel-over { position: absolute; inset: 0; z-index: 5; }
 .reel { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--deep); transform-origin: 0 0; }
-.reel .slot { position: absolute; inset: 0; display: block; background: var(--tint); }
+.reel .slot { position: absolute; inset: 0; display: block; background: var(--tint); overflow: clip; }
 .reel .card { border-radius: 0; touch-action: none; }
 /* The slot is the whole screen; on the home screen the window is reported shorter than it is, and 100dvh with it. */
 .reel .card-live { height: 100%; }
@@ -1937,7 +1937,13 @@ button.shut-card { border: 0; padding: 0; font: inherit; cursor: pointer; pointe
 .strip:is([data-lends], [data-homes]) .work[data-lends] .slot { overflow: visible; transform: none; transition: none; animation: none; }
 .strip:is([data-lends], [data-homes]) .card-live[data-lent] { visibility: visible; transform: none; transform-origin: 50% 50%; right: auto; bottom: auto; transition: none; }
 .reel:has(.card-hole[data-drawn]), .reel :is(.leaf, .slot):has(.card-hole[data-drawn]) { background: transparent !important; }
-.slot:has(> .card-hole[data-drawn]) > .card { background: none !important; }
+.slot:has(> .card-hole[data-drawn]) > .card:not(:focus-visible) { opacity: 0; transition: opacity 360ms var(--ease); }
+.slot:has(> .card-hole[data-drawn]) > .card:focus-visible { background: none !important; }
+/* On its way, the picture over the whole screen comes slowly nearer, as on Focus's stage (.wait), and stops where it is as the work stands. */
+@media (prefers-reduced-motion: no-preference) {
+  .reel .leaf[data-rel="0"] .slot:not([data-bare], [data-shot]):has(> .card-live) > .card { animation: nearer 12s cubic-bezier(.22, .61, .36, 1) both; }
+  .reel .leaf[data-rel="0"] .slot:has(> .card-live[data-drawn]) > .card { animation-play-state: paused; }
+}
 .slot:has(> .card-hole[data-drawn]) > .card > *, .reel .card-hole { visibility: hidden; }
 .slot:has(> .card-hole[data-taken]) > :not(.card):not(.card-live) { visibility: hidden; }
 /* In Focus every touch is the page's: the reel over it lets it through. */
