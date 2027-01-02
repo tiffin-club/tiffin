@@ -885,12 +885,12 @@ function Edge({ side, onHand, onDown }: { side: 'left' | 'right' | 'top'; onHand
   useEffect(() => lost, []);
   const moves = (e: { clientX: number; clientY: number; timeStamp: number }): boolean => { const d = sweep.current.move(e.clientX, e.clientY, e.timeStamp); if (d) told.current({ tiffin: 'drag', ...d }); return d !== null; };
   const ends = (e: { timeStamp: number }): void => { const d = sweep.current.end(e.timeStamp); if (d) told.current({ tiffin: 'release', ...d }); if (d?.dy !== undefined && d.dy > innerHeight / 4) downs.current?.(); };
-  // The row is swept from anywhere in it, from one of its buttons too: that is then no press of it.
+  // The row is swept from anywhere in it, from one of its buttons too: that is then no press of it. On Sound a finger that moves sets how loud it is (Sound.tsx).
   useEffect(() => {
     const app = el.current?.closest<HTMLElement>('.app'); if (side !== 'top' || !app) return;
     let off = (): void => undefined;
     const down = (e: PointerEvent): void => {
-      if (!e.isPrimary || e.button !== 0 || !app.hasAttribute('data-row') || !(e.target as Element).closest('.held, .focus-say')) return;
+      if (!e.isPrimary || e.button !== 0 || !app.hasAttribute('data-row') || !(e.target as Element).closest('.held:not(.focus-sound), .focus-say')) return;
       let swept = false; off(); sweep.current.start(e.clientX, e.clientY, e.timeStamp);
       const quiet = (c: Event): void => { c.preventDefault(); c.stopPropagation(); }, on = (m: PointerEvent): void => { if (m.pointerId === e.pointerId && moves(m)) swept = true; };
       const up = (m: PointerEvent): void => { if (m.pointerId !== e.pointerId) return; off(); if (m.type === 'pointercancel') { lost(); return; } if (swept) { app.addEventListener('click', quiet, { capture: true, once: true }); setTimeout(() => app.removeEventListener('click', quiet, true)); } ends(m); };

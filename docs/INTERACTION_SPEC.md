@@ -87,6 +87,10 @@ leaves the whole screen, out of the hands too. Over a game the row stands as it 
 asks for (a scroll alone is none); from then on each work sounds as it comes, with nothing to press. It goes on without a break into its card, the whole screen, the hands and back. One left
 goes out over about 110 ms and is then stopped; a page's own `<audio>` or `<video>` stops at once on an iPhone, which lets no page set its volume. Under a sheet, in Mine and in the Index it is silent.
 One switch, `Sound`, turns all of it off and on and is kept on the device: at the right foot of a card that plays, and beside `⋯` in the whole screen, only where the work has something to be heard.
+**How loud** (owner 2027-01-02, `Sound.tsx`): over the whole screen a press on `Sound` is how loud it is. The glass it stands in fills as far as the work is loud, along the row or up the end of a phone that lies, and `Sound` stays where it was pressed: a finger
+that stays down and moves from there sets it at once, one to one with the finger; a press elsewhere on the glass brings it there; a second press on `Sound` is off, and on again as loud as before. It closes 2.6 s after it is let go, and as the work is touched. None of it is the
+switch off. What is heard follows without a step, as an ear hears it (half the way is a quarter of it), for every work and kept with the switch. By key: the arrows, a tenth each. A finger that began on `Sound` is never the sweep of the row nor the turn to the next work. Where a
+phone keeps the volume of a page's own `<audio>` or `<video>` for its buttons (an iPhone), and nothing else of the work sounds, `Sound` is off and on, as in a card.
 
 4. **Use it.** The header is gone; every tap, drag, pinch and key is the page's. None of the app's lies on it (§0.3): in the row or at its sides stand Back, the hand,
    `⋯`, and one mark more, the door (`Door.tsx`: the faces of the person's AIs, joined to the work), where there is someone to say something to: a work is watched first (`over.ts`). How the last words stand is told in

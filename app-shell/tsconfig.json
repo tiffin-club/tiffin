@@ -40,6 +40,6 @@
     "tests/talkplace.test.ts",
     "tests/tongue-app.test.ts",
     "tests/turn-setting.test.ts",
-    "tests/whohere.test.ts"
+    "tests/volume.test.ts", "tests/whohere.test.ts"
   ]
 }

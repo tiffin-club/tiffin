@@ -3,7 +3,7 @@ import { tintOf } from './initial.js';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type JSX } from 'react';
 import { flushSync } from 'react-dom';
 import { reelFrame } from './lent.js';
-import { Sound } from './Sound.js';
+import { Volume } from './Sound.js';
 import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
 import { cubeAngle, cubeTransform, faceTransform, slotOf, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
 import { playTurn } from './cubeplay.js';
@@ -1496,7 +1496,7 @@ export function App(): JSX.Element {
   useEffect(() => { setCalled(null); }, [focus, reel, framed]);
   const standNow = useRef(standUp); standNow.current = standUp;
   useEffect(() => (lie ? backCloses(() => standNow.current()) : undefined), [lie !== 0]);
-  usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-hand, .beside-play, .beside-back' : '.held, .focus-say, .reel-name, .view button, .view-head, .view-said') : null);
+  usePassTurn(reeling && !focus && clear && !paused ? (side ? '.held, .reel-name, .beside-hand, .beside-play, .beside-back' : '.held:not(.focus-sound), .focus-say, .reel-name, .view button, .view-head, .view-said') : null);
   const workKey = useRef((_: KeyboardEvent): boolean => false); workKey.current = (e) => {
     if (!clear || focus || e.metaKey || e.ctrlKey || e.altKey || writing(e.target)) return false;
     if (e.key === 'Escape' && lie && !paused) { standUp(); return true; }
@@ -2089,7 +2089,7 @@ export function App(): JSX.Element {
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯: over the work as it happens, and under it once it is set back. */}
       {says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">{says}</div>}
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}
-      {(focus || (reeling && !railUp)) && onScreen && !closed && <Sound className="focus-sound held" on stays />}
+      {(focus || (reeling && !railUp)) && onScreen && !closed && <Volume className="focus-sound held" way={rowed ? (ends ? 'up' : lie === -1 ? 'left' : 'right') : lie || beside || stage === 'beside' ? null : 'right'} away={Boolean((game && hands) || paused || more)} />}
       <button className="focus-more held tap" type="button" aria-label="More" data-on={(focus || (reeling && !railUp)) && onScreen && !closed ? '' : undefined} data-news={(turn && dotOf(turn, lineSeen || cameHere, sawThing)) || (spoken && !withHermes && ais?.some((a) => a.noticed)) ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={(e) => { setPausedOn(null); if (focus && withHermes) call(e); else if (focus) setMore(true); else if (reelPage) { setPick({ id: reelPage.id, shelf: 'lounge' }); setMore(true); } }}><i><Ellipsis /></i></button>
       {heart && <i key={heart.n} className="like-here" aria-hidden="true" style={{ left: heart.x, top: heart.y }} onAnimationEnd={() => setHeart(null)}><Heart on size={72} /></i>}
       {paused && onScreen && <Pause under={Boolean(camera && lensNow)} onCamera={lensNow ? () => setCamera('held') : undefined} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); if (focus) turner.current?.again(); else reelFrame()?.contentWindow?.postMessage({ tiffin: 'again' }, '*'); }} onLeave={toOwn} />}
