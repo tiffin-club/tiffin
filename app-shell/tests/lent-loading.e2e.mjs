@@ -30,7 +30,8 @@ try {
       return r.fulfill({ body: `<!doctype html><html><head><script>${BRIDGE}</script></head><body style="margin:0;background:#0c5a3c"><img src="${BASE}/play/${w[0]}/late.svg" style="width:100%"></body></html>`, headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': CSP } });
     });
     const app = await ctx.newPage(), t0 = Date.now(), times = () => asked.filter((x) => x === 'pg_slow').length, shot = async (n) => { if (process.env.SHOTS) await app.screenshot({ path: `${process.env.SHOTS}/${n}.png` }); };
-    await app.goto(BASE + '/');
+    // The page's own load event waits for the work in its card, whose picture is held here.
+    await app.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
     const frame = await app.locator('.work[data-plays] .card-live').first().elementHandle({ timeout: 15000 });
     await app.waitForTimeout(500);
     check(!(await frame.evaluate((f) => f.hasAttribute('data-drawn'))), 'the work has not drawn as it is pressed (the test is right)');

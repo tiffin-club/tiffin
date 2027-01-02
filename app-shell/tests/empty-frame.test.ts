@@ -42,6 +42,13 @@ describe('the mark gives way to the first work\'s picture, not to an empty card'
       expect(lift).toHaveBeenCalledTimes(1);
     }
   });
+  it('is asked for first of all, as soon as it is known which it is, before the cards are drawn', async () => {
+    const made: { fetchPriority?: string; src?: string; first?: string | undefined }[] = [];
+    vi.stubGlobal('Image', class { fetchPriority?: string; first?: string | undefined; at = ''; constructor() { made.push(this); } set src(v: string) { this.at = v; this.first = this.fetchPriority; } decode() { return Promise.resolve(); } });
+    await pictured('/cover.jpg'); vi.unstubAllGlobals();
+    expect(made.map((i) => i.first)).toEqual(['high']);
+    expect(src('src/App.tsx')).toMatch(/void pictured\(opens\?\.first\?\.cover && shotFor\(opens\.first\.cover\)\);[\s\S]{0,900}setLounge\(/);
+  });
   it('is what the app waits for', () => { expect(src('src/App.tsx')).toMatch(/lift\.current\?\.after\(pictured\(featured\?\.cover && shotFor\(featured\.cover\)\)\)/); });
 });
 

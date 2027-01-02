@@ -590,7 +590,8 @@ export function App(): JSX.Element {
   // The feeds are shown once it is known who is here, and are asked for with that, once (P1-12, audit 12-21): they are the same person's by their session.
   const [asked, setAsked] = useState(false);
   useEffect(() => {
-    if (!landed || !asked) return;
+    // At a first look the way in is drawn first, and the Lounge under it once that stands: the list is in by then.
+    if (!landed || !asked || unknown) return;
     let on = true; const was = lists.take();
     void Promise.all([me?.person ? (was?.mine ?? feed('mine')).catch(() => null) : Promise.resolve([]), (was?.lounge ?? feed('lounge')).catch(() => null), me?.person ? was?.signals ?? api.signals() : Promise.resolve(null)]).then(async ([m, l, g]) => {
       if (!on) return;
@@ -611,14 +612,16 @@ export function App(): JSX.Element {
       const n = named.current, stand = (ps: PageInfo[], own: boolean): PageInfo[] => (n && n.own === own && !ps.some((p) => p.id === n.page.id) ? [n.page, ...ps] : ps);
       readThen.current = readOf(localStorage.getItem(READ));
       // The Lounge in this person's own order, worked out here once a load (rank.ts), so it never reshuffles under them.
-      const now = Date.now(), ordered = l && openOn(l, mine_, readThen.current, now).order;
+      const now = Date.now(), opens = l && openOn(l, mine_, readThen.current, now), ordered = opens && opens.order;
+      // Its picture is asked for before the cards are drawn, whose names ask for their letters.
+      if (!answered.current && !featuredNow.current) void pictured(opens?.first?.cover && shotFor(opens.first.cover));
       held.current = stay.current ?? (answered.current ? null : featuredNow.current ?? null); answered.current = true;
       if (l) localStorage.setItem(LOUNGE, keepOf(l));
       sigsThen.current = mine_;
       const pulledNow = renewing.current.splice(0); setMine((was) => stand(m ?? (pulledNow.length ? was : []), true)); setLounge((was) => withPast(stand(ordered ?? was, false))); setLoaded(true); drawerRead(); pulledNow.forEach((r) => r());
     });
     return () => { on = false; };
-  }, [landed, fresh, asked, me?.person?.email]);
+  }, [landed, fresh, asked, unknown, me?.person?.email]);
   useEffect(() => { if (!focus) setSheetOf(false); }, [focus]);
   // Mine's covers come again each time Mine is turned to, and once the pages have loaded (a save from the sheet shows there).
   useEffect(() => { if (!loaded) return; let on = true; void mineTiffins().then((c) => { if (on) setCovers(c); }); return () => { on = false; }; }, [loaded, tab, sheetOf, me?.person?.email]);
@@ -1999,7 +2002,7 @@ export function App(): JSX.Element {
           {/* The Lounge, first: its works in rows, the one scrolled to playing. A tap on one opens the reel; there a slow press breaks through into Focus. */}
           <div className="face" data-face="lounge" data-on={tab === 'lounge' ? '' : undefined} inert={tab !== 'lounge'} style={{ transform: faceTransform(rest, tab === 'lounge', 'lounge') }}>
             {loaded && <Pull ref={(p) => { pullsOn.current.lounge = p; }} of={LISTS.lounge} onAgain={renewed} />}
-            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || signing !== null || goodUp} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} onPlay={playGrown} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
+            <Strip key={`${home} ${kind ?? ''}`} opening={opening} quiet={focus || (more && pick !== null && !reeling && !aboutLounge) || row !== null || indexed !== null || menu || maker !== null || (curtain !== 'closed' && !panel) || Boolean(profile) || paused || tab !== 'lounge' || unknown || signing !== null || goodUp} magazines={endlessMags} lead={{ liked: (p) => marks.like.includes(p.id), onLike: (p) => mark('like', !marks.like.includes(p.id), p), comments: countOf, onComments: (p) => sayOf(p).onTap() }} since={since} onSpread={(p) => lineUnder(p)} onPlay={playGrown} playing={focused && !reeling ? page?.id : undefined} onMaker={setMaker} onStage={setStand} news={(p) => isNews(p, seen)} onMenu={(id) => { setPick({ id, shelf: 'lounge' }); setMore(true); }}
               row={reelMags} reel={reeling && !row ? reel : null} onReel={(key) => (reel === null ? openReel(key, false) : reelAt(key))} onView={(key) => openReel(key, true)} seat={() => seatWas.current?.at} reeling={reelIs}
               empty={loaded && <First busy={false} onGo={() => begin(me?.person ? 'home' : 'hello')} ko={ko} />} />
           </div>
