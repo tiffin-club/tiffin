@@ -4159,7 +4159,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .drawer-scroll::-webkit-scrollbar { display: none; }
 .drawer button, .drawer a { touch-action: pan-y; }
 .drawer-places, .drawer-group { display: grid; }
-.drawer-place, .drawer-row { display: flex; align-items: center; gap: 20px; min-width: 0; width: 100%; padding: 0 56px 0 28px; text-align: left; color: inherit; transition: opacity 160ms var(--ease), transform 160ms var(--ease); transform-origin: 28px 50%; }
+.drawer-place, .drawer-row { display: flex; align-items: center; gap: 20px; min-width: 0; width: 100%; padding: 0 30% 0 28px; text-align: left; color: inherit; transition: opacity 160ms var(--ease), transform 160ms var(--ease); transform-origin: 28px 50%; }
 .drawer-place { min-height: 52px; font-size: var(--fs-11); line-height: 28px; }
 .drawer-place b { font-size: var(--fs-11); font-weight: 500; }
 .drawer-place em { margin-left: auto; font-style: normal; font-size: var(--fs-3); color: var(--soft); font-variant-numeric: tabular-nums; }
