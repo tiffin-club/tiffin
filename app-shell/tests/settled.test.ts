@@ -23,6 +23,36 @@ async function play(body: string, slow = 0): Promise<{ page: Page; said: () => P
   return { page, said: async () => { const at = await page.evaluate<Record<string, number>>('window.__at'); return Object.fromEntries(Object.entries(at).map(([k, v]) => [k, Math.round(v - (at.ready ?? 0))])); } };
 }
 
+/** A picture drawn on a canvas over the screen: `gl` by the graphics chip, whose canvas is empty again once its frame is over. */
+const SCREEN = '<canvas id="c" width="390" height="844" style="position:fixed;inset:0;width:100%;height:100%"></canvas>';
+const TILES = 'for(var y=0;y<12;y++)for(var x=0;x<8;x++)';
+const on2d = (each: string): string => `${SCREEN}<script>var g=document.getElementById("c").getContext("2d");(function f(t){${each};requestAnimationFrame(f)})(0)</script>`;
+const inGl = `${SCREEN}<script>var g=document.getElementById("c").getContext("webgl");g.enable(g.SCISSOR_TEST);(function f(){${TILES}{g.scissor(x*49,y*71,49,71);g.clearColor((x*37%8)/8,(y*29%12)/12,((x+y)%5)/5,1);g.clear(g.COLOR_BUFFER_BIT)}requestAnimationFrame(f)})()</script>`;
+const TILED = `${TILES}{g.fillStyle="hsl("+(x*47+y*31)+" 70% "+(20+(x*y)%6*12)+"%)";g.fillRect(x*49,y*71,49,71)}`;
+const LATE = '<script>fetch("/slow")</script>';
+
+describe.skipIf(!browser)('the bridge says when its picture is on its screen, before all its files are in', { timeout: 30_000 }, () => {
+  it.each([['drawn in two dimensions', on2d(TILED)], ['drawn by the graphics chip', inGl], ['in lines on a flat ground', on2d('g.fillStyle="#ece7da";g.fillRect(0,0,390,844);g.strokeStyle="#223355";g.lineWidth=6;for(var i=0;i<8;i++)g.strokeRect(20+i*22,60+i*40,350-i*44,720-i*80)')], ['under a shade seen through', on2d(TILED) + '<div style="position:fixed;inset:0;background:radial-gradient(transparent 60%,#000)"></div>'], ['that goes on moving', on2d(`g.save();g.translate((t||0)%390-390,0);${TILED};g.translate(390,0);${TILED};g.restore()`)]])('a picture %s', async (_, body) => {
+    const { page, said } = await play(body + LATE, 5000);
+    await page.waitForTimeout(3500);
+    const at = await said();
+    expect(at.pictured).toBeLessThan(2500); expect(at.settled).toBeUndefined();
+    await page.close();
+  });
+  it.each([
+    ['a name and a bar on a flat ground', on2d('g.fillStyle="#0b0a12";g.fillRect(0,0,390,844);g.fillStyle="#fff";g.font="28px serif";g.fillText("Onsen",150,400);g.fillRect(100,440,(t||0)/20,2)')],
+    ['a wash of colour, its world still to come', on2d('var w=g.createLinearGradient(0,0,0,844);w.addColorStop(0,"#1b2a6b");w.addColorStop(1,"#f3b27a");g.fillStyle=w;g.fillRect(0,0,390,844)')],
+    ['its own loader over a picture', on2d(TILED) + '<div id="ld">Onsen</div>'],
+    ['its name on a ground that lies over a picture', on2d(TILED) + '<div style="position:fixed;inset:0;background:#111;pointer-events:none"><h1>Onsen</h1></div>'],
+    ['a page of words', '<h1>Onsen</h1>'],
+  ])('not for %s', async (_, body) => {
+    const { page, said } = await play(body + LATE, 5000);
+    await page.waitForTimeout(3500);
+    expect((await said()).pictured).toBeUndefined();
+    await page.close();
+  });
+});
+
 describe.skipIf(!browser)('the bridge says when a work stands', { timeout: 30_000 }, () => {
   afterAll(async () => { await browser?.close(); });
   it('soon after its first frame, for a page with nothing more to load', async () => {

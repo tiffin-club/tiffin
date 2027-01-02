@@ -63,11 +63,14 @@ describe('what stands on the stage until the page has drawn', () => {
     expect(pages).not.toMatch(/WAIT_MAX_MS/);
     expect(pages).toMatch(/const el = e\.currentTarget; window\.setTimeout\(\(\) => drewIn\(p\.id, el\), 1500\); standsBy\(\(\) => waits\.current\.has\(el\), \(\) => stoodIn\(p\.id, el\)\)/);
   });
-  it('takes its picture off only once the page stands, not on its first frame: a page draws its own loader first (owner 12-24)', () => {
+  it('takes its poster off only once the page stands or its own picture is on its screen, not on its first frame: a page draws its own loader first (owner 12-24)', () => {
     const pages = readFileSync(new URL('../web/src/Pages.tsx', import.meta.url), 'utf8'), card = readFileSync(new URL('../web/src/InPlace.tsx', import.meta.url), 'utf8');
     expect(pages).toMatch(/className="wait"[^\n]*drawn\(stood, current\.id/);
     expect(pages).toMatch(/const up = Boolean\(current && drawn\(stood,/);
-    expect(card).toMatch(/data-drawn=\{stood &&/);
+    expect(card).toMatch(/there = stood \|\| pictured;/); expect(card).toMatch(/data-drawn=\{there &&/);
+    expect(pages).toMatch(/m\.tiffin === 'settled' \|\| m\.tiffin === 'pictured'\)[^\n]*stoodIn\(/);
+    // The next one waits for its files, not for its picture: what is on the screen has the phone's net.
+    expect(card).toMatch(/done = stood \|\| gaveWay/);
     expect(STAND_MAX_MS).toBeGreaterThan(10_000);
   });
   it('knows a drawn page by its frame element, never by the frame\'s window, which WebKit hands out anew (12-15)', () => {

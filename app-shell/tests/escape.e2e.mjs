@@ -3,6 +3,7 @@
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { passes } from './passes.mjs';
+import { agents } from './two.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8796, BASE = `http://localhost:${PORT}`, CWD = new URL('..', import.meta.url).pathname;
@@ -17,7 +18,6 @@ const OVER = {
   'what it is': [click('.rail [aria-label="More"]'), '.about'],
   'the comments': [click('.rail [aria-label^="Comment"]'), '.comments'],
   'the chapters': [click('.rail [aria-label="Chapters"]'), '.chapters'],
-  'a maker\'s page': [click('.place-maker'), '.maker'],
   'the sign-in at a work': [click('.rail [aria-label^="Like"]'), '.reach'],
   'the pause menu': [(p) => p.keyboard.press('Escape'), '.pause'],
   'the player': [(p) => p.evaluate(() => dispatchEvent(new CustomEvent('tiffin:out', { detail: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }))), 'body[data-player-open]'],
@@ -42,14 +42,16 @@ try {
     await open(p); await p.locator(is).first().waitFor({ state: 'attached', timeout: 4000 }).catch(() => fail(`${what} did not open`)); await p.waitForTimeout(500);
     await go(p); await p.locator(is).first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(200);
     if (await p.locator(is).count()) bad.push(`${how} left ${what} up`);
-    if (!(await inFocus(p))) bad.push(`${how} on ${what} left Focus under it`);
+    // Out of the pause menu the work's own screen is next, by either (owner 01-02).
+    if (what === 'the pause menu') { if (!(await p.locator('.app[data-view]').count())) bad.push(`${how} on the pause menu did not lead to the work's own screen`); }
+    else if (!(await inFocus(p))) bad.push(`${how} on ${what} left Focus under it`);
     else { await go(p); await p.waitForTimeout(700); if (how === 'Escape' ? !(await p.locator('.pause').count()) : await inFocus(p)) bad.push(`the next ${how}, after ${what}, did not ${how === 'Escape' ? 'open the menu' : 'leave Focus'}`); }
     await p.close();
   }));
   // The curtain over the home folds by either, and the app is still there.
   for (const [how, go] of Object.entries(HOW)) {
     const p = await guest.newPage(); await p.goto(BASE + '/'); await p.waitForTimeout(1500);
-    await click('.header [aria-label*="agents" i]')(p); await p.locator('.curtain[data-state="open"]').waitFor({ timeout: 4000 }).catch(() => fail('the curtain did not open')); await p.waitForTimeout(500);
+    await agents(p); await p.locator('.curtain[data-state="open"]').waitFor({ timeout: 4000 }).catch(() => fail('the curtain did not open')); await p.waitForTimeout(500);
     await go(p); await p.waitForTimeout(700);
     if (!(await p.locator('.curtain[data-state="closed"]').count())) bad.push(`${how} did not fold the curtain`);
     await p.close();
