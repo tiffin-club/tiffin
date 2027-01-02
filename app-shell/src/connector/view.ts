@@ -371,8 +371,9 @@ export const FOOT_CSS = `#stage #foot{inset:auto 0 0;height:auto;z-index:2;displ
 .ring{position:relative;width:32px;height:32px;display:grid;place-items:center;border-radius:50%}
 .ring .face svg{width:18px;height:18px}
 .ai[data-hears] .ring{${GLASS}}
-.ai[data-hears]:not([data-has]) .ring::after{border-color:#34c759;background:#34c759}
-.ai:not([data-hears]) .ring::after{top:3px;right:3px}
+.ai:not([data-has]) .ring::after{top:auto;right:calc(50% - 2px);bottom:-5px;width:4px;height:4px;border:0;background:currentColor;opacity:.62}
+.ai:not([data-hears],[data-has]) .ring::after{background:none;box-shadow:0 0 0 1px currentColor}
+.ai[data-has]:not([data-hears]) .ring::after{top:3px;right:3px}
 .ai:not([data-hears]) .face{transform:rotate(-12deg) scale(.88)}
 .ai:not([data-hears]):not([data-out]) .ring::before{content:"";position:absolute;z-index:-1;inset:2px;border-radius:50%;background:rgba(22,22,24,.48)}
 .ai[data-out] .ring{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border:1.5px dashed currentColor;opacity:.72;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
