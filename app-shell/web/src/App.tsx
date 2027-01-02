@@ -154,6 +154,10 @@ export const VIEWED_AFTER = 2000;
 export const CHROME_FOR = 3000;
 /** How long after the last finger left a game ✕ and ⋯ come back. */
 export const HANDS_OFF = 2000;
+/** The row takes no press while a finger is down on a game, nor for this long after: it stands off the work, so a thumb that meant it is not kept waiting (rowed.ts). On the element itself, as nothing else is drawn anew for each touch of a game. */
+export const ROW_OFF = 280;
+let rowOff = 0;
+const fingerOn = (on: boolean): void => { const app = document.querySelector('.app'); clearTimeout(rowOff); if (on) app?.setAttribute('data-down', ''); else rowOff = window.setTimeout(() => app?.removeAttribute('data-down'), ROW_OFF); };
 /** Someone new is told what tiffin is once (`greets`). */
 const GREETED = 'tiffin.greeted', GREET_AFTER = 200;
 /** The works that were on the stage here, the last first (seenLast). */
@@ -924,8 +928,8 @@ export function App(): JSX.Element {
   const game = Boolean(focus && page && !closed && (games.has(page.id) || page.feat?.cat === 'games'));
   /** It is in the person's hands: a finger or a key is down, or was HANDS_OFF ago (for a visitor, guest.ts DOOR). Nothing of the app's shows then, or takes a press. */
   const [hands, setHands] = useState(false), lifted = useRef(0);
-  const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); if (!on) lifted.current = window.setTimeout(() => setHands(false), visitor.may ? DOOR.rest : HANDS_OFF); };
-  useEffect(() => () => { clearTimeout(lifted.current); setHands(false); }, [focus, page?.id]);
+  const inHand = (on: boolean): void => { clearTimeout(lifted.current); setHands(true); fingerOn(on); if (!on) lifted.current = window.setTimeout(() => setHands(false), visitor.may ? DOOR.rest : HANDS_OFF); };
+  useEffect(() => () => { clearTimeout(lifted.current); setHands(false); fingerOn(false); }, [focus, page?.id]);
   useEffect(() => { setAround((a) => (focus && a === 'called' ? 'called' : focus && !came.current && !(reel !== null && matchMedia('(max-width: 599px)').matches) ? 'told' : null)); return () => { if (focus) came.current = false; }; }, [focus]);
   // Turned on from the work the link brought, the marks come as for anyone.
   useEffect(() => { if (focus && page && page.id !== sharedPage) came.current = false; }, [page?.id]);

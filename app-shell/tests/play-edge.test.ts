@@ -87,7 +87,7 @@ describe('the marks read on what plays', () => {
   const ratio = (a: number[], b: number[]): number => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + .05) / (y! + .05); };
   const WHITE = [255, 255, 255];
   it('over a game, 3:1 at least on snow, on sand and at night', () => {
-    const ground = Number(/\.app\[data-game\] :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{[^}]*background: rgba\(22, 22, 24, ([.\d]+)\)/.exec(css)![1]);
+    const ground = Number(/\.app\[data-game\]:not\(\[data-row\]\) :is\(\.focus-exit, \.focus-more, \.focus-sound\) i \{[^}]*background: rgba\(22, 22, 24, ([.\d]+)\)/.exec(css)![1]);
     for (const page of [WHITE, [196, 98, 63], [10, 10, 12]]) expect(ratio(WHITE, mix([22, 22, 24], page, ground))).toBeGreaterThanOrEqual(3);
   });
   it('at the foot of a dark page, faint as they are, 3:1 on its middle tones and on white', () => {
