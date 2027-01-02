@@ -234,11 +234,14 @@ const KIDS = 4;
  * where something was made from it. A work with nothing above or below it is left out. `ids`: originals' or their Lounge copies'.
  */
 export async function branchesOf(db: D1Database, place: string, ids: readonly string[], asker = ''): Promise<Map<string, Branch>> {
-  const all = new Map((await db.prepare(`${told()} AND q.id IS NOT NULL AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind('', place).all<Work>()).results.map((w) => [w.id, w]));
+  const [works, groups, mine] = await Promise.all([
+    db.prepare(`${told()} AND q.id IS NOT NULL AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind('', place).all<Work>(),
+    groupsOf(db, ids), asker ? db.prepare('SELECT id FROM pages WHERE made_by = ?').bind(asker).all<{ id: string }>().then((r) => new Set(r.results.map((x) => x.id))) : new Set<string>(),
+  ]);
+  const all = new Map(works.results.map((w) => [w.id, w]));
   const under = new Map<string, Work[]>();
   for (const w of all.values()) if (w.remixed_from) under.set(w.remixed_from, [...(under.get(w.remixed_from) ?? []), w]);
   for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && !under.get(w.id)?.length));) { all.delete(bare.id); under.set(bare.remixed_from!, under.get(bare.remixed_from!)!.filter((o) => o !== bare)); }
-  const groups = await groupsOf(db, ids), mine = asker ? new Set((await db.prepare('SELECT id FROM pages WHERE made_by = ?').bind(asker).all<{ id: string }>()).results.map((r) => r.id)) : new Set<string>();
   const roots = new Map(ids.map((id) => [id, groups.get(id)![0]]));
   const loved = await lovedOf(db, [...new Set([...roots.values()].flatMap((r) => (under.get(r) ?? []).map((w) => w.id)))]);
   const sorted = (of: string): Work[] => [...(under.get(of) ?? [])].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || (loved.get(b.id)?.likes ?? 0) - (loved.get(a.id)?.likes ?? 0) || b.made_at - a.made_at);

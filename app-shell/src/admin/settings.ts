@@ -38,20 +38,31 @@ export interface SettingsEnv { DB?: D1Database; PLACE?: string }
 export const knobKey = (env: { PLACE?: string }, key: string): string => (env.PLACE === 'hermes' ? 'hermes:' + key : key);
 type Row = { key: string; value: string };
 
-/** The rows, read at most every 10 s in one Worker. */
+/** The rows, read at most every 10 s in one Worker, from the copy nearest to it (src/page/near.ts). */
+const FRESH_MS = 10_000, STALE_MS = 60_000;
 let cache: { at: number; rows: Row[] } | null = null;
 export const forget = (): void => { cache = null; };
-export async function rowsOf(db: D1Database, now = Date.now()): Promise<Row[]> {
-  if (cache && now - cache.at < 10_000) return cache.rows;
-  const rows = (await db.prepare('SELECT key, value FROM settings').all<Row>().catch(() => ({ results: [] as Row[] }))).results;
+const read = async (db: D1Database, now: number): Promise<Row[]> => {
+  const near = typeof db.withSession === 'function' ? db.withSession('first-unconstrained') as unknown as D1Database : db, was = cache?.rows ?? [];
+  const rows = (await near.prepare('SELECT key, value FROM settings').all<Row>().catch(() => ({ results: was }))).results;
   cache = { at: now, rows };
+  return rows;
+};
+/** Those of less than a minute ago are given while newer ones are read after the answer (`wait`): nobody waits for what seldom changes. */
+export async function rowsOf(db: D1Database, now = Date.now(), wait?: (p: Promise<unknown>) => void): Promise<Row[]> {
+  if (cache && now - cache.at < FRESH_MS) return cache.rows;
+  if (!cache || !wait || now - cache.at >= STALE_MS) return read(db, now);
+  const { rows } = cache;
+  // One reads for everyone who asks meanwhile.
+  cache = { at: now, rows };
+  wait(read(db, now));
   return rows;
 }
 
 /** The env with each set row laid over it, as every request, run and tick sees it. */
-export async function tuned<E extends SettingsEnv>(env: E): Promise<E> {
+export async function tuned<E extends SettingsEnv>(env: E, wait?: (p: Promise<unknown>) => void): Promise<E> {
   if (!env.DB) return env;
-  const rows = await rowsOf(env.DB);
+  const rows = await rowsOf(env.DB, Date.now(), wait);
   if (!rows.length) return env;
   const over: Record<string, string> = {};
   for (const k of KNOBS) { const r = rows.find((x) => x.key === knobKey(env, k.key)); const v = r && valueOf(k, r.value); if (v) over[k.env] = v; }

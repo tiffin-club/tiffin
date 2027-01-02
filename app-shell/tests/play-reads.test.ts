@@ -36,7 +36,8 @@ const made = async (lounge: boolean): Promise<{ w: W; id: string; base: string }
 describe('a page of five files, played', () => {
   it.each([['in the Lounge, by someone signed out', true, null], ['of one\'s own, signed in', false, 'maker']] as const)('%s, asks the database once', async (_, lounge, who) => {
     const { w, id, base } = await made(lounge), c = counted(w);
-    const r = await w.web(`/play/${id}`, {}, who);
+    // In the tongue its viewer reads, as the app asks for it.
+    const r = await w.web(`/play/${id}?hl=en`, {}, who);
     expect([r.status, c.n]).toEqual([200, 1]);
     // Its files are asked for by a page with no origin, so with no cookie.
     for (const f of five) expect((await w.web(base + f, {}, null)).status).toBe(200);
@@ -45,6 +46,23 @@ describe('a page of five files, played', () => {
     vi.setSystemTime(Date.now() + FILES_MS);
     for (const f of five) expect((await w.web(base + f, {}, null)).status).toBe(200);
     expect(c.n).toBe(2);
+  });
+
+  it('has its html on the way while it is asked whether it plays, and gives none of it where it does not', async () => {
+    const { w, id } = await made(true), r2 = (w.env as unknown as { R2: R2Bucket }).R2, real = r2.get.bind(r2), asked: string[] = [], prepare = w.db.prepare.bind(w.db), page = `pages/${id}/index.html`;
+    r2.get = (async (k: string, o?: never) => { asked.push(k); return real(k, o); }) as typeof r2.get;
+    // The database answers only once the html was asked for, or after a while without.
+    let before = false;
+    const late = (s: D1PreparedStatement): D1PreparedStatement => new Proxy(s, { get: (t, k) => {
+      const f = Reflect.get(t, k) as (...a: unknown[]) => unknown;
+      return k === 'bind' ? (...a: unknown[]) => late(f(...a) as D1PreparedStatement) : k === 'first' ? async (...a: unknown[]) => { for (let i = 0; i < 20 && !asked.includes(page); i++) await new Promise((ok) => { setImmediate(ok); }); before = asked.includes(page); return f(...a); } : f;
+    } });
+    w.db.prepare = (q: string) => late(prepare(q));
+    expect((await w.web(`/play/${id}`, {}, null)).status).toBe(200);
+    expect([before, asked.filter((k) => k === page).length]).toEqual([true, 1]);
+    w.raw.prepare('UPDATE pages SET disabled_at = 1 WHERE id = ?').run(id);
+    const gone = await w.web(`/play/${id}`, {}, null);
+    expect([gone.status, await gone.text()]).toEqual([404, 'Not found']);
   });
 
   it('gives a file its maker\'s browser asks by its plain name, as a cover in Mine is, and nobody else', async () => {

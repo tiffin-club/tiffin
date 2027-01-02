@@ -76,6 +76,6 @@ describe('C-Side box time is counted, and holds nothing back', () => {
   });
 
   it('is on every way into the worker', () => {
-    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
+    expect(readFileSync(new URL('../src/app.ts', import.meta.url), 'utf8').match(/env = metered\(await tuned\(env(?:, wait)?\)\);/g)).toHaveLength(3);
   });
 });

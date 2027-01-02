@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { audit } from '../src/admin/audit.js';
 import { forget, KNOBS, knobKey, tuned, valueOf } from '../src/admin/settings.js';
 import { makesADay } from '../src/store/routes.js';
@@ -37,6 +37,32 @@ describe('the settings', () => {
     expect(env.HOUSE_MODEL_TOP).toBeUndefined();
   });
 
+  it('nobody waits for them while the last ones are a moment old: newer ones are read after the answer, by one for all', async () => {
+    vi.useFakeTimers();
+    try {
+      const env = world(STAGING, { makes_per_day: '3' }), prepare = env.DB.prepare.bind(env.DB), waits: Promise<unknown>[] = [], wait = (p: Promise<unknown>): void => { waits.push(p); };
+      let reads = 0; env.DB.prepare = (q: string) => { reads++; return prepare(q); };
+      const a_day = async (): Promise<unknown> => ((await tuned(env, wait)) as Record<string, unknown>).MAKES_PER_DAY;
+      expect([await a_day(), await a_day(), reads]).toEqual(['3', '3', 1]);
+      await prepare("UPDATE settings SET value = '4' WHERE key = 'makes_per_day'").run();
+      vi.advanceTimersByTime(11_000);
+      expect([...await Promise.all([a_day(), a_day()]), waits.length]).toEqual(['3', '3', 1]);
+      await Promise.all(waits);
+      expect([await a_day(), reads]).toEqual(['4', 2]);
+      // After a minute nobody asked, what was known is not given any more.
+      await prepare("UPDATE settings SET value = '5' WHERE key = 'makes_per_day'").run();
+      vi.advanceTimersByTime(61_000);
+      expect(await a_day()).toBe('5');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('are read from the copy of the database nearest the Worker', async () => {
+    const env = world(STAGING, { makes_per_day: '3' }), copy = { prepare: env.DB.prepare.bind(env.DB) }, at: string[] = [];
+    const DB = { prepare: () => { throw new Error('the original was read'); }, withSession: (from: string) => { at.push(from); return copy; } } as unknown as D1Database;
+    expect(((await tuned({ ...env, DB })) as Record<string, unknown>).MAKES_PER_DAY).toBe('3');
+    expect(at).toEqual(['first-unconstrained']);
+  });
+
   it('production keeps its own daily caps whatever the row says', async () => {
     expect(makesADay(await tuned(world(PROD, { makes_per_day: '500' }) as never))).toBe(12);
   });
@@ -60,7 +86,7 @@ describe('the settings', () => {
 describe('the house model and the default turn reach where they are read', () => {
   // The model each call is then made on: tests/house.test.ts.
   it('every way into the app reads them', () => {
-    expect(read('src/app.ts').match(/env = metered\(await tuned\(env\)\);/g)).toHaveLength(3);
+    expect(read('src/app.ts').match(/env = metered\(await tuned\(env(?:, wait)?\)\);/g)).toHaveLength(3);
   });
   it('the default turn shows where neither the account nor the device chose', () => {
     expect(keptTurning(null, null, 'push')).toBe('push');
