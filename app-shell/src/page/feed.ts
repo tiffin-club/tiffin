@@ -147,12 +147,19 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
     // they made into tiffins.
     // One kind of the Lounge (src/page/kinds.ts): it is looked for past the works the whole of it shows.
     const asked = url.searchParams.get('kind'), kind = !mine && !marked && isKind(asked) ? asked : null;
-    const shelf = !shops || kind ? [] : mine ? (p ? await shops.mine(from, p.id) : []) : await shops.lounge(from, marked ? 200 : 12);
-    const made = [...(p ? [...await keyed(from, await ownPages(db, p.id, placeOf(env))), ...await keptPagesOf(from, p.id), ...(shops ? await shops.kept(from, p.id) : [])] : []), ...shelf.flatMap((g) => g.pages)];
     // The Lounge leads with what was posted last, a page sent from Mine and a store's tiffin alike, then the house's.
     const since = loungeSince(env);
-    let sent = mine ? [] : await loungePages(db, placeOf(env), since, kind ? LOUNGE_SEARCHED : undefined);
-    const told = mine || marked ? [] : sent.map((x) => x.id), [slides, from0] = await Promise.all([slidesFor(db, told), sourcesFor(db, told)]);
+    // What does not wait for another's answer is asked for together, here and below: the database is a way off, and each wait is that way again.
+    const [shelf, own0, kept0, bought, lounge] = await Promise.all([
+      !shops || kind ? [] : mine ? (p ? shops.mine(from, p.id) : []) : shops.lounge(from, marked ? 200 : 12),
+      p ? ownPages(db, p.id, placeOf(env)).then((x) => keyed(from, x)) : [], p ? keptPagesOf(from, p.id) : [], p && shops ? shops.kept(from, p.id) : [],
+      mine ? [] : loungePages(db, placeOf(env), since, kind ? LOUNGE_SEARCHED : undefined),
+    ]);
+    const made = [...own0, ...kept0, ...bought, ...shelf.flatMap((g) => g.pages)];
+    let sent = lounge;
+    const told = mine || marked ? [] : sent.map((x) => x.id), ahead = mine || marked || kind ? null : takesOf(db, [...new Set([...told, ...shelf.flatMap((g) => g.pages.map((x) => x.id)), ...house.map((x) => x.id)])]);
+    ahead?.catch(() => undefined);
+    const [slides, from0] = await Promise.all([slidesFor(db, told), sourcesFor(db, told)]);
     const kinds = new Map(sent.map((x) => [x.id, kindsOf({ tags: x.feat?.tags, slides: slides.has(x.id), sources: from0.has(x.id) })]));
     if (kind) sent = sent.filter((x) => kinds.get(x.id)!.includes(kind)).slice(0, 60);
     // A Lounge page from before features were kept is read once now (src/page/feat.ts), a few a time.
@@ -163,7 +170,7 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
       : [...byPosted<PageInfo>(sent.map(({ at, ...page }) => ({ at, pages: [page] })), shelf.filter((g) => g.at >= since)), ...(since || kind ? [] : house)];
     // A subject is listed once, its other takes under it (src/page/takes.ts).
     // A take of the person's own carries its key too, so a take they share plays for whoever it is sent to.
-    const takes = mine ? await keyed(from, await takesOf(db, pages.map((x) => x.id))) : await takesOf(db, pages.map((x) => x.id));
+    const takes = mine ? await keyed(from, await takesOf(db, pages.map((x) => x.id))) : await (ahead ?? takesOf(db, pages.map((x) => x.id)));
     if (marked) {
       // Liked and Favorites list the take that was marked, as it is, with no takes beside it.
       const all = [...pages, ...takes.map(({ take_of: _, ...t }) => t)];
@@ -172,12 +179,21 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
       const groups = await groupsOf(db, all.map((x) => x.id));
       pages = [...new Set(ids.flatMap((id) => all.filter((x) => groups.get(x.id)!.includes(id))))];
     } else pages = nest(pages, takes);
-    // Everyone's are named in the tongue of who asks; Mine as its person made it.
-    if (!mine) pages = await inTongue(db, pages, tongueOf(url.searchParams.get('hl') ?? ''));
-    // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
-    const asker = await asking;
-    const listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), groups = await groupsOf(db, listed);
-    const [paid, slid, counts, says] = await Promise.all([paidFor(db, groups), slidesFor(db, listed), countsFor(db, groups, asker?.id), mine ? new Map<string, Said>() : saidFor(db, groups)]);
+    const ids = pages.map((x) => x.id), listed = pages.flatMap((x) => [x.id, ...(x.takes ?? []).map((t) => t.id)]), whole = !mine && !marked;
+    const grouped = groupsOf(db, listed), [named, paid, slid, counts, says, followed, piles, branches] = await Promise.all([
+      // Everyone's are named in the tongue of who asks; Mine as its person made it.
+      mine ? pages : inTongue(db, pages, tongueOf(url.searchParams.get('hl') ?? '')),
+      grouped.then((g) => paidFor(db, g)), slidesFor(db, listed),
+      // Each page's likes from everyone but the asker, whose own like the app adds (src/marks/marks.ts).
+      Promise.all([grouped, asking]).then(([g, a]) => countsFor(db, g, a?.id)), mine ? new Map<string, Said>() : grouped.then((g) => saidFor(db, g)),
+      // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
+      whole ? asking.then((a) => (a ? followedOf(db, a.id, ids) : new Set<string>())) : new Set<string>(),
+      // A work whose line has others in the Lounge stands on them there (docs/SPIN-OFF-LINE.md).
+      whole ? pilesOf(db, placeOf(env), ids) : new Map<string, Pile>(),
+      // And what grew of each, with what it was made from: the branch the Lounge draws under it.
+      whole ? asking.then((a) => branchesOf(db, placeOf(env), ids, a?.id)) : new Map<string, Branch>(),
+    ]);
+    pages = named;
     const counted = <T extends PageInfo>(x: T): T => ({ ...x, ...(paid.has(x.id) ? { paid: paid.get(x.id)! } : {}), ...(slid.has(x.id) ? { slides: slid.get(x.id)! } : {}), ...counts(x.id), ...(says.has(x.id) ? { said: says.get(x.id)! } : {}) });
     // Mine says when someone else last played each of the person's own pages (src/page/views.ts never counts the owner's), so its card lights.
     const own = mine ? pages.filter((x) => x.id.startsWith('pg_') && !(x as { kept?: true }).kept).map((x) => x.id) : [];
@@ -191,12 +207,6 @@ export async function feed(request: Request, env: FeedEnv, shops?: Shops): Promi
       .bind(...part).all<{ page_id: string; n: number }>()).results))).flat().reduce((m, r) => { const id = copies.get(r.page_id) ?? r.page_id; return m.set(id, (m.get(id) ?? 0) + r.n); }, new Map<string, number>());
     const [views, remixes] = own.length ? await Promise.all([tally(), madeFrom(db, own)]) : [new Map<string, number>(), new Map<string, number>()];
     const owned = new Set(own);
-    // The Lounge brings a followed maker's works first (web/src/magazine.ts followedFirst): marked for the follower alone.
-    const followed = !mine && !marked && asker ? await followedOf(db, asker.id, pages.map((x) => x.id)) : new Set<string>();
-    // A work whose line has others in the Lounge stands on them there (docs/SPIN-OFF-LINE.md).
-    const piles = !mine && !marked ? await pilesOf(db, placeOf(env), pages.map((x) => x.id)) : new Map<string, Pile>();
-    // And what grew of each, with what it was made from: the branch the Lounge draws under it.
-    const branches = !mine && !marked ? await branchesOf(db, placeOf(env), pages.map((x) => x.id), asker?.id) : new Map<string, Branch>();
     return json({ pages: pages.map((x) => ({ ...counted(x), ...(branches.has(x.id) ? { branch: branches.get(x.id) } : {}), ...(!marked && kinds.get(x.id)?.length ? { kinds: kinds.get(x.id) } : {}), ...(piles.has(x.id) ? { pile: piles.get(x.id) } : {}), ...(followed.has(x.id) ? { followed: true } : {}), ...(used.has(x.id) ? { used: used.get(x.id) } : {}), ...(owned.has(x.id) ? { views: views.get(x.id) ?? 0, remixes: remixes.get(x.id) ?? 0 } : {}), ...(x.takes ? { takes: x.takes.map(counted) } : {}) })) });
   }
   return null;

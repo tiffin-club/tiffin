@@ -222,6 +222,10 @@ export async function makeWords(env: WordsEnv, id: string, to?: Tongue, now = Da
 /** Writes down that a page was opened in a tongue. */
 const ask = (db: D1Database, page: string, to: Tongue) => db.prepare("UPDATE page_words SET asked = json_insert(asked, '$[#]', ?2) WHERE page_id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(asked) WHERE value = ?2)").bind(page, to).run();
 
+/** How a page's translations stand: whether they are of its version now, and what there is in each tongue. */
+export interface WordsNow { now: number; engine: string; state: string; next_at: number | null; made: string; at: number }
+/** The words kept of a page in a tongue. */
+export const dictionaryOf = (r2: R2Bucket, page: string, to: Tongue): Promise<Dictionary | null> => jsonOf<Dictionary>(r2, tongueAt(page, to));
 /** Whom a page is translated for: anyone in the Lounge, or by its link; not its maker in Mine, who holds its key there (feed.ts keyed) and sees it as they made it. */
 export const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null): boolean =>
   viewer === p.made_by ? p.lounge_at !== null && k === null : p.lounge_at !== null || p.link_gen > 0;
@@ -232,13 +236,13 @@ export const readsIt = (p: { made_by: string; lounge_at: number | null; link_gen
  * that match would stay mixed with the rest, and a viewer's own browser translates a page in one tongue best. `here`: theirs does it (web/src/translator.ts),
  * and a page with no translation kept is given the script that tells its lines.
  */
-export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now(), here = false): Promise<Given | null> {
+export async function wordsFor(env: WordsEnv, page: { id: string; made_by: string; lounge_at: number | null; link_gen: number; /** Where they were read already (src/page/playing.ts). */ words?: WordsNow | null }, viewer: string | null, k: string | null, to: Tongue | null, now = Date.now(), here = false, /** Asked for already. */ dictionary?: Promise<Dictionary | null> | null): Promise<Given | null> {
   if (!to || !env.DB || !env.R2 || !readsIt(page, viewer, k)) return null;
   const [row, kept] = await Promise.all([
-    env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AS now, w.engine = ?2 AS fresh, w.state, w.next_at, w.made, w.at FROM page_words w WHERE w.page_id = ?1`).bind(page.id, ENGINE).first<{ now: number; fresh: number; state: string; next_at: number | null; made: string; at: number }>(),
-    jsonOf<Dictionary>(env.R2, tongueAt(page.id, to)),
+    page.words !== undefined ? page.words : env.DB.prepare(`SELECT w.version = ${VERSION('w.page_id')} AS now, w.engine, w.state, w.next_at, w.made, w.at FROM page_words w WHERE w.page_id = ?1`).bind(page.id).first<WordsNow>(),
+    dictionary ?? dictionaryOf(env.R2, page.id, to),
   ]);
-  const has = row?.now ? (JSON.parse(row.made) as MadeBy)[to] : undefined, whole = Boolean(has), wait = wordsMade(env) && !(whole && row!.fresh);
+  const has = row?.now ? (JSON.parse(row.made) as MadeBy)[to] : undefined, whole = Boolean(has), wait = wordsMade(env) && !(whole && row!.engine === ENGINE);
   if (wait && (!row || row.state === 'ready' || (row.next_at ?? 0) <= now)) { const sent = sendWords(env, page.id, to); if (env.WAIT) env.WAIT(sent); else await sent; }
   const words = whole || wait ? saidIn(kept) : {};
   // The first to open it in this tongue has its picture shot in it, for whoever comes next.

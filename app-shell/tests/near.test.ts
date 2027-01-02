@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { feed, type FeedEnv } from '../src/page/feed.js';
 import { near, wrote } from '../src/page/near.js';
 import { d1 } from './d1.js';
+import { counted } from './rounds.js';
 
 /* What everyone sees alike is read from the copy of the database nearest the asker; the rest, and all of it for someone who
  * just changed something, from the original (src/page/near.ts). */
@@ -22,6 +23,15 @@ describe('the lists are read near the asker', () => {
     expect(w.original.every((q) => /sessions/.test(q)), w.original.join('\n')).toBe(true); expect(w.original).toHaveLength(1);
     const m = world(); await feed(get('/api/maker?page=pg_a', session), m.env);
     expect(m.copy.length).toBeGreaterThan(0); expect(m.copy.some((q) => /sessions/.test(q))).toBe(false);
+  });
+  it('the Lounge in five rounds at most: what does not wait for another\'s answer is asked for together', async () => {
+    const { db, raw } = d1(), c = counted(db), place = '';
+    raw.prepare("INSERT INTO people (id, email, name, picture, created_at) VALUES ('p1', 'a@x', 'A', '', 0)").run();
+    raw.prepare("INSERT INTO tracks (id, person_id, key, subject, made_at, asked_at) VALUES ('tr_a', 'p1', 's', 'S', 0, 0)").run();
+    for (const [id, from] of [['pg_a', null], ['pg_b', 'pg_a'], ['pg_c', 'pg_b']] as const) raw.prepare("INSERT INTO pages (id, track_id, made_by, title, made_at, updated_at, lounge_at, place, origin, remixed_from) VALUES (?, 'tr_a', 'p1', 'T', 1, 1, 1, ?, 'person', ?)").run(id, place, from);
+    let pages: unknown[] = [];
+    const rounds = await c.of(async () => { const r = (await feed(get('/api/feed?tab=lounge&hl=ko'), { DB: c.db }))!; pages = ((await r.clone().json()) as { pages: unknown[] }).pages; return r; });
+    expect(pages.length).toBeGreaterThan(0); expect(rounds).toBeLessThanOrEqual(5);
   });
   it('a person\'s own pages and marks: from the original', async () => {
     for (const path of ['/api/feed?tab=mine', '/api/feed?tab=like', '/api/mine/tiffins']) { const w = world(); await feed(get(path), w.env); expect(w.copy, path).toEqual([]); }

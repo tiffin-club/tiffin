@@ -623,9 +623,10 @@ _Avoid_: persona, target, segment
 **Mine**:
 The tab of the pages that are this person's: **Shared** (what they put up) and **Received** (what others shared and
 they saved). A tiffin there is a folder of pages on one subject, never a new unit.
-A card shows what a tap on it does: one picture plays that chapter; several are a tiffin of several, which a tap **lays out**:
-all its chapters, first to latest, in Mine's place, the one left off marked. A tiffin begun and not finished shows the chapter left off (the one
-looked at last, never the newest one made) and plays it, with a line under its picture for how far in it is; its name lays the tiffin out.
+A card shows what a tap on it does, in one picture: a work plays; a tiffin of several, which says how many it holds, is **laid out**:
+its own works and nothing of another tiffin, in Mine's place, the one left off marked (`web/src/Bundle.tsx`). Each kind has its own pace
+(`src/page/bundlekind.ts`): an **arena**, one subject by several models or made again from one another, has the work liked most in front
+and compares them side by side; a **daily**, an issue a day, has the latest in front and the rest by the day; a **series** is its parts in order.
 A tiffin whose pages are all one line (Spin-off: made from each other, or one page changed) is one work, not several: its card is the
 latest, with the others of its line and the page as it was before lying behind it, and plays it; those and its name play it with the line under it, and so do the cards on the rail as it plays.
 A page of it made from nothing makes it a tiffin of several again (`src/page/chapters.ts` `lined`).
@@ -642,8 +643,6 @@ work, or it waits for one, that AI's mark stands in the day's place. **All** ope
 theirs stands in no group, copies the line to give their agent; tiffin sorts nothing by itself, and there is no sorting by hand.
 With a mouse a card plays its page once it rests there, over its own picture, small, silent and out of reach of a press, one at a time
 (`web/src/plays.ts`); none for a person who asked for less motion or less data.
-A tiffin laid out stands its chapters and the others of its group (of all Mine, where it is in none) at one size, a line between the
-two (`web/src/shelves.ts` `aroundOf`, `kinOf`).
 With nothing of theirs in it yet, Mine begins with a work of the Lounge anyone may make a spin-off of, the one most was made from, with
 those behind it and **Make yours** on it: a press opens that work and takes what they would change. Under it, or beside it on a wide
 screen, stand **Played**, the works of others they played, the latest first, and what they saved; a row with nothing in it is not there.

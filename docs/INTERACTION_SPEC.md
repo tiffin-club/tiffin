@@ -42,8 +42,11 @@ The Lounge first, on a phone held in one hand (owner 2026-12-20, final). Each st
    to group, by the glass, copies the line for their agent.
    A card plays while a mouse rests on it 0.3 s, one at a time; never by itself or under a finger, nor with reduced
    motion or data saving. A press does what it did: it is an extra, and a key loses nothing by it.
-   In Mine a card shows what a tap does (12-22): one picture plays that chapter; several lay the tiffin's chapters out in
-   Mine's place, with the others of its group around them, a tap on one going there. Back, Escape or the system back leads to the shelves, where they were; closing a chapter leads to the tiffin
+   In Mine a card shows what a tap does (12-22): a work plays; a tiffin of several is one picture with how many it holds, and a tap lays
+   it out in Mine's place (`Bundle.tsx`, 01-02): its own works and nothing else, each by its own number and name, what all their names begin with said once
+   over them. An arena (several models, or works made from one another) has the one liked most in front, and Compare stands them at one size, playing side by side, at most four;
+   a daily has its latest issue in front and the earlier ones in a list by the day; a series stands in order (`src/page/bundlekind.ts`). It scrolls down.
+   Back, Escape or the system back leads out of Compare first, then to the shelves, where they were; closing a chapter leads to the tiffin
    laid out, that chapter marked.
    **The drawer** (`Drawer.tsx`). The button before the two places (left of the mark where there is room) brings it in from the left in 400 ms; a press beside it, Escape, the system
    back or a sweep to the left (past 28% of it, or quicker than .4 px a ms; it follows the hand) puts it away in 320, and what was looked at is where it was. No sweep from the edge opens it:

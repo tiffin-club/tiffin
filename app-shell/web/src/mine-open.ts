@@ -5,7 +5,7 @@
  * the worker's tsc reads this through its test and has no DOM fetch.
  */
 type Face = { color: string; cover?: string };
-type Cover = { tr: string; id: string; subject: string; title: string; color: string; cover?: string; line?: { id: string; title: string; color: string; cover?: string; lounge?: true; seen?: true }[] };
+type Cover = { tr: string; id: string; subject: string; title: string; color: string; cover?: string; line?: { id: string; title: string; color: string; cover?: string; made?: number; likes?: number; model?: string; lounge?: true; seen?: true }[] };
 type Page = { id: string; title: string; tiffin: string; tr?: string; color: string; likes: number; cover?: string };
 
 /** The page a cover shows, in hand: it plays before its chapters come. */
@@ -25,7 +25,7 @@ export function pileIn(page: Pick<Page, 'color' | 'cover'>, line: { nodes: reado
 }
 
 /** All the chapters a cover came with, as pages to lay out and play; none where it came without them. */
-export const lineOfCover = (c: Cover | undefined): (Page & { lounge?: true; seen?: true })[] | undefined => c?.line?.map((p) => ({ ...p, tiffin: c.subject, tr: c.tr, likes: 0 }));
+export const lineOfCover = (c: Cover | undefined): (Page & { made?: number; model?: string; lounge?: true; seen?: true })[] | undefined => c?.line?.map((p) => ({ likes: 0, ...p, tiffin: c.subject, tr: c.tr }));
 
 /** The tiffin's chapters once they come, with the page on stage among them; else the page alone. */
 export const lineWith = <P extends { id: string }>(page: P, chapters: P[] | undefined): P[] => (chapters?.some((c) => c.id === page.id) ? chapters : [page]);
@@ -58,19 +58,6 @@ export function entryOf<P extends { id: string }>(chapters: readonly P[], cover:
   const left = cover.seen < cover.count ? chapters.findIndex((p) => p.id === cover.id) : -1;
   const i = left >= 0 ? left : step === 1 ? 0 : chapters.length - 1;
   return { line: step === 1 ? chapters.slice(i) : chapters.slice(0, i + 1), id: chapters[i]!.id };
-}
-
-/** The `k` tiffins nearest one where it stands, itself left out, in their order: as many as there is room for around it. */
-export function besideOf<C extends { tr: string }>(covers: readonly C[], tr: string, k: number): C[] {
-  const at = Math.max(0, covers.findIndex((c) => c.tr === tr)), rest = covers.filter((c) => c.tr !== tr);
-  const from = Math.max(0, Math.min(rest.length - k, at - Math.floor(k / 2)));
-  return rest.slice(from, from + k);
-}
-
-/** The tiffins around one, itself among them: as many as a row under its chapters has a use for. */
-export function around<C extends { tr: string }>(covers: C[], tr: string, reach = 12): C[] {
-  const i = covers.findIndex((c) => c.tr === tr);
-  return i < 0 ? [] : covers.slice(Math.max(0, i - reach), i + reach + 1);
 }
 
 /** The cover beside a tiffin along Mine (1: the next, -1: the one before); none past either end. */

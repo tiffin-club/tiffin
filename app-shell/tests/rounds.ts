@@ -4,11 +4,14 @@ import { expect } from 'vitest';
 export const counted = (db: D1Database) => {
   let rounds = 0, open: Promise<void> | null = null;
   const turn = (): Promise<void> => open ??= new Promise((r) => { setTimeout(() => { rounds++; open = null; r(); }, 8); });
-  const slow = (x: object): object => new Proxy(x, { get: (t, k) => {
+  const real = new WeakMap<object, object>();
+  const slow = (x: object): object => { const p = seen(x); real.set(p, x); return p; };
+  const seen = (x: object): object => new Proxy(x, { get: (t, k) => {
     const f = (t as Record<PropertyKey, unknown>)[k];
     if (typeof f !== 'function') return f;
     if (k === 'prepare' || k === 'bind') return (...a: unknown[]) => slow(f.apply(t, a) as object);
-    return async (...a: unknown[]) => { await turn(); return f.apply(t, a); };
+    // A batch is one round, of the statements themselves.
+    return async (...a: unknown[]) => { await turn(); return f.apply(t, k === 'batch' ? [(a[0] as object[]).map((s) => real.get(s) ?? s)] : a); };
   } });
   return { db: slow(db) as D1Database, of: async (work: () => Promise<Response>) => { rounds = 0; const r = await work(); expect(r.status).toBe(200); return rounds; } };
 };

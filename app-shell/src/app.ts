@@ -217,9 +217,10 @@ export function appOf(more: More = {}): { handle: (request: Request, env: Env) =
 
   const worker = {
     async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
-      env = metered(await tuned(env));
       // What goes on after the answer, such as making an approved essay's voice (src/squirrel/commands.ts).
-      if (ctx) env = { ...env, WAIT: (p: Promise<unknown>) => ctx.waitUntil(p) };
+      const wait = ctx && ((p: Promise<unknown>): void => { ctx.waitUntil(p); });
+      env = metered(await tuned(env, wait));
+      if (wait) env = { ...env, WAIT: wait };
       // A host of its own, with nothing of the app on it.
       const open = await openHost(request, here(env));
       if (open) { for (const [k, v] of Object.entries(PUBLIC)) open.headers.set(k, v); return open; }
