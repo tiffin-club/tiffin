@@ -40,6 +40,7 @@ The Lounge feed, a maker's page and a project's page also carry each work's **br
 A tiffin whose pages are all one line is one card there: the latest work of it, on the pile of the others (`mineTiffins`, `app-shell/src/page/chapters.ts`; `pilesOf` asked for its person).
 
 - **The picture** plays the latest, whichever step was looked at last. **The name**, with what comes out from under the picture, plays it with its line under it.
+- **A family stands in one place** (`families`, `app-shell/web/src/hand.ts`): a work of theirs and whatever they made of it since are one hand, what changed last in front. A press lays out the work it all came of. Under its name are that work's versions, the spin-offs in the whole line, and the faces of who else made one: the numbers of what opens. Search, All and the filter still have each work by itself.
 - One page changed several times has a line and no pile: its name brings it all the same, and as it plays the rail has the cards.
 - The pile holds what the line would tell its person: their own, private ones and other takes too, and anyone else's that stands in the Lounge or that its maker showed them.
 - A tiffin with a page that is not of the line is several works, and is laid out as before.

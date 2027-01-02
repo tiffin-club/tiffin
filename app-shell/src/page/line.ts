@@ -192,8 +192,8 @@ async function lovedOf(db: D1Database, ids: readonly string[]): Promise<Map<stri
 }
 
 /** What stands with a work, in the Lounge or in its person's Mine: the others of its line told there. */
-export interface Pile { /** How many they are. */ n: number; /** The first work of the line, where that is another than this. */ root?: string; /** The latest of them, for the shape of it. */ of: { cover?: string; color: string }[] }
-const PILE_SHOWN = 2;
+export interface Pile { /** How many they are. */ n: number; /** The first work of the line, where that is another than this. */ root?: string; /** Who else made one of them, the latest first. */ by?: { name: string; face?: string }[]; /** The latest of them, for the shape of it. */ of: { cover?: string; color: string }[] }
+const PILE_SHOWN = 2, PILE_BY = 3;
 
 /**
  * The lines a person is told of, each work with the others of its own, in one read: the Lounge's where nobody is `asker`, their own
@@ -203,6 +203,10 @@ const PILE_SHOWN = 2;
 export async function pilesOf(db: D1Database, place: string, ids?: readonly string[], asker = '', shown = PILE_SHOWN): Promise<Map<string, Pile>> {
   const all = new Map((await db.prepare(`${told()} AND (p.remixed_from IS NOT NULL OR EXISTS (SELECT 1 FROM pages k WHERE k.remixed_from = p.id)) ORDER BY p.made_at DESC, p.id`).bind(asker, place).all<Work>()).results.map((w) => [w.id, w]));
   for (let bare: Work | undefined; (bare = [...all.values()].find((w) => w.blank && ![...all.values()].some((o) => o.remixed_from === w.id)));) all.delete(bare.id);
+  const byOf = (works: Work[]): Pick<Pile, 'by'> => {
+    const by = asker ? [...new Map(works.filter((w) => w.made_by !== asker).map((w) => [w.made_by, { name: w.maker, ...(w.face ? { face: w.face } : {}) }])).values()].slice(0, PILE_BY) : [];
+    return by.length ? { by } : {};
+  };
   const lines = new Map<string, Work[]>(), out = new Map<string, Pile>(), asked = ids && new Set(ids);
   // Their own by its own id, anyone else's by the Lounge's.
   const as = (w: Work): string => (w.made_by === asker ? w.id : w.seen!);
@@ -214,7 +218,7 @@ export async function pilesOf(db: D1Database, place: string, ids?: readonly stri
     lines.set(top.id, [...(lines.get(top.id) ?? []), w]);
   }
   for (const [top, works] of lines) for (const w of works.length > 1 ? works : []) if (!asked || asked.has(as(w)))
-    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), of: works.filter((o) => o !== w).slice(0, shown).map(face) });
+    out.set(as(w), { n: works.length - 1, ...(w.id === top ? {} : { root: as(all.get(top)!) }), ...byOf(works), of: works.filter((o) => o !== w).slice(0, shown).map(face) });
   return out;
 }
 

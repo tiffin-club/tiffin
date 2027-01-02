@@ -3060,6 +3060,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pile-name { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; padding: 0; }
 .pile-name b { font-size: var(--fs-4); line-height: 22px; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .pile[data-hero] .pile-name b { font-size: var(--fs-6); line-height: 28px; }
+.pile-n { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.pile-by { display: inline-flex; }
+.pile-by > * { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; object-fit: cover; font-style: normal; font-size: var(--fs-16); line-height: 18px; color: #fff; box-shadow: 0 0 0 1.5px var(--paper); }
+.pile-by > * + * { margin-left: -5px; }
 .pile-name span { font-size: var(--fs-2); line-height: 18px; color: var(--t2); }
 .pile-more { flex: none; width: 44px; height: 44px; margin: -11px -12px -11px 0; display: grid; place-items: center; border-radius: 50%; color: var(--t2); }
 .pile[data-hero] .pile-more { margin-top: -9px; }
@@ -3370,6 +3374,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .kn em { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-style: normal; color: var(--t2); }
 .kn u { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
 .kn .kp, .wv .kp { border-radius: var(--r-thumb); }
+.kn:not([data-beside]) b { display: block; max-width: 100%; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-2); line-height: 18px; }
 .kn[data-beside] { display: flex; align-items: center; gap: 14px; }
 .kn[data-beside] > span { flex: 1; justify-items: start; max-width: none; }
 .root .lie { --la: 5deg; }

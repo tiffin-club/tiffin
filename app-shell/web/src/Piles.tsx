@@ -8,6 +8,7 @@ import { type Card, mouse, Picture } from './CoverGrid.js';
 import { Heart, Lock } from './icons.js';
 import { SIDE } from './sidework.js';
 import { useVersions } from './versions.js';
+import { tintOf } from './initial.js';
 import { Where } from './Where.js';
 import { onlyYours, told, type Does, type Stand } from './stands.js';
 import { Face as AiFace } from './AskTalk.js';
@@ -47,8 +48,8 @@ function Strip({ c, onPlay, onVersion }: { c: Cover; onPlay: (c: Cover) => void;
   const nodes = useVersions(c);
   return <div className="pile-strip" role="group" aria-label="Versions">{c.waits && <button className="tap" type="button" data-now="" aria-label={c.waits.said ?? 'New version'} onClick={() => onPlay(c)}><Shot color={c.color} n={numbersOf(c, []).versions} {...(c.waits.picture ? { picture: c.waits.picture } : {})} /></button>}{nodes?.map((n) => <button key={n.version} className="tap" type="button" data-now={n.current && !c.waits ? '' : undefined} aria-label={n.words ?? n.changed ?? c.subject} onClick={() => onVersion(c, n)}><Shot color={c.color} n={n.version} {...(n.current && (c.waits ? c.waits.plays : c.cover) ? { picture: (c.waits ? c.waits.plays : c.cover)! } : n.picture ? { picture: n.picture } : {})} /></button>)}</div>;
 }
-/** How many versions it has, and how many works were made of it. */
-export const numbersOf = (c: Cover, own: PageInfo[]): { versions: number; spins: number } => ({ versions: Math.max(c.versions ?? 1, c.line?.length ?? 1), spins: own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) });
+/** How many versions it has, and how many works were made of it: of the first of a line, what its tree has (Tree.tsx). */
+export const numbersOf = (c: Cover, own: PageInfo[]): { versions: number; spins: number } => (c.pile && !c.pile.root ? { versions: c.versions ?? 1, spins: c.pile.n } : { versions: Math.max(c.versions ?? 1, c.line?.length ?? 1), spins: own.filter((p) => p.id === c.id || (c.line ?? []).some((l) => l.id === p.id)).reduce((t, p) => t + (p.remixes ?? 0), 0) });
 export const versionsSaid = (n: number): string => (n === 1 ? '1 version' : `${n} versions`);
 /** What stands in Mine: the one on its way first, which keeps its place once that is settled, for as long as they stay; then the hands, what else is of the newest one's month, and the earlier months. */
 export function useOrder(covers: (Cover | null)[], received: Card | undefined, own: PageInfo[], stands: (p: PageInfo) => Stand & { open: boolean }, hands: number): { mine: (c: Cover | null) => PageInfo | undefined; due: string | null; first: (Cover | null)[]; same: Cover[]; months: [string, Cover[]][] } {
@@ -64,8 +65,8 @@ export function useOrder(covers: (Cover | null)[], received: Card | undefined, o
   return { mine, due: due.current, first: list.slice(0, hands), same, months: [...months] };
 }
 /** Mine as a column of hands of cards: the work that changed last, large, then the others two by two (every fifth across). */
-export function Piles({ rows, covers, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore, onVersion }: {
-  /** Beside a work that stands alone. */ rows?: ReactNode; covers: (Cover | null)[]; received?: Card; show: (c: Cover) => Card; all: number;
+export function Piles({ rows, covers, top, received, show, all, plays, asks, own, stands, onWhere, onSwitch, onPlay, onMore, onVersion }: {
+  /** Beside a work that stands alone. */ rows?: ReactNode; covers: (Cover | null)[]; /** The work each family came of, by the one of it in front (hand.ts). */ top: ReadonlyMap<string, Cover>; received?: Card; show: (c: Cover) => Card; all: number;
   plays: Plays;
   asks: readonly Ask[]; own: PageInfo[]; /** Where one of theirs stands to the Lounge; `open`, whether anyone but them can open it. */ stands: (p: PageInfo) => Stand & { open: boolean }; onWhere: (p: PageInfo, does: Does) => void; onSwitch: ((id: string | null) => void) | undefined; onPlay: (c: Cover) => void; onMore: (id: string) => void; onVersion: (c: Cover, n: LineNode) => void;
 }): JSX.Element {
@@ -76,7 +77,7 @@ export function Piles({ rows, covers, received, show, all, plays, asks, own, sta
     const n = back.length + 1, said = c ? asks.find((a) => a.page === c.id || a.as === c.id)?.words : undefined, asked = said ?? c?.words;
     const open = (from: Element): void => (card.all ? card.all(from.getBoundingClientRect()) : card.go());
     const hero = i === 0, its = mine(c), at = its && stands(its);
-    const { versions, spins } = c ? numbersOf(c, own) : { versions: 0, spins: 0 }, counts = [versionsSaid(versions), ...(spins ? [spins === 1 ? '1 spin-off' : `${spins.toLocaleString('en')} spin-offs`] : [])].join(', ');
+    const { versions } = c ? numbersOf(c, own) : { versions: 0 }, first = c && (top.get(c.tr) ?? c), of = first ? numbersOf(first, own) : { versions: 0, spins: 0 }, spins = of.spins, counts = [versionsSaid(of.versions), ...(spins ? [spins === 1 ? '1 spin-off' : `${spins.toLocaleString('en')} spin-offs`] : [])].join(', ');
     const rests = { plays: plays.of(card.key), over: plays.over, out: plays.out };
     return <div className="pile cover" key={card.key} data-hero={hero ? '' : undefined}>
       <button className="pile-hand tap" type="button" data-key={card.key} aria-label={card.label} style={{ '--an': `${lean(n)}deg` } as CSSProperties} {...mouse(card, rests)} onClick={(e) => open(e.currentTarget)}>
@@ -87,7 +88,7 @@ export function Piles({ rows, covers, received, show, all, plays, asks, own, sta
       <div className="pile-head">
         <button className="pile-name tap" type="button" tabIndex={-1} onClick={(e) => open(e.currentTarget.closest('.pile')!.querySelector('.pile-hand')!)}>
           <b>{card.unseen && <i className="cover-new" />}{card.name}</b>
-          {(!hero || !asked) && c && (c.lined || c.count < 2) && <span>{counts}</span>}
+          {c && (c.lined || c.count < 2) && (!hero || !asked || spins > 0) && <span className="pile-n">{counts}{c.pile?.by && <span className="pile-by" aria-label={`With ${c.pile.by.map((p) => p.name).join(', ')}`}>{c.pile.by.map((p) => (p.face ? <img key={p.name} src={p.face} alt="" referrerPolicy="no-referrer" /> : <i key={p.name} style={{ background: tintOf(p.name) }}>{p.name.slice(0, 1).toUpperCase()}</i>))}</span>}</span>}
           {!hero && (!c || (!c.lined && c.count > 1)) && <span>{card.count && c ? `${card.count} · ${card.day}` : card.day}</span>}
           {card.ai && <span className="pile-ai"><i className="ask-mark cover-ai" data-has={card.ai.has} aria-hidden="true"><AiFace app={card.ai.name} /></i>{AT[card.ai.has]}</span>}
         </button>
