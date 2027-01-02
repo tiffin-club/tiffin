@@ -298,11 +298,13 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .focus-level i { position: absolute; inset: 0; background: rgb(255 255 255 / .94); transform: scaleX(var(--at)); transform-origin: 0 50%; transition: transform 200ms var(--ease); }
 :root[data-look='light'] .focus-level i { background: rgb(22 22 20 / .88); }
 .focus-level[data-way='left'] i { transform-origin: 100% 50%; }
-.focus-level[data-way='up'] i { transform: scaleY(var(--at)); transform-origin: 50% 100%; }
+.focus-level:is([data-way='up'], [data-way='down']) i { transform: scaleY(var(--at)); transform-origin: 50% 100%; }
+.focus-level[data-way='down'] i { transform-origin: 50% 0; }
 /* A finger on it has it at once; past an end it gives from the end it is held against. */
 .focus-level[data-held] { transition: opacity 120ms var(--ease); }
 .focus-level[data-held] i { transition: none; }
 .focus-level[data-way='left'] { transform-origin: 100% 50%; }
+.focus-level[data-way='down'] { transform-origin: 50% 0; }
 .focus-level[data-way='up'] { transform: scale(calc(1 - 1.6 * max(var(--pull), -1 * var(--pull))), calc(1 + max(var(--pull), -1 * var(--pull)))); transform-origin: 50% 100%; }
 .focus-level:focus-visible { outline: 2px solid var(--t1); outline-offset: 2px; }
 .focus-sound { touch-action: none; }
@@ -351,12 +353,12 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 :root[data-light-foot] .focus-pause i { color: #161614; }
 :root[data-light-more] .focus-say i { color: #161614; }
 /* Under a press the glass fills with light and goes in as every button does (press.ts). */
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 190ms var(--press, var(--ease)); }
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause) i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle 36px, rgba(255, 255, 255, .3), transparent); opacity: 0; transition: opacity 420ms var(--ease); pointer-events: none; }
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active { transform: none; opacity: 1; }
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i { transform: scale(var(--gx, .93), var(--gy, .93)); }
-:is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i::before { opacity: 1; transition-duration: 140ms; }
-@media (prefers-reduced-motion: reduce) { :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause) i { transition: none; } :is(.focus-exit, .focus-more, .focus-sound, .focus-say, .focus-pause):active i { transform: none; } }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause, .focus-hand) i { position: relative; transition: transform 190ms var(--press, var(--ease)); }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause) i::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle 36px, rgba(255, 255, 255, .3), transparent); opacity: 0; transition: opacity 420ms var(--ease); pointer-events: none; }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause):active { transform: none; opacity: 1; }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause):active i { transform: scale(var(--gx, .93), var(--gy, .93)); }
+:is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause):active i::before { opacity: 1; transition-duration: 140ms; }
+@media (prefers-reduced-motion: reduce) { :is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause) i { transition: none; } :is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-say, .focus-pause):active i { transform: none; } }
 /*
  * The one line at the foot of the work (AskLine.tsx), between the ✕ and the ⋯: what may be said to it, or how what was said stands. Over the
  * work it is no wider than it has to be; the work set back, it has all the room between the two, just where it is written in. The box takes no
@@ -424,7 +426,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 /* Over the work a letter stands on the ink of its place, whatever the app's look is. */
 .app:not([data-back]) .ask-bar .ask-face[data-letter] { background: rgba(255, 255, 255, .92); color: #1c1c1e; }
 .ask-face[data-letter] { background: var(--t1); color: var(--on-t1); font-size: var(--fs-1); font-style: normal; font-weight: 500; line-height: 1; }
-.app[data-saying] :is(.rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .reel-name, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .phone-lit), .app[data-saying] .focus-ask > * { opacity: 0 !important; pointer-events: none !important; }
+.app[data-saying] :is(.rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-full, .reel-name, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .phone-lit), .app[data-saying] .focus-ask > * { opacity: 0 !important; pointer-events: none !important; }
 /* Another work put with it (Second.tsx): the works over the field as cards. */
 .seconds { display: flex; gap: 8px; }
 .second-of { flex: none; overflow: hidden; display: grid; place-items: center; width: 72px; height: 96px; border-radius: var(--r-m); box-shadow: 0 0 0 1px var(--line); touch-action: manipulation; }
@@ -446,10 +448,10 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 
 
 /* The work set back, its rail has More; the pause stands where More did. */
-.app[data-back] :is(.focus-more, .focus-sound, .focus-hand) { opacity: 0; visibility: hidden; pointer-events: none; }
+.app[data-back] :is(.focus-more, .focus-sound, .focus-full, .focus-hand) { opacity: 0; visibility: hidden; pointer-events: none; }
 .app[data-back] .focus-pause[data-on] { bottom: auto; left: auto; top: max(var(--safe-top), 12px); right: var(--rim); width: 48px; height: 48px; }
 /* A turn under way: only Back stays; in the row, which is off the work, all of it does, and takes no press. */
-.app[data-row]:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-say) { pointer-events: none; }
+.app[data-row]:has(.reel .leaves[data-turning]) :is(.focus-more, .focus-sound, .focus-full, .focus-pause, .focus-hand, .focus-say) { pointer-events: none; }
 .app:not([data-row]):has(.reel .leaves[data-turning]) :is(.focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-turn, .reel-ways, .reel-name) { opacity: 0; pointer-events: none; transition-duration: 140ms; }
 /* Drawn down. */
 @media not ((min-width: 1200px) and (min-aspect-ratio: 1001/1000)) {
@@ -502,7 +504,7 @@ html:not([data-posture='compact']) .stage { --deep-view: 2600px; }
 .app[data-lie='-1'] :is(.held i, .focus-say i > *, .pause button i) { rotate: -90deg; }
 /* In the same corners as over a work that stands, seen from the side it is held. */
 .app[data-lie] { --la: max(12px, var(--safe-top)); --lz: max(12px, var(--safe-bottom)); }
-.app[data-lie] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-say) { width: 48px !important; height: 48px; inset: auto; }
+.app[data-lie] :is(.focus-exit, .focus-more, .focus-sound, .focus-full, .focus-pause, .focus-hand, .focus-say) { width: 48px !important; height: 48px; inset: auto; }
 .app[data-lie] :is(.focus-pause, .focus-hand, .focus-say) { translate: none; }
 .app[data-lie='1'] .focus-exit { top: var(--la); right: 12px; }
 .app[data-lie='1'] .focus-more { bottom: var(--lz); right: 12px; }
@@ -1251,7 +1253,7 @@ body[data-player-full] { overflow: hidden; }
 .more-menu .row:hover { background: rgb(var(--ink) / .06); }
 .more-veil { background: transparent; animation: none; }
 /* While the sheet is up it is the only chrome: the rail and the ✕ step back, so nothing of them reads through the glass. */
-:root:has(.more-menu) .rail, :root:has(.more-menu) :is(.focus-exit, .focus-pause, .focus-hand, .focus-dock, .focus-none, .reel-name, .focus-more, .focus-sound, .focus-say, .focus-ask) { opacity: 0; pointer-events: none; }
+:root:has(.more-menu) .rail, :root:has(.more-menu) :is(.focus-exit, .focus-pause, .focus-hand, .focus-dock, .focus-none, .focus-full, .reel-name, .focus-more, .focus-sound, .focus-say, .focus-ask) { opacity: 0; pointer-events: none; }
 /* Details' head: the page's title once, and its ✕ (44px), as YouTube's description opens. */
 .more-head { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 16px; }
 .more-head b { flex: 1; min-width: 0; color: var(--t1); font-size: var(--fs-3); line-height: 22px; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
@@ -2266,7 +2268,7 @@ button.maker-pin[aria-checked='false'] > span { color: rgba(255, 255, 255, .72);
 .pages iframe[data-coming] { transition: opacity 320ms var(--ease); }
 .pages iframe[data-coming=''] { opacity: 0 !important; }
 /* The curtain over a page playing in Focus (StageTalk.tsx): the page goes on under it, undimmed, with nothing else on it. */
-.scene[data-under] :is(.rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .reel-name, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+.scene[data-under] :is(.rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-full, .reel-name, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 .scene[data-under] .app .focus-ask { opacity: 0; pointer-events: none; }
 .curtain-top b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st { display: flex; flex-direction: column; gap: 16px; padding: 0 8px; }
@@ -3577,7 +3579,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  */
 @property --tk-a { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
 @property --tk-y { syntax: '<percentage>'; inherits: true; initial-value: 140%; }
-.app[data-talk] :is(.view > *, .rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .focus-turn, .reel-ways, .phone-lit, .beside-hand, .beside-play, .beside-sound, .beside-back, .beside-acts, .beside-talk, .beside-again), .app:is([data-talk='room'], [data-talk='speak']) .beside-words { opacity: 0 !important; pointer-events: none !important; }
+.app[data-talk] :is(.view > *, .rail, .place, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-full, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .focus-turn, .reel-ways, .phone-lit, .beside-hand, .beside-play, .beside-sound, .beside-back, .beside-acts, .beside-talk, .beside-again), .app:is([data-talk='room'], [data-talk='speak']) .beside-words { opacity: 0 !important; pointer-events: none !important; }
 .app[data-talk='type'] .beside-say { opacity: 0; visibility: hidden; }
 .app[data-talk] .beside-press { pointer-events: none; }
 .tk { position: fixed; z-index: 41; inset: 0; overflow: clip; color: var(--on); pointer-events: none; --glass: rgb(255 255 255 / .09); --tint: rgb(255 255 255 / .32); transition: --tk-a 420ms var(--ease), --tk-y 420ms var(--ease), --ground 420ms var(--ease); }
@@ -3802,7 +3804,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .pin-shapes i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-thumb); background: var(--fill); animation: pin-in 320ms calc(240ms + var(--n) * 60ms) var(--ease) backwards; }
 @keyframes pin-in { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .pin-bar, .pin-shapes i { animation: none; } }
-.app[data-pinning] :is(.focus-hand, .focus-dock, .focus-none, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .reel-name, .phone-lit) { opacity: 0 !important; pointer-events: none !important; transition-duration: 320ms; }
+.app[data-pinning] :is(.focus-hand, .focus-dock, .focus-none, .focus-full, .focus-pause, .focus-more, .focus-sound, .focus-say, .focus-ask, .reel-name, .phone-lit) { opacity: 0 !important; pointer-events: none !important; transition-duration: 320ms; }
 .share-veil { position: fixed; inset: 0; z-index: 45; background: rgb(0 0 0 / .32); animation: fade 240ms var(--ease); }
 .share { position: fixed; z-index: 46; left: 8px; right: 8px; bottom: calc(max(8px, var(--safe-bottom))); display: flex; flex-direction: column; gap: 20px; padding: 24px 0 16px; border-radius: var(--r-stage); background: var(--sheet-fill); box-shadow: var(--sheet-edge); -webkit-backdrop-filter: var(--sheet-filter); backdrop-filter: var(--sheet-filter); color: var(--t1); outline: none; animation: share-up 640ms var(--sheet, var(--ease)); }
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .comments, .may, .pf-sheet, .keep-sheet, .share { background: var(--card); } }
@@ -3851,7 +3853,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .about[data-live] > .about-work { bottom: 0; }
 .about[data-live] > :is(.about-work, .about-words, .about-four) { animation: about-up 420ms var(--ease) backwards; }
 @keyframes about-up { from { transform: translateY(56px); } }
-.app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
+.app:has(> .about[data-live]) :is(.header, .view, .reel-name, .reel-ways, .lead-play, .card-sound, .focus-exit, .focus-hand, .focus-dock, .focus-none, .focus-full, .focus-more, .focus-pause, .focus-say, .focus-turn, .focus-sound, .focus-tell, .focus-was, .focus-ask) { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .about[data-live] > * { animation: none; } }
 /* Opened from a card, what was told under the card and the card's Play are away: the same is told here. */
 .strip :is(.glass, .work-say) { transition: opacity 160ms var(--ease); }
@@ -3991,7 +3993,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .keepit button:active { transform: scale(.98); }
 .tk[data-across] { --tk-to: 90deg; }
 /* Opened by its link, the work alone; then the way back and the way to say something; and once those were seen, their marks. */
-.app[data-alone] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-dock, .focus-none, .focus-say, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+.app[data-alone] :is(.focus-exit, .focus-more, .focus-sound, .focus-pause, .focus-hand, .focus-dock, .focus-none, .focus-full, .focus-say, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
 .app[data-visit][data-game][data-hands]:not([data-row]) .focus-say:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .app[data-visit] :is(.focus-pause, .focus-hand, .reel-name):not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
 .app .visit-door i { gap: 8px; }
@@ -4294,11 +4296,13 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  * work has them at its sides, and there is no row.
  */
 .app[data-row] { --head-y: calc(var(--safe-top) + 4px); --cell: calc(48px * var(--q)); --row: calc(var(--head-y) + var(--cell) + 8px); }
+/* What the work leaves to them, over it and at each end: nothing in full screen (`data-whole`). */
+.app[data-row] { --top-room: var(--row); --end-room: var(--end); }
 /* With room for it, the buttons stand where they stood: a work made big moves the work, not them. */
 @media (min-width: 700px) and (min-height: 600px) and (min-aspect-ratio: 1001/1000) { .app[data-row] { --head-y: max(var(--safe-top), 28px); } }
-.app[data-row] :is(.reel, .player-stage) { top: var(--row); }
-.app[data-row] .work .card-live[data-focus] { top: calc(var(--row) - var(--y, 0px)); height: calc(var(--h) - var(--row)); }
-.app[data-row] .scene::before { content: ''; position: absolute; z-index: 10; inset: 0 0 auto; height: var(--row); pointer-events: none; background: var(--deep); animation: fade 190ms 190ms var(--ease) backwards; }
+.app[data-row] :is(.reel, .player-stage) { top: var(--top-room); }
+.app[data-row] .work .card-live[data-focus] { top: calc(var(--top-room) - var(--y, 0px)); height: calc(var(--h) - var(--top-room)); }
+.app[data-row] .scene::before { content: ''; position: absolute; z-index: 10; inset: 0 0 auto; height: var(--row); pointer-events: none; background: var(--deep); animation: fade 190ms 190ms var(--ease) backwards; transition: opacity 220ms var(--ease); }
 .app[data-row] .focus-over { top: var(--row); }
 .app[data-row] .focus-over span { top: 16px; }
 /* Set back, the room it was laid out under is no part of it: it ends where the work does, round as it is. */
@@ -4319,6 +4323,14 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row]:has(.phone-lit button:nth-child(2)) { --tail: 88px; }
 .app[data-row]:has(.phone-lit button:nth-child(3)) { --tail-at: calc(2 * var(--cell)); --tail: 132px; }
 .app[data-row]:has(.phone-lit) :is(.focus-say, .focus-none), .app[data-row]:has(.phone-lit button:nth-child(3)) .focus-sound { display: none; }
+/* The way to the whole screen, beside Sound, where the app gives it itself (fullscreen.ts `byApp`). With no room for five it has the pen's place, which More has too; told of two things of the phone, Sound's; of three, it waits. */
+.app[data-row][data-fills] { --full-at: calc(var(--sound-at) + var(--cell)); --tail-at: calc(var(--sound-at) + 2 * var(--cell)); }
+.app[data-row][data-tight]:not([data-visit]):has(.focus-exit) { --tail: 0px; }
+.app[data-row][data-tight]:not([data-visit]) :is(.focus-say, .focus-none) { display: none; }
+.app[data-row][data-tight]:has(.phone-lit):has(.focus-exit) { --tail: 44px; --tail-at: calc(3 * var(--cell)); }
+.app[data-row][data-fills]:not([data-ends]):has(.phone-lit button:nth-child(2)) { --full-at: calc(2 * var(--cell)); --tail-at: calc(3 * var(--cell)); }
+.app[data-row][data-fills]:not([data-ends]):has(.phone-lit button:nth-child(3)) { --tail-at: calc(2 * var(--cell)); --tail: 132px; }
+.app[data-row][data-fills]:not([data-ends]):has(.phone-lit button:nth-child(2)) .focus-sound, .app[data-row][data-fills]:not([data-ends]):has(.phone-lit button:nth-child(3)) .focus-full, .app[data-row][data-tight]:has(.phone-lit) .focus-full { display: none; }
 /* On a wide screen the row begins beside Back, where the hand is looked for. */
 @media (min-width: 1200px) and (min-aspect-ratio: 1001/1000) { .app[data-row]:not([data-ends], [data-lie]) { --dock-x: calc(40px + 56px * var(--q) + 12px); } }
 .focus-dock { position: absolute; z-index: 10; top: var(--head-y); left: var(--dock-x); width: var(--dock); height: var(--cell); border-radius: var(--r-full); background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .18); pointer-events: none; transition: opacity 200ms var(--ease); }
@@ -4326,15 +4338,16 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .focus-none { position: absolute; z-index: 11; top: var(--head-y); left: calc(var(--dock-x) + var(--tail-at)); width: var(--cell); height: var(--cell); display: grid; place-items: center; color: #fff; opacity: .36; pointer-events: none; }
 .focus-none svg { width: 22px; height: 22px; }
 :root[data-look='light'] .focus-none { color: #161614; }
-.app:is([data-back], [data-lean], :has(.keepit)) :is(.focus-dock, .focus-none) { opacity: 0; }
+.app:is([data-back], [data-lean], :has(.keepit)) :is(.focus-dock, .focus-none, .focus-full) { opacity: 0; }
 :root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) { --glass-fill: rgb(255 255 255 / .1); --glass-edge: inset 0 0 0 .75px rgb(255 255 255 / .18); }
 :root .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) i { color: #fff; }
 :root[data-look='light'] .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) { --glass-fill: rgb(255 255 255 / .72); --glass-edge: inset 0 0 0 .75px rgb(0 0 0 / .12); }
 :root[data-look='light'] .app[data-row]:not([data-view], [data-back]) :is(.held, .focus-say) i { color: #161614 !important; }
-.app[data-row]:not([data-back]) :is(.focus-hand, .focus-pause, .focus-sound) { top: var(--head-y); right: auto; bottom: auto; width: var(--cell); height: var(--cell); }
+.app[data-row]:not([data-back]) :is(.focus-hand, .focus-pause, .focus-sound, .focus-full) { top: var(--head-y); right: auto; bottom: auto; width: var(--cell); height: var(--cell); }
 .app[data-row]:not([data-back]) .focus-hand { left: calc(var(--dock-x) + var(--hand-at)); }
 .app[data-row]:not([data-back]) .focus-pause { left: calc(var(--dock-x) + var(--pause-at)); }
 .app[data-row]:not([data-back]) .focus-sound { left: calc(var(--dock-x) + var(--sound-at)); }
+.app[data-row]:not([data-back]) .focus-full { left: calc(var(--dock-x) + var(--full-at)); }
 /* As long as the glass it opens in, and never shorter than four places: round its middle, or from where the row begins. */
 .app[data-row] .focus-level { --cell: inherit; --long: max(var(--dock), 4 * var(--cell)); right: auto; left: calc(var(--dock-x) + (var(--dock) - var(--long)) / 2); width: var(--long); background: linear-gradient(rgb(255 255 255 / .1), rgb(255 255 255 / .1)), var(--deep); box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .18); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-look='light'] .app[data-row] .focus-level { background: linear-gradient(rgb(255 255 255 / .72), rgb(255 255 255 / .72)), var(--deep); box-shadow: inset 0 0 0 .75px rgb(0 0 0 / .12); }
@@ -4342,7 +4355,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row]:not([data-back], :has(.keepit)) .focus-say { top: var(--head-y); right: auto; bottom: auto; left: calc(var(--dock-x) + var(--tail-at)); width: var(--tail); height: var(--cell); }
 .app[data-row]:not([data-visit], [data-back]) .focus-say i > :not(:first-child) { display: none; }
 .app[data-row] .visit-door i { gap: 8px; }
-.app[data-row]:not([data-view], [data-back]) :is(.focus-hand, .focus-pause, .focus-sound).held i, .app[data-row]:not([data-view], [data-back], :has(.keepit)) .focus-say i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app[data-row]:not([data-view], [data-back]) :is(.focus-hand, .focus-pause, .focus-sound, .focus-full).held i, .app[data-row]:not([data-view], [data-back], :has(.keepit)) .focus-say i { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* In the hands its place is lit, and stays lit for as long as they are on the work. */
 .app[data-row]:not([data-back]) .focus-hand.held i { width: calc(100% - 8px); height: calc(100% - 8px); transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .app[data-row]:not([data-view], [data-back]) .focus-hand[aria-pressed='true'].held i, .app[data-row][data-press] .focus-hand.held i { background: #fff; color: #161614 !important; }
@@ -4374,20 +4387,23 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
  * pen at the right, clear of the middle, where the camera is. The work has all of the height.
  */
 .app[data-ends] { --end: max(64px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); --row: 0px; --edge-x: calc((var(--end) - var(--cell)) / 2); --high: max(12px, var(--safe-top)); --low: max(12px, var(--safe-bottom)); --tail: var(--cell); }
-.app[data-ends] :is(.reel, .player-stage) { left: var(--end); right: var(--end); }
-.app[data-ends] .work .card-live[data-focus] { left: calc(var(--end) - var(--x, 0px)); width: calc(var(--w) - 2 * var(--end)); }
+.app[data-ends] :is(.reel, .player-stage) { left: var(--end-room); right: var(--end-room); }
+.app[data-ends] .work .card-live[data-focus] { left: calc(var(--end-room) - var(--x, 0px)); width: calc(var(--w) - 2 * var(--end-room)); }
 .app[data-ends] .scene::before { inset: 0; height: auto; background: linear-gradient(var(--deep), var(--deep)) 0 0 / var(--end) 100% no-repeat, linear-gradient(var(--deep), var(--deep)) 100% 0 / var(--end) 100% no-repeat; }
 .app[data-ends][data-back] .stage { clip-path: none; }
 .app[data-ends]:not([data-back]) .focus-exit { top: var(--high); left: var(--edge-x); }
 .app[data-ends]:not([data-back]) .focus-more { top: var(--high); right: var(--edge-x); }
 .app[data-ends] .focus-dock { top: auto; bottom: var(--low); left: var(--edge-x); width: var(--cell); height: calc(2 * var(--cell)); }
-.app[data-ends] .focus-dock[data-far] { left: auto; right: var(--edge-x); height: calc(var(--cell) + var(--tail)); }
+.app[data-ends] { --fills: 0px; }
+.app[data-ends][data-fills] { --fills: var(--cell); }
+.app[data-ends] .focus-dock[data-far] { left: auto; right: var(--edge-x); height: calc(var(--cell) + var(--fills) + var(--tail)); }
 .app[data-ends]:not(:has(:is(.focus-say, .focus-none))) { --tail: 0px; }
 .app[data-ends]:not(:has(.focus-hand)) .focus-dock:not([data-far]) { height: var(--cell); }
 .app[data-ends][data-visit] .focus-dock:not([data-far]) { display: none; }
 .app[data-ends]:not([data-back]) .focus-hand { inset: auto auto calc(var(--low) + var(--cell)) var(--edge-x); }
 .app[data-ends]:not([data-back]) .focus-pause { inset: auto auto var(--low) var(--edge-x); }
 .app[data-ends]:not([data-back]) .focus-sound { inset: auto var(--edge-x) calc(var(--low) + var(--tail)) auto; }
+.app[data-ends]:not([data-back]) .focus-full { inset: auto var(--edge-x) calc(var(--low) + var(--tail) + var(--cell)) auto; }
 .app[data-ends] .focus-level { inset: auto var(--edge-x) var(--low) auto; width: var(--cell); height: calc(4 * var(--cell)); }
 .app[data-ends]:not([data-back], :has(.keepit)) .focus-say { inset: auto var(--edge-x) var(--low) auto; width: var(--cell); }
 .app[data-ends] .focus-say i > :not(:first-child), .app[data-ends] .visit-door i > span { display: none; }
@@ -4395,7 +4411,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-ends] .focus-none { inset: auto var(--edge-x) var(--low) auto; }
 .app[data-ends]:not([data-back]) .phone-lit { top: calc(var(--high) + var(--cell) + 8px); left: auto; right: calc((var(--end) - 44px) / 2); flex-direction: column; }
 .app[data-ends]:has(.phone-lit) .focus-say { display: grid; }
-.app[data-ends] .focus-dock[data-far]:has(~ .phone-lit) { height: calc(var(--cell) + var(--tail)); }
+.app[data-ends] .focus-dock[data-far]:has(~ .phone-lit) { height: calc(var(--cell) + var(--fills) + var(--tail)); }
 .app[data-ends]:not([data-back]) .reel-name { left: calc(var(--end) + 20px); right: calc(var(--end) + 20px); bottom: calc(var(--low) + 8px); }
 .app[data-ends] .reel-name::before { left: -20px; right: -20px; bottom: calc(-8px - var(--low)); height: 180px; }
 .app[data-ends] .pause-leave { top: var(--high); left: var(--edge-x); width: var(--cell); height: var(--cell); }
@@ -4405,9 +4421,9 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 /* Swept, down or across, from the end under the left hand (Pages.tsx Edge). */
 .app[data-ends] .pages .edge[data-side='top'] { inset: 0 100% 0 auto; width: var(--end); height: auto; }
 /* On its side it stands at the end of the screen where the work begins. */
-.app[data-row][data-lie] { --row: calc(var(--la) + 56px); --lh: calc(var(--sh) - var(--row)); }
+.app[data-row][data-lie] { --row: calc(var(--la) + 56px); --lh: calc(var(--sh) - var(--top-room)); }
 .app[data-row][data-lie='-1'] { --row: calc(var(--lz) + 56px); }
-.app[data-row][data-lie='-1'] :is(.reel, .player-stage) { top: 0; bottom: var(--row); }
+.app[data-row][data-lie='-1'] :is(.reel, .player-stage) { top: 0; bottom: var(--top-room); }
 .app[data-row][data-lie='-1'] .scene::before { inset: auto 0 0; }
 .app[data-row][data-lie] :is(.reel .slot > .card-live, .reel .deck, .player-stage iframe) { left: calc((var(--sw) - var(--lh)) / 2); top: calc((var(--lh) - var(--sw)) / 2); width: var(--lh); }
 .app[data-row][data-lie] .reel-name { --ls: calc(var(--row) + 20px); width: calc(var(--sh) - var(--row) - 40px); }
@@ -4420,6 +4436,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row][data-lie='1']:not([data-back]) .focus-hand { inset: var(--la) calc(var(--dock-x) + var(--hand-at)) auto auto; }
 .app[data-row][data-lie='1']:not([data-back]) .focus-pause { inset: var(--la) calc(var(--dock-x) + var(--pause-at)) auto auto; }
 .app[data-row][data-lie='1']:not([data-back]) .focus-sound { inset: var(--la) calc(var(--dock-x) + var(--sound-at)) auto auto; }
+.app[data-row][data-lie='1']:not([data-back]) .focus-full { inset: var(--la) calc(var(--dock-x) + var(--full-at)) auto auto; }
 .app[data-row][data-lie='1'] .focus-level { top: var(--la); }
 .app[data-row][data-lie='-1'] .focus-level { top: auto; bottom: var(--lz); }
 .app[data-row][data-lie='1']:not([data-back]) .focus-say { inset: var(--la) calc(var(--dock-x) + var(--tail-at)) auto auto; }
@@ -4429,6 +4446,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row][data-lie='-1']:not([data-back]) .focus-hand { inset: auto auto var(--lz) calc(var(--dock-x) + var(--hand-at)); }
 .app[data-row][data-lie='-1']:not([data-back]) .focus-pause { inset: auto auto var(--lz) calc(var(--dock-x) + var(--pause-at)); }
 .app[data-row][data-lie='-1']:not([data-back]) .focus-sound { inset: auto auto var(--lz) calc(var(--dock-x) + var(--sound-at)); }
+.app[data-row][data-lie='-1']:not([data-back]) .focus-full { inset: auto auto var(--lz) calc(var(--dock-x) + var(--full-at)); }
 .app[data-row][data-lie='-1']:not([data-back]) .focus-say { inset: auto auto var(--lz) calc(var(--dock-x) + var(--tail-at)); }
 .app[data-row][data-lie='1'] .phone-lit { top: calc(var(--la) + 2px); left: auto; right: calc(var(--dock-x) + var(--tail-at)); flex-direction: row-reverse; }
 .app[data-row][data-lie='-1'] .phone-lit { top: auto; bottom: calc(var(--lz) + 2px); }
@@ -4438,6 +4456,52 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .app[data-row][data-lie='-1'] .pause-play { inset: auto 8px calc(var(--row) + 4px) auto; }
 .app[data-row][data-lie='-1'] .pause-again { inset: auto 12px calc(var(--row) + 72px) auto; }
 .app[data-row][data-lie='-1'] .pause-camera { inset: auto 12px calc(var(--row) + 132px) auto; }
+/*
+ * Over the whole screen (fullscreen.ts `useWhole`, Whole.tsx): the work has every edge, and what stood in the row goes out with its ground. Paused, the menu's buttons stand where the row's did.
+ * One tab of glass is left at the side, half out: no filter under it, or a work that runs would be worked out twice a frame. It answers 44 by 64.
+ */
+.app[data-row][data-whole] { --top-room: 0px; --end-room: 0px; }
+.app[data-row][data-whole] .scene::before { opacity: 0; }
+.app[data-row][data-whole] .pages .edge { display: none; }
+.app[data-row][data-whole] :is(.focus-exit, .focus-hand, .focus-pause, .focus-sound, .focus-level, .focus-full, .focus-more, .focus-say, .focus-dock, .focus-none, .focus-ask, .phone-lit, .reel-name):not(.whole *) { opacity: 0 !important; visibility: hidden; pointer-events: none !important; }
+.whole { position: absolute; z-index: 18; inset: 0; overflow: clip; pointer-events: none; }
+.whole-tab { position: absolute; top: -32px; right: var(--edge); translate: 0 var(--tab); width: 44px; height: 64px; display: grid; align-items: center; justify-items: end; touch-action: none; pointer-events: auto; animation: whole-tab 420ms 160ms var(--spring) backwards; transition: transform 200ms var(--ease), opacity 160ms var(--ease), translate 260ms var(--ease); }
+.whole[data-held] .whole-tab { transition: none; }
+.whole-tab i { width: 22px; height: 52px; display: grid; place-items: center; border-radius: var(--r-thumb) 0 0 var(--r-thumb); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); transition: transform 190ms var(--press, var(--ease)); }
+.whole-tab svg { width: 18px; height: 18px; }
+.whole-tab:active i { transform: translateX(-6px); }
+.whole-strip { position: absolute; top: var(--from); right: calc(var(--edge) + 8px); width: 48px; height: 192px; display: flex; flex-direction: column; border-radius: var(--r-l); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); opacity: 0; visibility: hidden; transform: translateX(calc(100% + 16px)); transition: transform 200ms var(--ease), opacity 160ms var(--ease), visibility 0s linear 200ms; }
+.whole-strip[data-back] { flex-direction: column-reverse; }
+.whole-strip > button { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; touch-action: none; }
+.whole-strip > button i { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-full); transition: transform 190ms var(--press, var(--ease)); }
+.whole-strip > button:active i { transform: scale(var(--gx, .93), var(--gy, .93)); background: rgb(var(--ink) / .14); }
+.whole-strip svg { width: 22px; height: 22px; }
+.whole[data-open] .whole-strip { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: transform 380ms var(--spring), opacity 120ms var(--ease), visibility 0s; }
+.whole[data-open] .whole-tab { transform: translateX(28px); opacity: 0; pointer-events: none; }
+.whole[data-side='left'] .whole-tab { right: auto; left: var(--edge); justify-items: start; animation-name: whole-tab-left; }
+.whole[data-side='left'] .whole-tab i { border-radius: 0 var(--r-thumb) var(--r-thumb) 0; }
+.whole[data-side='left'] .whole-tab:active i { transform: translateX(6px); }
+.whole[data-side='left'] .whole-strip { right: auto; left: calc(var(--edge) + 8px); }
+.whole[data-side='left']:not([data-open]) .whole-strip { transform: translateX(calc(-100% - 16px)); }
+.whole[data-side='left'][data-open] .whole-tab { transform: translateX(-28px); }
+.whole[data-side='top'] .whole-tab { top: var(--edge); right: auto; left: -32px; translate: var(--tab) 0; width: 64px; height: 44px; align-items: start; justify-items: center; animation-name: whole-tab-top; }
+.whole[data-side='top'] .whole-tab i { width: 52px; height: 22px; border-radius: 0 0 var(--r-thumb) var(--r-thumb); }
+.whole[data-side='top'] .whole-tab:active i { transform: translateY(6px); }
+.whole[data-side='top'] .whole-strip { top: calc(var(--edge) + 8px); right: auto; left: var(--from); width: 192px; height: 48px; flex-direction: row; }
+.whole[data-side='top'] .whole-strip[data-back] { flex-direction: row-reverse; }
+.whole[data-side='top']:not([data-open]) .whole-strip { transform: translateY(calc(-100% - 16px)); }
+.whole[data-side='top'][data-open] .whole-tab { transform: translateY(-28px); }
+.app[data-row][data-whole] .whole-strip .focus-level { inset: 0; width: 100%; height: 100%; z-index: 1; background: color-mix(in srgb, var(--deep) 88%, #fff); box-shadow: none; }
+.app .whole-strip .sound { position: relative; inset: auto; z-index: 2; width: 48px; height: 48px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app .whole-strip .sound[data-open] { mix-blend-mode: difference; }
+.app .whole-strip .sound[data-open] i { color: #fff; }
+.app[data-lie='1'] .whole-strip > button i { rotate: 90deg; }
+.app[data-lie='-1'] .whole-strip > button i { rotate: -90deg; }
+.app .whole :is(button, button *) { touch-action: none; }
+@keyframes whole-tab { from { transform: translateX(32px); } }
+@keyframes whole-tab-top { from { transform: translateY(-32px); } }
+@keyframes whole-tab-left { from { transform: translateX(-32px); } }
+@media (prefers-reduced-motion: reduce) { .whole-tab { animation: none; } .whole-tab, .whole-tab i, .whole-strip, .whole[data-open] .whole-strip, .whole-strip > button i, .app[data-row] .scene::before { transition: none; } .whole-tab:active i, .whole-strip > button:active i { transform: none !important; } }
 /* Slides that lie wide keep their own room for the buttons, and the hand has the corner of the foot. */
 .app[data-beside] { --after: calc(16px + 56px * var(--q)); }
 .app[data-beside]:not([data-back], [data-lie]) .focus-hand { top: auto; bottom: var(--foot); left: var(--rim); }

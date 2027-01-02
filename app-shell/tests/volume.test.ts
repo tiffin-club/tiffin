@@ -39,5 +39,5 @@ describe('it is the finger\u2019s own, and nobody else\u2019s', () => {
     expect(read('Pages.tsx')).toMatch(/closest\('\.held, \.focus-say'\)\) return;/); expect(read('Pages.tsx')).toMatch(/levels\(e\.target as Element/); expect(read('useTwain.ts')).toMatch(/levels\(q\.el/);
     expect(read('styles.css')).toMatch(/\.focus-sound \{ touch-action: none; \}/);
   });
-  it('closes as the work is taken in the hands, or paused', () => { expect(read('App.tsx')).toMatch(/<Volume className="focus-sound held" way=\{[^}]*\} away=\{Boolean\(\(game && hands\) \|\| paused \|\| more\)\}/); });
+  it('closes as the work is taken in the hands, or paused', () => { expect(read('App.tsx')).toMatch(/<Volume className="focus-sound held" way=\{[^}]*\} away=\{Boolean\(\(game && hands\) \|\| paused \|\| more \|\| every\)\}/); });
 });

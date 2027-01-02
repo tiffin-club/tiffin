@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { flushSync } from 'react-dom';
 import { reelFrame } from './lent.js';
 import { Volume } from './Sound.js';
+import { Whole } from './Whole.js';
 import { onTake, restWork, takenNow, versionOf, wakeWork } from './inplace.js';
 import { cubeAngle, cubeTransform, faceTransform, slotOf, turnTo as cubeTo, type Slot, type Turn } from './cube.js';
 import { playTurn } from './cubeplay.js';
@@ -100,7 +101,7 @@ import { useReelTone } from './reeltone.js';
 import { Wash, Wings } from './Light.js';
 import { WorkView } from './WorkView.js';
 import { Heart, Back, Close, Halt, Pen, TouchHand, More as Ellipsis, UpDown, Voice, FullScreen, Wide } from './icons.js';
-import { canFull, stageFrame, useFullScreen } from './fullscreen.js';
+import { byApp, canFull, stageFrame, useFullScreen, useWhole } from './fullscreen.js';
 import { Door } from './Door.js';
 import { lastOf, leftOf, stateOf } from './talkplace.js';
 import { Camera, type Lens } from './Camera.js';
@@ -141,7 +142,8 @@ import { GoodNews } from './GoodNews.js';
 import { inFront, newsOf as cameBack, type NewsItem } from './news.js';
 import { OneAgent } from './OneAgent.js';
 import { bringsOne, noneLeft } from './one-agent.js';
-import { atEnds, isRowed } from './rowed.js';
+import { atEnds, fiveFit, isRowed } from './rowed.js';
+import { GL } from './glass.js';
 import { isNews, lineOf, sawUsed, SEEN, seenOf, shelfOf, type Shelf } from './strip.js';
 import { foldSigs, readOfSigs, seenOfSigs, SIGS, sigsOf, sigsOfDevice, unsent, type Sigs } from './signals.js';
 import { arrivalOf, FINISH, LIKE, QUICK, rememberedOf, SAVE, signalAfter, stayOf } from './rank.js';
@@ -1494,6 +1496,7 @@ export function App(): JSX.Element {
     const esc = (e: KeyboardEvent): void => {
       if (e.key === 'Escape' && !sheet.current && !playerUp()) {
         e.stopImmediatePropagation();
+        if (wholeNow.current) { setFilled(false); return; }
         if (talkNow.current) { setCurtain('closed'); return; }
         // From within the column beside it, it shuts the column; from anywhere else it opens the menu, as in a game (owner 12-23).
         if ((e.target as Element | null)?.closest?.('.comments')) setColumn(false); else if (backedNow.current) setAround(null); else if (!e.repeat) escNow.current();
@@ -1567,6 +1570,13 @@ export function App(): JSX.Element {
   // The Lounge and Mine stand on the app's own ground (styles.css, data-floor). The page in Focus, or in the reel (InPlace.tsx), gives the ground behind it its colour.
   const showing = focus || reeling;
   const toFull = useFullScreen(stageFrame, () => toOwnNow.current());
+  /** Over the whole screen of a phone (fullscreen.ts `useWhole`): the work in the hands has every edge, and the row is gone until the tab at its side brings it back (Whole.tsx). Another work begins in the row. */
+  const [filled, setFilled] = useState(false), fills = Boolean(rowed && byApp() && !framed && !onScreen?.slides && !withHermes && !(page?.draft && visitor.may)), every = filled && focus && fills && !backed && !closed && !saying;
+  const tight = useSyncExternalStore(onSize, () => !fiveFit(innerWidth, GL.q)) && fills && !ends;
+  useEffect(() => { if (focus) return () => setFilled(false); }, [focus, page?.id]);
+  useEffect(() => { if (filled && focus && !every) setFilled(false); }, [filled, focus, every]);
+  const wholeNow = useRef(every); wholeNow.current = every && !paused;
+  useWhole(every, () => setFilled(false));
   useEffect(() => {
     const r = document.documentElement;
     r.toggleAttribute('data-floor', !showing && !closed);
@@ -1992,7 +2002,7 @@ export function App(): JSX.Element {
   /** The earlier version that stands on a work's screen, and what was said for it. */
   const older = framed && standing !== null ? theLine?.nodes.find((n) => n.page_id === beheld?.id && n.version === standing) : undefined, saidOf = older ? older.words ?? older.changed ?? undefined : beheld?.subtitle;
   const reelIs = { lie, onFace: (id: string, b: boolean) => setFaces((f) => (f.get(id) === b ? f : new Map(f).set(id, b))), turn: pageTurn, playing: focused && !focused.view ? page?.id : undefined, hand: reelHand, onTone: tone, onMove: () => setRailUp(false), onRail: (id: string, at?: Tap): void => { if (framed) playView(); else tapped(id, at); }, onOpen: (id: string): void => { if (framed) playView(); else setFocused({ line: row ? reelMags.map(workOf) : 'lounge', id }); } };
-  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-pinning={pinning && page?.id === pinning.id ? '' : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
+  return <PutUp.Provider value={me?.person ? uploading.send : null}><div className="app" inert={Boolean(signing && way || joining)} style={framed && !side && beheld ? { '--wash': beheld.color } as CSSProperties : undefined} data-lie={lie || undefined} data-pinning={pinning && page?.id === pinning.id ? '' : undefined} data-focus={focus ? '' : undefined} data-view={framed ? '' : undefined} data-side={framed && side ? '' : undefined} data-flat={flat ? '' : undefined} data-reel={reeling ? '' : undefined} data-said={said && framed && !side ? '' : undefined} data-alone={doorIs === 'none' && !paused ? '' : undefined} data-visit={doorIs && !paused ? '' : undefined} data-row={rowed ? '' : undefined} data-ends={rowed && ends ? '' : undefined} data-fills={fills ? '' : undefined} data-tight={tight ? '' : undefined} data-whole={every ? '' : undefined} data-small={wide && !rowed && (doorIs ? doorIs !== 'up' : small) && !railUp && !paused ? '' : undefined} data-reel-rail={reeling && railUp ? '' : undefined} data-taken={taken ? '' : undefined} data-chrome={(focus ? paused || !around : reeling && !railUp) && !more && !said && !sheetOf ? 'off' : undefined} data-back={backed || reelBack ? '' : undefined} data-room={focus && page && ((rowed && atFoot === 'door') || doorIs || (page.draft && visitor.may) || (!game && roomy === page.id)) ? '' : undefined} data-game={game ? '' : undefined} data-hands={game && hands ? '' : undefined} data-saying={saying ? '' : undefined}>
     {/* The work's own picture, spread far out of focus behind its screen. */}
     {framed && !side && beheld?.cover && <Wash picture={beheld.cover} light={document.documentElement.dataset['look'] === 'light'} />}
     <div className="scene" data-behind={stage === 'pushed' && !talking ? '' : undefined} data-under={stage === 'pushed' && talking ? '' : undefined} data-beside={stage === 'beside' || beside ? '' : undefined} inert={stage === 'pushed' || aboutLounge} style={{ transform: pushed, borderRadius: curtain === 'open' ? 24 : 0, transitionDuration: curtain === 'closed' ? '220ms' : curtain === 'peek' ? '720ms' : '280ms' }}>
@@ -2083,7 +2093,7 @@ export function App(): JSX.Element {
       {/* Over a work that has the whole screen, in the reel as in Focus: Back and More at the top, the hand in the corner of the foot and Pause beside it. */}
       <button className="focus-exit held tap" type="button" aria-label="Back" data-on={focus || reeling ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={() => { if (lie) return standUp(); if (focus) { if (leaves.current() || viewing) return; } if (reeling) leaveReel(); }}><i><Back /></i></button>
       {rowed && !framed && !paused && onScreen && !closed && <><i className="focus-dock" aria-hidden="true" />{ends && <i className="focus-dock" data-far="" aria-hidden="true" />}{/* Its place in the row is kept while it is not known whether the work may be changed, and where it may not. */}{!saysHere && me?.person && !withHermes && !doorIs && !page?.draft && <i className="focus-none" aria-hidden="true"><Pen /></i>}</>}
-      {showing && !framed && !paused && (canFull()
+      {showing && !framed && !paused && (canFull() && !fills
         ? <button className="focus-turn held tap" type="button" aria-label="Full screen" data-on="" onClick={(e) => { e.currentTarget.blur(); toFull(); }}><i><FullScreen /></i></button>
         : <button className="focus-turn held tap" type="button" aria-label="Turn" aria-pressed={flat} data-on="" onClick={() => setFlat((f) => !f)}><i><Wide /></i></button>)}
       <button className="focus-pause held tap" type="button" aria-label="Pause" data-on={(focus || reeling) && onScreen && !closed ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={pause}><i><Halt /></i></button>
@@ -2109,7 +2119,10 @@ export function App(): JSX.Element {
       {/* What may be said to the work, and how that stands, in one line between the ✕ and the ⋯: over the work as it happens, and under it once it is set back. */}
       {says && atFoot === 'line' && !paused && !talking && <div className="focus-ask">{says}</div>}
       {/* While the rail is away, the way to it whatever the page does with its taps (owner 12-23: a game in Mine never gave it back). */}
-      {(focus || (reeling && !railUp)) && onScreen && !closed && <Volume className="focus-sound held" way={rowed ? (ends ? 'up' : lie === -1 ? 'left' : 'right') : lie || beside || stage === 'beside' ? null : 'right'} away={Boolean((game && hands) || paused || more)} />}
+      {(focus || (reeling && !railUp)) && onScreen && !closed && <Volume className="focus-sound held" way={rowed ? (ends ? 'up' : lie === -1 ? 'left' : 'right') : lie || beside || stage === 'beside' ? null : 'right'} away={Boolean((game && hands) || paused || more || every)} />}
+      {/* The whole screen, in the row beside Sound: into the hands in the same press. */}
+      {fills && showing && onScreen && !paused && !closed && <button className="focus-full held tap" type="button" aria-label="Full screen" data-on="" onClick={() => { setFilled(true); if (!focus) { keepSmall.current = true; intoHands(); } }}><i><FullScreen /></i></button>}
+      {every && !paused && <Whole lie={lie} onOut={() => setFilled(false)} onPause={pause} />}
       <button className="focus-more held tap" type="button" aria-label="More" data-on={(focus || (reeling && !railUp)) && onScreen && !closed ? '' : undefined} data-news={(turn && dotOf(turn, lineSeen || cameHere, sawThing)) || (spoken && !withHermes && ais?.some((a) => a.noticed)) ? '' : undefined} tabIndex={focus || reeling ? 0 : -1} aria-hidden={!focus && !reeling} onClick={(e) => { setPausedOn(null); if (focus && withHermes) call(e); else if (focus) setMore(true); else if (reelPage) { setPick({ id: reelPage.id, shelf: 'lounge' }); setMore(true); } }}><i><Ellipsis /></i></button>
       {heart && <i key={heart.n} className="like-here" aria-hidden="true" style={{ left: heart.x, top: heart.y }} onAnimationEnd={() => setHeart(null)}><Heart on size={72} /></i>}
       {paused && onScreen && <Pause under={Boolean(camera && lensNow)} onCamera={lensNow ? () => setCamera('held') : undefined} onResume={() => setPausedOn(null)} onRestart={() => { setPausedOn(null); if (focus) turner.current?.again(); else reelFrame()?.contentWindow?.postMessage({ tiffin: 'again' }, '*'); }} onLeave={toOwn} />}

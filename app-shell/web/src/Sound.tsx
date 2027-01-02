@@ -13,14 +13,16 @@ export function Sound({ className, on: shown, stays = false }: { className: stri
     onClick={(e) => { e.stopPropagation(); mute((e.detail ? was.current : is) === 'on'); }}><i><Heard on={is === 'on'} /></i></button>;
 }
 
-/** Where louder is on the glass: along the row, or up the end of a phone that lies. */
-export type Way = 'right' | 'left' | 'up';
+/** Where louder is on the glass: along the row, or up the end of a phone that lies; down, on a strip at the side of a work that lies. */
+export type Way = 'right' | 'left' | 'up' | 'down';
+/** A finger that comes down on a work is the work's own: the app hears that it did (src/play/bridge.client.js 'touch', and 'hand' for each one on a game). */
+export const onWork = (f: () => void): (() => void) => { const told = (e: MessageEvent): void => { if (e.data?.tiffin === 'touch' || (e.data?.tiffin === 'hand' && e.data.on === true)) f(); }; addEventListener('message', told); return () => removeEventListener('message', told); };
 /** It stays open this long once it is let go, and a finger that came less far than this pressed it. */
 const STAYS_MS = 2600, MOVED_PX = 5;
 /** Past either end the glass gives a little, less and less, and springs back as it is let go. */
 export const pulled = (over: number): number => Math.sign(over) * .05 * (1 - 1 / (1 + 5 * Math.abs(over)));
 /** Whose a finger is that came down on Sound, from the first of its way on: along the glass it sets how loud it is, across it it sweeps the row as it does from any other button there. Null while it has not moved. */
-export const takes = (way: Way, dx: number, dy: number): boolean | null => { const x = Math.abs(dx), y = Math.abs(dy); return Math.max(x, y) < MOVED_PX ? null : way === 'up' ? y >= x : x >= y; };
+export const takes = (way: Way, dx: number, dy: number): boolean | null => { const x = Math.abs(dx), y = Math.abs(dy); return Math.max(x, y) < MOVED_PX ? null : way === 'up' || way === 'down' ? y >= x : x >= y; };
 /** The same, asked by what sweeps (Pages.tsx, useTwain.ts) of whatever the finger came down on. */
 export const levels = (on: Element, dx: number, dy: number): boolean | null => { const way = on.closest('.focus-sound[data-way]')?.getAttribute('data-way'); return way ? takes(way as Way, dx, dy) : false; };
 /** How loud a finger that came `by` of the length has it, from where it stood: one to one with the finger. */
@@ -40,10 +42,10 @@ export function Volume({ className, way, away }: { className: string; /** None: 
   useEffect(() => {
     if (!open) return;
     const out = (e: Event): void => { const t = e.target as Node; if (!button.current?.contains(t) && !track.current?.contains(t)) close(); };
-    addEventListener('pointerdown', out, true); return () => removeEventListener('pointerdown', out, true);
+    addEventListener('pointerdown', out, true); const un = onWork(close); return () => { removeEventListener('pointerdown', out, true); un(); };
   }, [open]);
   if (!may) return <Sound className={className} on stays />;
-  const along = (x: number, y: number): number => (way === 'up' ? -y : way === 'left' ? -x : x);
+  const along = (x: number, y: number): number => (way === 'up' ? -y : way === 'down' ? y : way === 'left' ? -x : x), tall = way === 'up' || way === 'down';
   const down = (e: PointerEvent<HTMLElement>): void => {
     if (!e.isPrimary || e.button !== 0 || hand.current) return;
     e.currentTarget.setPointerCapture(e.pointerId); clearTimeout(timer.current);
@@ -57,7 +59,7 @@ export function Volume({ className, way, away }: { className: string; /** None: 
       if (!mine) { hand.current = null; setHeld(false); if (h.open) rest(); else close(); return; }
       h.moved = true; h.x = e.clientX; h.y = e.clientY; return;
     }
-    const to = levelAt(h.from, d / (way === 'up' ? r.height : r.width)), end = to.pull !== 0;
+    const to = levelAt(h.from, d / (tall ? r.height : r.width)), end = to.pull !== 0;
     if (end && !h.end) feel('tick'); h.end = end; setPull(to.pull); loud(to.at, h.back);
   };
   const up = (e: PointerEvent<HTMLElement>): void => {
@@ -67,7 +69,7 @@ export function Volume({ className, way, away }: { className: string; /** None: 
       // A browser takes a finger's word for sound only as it lifts.
       if (h.moved) { if (is === 'on') mute(false); }
       else if (e.currentTarget !== track.current) { if (h.open || is === 'off') mute(is === 'on'); }
-      else loud(way === 'up' ? (r.bottom - e.clientY) / r.height : way === 'left' ? (r.right - e.clientX) / r.width : (e.clientX - r.left) / r.width);
+      else loud(way === 'up' ? (r.bottom - e.clientY) / r.height : way === 'down' ? (e.clientY - r.top) / r.height : way === 'left' ? (r.right - e.clientX) / r.width : (e.clientX - r.left) / r.width);
     }
     if (away) close(); else rest();
   };
@@ -78,7 +80,7 @@ export function Volume({ className, way, away }: { className: string; /** None: 
   };
   const on = { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up, onKeyDown: key };
   return <>
-    <div ref={track} className="focus-level" role="slider" aria-label="Volume" aria-orientation={way === 'up' ? 'vertical' : 'horizontal'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} tabIndex={open ? 0 : -1} aria-hidden={!open}
+    <div ref={track} className="focus-level" role="slider" aria-label="Volume" aria-orientation={tall ? 'vertical' : 'horizontal'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(at * 100)} tabIndex={open ? 0 : -1} aria-hidden={!open}
       data-way={way ?? undefined} data-open={open ? '' : undefined} data-held={held ? '' : undefined} style={{ '--at': at, '--pull': pull } as CSSProperties} {...on}><i /></div>
     <button ref={button} className={`${className} sound tap`} type="button" aria-label="Sound" aria-pressed={is === 'on'} aria-expanded={open} data-way={way ?? undefined} data-on="" data-open={open ? '' : undefined} {...on}
       onClick={(e) => { e.stopPropagation(); if (!e.detail) mute(is === 'on'); }}><i><Heard on={is === 'on'} at={at} /></i></button>

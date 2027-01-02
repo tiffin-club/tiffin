@@ -7,7 +7,7 @@ try {
   const count = '<script>window.__id=Math.random();window.__n=0;setInterval(()=>window.__n++,50)<\/script></body>', now = Date.now(), ids = [];
   for (const [n, c] of [['Harbour', '#23405a'], ['Meadow', '#2f5a3a'], ['Kiln', '#6a3322']]) ids.push((await ana.j('/api/pages', 'POST', { title: n, subject: n, color: c, html: work(n, c, '#fff').replace('</body>', count) })).id);
   ids.forEach((id, i) => sql(`UPDATE pages SET lounge_at = ${now - i * 1000}, link_gen = 1 WHERE id = '${id}'`));
-  const PHONE = { hand: '99,12,48,48', pause: '147,12,48,48', small: '147,12,48,48', play: '12,760,64,64', again: '88,764,56,56', card: '28,584,64,64', cardPlay: '104,584,128,64' };
+  const PHONE = { hand: '75,12,48,48', pause: '123,12,48,48', small: '123,12,48,48', play: '12,760,64,64', again: '88,764,56,56', card: '28,584,64,64', cardPlay: '104,584,128,64' };
   const DESK = { hand: '108,28,56,56', pause: '164,28,56,56', small: '164,28,56,56', play: '38,810,64,64', again: '116,812,60,60', card: '40,812,60,60', cardPlay: '112,812,128,60' };
   for (const [who, p, w] of [['a phone', ana, PHONE], ['a desk', ben, DESK]]) {
     const b = p.app, desk = w === DESK, onCard = desk ? '.beside-hand' : '.view-hand', cardPlay = desk ? '.beside-play' : '.view-play', id = ids[0];

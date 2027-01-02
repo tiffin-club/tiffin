@@ -1,9 +1,13 @@
 import { useEffect, useRef } from 'react';
+import { backCloses } from './opener.js';
 
 /*
  * A work over the whole screen, where the browser can give it (not an iPhone). The screen is asked for the box that holds the
  * work's frame, so nothing of tiffin's stands over the work and the keys stay the work's. Escape twice leaves the screen and
  * the work. Where the browser keeps the first press for itself (not Chromium), it leaves the screen and the second the work.
+ *
+ * On a phone it is the app's own (`useWhole`): an iPhone gives the screen to nothing but a film, so the work is laid out to every edge of the app instead,
+ * where it stands, and the row goes (styles.css `data-whole`). A browser that can give the screen is asked for the app itself, so the way out stays over the work.
  */
 type Doc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null };
 type El = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
@@ -13,7 +17,13 @@ export const AGAIN_MS = 4000;
 const fine = (): boolean => matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export const canFull = (d: Doc | undefined = globalThis.document as Doc | undefined): boolean => Boolean(d && (d.fullscreenEnabled || d.webkitFullscreenEnabled));
-const isFull = (d: Doc = document as Doc): boolean => Boolean(d.fullscreenElement ?? d.webkitFullscreenElement);
+/** What has the screen, and whether the app asked for it itself (`useWhole`). */
+let own = false;
+const holder = (d: Doc = document as Doc): Element | null => d.fullscreenElement ?? d.webkitFullscreenElement ?? null;
+const isFull = (): boolean => !own && Boolean(holder());
+const giveBack = (): void => { void (document.exitFullscreen ?? (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen)?.call(document); };
+/** Whether a work goes over the whole screen by the app's own means: wherever a finger is what there is, and where the browser cannot give the screen. */
+export const byApp = (): boolean => !canFull() || !fine();
 
 /** The frame of the work on the stage: the one of the works' frames that is in sight. */
 export function stageFrame(): HTMLElement | null {
@@ -59,7 +69,7 @@ export function useFullScreen(frame: () => HTMLElement | null, leave: () => void
     const press = (): void => {
       const now = Date.now();
       if (now - s.pressed > TWICE_MS) { s.pressed = now; show(document.fullscreenElement ?? document.documentElement, true, TWICE_MS); return; }
-      s.pressed = 0; s.out = true; void (document.exitFullscreen ?? (document as Document & { webkitExitFullscreen?: () => Promise<void> }).webkitExitFullscreen)?.call(document);
+      s.pressed = 0; s.out = true; giveBack();
     };
     // Heard before any other: added when the app starts.
     const key = (e: KeyboardEvent): void => {
@@ -82,4 +92,20 @@ export function useFullScreen(frame: () => HTMLElement | null, leave: () => void
       f?.focus({ preventScroll: true });
     })();
   };
+}
+
+/** An iPad takes quick taps over a screen it gave for typing, and stops the work to ask about it: there it is the app's own alone, as on an iPhone. */
+const asks = (): boolean => canFull() && !('standalone' in navigator);
+
+/** The app's own whole screen, for as long as it `is`: the system's back closes it alone, and so does the browser as it takes back a screen it gave. */
+export function useWhole(is: boolean, out: () => void): void {
+  const now = useRef(out); now.current = out;
+  useEffect(() => {
+    if (!is) return;
+    let given = false, over = false; own = true;
+    const el = document.documentElement as El, undo = backCloses(() => now.current()), changed = (): void => { if (holder() === el) { given = true; if (over) giveBack(); } else if (given) now.current(); };
+    for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, changed);
+    if (asks()) void (async () => { try { await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.()); } catch { /* not given: it has all of the app */ } })();
+    return () => { over = true; undo(); if (holder() === el) giveBack(); for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.removeEventListener(n, changed); window.setTimeout(() => { if (!holder()) own = false; }, 600); };
+  }, [is]);
 }
