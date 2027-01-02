@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { saidFor } from '../src/page/said.js';
 import { d1 } from './d1.js';
@@ -29,5 +30,10 @@ describe('what a card in the Lounge carries of its talk', () => {
     say('c1', B, 'Reported', 9); say('c2', B, 'Unloved', 8); raw.prepare('INSERT INTO comment_reports (comment_id, person_id, at) VALUES (?, ?, 1)').run('c1', 'p2'); vote('c2', 'down');
     expect((await saidFor(db, groups)).has(B)).toBe(false);
     say('c3', B, 'Fine', 1); expect((await saidFor(db, groups)).get(B)?.text).toBe('Fine');
+  });
+
+  it('stands under a card of any width, and is a whole tap', () => {
+    const css = readFileSync(new URL('../web/src/styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/^\.work-said \{[^}]*display: flex;[^}]*min-height: 44px/m); expect(css).not.toMatch(/^[^{}\n]*\.work-said \{[^}]*display: none/m);
   });
 });
