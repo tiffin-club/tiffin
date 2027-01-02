@@ -1,4 +1,4 @@
-// What came back, on the cloth (web/src/News.tsx): a band, its light, the light pressed, and the work under it; on a phone and at a desk, on the
+// What came back, on the cloth (web/src/News.tsx): its light, the light pressed, and the work under it; on a phone and at a desk, on the
 // real worker (tests/two.mjs), with their AIs' calls really made at /mcp.
 //   vite build && node tests/news.e2e.mjs        (SHOTS=<dir> to keep screenshots)
 import { agents, check, two, until, work } from './two.mjs';
@@ -15,12 +15,9 @@ try {
     const boats = await put(p, 'Paper boats', work('Paper boats', '#1F4B5A', '#fff')), kite = await put(p, 'Red kite', work('Red kite', '#C8452E', '#fff'));
     await app.goto(BASE + '/'); await app.waitForTimeout(1500); check((await at()).is === null, `${p.name}: nothing came, nothing hangs`);
 
-    // ---- It comes down a band, and the app with it.
-    await change(kite, 'Red kite', '#E0703A', 'The sky turns to dusk'); await app.evaluate(() => { const t0 = performance.now(), l = window.__h = []; const f = () => { const c = document.querySelector('.cloth'); if (c?.dataset.kind === 'hem') l.push([performance.now() - t0, parseFloat(getComputedStyle(c).getPropertyValue('--hy'))]); if (performance.now() - t0 < 9000) requestAnimationFrame(f); }; f(); });
-    await again(); await hem.waitFor({ timeout: 12_000 }); const band = wide ? 88 : 104;
-    await until(async () => (await at()).h === band, 'the band'); const l = await app.evaluate(() => window.__h), ms = l.find((x) => x[1] === band)[0] - l[0][0]; check(ms > 440 && ms < 700, `${p.name}: it comes down ${band} px in ${Math.round(ms)} ms`);
-    await app.waitForTimeout(1000); let s = await at(); check(s.is === 'peek' && s.w === (wide ? 1440 : 390) && s.press === band && s.words === 1 && s.y > band * .6 && s.y <= band && !s.inert, `${p.name}: its words are there, the app stands under it and stays in use`); check(/changed it/.test(await hem.innerText()), 'it says who, and which work'); const [r, g, b, a] = await lit(); check(a > 60 && r > b, `${p.name}: the light under it is the work's own colour (${[r, g, b, a]})`); await p.shot('n1-peek');
-    // ---- Left alone, only its light stays, and nothing moves.
+    // ---- Something comes back: a light at the edge and a dot on the menu. Nothing comes down, and no work is named.
+    await change(kite, 'Red kite', '#E0703A', 'The sky turns to dusk'); await app.evaluate(() => { const l = window.__h = []; const f = () => { const c = document.querySelector('.cloth'); if (c?.dataset.kind === 'hem') l.push(parseFloat(getComputedStyle(c).getPropertyValue('--hy')) || 0); requestAnimationFrame(f); }; f(); });
+    await again(); await hem.waitFor({ timeout: 12_000 }); await app.waitForTimeout(1600); let s = await at(); const most = Math.max(...await app.evaluate(() => window.__h)); check(most < 24, `${p.name}: the cloth never comes past its light (${most} px)`); check(await app.locator('.menu[data-news]').count() === 1, `${p.name}: the menu has its dot`);
     await app.mouse.move(700, 600); await until(async () => (await at()).is === 'lit' && (await at()).h === 18, 'its light', 8000); s = await at(); check(s.y === 0 && s.words === 0 && s.press === (wide ? 28 : 44), `${p.name}: 18 px of light, ${s.press} px to press, and nothing left on the app`); await p.shot('n2-lit');
     const still = await app.evaluate(async () => { const c = document.querySelector('.cloth-lit'), x = c.toDataURL(); await new Promise((q) => setTimeout(q, 600)); return x === c.toDataURL(); }); check(still, 'at rest it is still');
     // ---- What else hangs on the cloth goes first; then the light is there again. A button under the light is still that button.
@@ -31,9 +28,9 @@ try {
     const was = app.viewportSize(); await app.setViewportSize({ width: was.width - 20, height: was.height - 60 }); await app.waitForTimeout(400); s = await at(); check(s.h === 18 && s.w === was.width - 20, `${p.name}: another size of screen, the same light`); await app.setViewportSize(was);
     await app.emulateMedia({ reducedMotion: 'reduce' }); await app.evaluate(() => { document.documentElement.dataset.look = 'light'; }); await app.waitForTimeout(200);
     // ---- Pressed, it opens on the work that came back.
-    await change(boats, 'Paper boats', '#345D9A', 'The sea goes dark'); await again(); await until(async () => (await at()).is === 'peek', 'the second', 12_000); check((await at()).h === band, `${p.name}: asked for less motion, it is there at once`); await p.shot('n2-light'); await app.emulateMedia({ reducedMotion: null }); await app.evaluate(() => { document.documentElement.dataset.look = 'dark'; }); check(await hem.locator('.nw-pics i').count() === 2, 'two came, two pictures');
+    await change(boats, 'Paper boats', '#345D9A', 'The sea goes dark'); await again(); await until(async () => (await hem.locator('.nw-pics i').count()) === 2, 'the second', 12_000); check((await at()).h === 18, `${p.name}: asked for less motion, the same light`); await p.shot('n2-light'); await app.emulateMedia({ reducedMotion: null }); await app.evaluate(() => { document.documentElement.dataset.look = 'dark'; }); check(await hem.locator('.nw-pics i').count() === 2, 'two came, two pictures');
     // At a desk it is asked for from the drawer, where News has the same pictures.
-    if (wide) { await app.locator('.menu').click(); await app.waitForTimeout(700); check(await app.locator('[data-news] em').textContent() === '2', 'two in the drawer'); await app.locator('[data-news]').click(); } else await hem.click();
+    if (wide) { await app.locator('.menu').click(); await app.waitForTimeout(700); check(await app.locator('.drawer [data-news] em').textContent() === '2', 'two in the drawer'); await app.locator('.drawer [data-news]').click(); } else await hem.click();
     const nw = app.locator('.nw'); await nw.waitFor(); await app.waitForTimeout(800); await p.shot('n3-open');
     s = await at(); check(await nw.locator('h2').innerText() === 'Paper boats' && s.inert && await nw.locator('.nw-more button').count() === 1, `${p.name}: the last that came stands largest, the other under it`);
     const f = await app.evaluate(() => { const q = document.querySelector('.nw-pic'), n = document.querySelector('.nw'); return { on: document.activeElement === q, ph: q.offsetHeight / innerHeight, wide: getComputedStyle(n).gridTemplateColumns.split(' ').length, h: n.offsetHeight }; }); check(f.on && Math.abs(f.ph - (wide ? .68 : .46)) < .01 && f.wide === (wide ? 2 : 1), `${p.name}: its picture has the keys and ${Math.round(f.ph * 100)}% of the height`);

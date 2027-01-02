@@ -4123,6 +4123,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 
 /* The drawer (Drawer.tsx). Its button is the first place of the bar on a phone, and stands by the mark on a wide screen. */
 .menu { position: fixed; z-index: 12; left: calc(50% - 2px - var(--mw) / 2 - var(--segs)); bottom: max(28px, var(--safe-bottom)); width: calc(4px + var(--mw)); height: 56px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--lg-ink); --mw: 48px; --segs: min(98px, calc((100vw - 190px) / 2 + 2px)); }
+.menu[data-news]::after { content: ''; position: absolute; top: 14px; right: 10px; width: 6px; height: 6px; border-radius: var(--r-full); background: var(--accent); }
 .header:has(.tabs[data-living]) .menu { --segs: calc(max(48px, min(68px, (100vw - 190px) / 3)) * 1.5 + 2px); }
 .header:has(.tabs[data-tab='none']) .menu, .app:is([data-focus], [data-reel], [data-view]) .menu { visibility: hidden; }
 .kind-back { position: fixed; z-index: 11; left: var(--rim); top: var(--head-y); width: 48px; height: 48px; display: grid; place-items: center; border-radius: var(--r-full); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }

@@ -5,7 +5,7 @@ export const FALL = 560, LIFT = 440, SEEN = 28;
 const PULLED = 72, FAST = 500;
 export const BACK = 320, SLOP = 8;
 
-/** `hem`: what came back shows at the edge only, as a band or as its light; `news`: it is open (News.tsx). */
+/** `hem`: what came back shows at the edge only, as its light; `news`: it is open (News.tsx). */
 export type Kind = 'paste' | 'film' | 'song' | 'hem' | 'news';
 export type Screen = 'small' | 'mid' | 'side';
 export interface Shape { H: number; B: number; S: number; N: number }
@@ -20,14 +20,12 @@ export const lifted = (d: number, v: number): boolean => d < -PULLED || v < -FAS
 /** How deep the hem bows at rest. */
 export const restOf = (kind: Kind | null, s: Screen, W: number): number => (kind === 'hem' || kind === 'news' ? (s === 'small' ? 14 : kind === 'hem' ? 24 : 40) : s === 'small' ? (kind === 'film' ? 0 : 14) : kind === 'paste' ? Math.round(W * .078) : kind === 'film' ? (s === 'side' ? 44 : 0) : 32);
 
-/** What came back: how far down it shows, how much of it stays as light, and its times in ms. */
-export const HEM = { lit: 18, band: { small: 104, mid: 104, side: 88 }, down: 520, stay: 4200, up: 420, open: 560, swell: 1400 } as const;
-/** The band, and its words clear of a phone's own clock and camera (`safe`, px): they take the lowest 64 of it. */
-export const fitsBand = (s: Screen, safe: number): number => Math.max(HEM.band[s], Math.round(safe) + 64);
+/** What came back: how much of it stands as light, how far it is pulled for its words, and its times in ms. */
+export const HEM = { lit: 18, words: 88, up: 420, open: 560, swell: 1400 } as const;
 /** How much of its way down the app goes along with the cloth: none while only the light is there. */
-export const shift = (kind: Kind | null, h: number): number => (kind === 'hem' ? part(h, HEM.lit, HEM.band.side) : 1);
-/** How far the words of the band are there. */
-export const shows = (h: number): number => part(h, HEM.lit + 16, HEM.band.side - 6);
+export const shift = (kind: Kind | null, h: number): number => (kind === 'hem' ? part(h, HEM.lit, HEM.words) : 1);
+/** How far its words are there, pulled. */
+export const shows = (h: number): number => part(h, HEM.lit + 16, HEM.words - 6);
 /** How far down the light is pressed: a thumb's width, or a mouse's. Over a work that fills the screen the work is pressed first: only the light's own strip is left, or the clock's, where no work has anything to press. */
 export const reach = (over: boolean, mouse: boolean, safe: number): number => (over ? Math.max(HEM.lit, safe) : mouse ? 28 : Math.max(44, safe));
 /** The clearest colour of a picture (its pixels, 0 to 255) as light (0 to 1): as clear as it gets, and never a dark one. */

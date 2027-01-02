@@ -1156,19 +1156,15 @@ export function App(): JSX.Element {
     if (!is) { notify({ ...of, title: askLine(a), line: a.title, ms: 10_000, onTap: () => void openAsk(a) }); return; }
     setBacks((l) => inFront(l, { ...is, ...of, work, on: [work, a.as], ...(a.by ? { who: a.by } : {}), ...(a.app ? { app: a.app } : {}), seen: () => { if (!isOpen(a)) void api.seenAsk(a.id).then(() => told.again()); }, go: (change) => void openAsk(a).then(() => { if (change) setTimeout(() => sayNext.current(work), 360); }) }));
   });
-  /** Good news, asked for once as the app opens on the Lounge (GoodNews.tsx): an arrival that goes somewhere of its own has none. */
+  /** Good news, asked for once as the app opens (GoodNews.tsx). It waits in the drawer with what came back, and its cloth comes down only when it is asked for there. */
   const [good, setGood] = useState<GoodNewsSaid | null>(null), askedGood = useRef(false);
   useEffect(() => {
     if (!me?.person || askedGood.current) return;
     askedGood.current = true;
     if (location.search || location.pathname !== '/') return;
-    // Someone already at work in the app is not covered: the news waits for the next opening.
-    let touched = false;
-    const touch = (): void => { touched = true; };
-    addEventListener('pointerdown', touch, true); addEventListener('keydown', touch, true);
-    void api.news().then((n) => { removeEventListener('pointerdown', touch, true); removeEventListener('keydown', touch, true); if (n && !touched) setGood(n); });
+    void api.news().then((n) => { if (n) setGood(n); });
   }, [me?.person]);
-  const goodShown = useRef(false), goodUp = good !== null && (goodShown.current || (tab === 'lounge' && !focus && reel === null && curtain === 'closed' && !signing));
+  const [goodUp, setGoodUp] = useState(false);
   /** What came back and has not been looked at (News.tsx), the last first: opened there, or its work on stage, it is no news any more. */
   const [backs, setBacks] = useState<NewsItem[]>([]), [calls, setCalls] = useState(0), sayNext = useRef((_: string): void => {}); sayNext.current = (id) => { if (askPage?.id === id) askOver(); };
   useEffect(() => { if (focus && page) setBacks((l) => (l.some((x) => x.on.includes(page.id)) ? l.filter((x) => !x.on.includes(page.id)) : l)); }, [focus && page?.id, backs]);
@@ -2017,9 +2013,9 @@ export function App(): JSX.Element {
         const p = (which === 'mine' ? mine : [...lounge, ...mine]).find((x) => x.id === id); if (p) openReel(id, true, worksIn('.index [data-page]', p));
       }} />}
     {maker && (isSource(maker) ? <Library key={maker} url={maker} wide={side} hidden={makerUnder} was={libStood} out={me && !me.person ? () => signIn(`/?of=${maker.replace('https://github.com/', '')}`) : undefined} onClose={leaveMaker} onMaker={(id, stood) => { setLibStood({ url: maker, ...stood }); setMaker(id); }} {...makerActs} /> : <Maker key={maker} page={maker} known={lounge} {...ofWhom(maker)} wide={side} signIn={me?.person ? null : me?.google || me?.test ? () => { const p = [page, ...lounge, ...mine].find((x) => x?.id === maker); setMaker(null); if (!reach('follow', p)) begin('hello'); } : undefined} hidden={makerUnder} onClose={leaveMaker} {...makerActs} />)}
-      <Header tab={closed ? 'none' : tab as Tab} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => { setProfile(true); if (!me) void who.now(); }} />
-      <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={backs.map((x) => ({ ...x, id: x.work }))} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
-        onNews={() => { setMenu(false); setCalls((n) => n + 1); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
+      <Header tab={closed ? 'none' : tab as Tab} news={backs.length > 0 || good !== null} living={lives} fresh={told.shown.filter((a) => !a.seen && a.id !== lent?.id).length} onTab={(t) => { if (t === tab && t !== 'living' && !closed && !focused && !indexed && !maker && reel === null && !row) { if (kind && t === 'lounge') toKind(null); else pressedAgain(t === 'lounge' ? 'lounge' : 'mine'); return; } if (closed) unshut(); setIndexed(null); if (maker && reel !== null) leaveReel(); about0.current = null; setMaker(null); setFocused(null); setTab(t === 'lounge' || t === 'living' ? t : 'mine'); }} onMark={onMark} me={me} kind={inKind ? kind : null} menu={menu} onMenu={() => setMenu((o) => !o)} onLeave={() => toKind(null)} onPerson={() => { setProfile(true); if (!me) void who.now(); }} />
+      <DrawerSheet open={menu} held={drawer ?? fromHand(lounge)} kind={kind} news={[...backs.map((x) => ({ ...x, id: x.work })), ...(good ? [{ ...good, id: good.page }] : [])]} played={played} saved={savedOnes} wide={side} onKind={toKind} onClose={() => setMenu(false)}
+        onNews={() => { setMenu(false); if (backs.length) setCalls((n) => n + 1); else setGoodUp(true); }} onList={(at) => { setMenu(false); setIndexed(at); }} onOpen={(at, id) => { setMenu(false); openReel(id, true, at === 'played' ? played : savedOnes); }}
         onSettings={() => { setMenu(false); setProfile(true); }}
         onLib={(l) => { setMenu(false); openSource(l); }} onPerson={(id) => { setMenu(false); setMaker(id); }} onNew={() => { setMenu(false); setOver(false); setCurtain('open'); }}
         onFind={() => { flushSync(() => { setMenu(false); setIndexed(tab === 'mine' ? 'mine' : 'all'); }); document.querySelector<HTMLInputElement>('.index-find input')?.focus({ preventScroll: true }); }} />
@@ -2150,8 +2146,8 @@ export function App(): JSX.Element {
     {pinning && page?.id === pinning.id && <PinWay key={pinning.id} title={page.title} color={page.color} cover={page.cover ?? null} from={pinning.from} onClose={() => setPinning(null)} />}
     {sharing && <ShareSheet key={`share ${sharing.id}`} page={sharing} maker={mine.some((p) => p.id === sharing.id && !p.kept) && asMe ? asMe : undefined} shut={shutOf(sharing)} url={urlOf(sharing)} onHome={pins() ? () => putHome(sharing) : undefined} onWent={(how) => wentOut(sharing, how)} onFail={(line) => notify({ title: 'Link not copied', line, color: sharing.color })} onClose={() => setSharing(null)} />}
     {/* In Focus too (P1-3, P1-19, audit 12-21): Share's "Link copied" and Delete's undo said nothing there. */}
-    {good && goodUp && <GoodNews news={good} onShown={() => { goodShown.current = true; void api.sawNews(good.at); }} onClose={() => { goodShown.current = false; setGood(null); }} onPlay={() => playGrown([good.page], good.page)} onLine={() => void api.lone(good.page).then((r) => { if (r) lineUnder(r.page); })} />}
-    <News list={backs} calls={calls} over={focus && !framed} quiet={(focus && !framed) || Boolean(saying || pageAsk || signing)} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
+    {good && goodUp && <GoodNews news={good} onShown={() => void api.sawNews(good.at)} onClose={() => { setGoodUp(false); setGood(null); }} onPlay={() => playGrown([good.page], good.page)} onLine={() => void api.lone(good.page).then((r) => { if (r) lineUnder(r.page); })} />}
+    <News list={backs} calls={calls} over={focus && !framed} to={theirs?.[0]?.name} onLooked={(works) => setBacks((l) => l.filter((x) => !works.includes(x.work)))} />
     <Notice note={notes[0] ?? null} onDone={() => setNotes((q) => q.slice(1))} />
     <Player onUp={setClip} />
   </div>
