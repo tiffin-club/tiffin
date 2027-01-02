@@ -35,8 +35,14 @@ export function liveOf(staged: number, quiet: boolean, still: boolean, reach = 1
   return staged === 0 && !quiet ? 'live' : 'held';
 }
 
-/** A page heavier than this is fetched only once it is on screen: until then its card stands as its picture. */
+/** A page heavier than this is loaded ahead only as the very next one, and only while no more than one other such is up: until then its card stands as its picture. */
 export const HEAVY = 5_000_000;
+const heavy = new Set<object>(), weighed = new Set<() => void>();
+/** A heavy page is up in a frame, or gone from it. */
+export function weighs(card: object, up: boolean): void { if (heavy.has(card) === up) return; if (up) heavy.add(card); else heavy.delete(card); for (const f of weighed) f(); }
+export const onWeighed = (f: () => void): (() => void) => { weighed.add(f); return () => { weighed.delete(f); }; };
+/** One more heavy page may come up beside the screen: two are never passed, as a turn from one to another holds. */
+export const roomNow = (): boolean => heavy.size < 2;
 
 /** A page has loaded and still does not say it stands: after this long it holds nothing back any more. */
 export const GIVES_WAY_MS = 4000;
