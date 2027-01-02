@@ -747,7 +747,7 @@ html[data-posture='compact']:has(.curtain[data-held]) .scene { transition: none;
 @media (prefers-reduced-motion: reduce) { html[data-posture='compact'] .curtain-body { transition: none; } }
 /* Typing, the curtain sits on the keyboard (keyboard.ts): its top follows what iOS shows, its body is set to reach the keys. */
 .curtain[data-state='open'][data-meet] { transform: translateY(var(--meet-top, 0px)); transition-duration: 0s; }
-.curtain[data-meet] .curtain-body { max-height: none; }
+.curtain[data-meet] .curtain-body { max-height: none; background: var(--sheet-bg); }
 /* The keys up, the canopy lies flat and the body is drawn 48px past the keys' edge, under them: its arc stood short of the keys at the corners
    and a frame of lag in the follow showed the page between the grip and the keyboard's bar (owner 12-11). */
 .curtain[data-state='open'][data-meet] .canopy { transform: scaleY(0); }
@@ -778,10 +778,20 @@ html[data-posture='medium'] .canopy, html[data-posture='expanded'] .canopy { dis
 html[data-posture='medium'] .grip, html[data-posture='expanded'] .grip { display: none; }
 .scene[data-beside] { right: var(--panel); }
 .canopy { display: block; width: 100%; height: 28px; transform-origin: 50% 0; transition: transform var(--umbrella) var(--ease); }
-.canopy path { fill: var(--card); }
+.canopy path { fill: none; }
+/* The cloth of it (cloth.ts draws the other): ribs that run together far above, a hem that bows, a hair of light along it; and with an AI connected, its hue coming up from the hem. */
+@property --dye { syntax: '<color>'; inherits: true; initial-value: transparent; }
+.curtain::before { content: ''; position: absolute; z-index: -1; inset: 0 0 18px; pointer-events: none; transition: --dye 620ms var(--ease);
+  --cloth: var(--card); --rib: rgb(0 0 0 / .2); --sheen: rgb(255 255 255 / .05); border-radius: 0 0 50% 50% / 0 0 10px 10px; box-shadow: inset 0 -1.5px .5px color-mix(in srgb, var(--dye) 60%, rgb(255 255 255 / .3)), 0 8px 24px rgb(0 0 0 / .16);
+  background: repeating-conic-gradient(from calc(180deg - 52.5deg) at 50% -180px, var(--rib) 0deg, transparent 1.6deg, var(--sheen) 7deg, transparent 13deg, var(--rib) 15deg), linear-gradient(color-mix(in srgb, var(--dye) 10%, transparent), color-mix(in srgb, var(--dye) 40%, transparent)), var(--cloth); }
+:root[data-look='light'] .curtain::before { --rib: rgb(0 0 0 / .07); --sheen: rgb(255 255 255 / .5); background: repeating-conic-gradient(from calc(180deg - 52.5deg) at 50% -180px, var(--rib) 0deg, transparent 1.6deg, var(--sheen) 7deg, transparent 13deg, var(--rib) 15deg), linear-gradient(color-mix(in srgb, var(--dye) 8%, transparent), color-mix(in srgb, var(--dye) 52%, transparent)), var(--cloth); }
+html:is([data-posture='medium'], [data-posture='expanded']) .curtain::before { inset: 0; border-radius: var(--r-l); }
+.curtain[data-meet]::before { display: none; }
+/* On the hue of their AI what is small is said in the full ink, and the mark that is lit keeps its dot. */
+.curtain[data-dyed] :is(.pair small, .mcp-icon[data-on='true'], .grip) { color: var(--t1); }
 /* Leaning in, its edge is as flat as open: the full arc reached over the header (it must not cover the rest). */
 .curtain[data-state='open'] .canopy, .curtain[data-state='peek'] .canopy { transform: scaleY(.36); }
-.curtain-body { transition: background-color 320ms var(--ease); --sheet-bg: var(--card); background: var(--sheet-bg); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
+.curtain-body { transition: background-color 320ms var(--ease); --sheet-bg: var(--card); padding: calc(var(--safe-top) + 4px) 0 4px; max-height: 100vh; max-height: 100dvh; display: flex; flex-direction: column; }
 .col { width: 100%; max-width: calc(var(--col) + var(--gutter) * 2); margin: 0 auto; padding: 0 var(--gutter); }
 .curtain-top { flex: none; height: 0; margin-bottom: 44px; display: flex; align-items: flex-start; justify-content: space-between; padding: 0 calc(var(--gutter) - 12px); }
 .curtain-top > * { height: 44px; }
@@ -1501,7 +1511,7 @@ button.sc-go { position: absolute; inset: 0; display: grid; place-items: center;
 /* Paste to any agent (PasteAgent.tsx), here and in the curtain, whose ground is the card's own colour. The marks under it are small: it is the one thing here. */
 .paste > .mcp { margin-top: 8px; gap: 0; }
 .paste .mcp-icon { --mark: 20px; }
-.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: var(--raised); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
+.pair { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 72px; padding: 0 16px 0 20px; border: 0; border-radius: var(--r-l); background: rgb(var(--ink) / .07); box-shadow: inset 0 0 0 .75px rgb(var(--ink) / .14); color: var(--t1); font: inherit; font-size: var(--fs-4); text-align: left; transition: transform 140ms var(--ease); }
 .pair:active { transform: scale(.98); }
 .pair > svg { flex: none; }
 .pair-name { flex: 1; min-width: 0; }
@@ -3826,22 +3836,17 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .cl-back { position: absolute; left: 16px; top: max(var(--safe-top), 12px); width: 48px; height: 48px; display: grid; place-items: center; }
 .cl-back svg { width: 24px; height: 24px; }
 .cl-back { border-radius: var(--r-full); color: var(--lg-ink); background: var(--lg-fill); box-shadow: var(--lg-edge); -webkit-backdrop-filter: var(--lg-filter); backdrop-filter: var(--lg-filter); }
-.cl-paste h2 { margin: 0; font-size: var(--fs-7); line-height: 34px; font-weight: 500; letter-spacing: 0; text-wrap: balance; }
+.cl-paste h2 { margin: 0; font-size: var(--fs-5); line-height: 24px; font-weight: 500; letter-spacing: 0; text-wrap: balance; }
 /* The six places it is pasted in, each by its face; the one that works in a terminal wears a prompt. */
-.cl-six { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px 8px; }
-.cl-ai { width: 76px; margin: 0 -8px; display: grid; justify-items: center; align-content: start; gap: 8px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; text-align: center; transition: opacity 240ms var(--ease); animation: cl-deal 360ms calc(180ms + var(--i) * 40ms) var(--ease) backwards; }
-.cl-ai[data-large] { width: calc(50% - 6px); margin: 0; grid-auto-flow: column; justify-content: start; align-content: center; align-items: center; gap: 14px; min-height: 88px; padding: 0 16px; border-radius: 24px; background: rgb(0 0 0 / .42); font-size: var(--fs-5); line-height: 24px; }
-:root[data-look='light'] .cl-ai[data-large] { background: rgb(255 255 255 / .74); }
+.cl-six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px 8px; }
+.cl-ai { min-width: 0; min-height: 76px; display: grid; justify-items: center; align-content: start; gap: 8px; font-size: var(--fs-8); line-height: 20px; font-weight: 500; text-align: center; transition: opacity 240ms var(--ease); animation: cl-deal 360ms calc(180ms + var(--i) * 40ms) var(--ease) backwards; }
 .cl-ai b { font-weight: 500; white-space: nowrap; }
 .cl-ai > span { position: relative; z-index: 1; display: block; transition: transform 160ms var(--ease); }
 .cl-ai:active > span { transform: scale(.96); }
 .cl-paste .by-ai { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: var(--fs-7); font-style: normal; font-weight: 500; }
 .cl-paste .by-ai svg { width: 38px; height: 38px; }
-.cl-ai .by-ai { width: 56px; height: 56px; }
-.cl-ai .by-ai svg { width: 30px; height: 30px; }
-.cl-ai[data-large] .by-ai { width: 52px; height: 52px; }
-.cl-ai[data-large] .by-ai svg { width: 28px; height: 28px; }
-@media (max-width: 380px) { .cl-ai[data-large] { gap: 8px; padding: 0 8px; font-size: var(--fs-4); } .cl-ai[data-large] .by-ai { width: 40px; height: 40px; } }
+.cl-ai .by-ai { width: 48px; height: 48px; }
+.cl-ai .by-ai svg { width: 26px; height: 26px; }
 .cl-ai u { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; text-decoration: none; background: var(--t1); color: var(--on-t1); }
 .cl-ai u svg { width: 15px; height: 15px; }
 .cl-paste[data-gives] .cl-ai:not([data-at]) { opacity: .5; }
@@ -3923,7 +3928,7 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .cl-code[data-of] b { align-self: end; font: inherit; font-weight: 500; font-size: var(--fs-9); line-height: 22px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 .cl-code[data-of] span { align-self: start; }
 .cl-row:has([data-of]) { padding-left: 12px; }
-.cl-field { position: relative; margin-top: 36px; width: 100%; min-height: 112px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 12px; align-items: end; padding: 16px; border-radius: 28px; background: rgb(0 0 0 / .5); text-align: left; transition: transform 160ms var(--ease); }
+.cl-field { position: relative; margin-top: 36px; width: 100%; min-height: 112px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 12px; align-items: end; padding: 16px; border-radius: 28px; background: rgb(0 0 0 / .24); text-align: left; transition: transform 160ms var(--ease); }
 :root[data-look='light'] .cl-field { background: rgb(255 255 255 / .86); }
 .cl-field:active { transform: scale(.985); }
 .cl-field .by-ai { width: 40px; height: 40px; align-self: start; }
@@ -3937,9 +3942,10 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 :root[data-look='light'] .cl-field > em { background: #1c1c1e; color: #fff; }
 .cl-field > em::after { content: ''; position: absolute; left: 14px; bottom: -5px; width: 12px; height: 12px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
 .cl-acts { display: flex; align-items: center; gap: 8px; }
-.cl-goes { flex: 1; min-width: 0; height: 52px; border-radius: 26px; background: var(--t1); color: var(--on-t1); font-size: var(--fs-9); font-weight: 500; text-align: center; transition: transform 160ms var(--ease); }
+.cl-acts > .cl-copy { margin-left: auto; }
+.cl-goes { flex: none; min-width: 0; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--t1); color: var(--on-t1); font-size: var(--fs-4); font-weight: 500; text-align: center; transition: transform 160ms var(--ease); }
 .cl-goes:active { transform: scale(.98); }
-.cl-add { flex: none; height: 52px; padding: 0 20px; border-radius: 26px; font-size: var(--fs-4); font-weight: 500; background: rgb(0 0 0 / .42); transition: transform 160ms var(--ease); }
+.cl-add { flex: none; height: 44px; padding: 0 20px; border-radius: 22px; font-size: var(--fs-4); font-weight: 500; background: rgb(0 0 0 / .42); transition: transform 160ms var(--ease); }
 :root[data-look='light'] .cl-add { background: rgb(255 255 255 / .74); }
 .cl-add:active { transform: scale(.96); }
 .cl-paste[data-old] :is(.cl-field, .cl-goes) { opacity: .34; }
@@ -3948,11 +3954,12 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 @keyframes cl-caret { 0%, 99% { opacity: 1; } }
 @keyframes cl-deal { from { opacity: 0; transform: translateY(12px); } }
 /* The slip under them: its code, and over that the whole line when it is unfolded. */
-.cl-slip { position: relative; border-radius: 20px; background: rgb(0 0 0 / .42); animation: cl-slip 420ms 300ms var(--ease) backwards; }
-:root[data-look='light'] .cl-slip { background: rgb(255 255 255 / .74); }
+.cl-slip, .cl-field { box-shadow: inset 0 0 0 .75px rgb(255 255 255 / .22), 0 1px 10px rgb(0 0 0 / .12); }
+.cl-slip { position: relative; border-radius: 20px; background: rgb(0 0 0 / .2); animation: cl-slip 420ms 300ms var(--ease) backwards; }
+:root[data-look='light'] .cl-slip { background: rgb(255 255 255 / .46); }
 .cl-paste[data-gives] .cl-slip { z-index: 0; }
 .cl-paste[data-gives] .cl-row > * { opacity: 0; transition: opacity 160ms; }
-@keyframes cl-slip { from { opacity: 0; transform: translateY(-28px); } }
+@keyframes cl-slip { from { opacity: 0; transform: translateY(-20px); } }
 .cl-fold { height: 0; overflow: hidden; }
 .cl-fold[aria-hidden='true'] { visibility: hidden; }
 .cl-fold[data-scroll] { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -3982,10 +3989,8 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
 .cl-paste .by-ai[data-ai=''] { background: var(--t1); color: var(--on-t1); }
 @media (min-width: 600px) {
   .cl-body { padding: calc(max(var(--safe-top), 28px) + 96px) max(40px, 50% - 320px) calc(56px + round(7.8vw, 1px) * .35); gap: 28px; }
-  .cl-paste h2 { font-size: var(--fs-20); line-height: 48px; }
-  .cl-six { width: 492px; max-width: 100%; justify-content: start; gap: 24px 12px; }
-  .cl-ai { margin: 0 16px 0 0; }
-  .cl-ai[data-large] { max-width: 240px; }
+  .cl-paste h2 { font-size: var(--fs-7); line-height: 34px; }
+  .cl-six { width: 360px; max-width: 100%; }
   .cl-paste[data-to] .cl-body { gap: 20px; }
   .cl-field, .cl-acts { max-width: 520px; }
   .cl-slip { width: 360px; }
@@ -4048,7 +4053,6 @@ span.face-me, span.work-face, span.maker-face { color: #fff; }
   .cl-paste h2 { padding-left: 56px; font-size: var(--fs-9); line-height: 40px; }
   .cl-six { row-gap: 12px; }
   .cl-ai:not([data-large]) { gap: 4px; }
-  .cl-ai[data-large] { min-height: 72px; }
 }
 @media (max-height: 480px) { .cl-body { padding-bottom: 32px; } .cl-slip { width: auto; } }
 /* A screen too short for all of it: it is scrolled, and Back stays. */

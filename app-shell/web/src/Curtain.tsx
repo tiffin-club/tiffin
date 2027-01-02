@@ -33,8 +33,9 @@ export const linesOf = (t: Turn, steps: Record<string, Step>): string[] => t.lin
  * is pushed to exactly its edge and moves on as the talk grows. A way back is always at its top left: one step of
  * the talk back, or, at the first step, the curtain folds.
  */
-export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, docked, ko = false, first = false, over }: {
+export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBottom, docked, ko = false, first = false, over, dye }: {
   /** Down over a page playing in Focus (StageTalk.tsx): the page's title, where the mark stands. It is read from the last thing asked, where what came of it runs past the sheet. */ over?: string;
+  /** The hue of the AI they are connected to, from the hem up. */ dye?: string | undefined;
   /** The person's language is Korean: the curtain's own words are too. */ ko?: boolean;
   /** The first visit on this device: open, its grip says what it is. */ first?: boolean;
   state: CurtainState; /** A panel beside the stage: named and closed at its head, where a window is, with no grip. */ docked?: boolean; steps: Record<string, Step>; turns: Turn[];
@@ -201,7 +202,7 @@ export function Curtain({ state, steps, turns, onState, onAnswer, onBack, onBott
   }, [state, last?.step, now?.foldAfter]);
 
   return <div className="curtain" ref={whole} data-state={state} data-full={full ? '' : undefined} data-first={first ? '' : undefined} data-held={pull ? '' : undefined} aria-hidden={state === 'closed'}
-    style={pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } as CSSProperties : undefined}>
+    data-dyed={dye ? '' : undefined} style={{ ...(dye ? { '--dye': dye } : {}), ...(pull ? { '--lift': `${pull.lift}px`, '--grow': `${pull.grow}px` } : {}) } as CSSProperties}>
     {/* Closed, its talk is out of reach of the keyboard and screen readers too (audit 2 P2-2): only the way to open it stays. */}
     <div className="curtain-body" ref={body} role="dialog" aria-label={over ?? 'Connect your agents'} aria-hidden={state === 'closed' || undefined} inert={state === 'closed' || undefined}>
       <div className="col curtain-top">

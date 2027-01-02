@@ -92,13 +92,29 @@ class Cloth {
   }
   /** The light it takes: the work's picture, softened; without one, the page's own colour. */
   private lit: HTMLCanvasElement | null = null; private soft: HTMLCanvasElement | null = null;
+  /** The hue of the AI on it, and how far it has come into the cloth, from 0 to 1. */
+  private dyed: [string, string] | null = null; private dye1 = 0; private dyes: (() => void) | null = null;
+  /** An AI is on it: the cloth takes its hue, from the light it hangs in; with none it goes back to that light. */
+  dye(hue: [string, string] | null, ms = 520): void {
+    if (hue ? hue === this.dyed && this.dye1 === 1 : !this.dyed) return;
+    this.dyes?.(); let at = 0; const a = hue && hue !== this.dyed ? 0 : this.dye1; if (hue) this.dyed = hue;
+    this.dyes = tween(ms, (k) => { const now = performance.now(); if (k < 1 && now - at < 32) return; at = now; this.dye1 = a + ((hue ? 1 : 0) - a) * (1 - (1 - k) ** 3); this.paint(); if (!this.moving && (k === 1 || now - this.wove > 24) && this.h > .5 && this.o) this.weave(this.o); }, () => { this.dyes = null; if (!hue) this.dyed = null; });
+  }
+  private plain(): void { this.dyes?.(); this.dyes = null; this.dyed = null; this.dye1 = 0; }
   private paint(): void {
     const g = this.g; if (!g) return;
     let c = (this.kind === 'hem' || this.kind === 'news') && this.soft ? this.soft : this.lit; if (!c) { c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d')!; x.fillStyle = tint; x.fillRect(0, 0, 1, 1); }
+    if (this.dyed && this.dye1 > 0 && this.kind === 'paste') {
+      const on = document.createElement('canvas'); on.width = 8; on.height = 32; const x = on.getContext('2d')!, l = x.createLinearGradient(0, 0, 0, 32);
+      l.addColorStop(0, this.dyed[0]); l.addColorStop(1, this.dyed[1]); x.drawImage(c, 0, 0, 8, 32); x.globalAlpha = this.dye1; x.fillStyle = l; x.fillRect(0, 0, 8, 32); c = on;
+    }
     g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, c);
   }
   light(c: HTMLCanvasElement | null): void { this.lit = c; this.paint(); if (this.h > .5 && !this.moving) this.lay(this.h, this.s); }
+  /** When it was last drawn: what else changes on it is drawn with that, and not a second time. */
+  private wove = 0;
   private weave(o: Shape): void {
+    this.wove = performance.now();
     const g = this.open(); if (!g || !this.p || !this.H) return;
     const W = innerWidth, h = this.H + (this.g1 > 0 ? 124 : 64), d = Math.min(2, devicePixelRatio || 1), c = this.canvas, w1 = Math.round(W * d), h1 = Math.round(h * d);
     if (c.width !== w1 || c.height !== h1) { c.width = w1; c.height = h1; c.style.height = `${h}px`; } g.viewport(0, 0, w1, h1);
@@ -125,7 +141,7 @@ class Cloth {
   take(u: Hung, done?: () => void, light?: Light | null, ms = FALL): void {
     const was = this.now; this.now = null; if (was && was !== u) was.away('taken');
     clearTimeout(this.stays); if (this.kind === 'hem') this.news?.on(null);
-    this.now = u; this.kind = u.kind; delete this.el.dataset.lit; if (light) this.hued(light); else this.paint(); if (this.g1) this.glows(0, u.kind === 'news' ? HEM.open : 200); this.el.dataset.kind = u.kind; document.body.dataset.cloth = u.kind;
+    this.plain(); this.now = u; this.kind = u.kind; delete this.el.dataset.lit; if (light) this.hued(light); else this.paint(); if (this.g1) this.glows(0, u.kind === 'news' ? HEM.open : 200); this.el.dataset.kind = u.kind; document.body.dataset.cloth = u.kind;
     this.H = u.height(); this.go(this.H, ms, done);
   }
   /** It goes up, by the one that hangs on it. */

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../web/src/cloth.js', () => {
   let inner: unknown = null; const doc = (): { createElement(t: string): unknown; body: { append(e: unknown): void } } => (globalThis as unknown as { document: never }).document;
   return { clothLit: () => undefined, cloth: () => ({ get inner() { if (!inner || (inner as { ownerDocument: unknown }).ownerDocument !== doc()) { inner = doc().createElement('div'); doc().body.append(inner); } return inner; },
-    take: (_: unknown, done?: () => void) => done?.(), fit: () => undefined, drop: (_: unknown, __: number, done?: () => void) => done?.() }) };
+    take: (_: unknown, done?: () => void) => done?.(), fit: () => undefined, dye: () => undefined, drop: (_: unknown, __: number, done?: () => void) => done?.() }) };
 });
 
 /*
@@ -70,19 +70,19 @@ describe('paste to any agent', () => {
   it('goes to the AI that is pressed: the line is copied, the place to paste it stands there, and then that AI opens in a tab of its own', async () => {
     const copies: string[] = [], opened: string[] = []; vi.stubGlobal('navigator', { userAgent: 'test', clipboard: { writeText: async (t: string) => { copies.push(t); } } });
     (globalThis as unknown as { window: { open: unknown } }).window.open = (to: string) => { opened.push(to); return {}; };
-    await show(); await tap(); const title = (): string => page().querySelector('.cl-paste h2')!.textContent!; expect(title()).toBe('Open and paste');
+    await show(); await tap(); const title = (): string => page().querySelector('.cl-paste h2')!.textContent!; expect(title()).toBe('Paste to any agent');
     await act(async () => { page().querySelector('[data-goes=codex]')!.click(); await vi.advanceTimersByTimeAsync(0); });
     expect([title(), opened, copies]).toEqual(['Paste it in Codex', [], [LINE, LINE]]); expect(page().querySelector('.cl-typed')!.textContent).toBe(LINE);
     await pass(819); expect(opened).toEqual([]); await pass(1); expect(opened).toEqual(['https://chatgpt.com/codex']); expect(made()).toBe(1);
     // Its own button only goes, at once; Back is the choice again, and what was on its way goes no more.
     await act(async () => { page().querySelector('.cl-goes')!.click(); }); expect(opened).toHaveLength(2);
-    await act(async () => { page().querySelector('.cl-back')!.click(); }); expect(title()).toBe('Open and paste');
+    await act(async () => { page().querySelector('.cl-back')!.click(); }); expect(title()).toBe('Paste to any agent');
     await act(async () => { page().querySelector('[data-goes=grok]')!.click(); await vi.advanceTimersByTimeAsync(500); page().querySelector('.cl-back')!.click(); }); await pass(3000); expect(opened).toHaveLength(2);
   });
   it('where the copy is refused at a face, no place is shown and nothing opens: the line is there to be chosen by hand', async () => {
     const opened: string[] = []; (globalThis as unknown as { window: { open: unknown } }).window.open = (to: string) => { opened.push(to); return {}; };
     await show(); await tap(); await act(async () => { page().querySelector('[data-goes=claude]')!.click(); await vi.advanceTimersByTimeAsync(0); }); await pass(2000);
-    expect([page().querySelector('.cl-paste h2')!.textContent, opened, line()]).toEqual(['Open and paste', [], LINE]);
+    expect([page().querySelector('.cl-paste h2')!.textContent, opened, line()]).toEqual(['Paste to any agent', [], LINE]);
   });
   it('closed and opened again it is the same line: a new code would end the one already pasted', async () => {
     await show(); await tap();
