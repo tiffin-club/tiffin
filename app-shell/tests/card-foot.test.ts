@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { Foot } from '../src/connector/foot.js';
+import { FOOT_CSS } from '../src/connector/view.js';
 import { mcp } from '../src/connector/mcp.js';
 import { rowOf } from '../src/page/bundle.js';
 import { askCheck } from '../src/page/checks.js';
@@ -163,5 +164,13 @@ describe('what is pressed there', () => {
     expect((await w.card(id)).press).toBeUndefined();
     expect((await w.ai('page_action', { page: id, ask: 'Warmer' })).structuredContent).toEqual({ error: 'PRESS' });
     expect(await rowOf(w.db, id, '')).toBeTruthy();
+  });
+});
+
+describe('an AI in the line of the card', () => {
+  it('says it hears by a small still point under its mark, hollow where it waits to be opened, and keeps the corner for what it does', () => {
+    expect(FOOT_CSS).toMatch(/^\.ai:not\(\[data-has\]\) \.ring::after\{top:auto;[^}]*bottom:-5px;width:4px;height:4px;border:0;background:currentColor;/m);
+    expect(FOOT_CSS).toMatch(/^\.ai:not\(\[data-hears\],\[data-has\]\) \.ring::after\{background:none;box-shadow:0 0 0 1px currentColor\}/m);
+    expect(FOOT_CSS).not.toContain('#34c759'); expect(FOOT_CSS).toMatch(/\.ai\[data-has=on\] \.ring::after\{border-color:#f0a63c;background:#f0a63c\}/);
   });
 });
